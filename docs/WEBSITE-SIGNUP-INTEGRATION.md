@@ -109,6 +109,8 @@ Member calls add:
 | `member.company` | Optional. Names their workspace. |
 | `membership.id` | The MemberPress membership (post) id. This is the key the operator mapped. |
 | `membership.name` | Optional, e.g. "Steward". Shown in Publisher's log. |
+| `membership.trial` | Optional. `true` while the member is on the membership's **free trial** (since 28 Nov, the owner's "Yes, cap them"). Their workspace then runs under Publisher's trial allowance (the same caps as Publisher's own trial: 1,000,000 AI tokens and 30 generated pictures unless the operator changed them; video renders only as the named placeholder) until an `activated` **without** `trial` arrives — their first payment. Leave it out for a paid membership. |
+| `membership.trialEndsAt` | Optional, read only with `trial: true`: when MemberPress ends the free trial (ISO 8601). Publisher keeps the workspace open until two days after it, so a first payment that lands a little late doesn't pause anyone; without it, a month. An unpaid trial is ended by your `deactivated`, as any membership. |
 
 ### `ping`: check the connection
 
@@ -139,6 +141,15 @@ What Publisher does for **own workspace**:
   going. Answers `attached`.
 - It had lapsed: the workspace opens again as it was. Answers `reactivated`.
 - Already active: answers `unchanged` (harmless; send state as often as you like).
+- **On the free trial** (`"trial": true`): any of the above, with the workspace under Publisher's
+  trial allowance; the answer's `workspace.trialEndsAt` says until when. A trial never turns a
+  workspace a paid membership already keeps back into a trial.
+- **First payment** (the same membership's `activated` without `trial`, while its workspace is on a
+  trial): the allowance and end date go. Answers `upgraded`.
+
+```json
+"membership": { "id": 7834, "name": "Steward", "trial": true, "trialEndsAt": "2026-12-10T15:04:05Z" }
+```
 
 For **a seat**: an invitation into the chosen workspace with the chosen role. Answers `invited`,
 or `refused` when that workspace only accepts certain email domains.
@@ -200,6 +211,7 @@ Always JSON:
 | --- | --- | --- | --- |
 | 200 | `pong` | Ping answered | — |
 | 200 | `invited` / `attached` / `reactivated` | Access given | Show `link.url` |
+| 200 | `upgraded` | First payment after a free trial: the trial allowance is lifted | Nothing, or show `link.url` |
 | 200 | `unchanged` | Already so | Show `link.url` if you need it |
 | 200 | `lapsed` | Access ended, workspace paused | — |
 | 200 | `linked` | Answer to `membership.link` | Show `link.url` |
@@ -230,6 +242,10 @@ Cancelling auto-renew, payments and expiries in any order all come out right.
   user's active product subscriptions. Again, confirm against the installed version.
 - **Daily reconciliation (recommended):** a once-a-day WP-Cron job that sends the current state
   for every member of a mapped membership. It repairs any call lost to an outage on either side.
+- **Free trials:** while MemberPress has the member on the membership's free trial, send
+  `activated` with `"trial": true` (and `trialEndsAt` when you have it). When the first real
+  payment completes, send `activated` again **without** `trial` — that lifts Publisher's allowance.
+  A trial that ends unpaid gets `deactivated`, as any membership that ends.
 - **Upgrades:** send `activated` for the new membership first, then `deactivated` for the old one.
   The order doesn't actually matter: Publisher keeps the workspace while any membership of theirs
   is active.

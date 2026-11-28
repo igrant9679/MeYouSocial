@@ -26,7 +26,8 @@
     "postbuild": "tsx scripts/check-bundle.mts",
     "check:bundle": "tsx scripts/check-bundle.mts",
     "check:type-colors": "tsx scripts/check-type-colors.mts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "eval:membership-trial": "tsx scripts/membership-trial-eval.mts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

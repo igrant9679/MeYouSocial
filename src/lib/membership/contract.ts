@@ -7,10 +7,16 @@ import { z } from "zod";
 //     "type": "membership.activated",      ping | membership.activated | membership.deactivated | membership.link
 //     "occurredAt": "2026-11-26T15:04:05Z",
 //     "member": { "id": "123", "email": "ada@example.com", "name": "Ada Lovelace", "company": "Acme" },
-//     "membership": { "id": "7834", "name": "Steward" } }
+//     "membership": { "id": "7834", "name": "Steward", "trial": true, "trialEndsAt": "2026-12-12T15:04:05Z" } }
 //
 // `member.id` is the WordPress user id and `membership.id` the MemberPress membership (product) id —
 // Publisher's plan mapping (Settings → Sign-ups) is keyed by the latter.
+//
+// `membership.trial` (2026-11-28, the owner's "Yes, cap them"): true while the member is on the
+// membership's FREE TRIAL. Their workspace then runs under Publisher's trial allowance (the same
+// caps as its own trial) until an activation WITHOUT `trial` arrives — their first payment.
+// `trialEndsAt` is when MemberPress ends the trial, when it says; optional. Both absent = paid,
+// exactly as before.
 
 export const EVENT_TYPES = ["ping", "membership.activated", "membership.deactivated", "membership.link"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
@@ -43,6 +49,10 @@ export const memberSchema = z.object({
 export const membershipSchema = z.object({
   id: externalId,
   name: text(120),
+  /** On the membership's free trial: the workspace gets Publisher's trial allowance until a paid activation. */
+  trial: z.boolean().optional(),
+  /** When the free trial ends, as MemberPress has it. Read only with `trial: true`. */
+  trialEndsAt: when.optional(),
 });
 
 const base = {

@@ -39,6 +39,12 @@ export default async function OnHoldPage({ searchParams }: { searchParams: Promi
   const { membershipUrl } = await trialPolicy();
   const isAdmin = here.role === "ADMIN";
   const lapsed = hold.reason === "membership_lapsed";
+  // A meyousocial.com membership still on its free trial (2026-11-28): it's their first payment that opens it, not joining.
+  const { db } = await import("@/lib/db");
+  const memberTrial = !lapsed && (await db.workspace.findUnique({ where: { id: here.workspaceId }, select: { signupSource: true } }))?.signupSource === "website";
+  const doIt = lapsed ? "Renew" : memberTrial ? "Make your membership's first payment" : "Become a member";
+  const askAdmin = lapsed ? "renew its membership" : memberTrial ? "make the membership's first payment" : "become a member";
+  const button = lapsed ? "Renew the membership" : memberTrial ? "Pay at meyousocial.com" : "Become a member";
 
   return (
     <main className="min-h-screen grid place-items-center p-6">
@@ -62,18 +68,18 @@ export default async function OnHoldPage({ searchParams }: { searchParams: Promi
           </p>
           {isAdmin ? (
             <p className="m-0">
-              {lapsed ? "Renew" : "Become a member"} at{" "}
+              {doIt} at{" "}
               <a href={membershipUrl} className="text-[var(--accent-on)] font-semibold">meyousocial.com</a> with this email (<b>{user.email}</b>)
               and the workspace opens again as it was — usually within a minute.
             </p>
           ) : (
-            <p className="m-0">Ask the workspace&apos;s admin to {lapsed ? "renew its membership" : "become a member"} at meyousocial.com — it opens again as it was.</p>
+            <p className="m-0">Ask the workspace&apos;s admin to {askAdmin} at meyousocial.com — it opens again as it was.</p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
           {isAdmin && (
             <a href={membershipUrl} className="btn primary sm">
-              {lapsed ? "Renew the membership" : "Become a member"}
+              {button}
             </a>
           )}
           {others.map((m) => (

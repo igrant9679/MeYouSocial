@@ -3725,6 +3725,14 @@ a minute later.
   ADMIN (`trialEndsAt` and any hold cleared → `attached`), else a new workspace + a 30-day ADMIN invitation (`invited`). A lapsed
   grant returning clears the `membership_lapsed` hold / restores the exact seat it revoked (`reactivated`). A grant whose workspace
   is gone gets a new one, so a retry heals it.
+- **A membership's free trial is capped** (2026-11-28, the owner's "Yes, cap them"; the website's "at once" setting sends
+  trial members straight away): `membership.trial: true` (+ optional `trialEndsAt`) gives the member's workspace
+  `Workspace.trialEndsAt` = MemberPress's end + 2 days (none given: a month; never past 90 days) — `memberTrialEnd()` — so it IS
+  a trial everywhere: Publisher's own trial caps (`trial-policy.ts`), the allowance holds, video as the named mock, the banner
+  ("Membership free trial", no "Become a member"), the on-hold page ("Make your membership's first payment"). An activation
+  WITHOUT `trial` for a grant whose workspace is on a trial = the first payment: `trialEndsAt` cleared, outcome `upgraded`,
+  audited `membership.trial_paid` (`settleTrial`). ⚠ A trial never downgrades: a workspace an active paid grant keeps stays
+  un-trialled; a lapsed grant coming back on a trial is capped again. An unpaid trial ends by `deactivated` (held, as ever).
 - **deactivated**: the grant lapses; an unused invitation is withdrawn; own workspace → held, unless another active grant keeps it;
   seat → that membership revoked (never the operator's) and remembered for a return. **link**: where the member goes now, per grant
   — `sign_in` when their account is an active member, else their invitation (`claim`, re-made when it expired unused; an accepted

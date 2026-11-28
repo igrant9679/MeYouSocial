@@ -34,6 +34,8 @@ export type Outcome =
   | "invited"
   | "attached"
   | "reactivated"
+  /** A member on the membership's free trial made their first payment: the trial allowance no longer applies. */
+  | "upgraded"
   | "unchanged"
   | "lapsed"
   | "linked"
@@ -226,12 +228,21 @@ async function activate(evt: Extract<MembershipCall, { type: "membership.activat
     }
     if (grant.status === "active") {
       grant = await db.membershipGrant.update({ where: { id: grant.id }, data });
-      return { answer: await withLinks(answer(true, "unchanged", `${planLabel} was already active — nothing changed.`), grant, origin), grantId: grant.id };
+      // The free trial's standing (2026-11-28): a paid activation lifts the trial allowance; a trial one keeps it.
+      const settled = grant.access === "workspace" && grant.workspaceId ? await settleTrial(grant.workspaceId, membership) : null;
+      if (settled?.kind === "paid") {
+        await auditGrant(grant, "membership.trial_paid", { plan: planLabel });
+        return { answer: await withLinks(answer(true, "upgraded", `${planLabel}: the first payment is in — ${settled.name}'s free-trial allowance no longer applies.`), grant, origin), grantId: grant.id };
+      }
+      const still = settled?.kind === "trial" ? ` It is still on its free trial, under Publisher's trial allowance, until ${settled.until.toISOString().slice(0, 10)}.` : "";
+      return { answer: await withLinks(answer(true, "unchanged", `${planLabel} was already active — nothing changed.${still}`), grant, origin), grantId: grant.id };
     }
     // It lapsed and is back.
     grant = await db.membershipGrant.update({ where: { id: grant.id }, data: { ...data, status: "active" } });
     if (grant.access === "workspace" && grant.workspaceId) {
       await db.workspace.updateMany({ where: { id: grant.workspaceId, holdReason: "membership_lapsed" }, data: { heldAt: null, holdReason: null } });
+      // Back on a free trial → the trial allowance again; back paid → none.
+      await db.workspace.update({ where: { id: grant.workspaceId }, data: { trialEndsAt: memberTrialEnd(membership) } });
       forgetHold(grant.workspaceId);
     }
     if (grant.access === "join" && grant.revokedMembershipId) {
@@ -270,20 +281,70 @@ async function activate(evt: Extract<MembershipCall, { type: "membership.activat
   // one grant and one workspace — the loser re-reads and answers from the winner's grant.
   const claimed = await claimGrant(evt, { access: "workspace", workspaceId: kept, role: "ADMIN" });
   if (!claimed) return activate(evt, origin);
+  const onTrial = memberTrialEnd(membership);
+  const capped = " Publisher's trial allowance applies until the first payment.";
   if (kept) {
-    await db.workspace.update({ where: { id: kept }, data: { trialEndsAt: null, heldAt: null, holdReason: null } });
+    // A plan on its free trial caps a workspace that is on a trial already (their own app trial, or
+    // another plan's trial) or that no active plan pays for; it never turns a paying member's
+    // workspace back into a trial.
+    const [keptWs, payers] = await Promise.all([
+      db.workspace.findUnique({ where: { id: kept }, select: { trialEndsAt: true } }),
+      db.membershipGrant.count({ where: { workspaceId: kept, status: "active", id: { not: claimed.id } } }),
+    ]);
+    const trialEndsAt = onTrial && (keptWs?.trialEndsAt || payers === 0) ? onTrial : null;
+    await db.workspace.update({ where: { id: kept }, data: { trialEndsAt, heldAt: null, holdReason: null } });
     forgetHold(kept);
     const name = (await liveWorkspace(kept))?.name ?? "their workspace";
-    await auditGrant(claimed, "membership.granted", { plan: planLabel, kept: trial ? "trial" : "another plan's workspace" });
+    await auditGrant(claimed, "membership.granted", { plan: planLabel, kept: trial ? "trial" : "another plan's workspace", ...(trialEndsAt ? { trial: true } : {}) });
     const message = trial
-      ? `${planLabel} started; ${member.email}'s free trial workspace ${name} is now a member workspace — the trial's end and allowance no longer apply.`
-      : `${planLabel} started; it keeps ${name}, the workspace ${member.email} already has.`;
+      ? trialEndsAt
+        ? `${planLabel} started on its free trial; ${member.email}'s free trial workspace ${name} carries on as their member workspace.${capped}`
+        : `${planLabel} started; ${member.email}'s free trial workspace ${name} is now a member workspace — the trial's end and allowance no longer apply.`
+      : `${planLabel} started; it keeps ${name}, the workspace ${member.email} already has.${trialEndsAt ? capped : ""}`;
     return { answer: await withLinks(answer(true, "attached", message), claimed, origin), grantId: claimed.id };
   }
   const ws = await newMemberWorkspace(evt, plan);
   grant = await db.membershipGrant.update({ where: { id: claimed.id }, data: { workspaceId: ws.id } });
-  await auditGrant(grant, "membership.granted", { plan: planLabel });
-  return { answer: await withLinks(answer(true, "invited", `${planLabel} started: workspace ${ws.name} is ready for ${member.email}.`), grant, origin), grantId: grant.id };
+  await auditGrant(grant, "membership.granted", { plan: planLabel, ...(onTrial ? { trial: true } : {}) });
+  return { answer: await withLinks(answer(true, "invited", `${planLabel} started${onTrial ? " on its free trial" : ""}: workspace ${ws.name} is ready for ${member.email}.${onTrial ? capped : ""}`), grant, origin), grantId: grant.id };
+}
+
+// ── A membership's free trial (2026-11-28, the owner's "Yes, cap them") ──────
+//
+// A member on the membership's free trial gets their workspace at once (the website's "at once"
+// setting), under the SAME allowance as Publisher's own trial (lib/trial-policy.ts caps, counted by
+// lib/workspace-hold.ts) — because a workspace with `trialEndsAt` IS a trial everywhere: the banner,
+// the allowance holds, video as the named placeholder. Their first payment (an activation without
+// `trial`) clears `trialEndsAt`; a trial that ends unpaid is ended by the website's deactivation.
+
+const TRIAL_GRACE_MS = 2 * 86_400_000;
+const TRIAL_FALLBACK_MS = 30 * 86_400_000;
+const TRIAL_MAX_MS = 90 * 86_400_000;
+
+/**
+ * When a member's free-trial workspace stops (null = not on a trial): two days after MemberPress's
+ * own end, so a first payment that lands a little late doesn't pause them first; with no date, a
+ * month — the deactivation ends an unpaid trial anyway. Never more than 90 days ahead.
+ */
+export function memberTrialEnd(m: { trial?: boolean; trialEndsAt?: Date }, now = Date.now()): Date | null {
+  if (!m.trial) return null;
+  const said = m.trialEndsAt?.getTime();
+  const end = said !== undefined && Number.isFinite(said) ? Math.max(said, now) + TRIAL_GRACE_MS : now + TRIAL_FALLBACK_MS;
+  return new Date(Math.min(end, now + TRIAL_MAX_MS));
+}
+
+/**
+ * An activation for a plan that already has its workspace: paid (no `trial`) on a trial workspace
+ * → the trial is over, the allowance lifted; trial on a trial workspace → its end refreshed. A
+ * trial activation never touches a paid workspace.
+ */
+async function settleTrial(workspaceId: string, m: { trial?: boolean; trialEndsAt?: Date }): Promise<{ kind: "paid"; name: string } | { kind: "trial"; until: Date } | null> {
+  const ws = await db.workspace.findFirst({ where: { id: workspaceId, deletedAt: null }, select: { name: true, trialEndsAt: true } });
+  if (!ws?.trialEndsAt) return null;
+  const end = memberTrialEnd(m);
+  await db.workspace.update({ where: { id: workspaceId }, data: { trialEndsAt: end } });
+  forgetHold(workspaceId);
+  return end ? { kind: "trial", until: end } : { kind: "paid", name: ws.name };
 }
 
 async function deactivate(evt: Extract<MembershipCall, { type: "membership.deactivated" }>): Promise<Applied> {
@@ -371,13 +432,17 @@ async function ownTrialWorkspace(email: string) {
 
 async function newMemberWorkspace(evt: Extract<MembershipCall, { type: "membership.activated" }>, plan: PlanRule | null) {
   const policy = await trialPolicy();
-  return createWorkspace({
+  const onTrial = memberTrialEnd(evt.membership);
+  const ws = await createWorkspace({
     name: workspaceNameFor({ company: evt.member.company, name: evt.member.name, email: evt.member.email }),
     source: "website",
     templateId: plan?.templateId || policy.templateId,
     parts: policy.templateParts,
-    meta: { plan: evt.membership.name ?? evt.membership.id, member: evt.member.id },
+    meta: { plan: evt.membership.name ?? evt.membership.id, member: evt.member.id, ...(onTrial ? { trialEndsAt: onTrial.toISOString() } : {}) },
   });
+  // On the membership's free trial: Publisher's trial allowance until the first payment.
+  if (onTrial) await db.workspace.update({ where: { id: ws.id }, data: { trialEndsAt: onTrial } });
+  return ws;
 }
 
 /** Claim the member and plan: the new grant, or null when another event for them got there first. */

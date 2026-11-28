@@ -414,12 +414,25 @@ html[data-theme="dark"] .ws-brand {
         {/* A free trial's days and allowance (2026-11-26), for everyone in it. */}
         {trial && !trial.hold && (
           <div role="status" className="px-4 py-2 text-xs flex items-center gap-2 flex-wrap" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-trial-banner>
-            <b>Free trial:</b>
-            <span>
-              {trial.daysLeft <= 1 ? "ends within a day" : `${trial.daysLeft} days left`} · {trial.usedPct}% of the AI allowance used. When it ends
-              the workspace is paused, never deleted.
-            </span>
-            {membershipUrl && <a href={membershipUrl} className="underline font-semibold">Become a member to keep it</a>}
+            {workspace.signupSource === "website" ? (
+              // A meyousocial.com membership on its free trial (2026-11-28): the same allowance, lifted by the first payment.
+              <>
+                <b>Membership free trial:</b>
+                <span>
+                  {trial.usedPct}% of the trial&apos;s AI allowance used. Your first payment at meyousocial.com lifts the allowance, and
+                  video renders for real from then on.
+                </span>
+              </>
+            ) : (
+              <>
+                <b>Free trial:</b>
+                <span>
+                  {trial.daysLeft <= 1 ? "ends within a day" : `${trial.daysLeft} days left`} · {trial.usedPct}% of the AI allowance used. When it ends
+                  the workspace is paused, never deleted.
+                </span>
+                {membershipUrl && <a href={membershipUrl} className="underline font-semibold">Become a member to keep it</a>}
+              </>
+            )}
           </div>
         )}
         {/* The operator looking into a workspace on hold — its members see /on-hold instead. */}
