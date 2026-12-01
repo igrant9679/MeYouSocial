@@ -167,6 +167,8 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
       { href: "/blog/report", label: "Article report", group: "Articles" },
       { href: "/social/performance", label: "Social performance" },
       { href: "/youtube", label: "YouTube audit" },
+      // The website read the way a search engine reads it (2026-12-01, the owner's "Build site audit").
+      { href: "/measure/site-audit", label: "Site audit" },
       // What each Topic earned, per format — the spine's far end (2026-09-21).
       { href: "/measure/topics", label: "By Topic" },
     ],

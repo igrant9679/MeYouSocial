@@ -460,6 +460,7 @@ export async function registerAllJobs(): Promise<void> {
     { registerResearchReadJobs },
     { registerYoutubeUploadJobs },
     { registerArticleShareJobs },
+    { registerSiteAuditJobs },
   ] = await Promise.all([
     import("@/lib/jobs/onboarding"),
     import("@/lib/jobs/agent"),
@@ -471,6 +472,7 @@ export async function registerAllJobs(): Promise<void> {
     import("@/lib/jobs/research-read"),
     import("@/lib/jobs/youtube-upload"),
     import("@/lib/social/article-share"),
+    import("@/lib/jobs/site-audit"),
   ]);
   registerOnboardingJobs();
   registerAgentJobs();
@@ -482,4 +484,5 @@ export async function registerAllJobs(): Promise<void> {
   registerResearchReadJobs();
   registerYoutubeUploadJobs();
   registerArticleShareJobs();
+  registerSiteAuditJobs();
 }

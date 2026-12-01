@@ -16,6 +16,7 @@ export const JOB_LABELS: Record<string, string> = {
   "onboarding.ideas": "Starter ideas for a channel",
   "onboarding.voice": "Train a channel's voice",
   "research.read": "Read an attached file",
+  "site.audit": "Audit the website",
   "social.autoimage": "Make a social post's image",
   "video.render": "Render a video board",
   "youtube.upload": "Upload a video to YouTube",

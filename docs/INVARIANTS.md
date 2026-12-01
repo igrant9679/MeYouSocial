@@ -3814,3 +3814,29 @@ a minute later.
   that disconnects falls back silently to each workspace's own; the card then says the saved one isn't connected.
 - Settings → Email tells each workspace's admins which mailbox sends its notifications now (or that nothing can).
 - Checked by `scripts/platform-sender-eval.mts` (the choice in every case, on a throwaway database).
+
+## ⚠ The site audit reads one site like a search engine, and says only what it measured (2026-12-01, the owner's "Build site audit")
+- **Where:** Measure → Site audit (`/measure/site-audit`); `lib/site-audit/` — `parse.ts` (HTML, robots.txt, sitemaps;
+  pure), `checks.ts` (every finding: severity, title, why, fix — the page reads the same table), `crawl.ts` (the crawl and
+  the cross-page findings), `pagespeed.ts`, `run.ts` (start, run, store). Background job `site.audit`, one live per
+  workspace (`refId site-audit:<workspaceId>`), single attempt; a row left `running` with no live job shows as stopped.
+- **The network rules:** every address — the start, every page, every redirect hop, robots.txt, sitemaps, outbound links —
+  is vetted with `assertPublicUrl` before it is fetched (redirects are followed by hand, `redirect: "manual"`), so a site's
+  links can never reach the server's own network. Pages are read from ONE site (www and non-www are one); robots.txt's
+  rules for every crawler (`User-agent: *`) are obeyed — a blocked page is counted, never fetched. Logins, admin, feeds,
+  searches and asset files aren't crawled (linked files are still probed for a broken link). At most 200 pages, three at a
+  time, an 8-minute budget; outbound links: the first 150, social networks skipped (they refuse automated checks), and only
+  404, 410, a 5xx other than 503 or a host that doesn't exist counts as broken — a 403 or a bot wall is "couldn't check".
+- **Honest numbers:** health = the share of the pages checked with no ERROR (`healthScore`), null when no page was read —
+  never 0 or 100 by default. Site-wide findings (`SITE_CODES`) don't count against a page. Orphans are judged only when the
+  crawl followed every link before the cap. Stored rows are capped at 300 per finding type; the true count is
+  `summary.counts`, and the page says when it shows fewer.
+- **Page speed** is Google PageSpeed Insights (mobile) for the start page and the four most linked-to indexable pages, with
+  the PLATFORM's Google key (`getApiKey("youtube")` — platform-managed, public data), sent as `x-goog-api-key`, never in a
+  URL. The keyless allowance is exhausted (429 on the first call, 2026-12-01), so no key = `no_key`, and a key that can't
+  call PageSpeed (API off in its project, key restricted, invalid) = `key_refused` with what to change — never shown as a
+  slow site. Real-visitor figures are the page's own or, marked "(site)", the whole site's.
+- Each audit is compared with the last done audit of the SAME site (www-less host of where it started) — never another
+  site's numbers; the newest 12 per workspace are kept (`KEEP_AUDITS`).
+- Checked by `scripts/site-audit-eval.mts` (a site held in memory: the parsers, every finding, the crawl's limits, the
+  stored run on a throwaway database).

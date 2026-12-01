@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-01-site-audit",
+    date: "2026-12-01",
+    title: "Audit your website like a search engine",
+    body: "Measure → Site audit reads up to 200 pages of your site and lists what's broken or costing you rankings — 404s, broken links, missing or duplicate titles and descriptions, canonicals, sitemap and robots.txt — each with how to fix it, plus page speed for your main pages. Each audit is compared with your last one.",
+    href: "/measure/site-audit",
+    cta: "Open Site audit",
+  },
+  {
     id: "2026-11-30-platform-mailbox",
     date: "2026-11-30",
     title: "Notification emails reach every workspace",

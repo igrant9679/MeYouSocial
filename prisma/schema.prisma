@@ -112,6 +112,7 @@ model Workspace {
   youtubeUploads  YoutubeUpload[]
   thumbnailTests  ThumbnailTest[]
   reachHealth     ReachHealth[]
+  siteAudits      SiteAudit[]
   captionBatches  CaptionBatch[]
   wordPressConnection WordPressConnection?
   functionModes   FunctionMode[]
@@ -2974,4 +2975,71 @@ model Goal {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, metric])
+}
+
+// ── Site audit (2026-12-01, the owner's "Build site audit") ─────────────────
+// A technical check of the workspace's website: its pages read the way a search
+// engine reads them (robots.txt respected), each page's findings, and page speed
+// from Google PageSpeed Insights. Measure → Site audit. The last 12 are kept.
+model SiteAudit {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  siteUrl         String
+  status          String    @default("queued") // queued | running | done | failed
+  startedById     String?
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  pagesChecked    Int       @default(0)
+  pagesWithErrors Int       @default(0)
+  // Share of the pages checked with no error, 0–100; null until the audit is done.
+  health          Int?
+  errors          Int       @default(0)
+  warnings        Int       @default(0)
+  notices         Int       @default(0)
+  // JSON: the site-wide facts (HTTPS, robots.txt, sitemap, crawl limits, page speed) and the true count per issue.
+  summary         String    @default("{}")
+  error           String?
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pages     SiteAuditPage[]
+  issues    SiteAuditIssue[]
+
+  @@index([workspaceId, createdAt])
+}
+
+model SiteAuditPage {
+  id        String  @id @default(cuid())
+  auditId   String
+  url       String
+  status    Int // 0 = no answer
+  // Clicks from the start page; null = found only in the sitemap.
+  depth     Int?
+  title     String?
+  // Where a redirecting address ends up.
+  redirectTo String?
+  words     Int     @default(0)
+  ms        Int     @default(0)
+  indexable Boolean @default(false)
+  inLinks   Int     @default(0)
+  errors    Int     @default(0)
+  warnings  Int     @default(0)
+  notices   Int     @default(0)
+
+  audit SiteAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@index([auditId])
+}
+
+model SiteAuditIssue {
+  id       String  @id @default(cuid())
+  auditId  String
+  code     String
+  severity String // error | warning | notice
+  url      String
+  detail   String?
+
+  audit SiteAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@index([auditId, code])
 }
