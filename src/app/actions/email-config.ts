@@ -85,3 +85,34 @@ export async function testSmtpAction(formData: FormData) {
     redirect(`/admin/email?error=send&msg=${encodeURIComponent(result.error)}`);
   }
 }
+
+/**
+ * The platform's notification mailbox (2026-11-30): one connected mailbox, in any workspace, sends
+ * every workspace's notification mail (lib/unipile/accounts.ts `notificationSender`). Operator only;
+ * "" = none (each workspace uses its own, as before). `ownFirst` lets a workspace with its own
+ * connected mailbox keep sending from it.
+ */
+export async function savePlatformSenderAction(formData: FormData) {
+  const { workspace, user } = await requireRole("ADMIN");
+  const { isPlatformOperator } = await import("@/lib/acl");
+  const back = (q: string) => redirect(`/admin/email?${q}#platform-sender`);
+  if (!isPlatformOperator(user.email)) back(`error=sender&msg=${encodeURIComponent("Only the platform operator chooses the platform's notification mailbox.")}`);
+  const id = String(formData.get("account") ?? "").trim();
+  const ownFirst = formData.get("ownFirst") === "on";
+  const { db } = await import("@/lib/db");
+  const { setPlatformSetting, getSetting } = await import("@/lib/settings");
+  const { PLATFORM_SENDER_KEY, parsePlatformSender } = await import("@/lib/unipile/accounts");
+  let name: string | null = null;
+  if (id) {
+    const row = await db.unipileAccount.findFirst({ where: { id, kind: "email", status: "connected", workspace: { deletedAt: null } }, select: { name: true } });
+    if (!row) back(`error=sender&msg=${encodeURIComponent("That mailbox isn't connected any more — reconnect it under Settings → Connections, or pick another.")}`);
+    name = row?.name ?? null;
+  }
+  const before = parsePlatformSender(await getSetting(PLATFORM_SENDER_KEY).catch(() => ""));
+  const value = id ? JSON.stringify({ id, ownFirst }) : "";
+  await setPlatformSetting(PLATFORM_SENDER_KEY, value);
+  const { writeAudit } = await import("@/lib/governance");
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "email.platform_sender_set", entityType: "setting", entityId: PLATFORM_SENDER_KEY, meta: { from: before, to: id ? { id, ownFirst, name } : null } });
+  revalidatePath("/admin/email");
+  back(`ok=sender`);
+}

@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-11-30-platform-mailbox",
+    date: "2026-11-30",
+    title: "Notification emails reach every workspace",
+    body: "One connected mailbox, chosen by the platform operator, can now send every workspace's notices, digest, scheduled reports and invitations, so they arrive even without a mailbox of your own. Settings → Email shows which mailbox sends yours.",
+    href: "/admin/email",
+    cta: "Open Email",
+    admin: true,
+  },
+  {
     id: "2026-11-28-openrouter",
     date: "2026-11-28",
     title: "Write with hundreds more models through OpenRouter",

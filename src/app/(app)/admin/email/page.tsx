@@ -1,8 +1,11 @@
 import { Mail, CheckCircle2, AlertCircle, Send } from "lucide-react";
 import { SubmitButton } from "@/components/SubmitButton";
-import { requireRole } from "@/lib/acl";
+import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { getSmtpConfig } from "@/lib/email/config";
-import { saveSmtpAction, clearSmtpAction, testSmtpAction } from "@/app/actions/email-config";
+import { saveSmtpAction, clearSmtpAction, testSmtpAction, savePlatformSenderAction } from "@/app/actions/email-config";
+import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings";
+import { PLATFORM_SENDER_KEY, notificationSender, parsePlatformSender, platformEmailSender } from "@/lib/unipile/accounts";
 
 // Admin-only: configure the SMTP account the app uses to send invitations,
 // verification, password reset, and Agent completion emails. DB-stored settings
@@ -23,8 +26,23 @@ const PRESETS: { label: string; host: string; port: number; secure: boolean; not
 ];
 
 export default async function EmailSettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { workspace } = await requireRole("ADMIN");
+  const { workspace, user } = await requireRole("ADMIN");
   const { ok, error, msg, to } = await searchParams;
+  // Who actually sends this workspace's notification mail now, and — for the operator — the
+  // platform's notification mailbox and every connected mailbox it could be (2026-11-30).
+  const operator = isPlatformOperator(user.email);
+  const [sender, platform, platformSetting] = await Promise.all([
+    notificationSender(workspace.id).catch(() => null),
+    platformEmailSender().catch(() => null),
+    getSetting(PLATFORM_SENDER_KEY).then(parsePlatformSender, () => null),
+  ]);
+  const mailboxes = operator
+    ? await db.unipileAccount.findMany({
+        where: { kind: "email", status: "connected", workspace: { deletedAt: null } },
+        orderBy: [{ workspace: { name: "asc" } }, { createdAt: "asc" }],
+        select: { id: true, name: true, provider: true, workspace: { select: { name: true } } },
+      })
+    : [];
   // The form edits THIS workspace's own SMTP (multi-tenant); the platform
   // config/env stays as the fallback for workspaces that never set one.
   const { getWorkspaceSettingRaw } = await import("@/lib/settings");
@@ -53,6 +71,50 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
       {error === "missing" && <Banner kind="err" text="Host, port, and From email are required." />}
       {error === "notest"  && <Banner kind="err" text="Enter a recipient address before sending a test." />}
       {error === "send"    && <Banner kind="err" text={`Test send failed: ${msg ?? "(no error message)"}.`} />}
+      {ok === "sender"     && <Banner kind="ok"  text={platform ? `Notifications for every workspace now go out from ${platform.name ?? "the chosen mailbox"}.` : "No platform mailbox: each workspace sends from its own connected mailbox again."} />}
+      {error === "sender"  && <Banner kind="err" text={msg ?? "That couldn't be saved."} />}
+
+      {/* Who sends this workspace's notification mail right now (2026-11-30). */}
+      <div className="card mb-4 text-xs leading-relaxed" data-notification-sender>
+        <b>Notification emails from {workspace.name} go out from:</b>{" "}
+        {sender
+          ? sender.platform
+            ? <>{sender.name ?? "the platform's mailbox"} — the platform&apos;s notification mailbox, which sends for every workspace.</>
+            : <>{sender.name ?? "this workspace's connected mailbox"} — this workspace&apos;s own connected mailbox.</>
+          : <>nothing that can deliver: no mailbox is connected under <a href="/admin/connections" className="underline">Settings → Connections</a>, so they fall back to SMTP below{" "}(blocked on this server) and are not sent.</>}
+      </div>
+
+      {/* The platform's notification mailbox — the operator's alone. */}
+      {operator && (
+        <form action={savePlatformSenderAction} id="platform-sender" className="card mb-4 text-xs flex flex-col gap-2 scroll-mt-20" data-platform-sender>
+          <div className="font-mono font-bold text-sm">Notifications for every workspace <span className="font-normal text-[var(--mute)]">— platform operator</span></div>
+          <p className="m-0 text-[var(--mute)] leading-relaxed">
+            One connected mailbox sends every workspace&apos;s notification emails: notices, the digest, scheduled reports,
+            invitations, Agent Mode notices, and sign-up verification and password resets. Its Sent folder will hold a copy of
+            each, for every workspace.
+          </p>
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[var(--mute)]">Send from</span>
+            <select name="account" defaultValue={platformSetting?.id ?? ""} className="border border-[var(--line-2)] rounded-lg p-1.5 text-sm max-w-full">
+              <option value="">None — each workspace uses its own connected mailbox</option>
+              {mailboxes.map((m) => (
+                <option key={m.id} value={m.id}>{m.name ?? "(unnamed mailbox)"} — {m.workspace.name} ({m.provider.toLowerCase()})</option>
+              ))}
+            </select>
+          </label>
+          {platformSetting && !platform && (
+            <p className="m-0" style={{ color: "var(--rose-on)" }}>The mailbox saved here is no longer connected, so each workspace is using its own. Reconnect it, or pick another.</p>
+          )}
+          {mailboxes.length === 0 && <p className="m-0 text-[var(--mute)]">No mailbox is connected in any workspace yet — connect one under Settings → Connections first.</p>}
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" name="ownFirst" defaultChecked={platformSetting?.ownFirst ?? false} />
+            <span>A workspace with its own connected mailbox keeps sending from it</span>
+          </label>
+          <div className="flex justify-end">
+            <SubmitButton className="btn primary sm" pendingText="Saving…">Save</SubmitButton>
+          </div>
+        </form>
+      )}
 
       {/* Delivery reality: this host blocks outbound SMTP. Point admins at the
           Unipile path (Settings → Connections), which sends over HTTPS. */}
@@ -125,7 +187,7 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
               : process.env.SMTP_HOST
                 ? `env-var SMTP (${process.env.SMTP_HOST})`
                 : "the mock provider (emails are logged to the server console, not actually sent)"}
-            . Password resets and email verification always use the platform sender.
+            . Password resets and email verification use the platform&apos;s notification mailbox when the operator has set one.
           </p>
         </div>
       )}

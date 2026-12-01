@@ -100,27 +100,31 @@ async function buildSmtpTransport(workspaceId?: string) {
 
 /**
  * Multi-tenant sender. Delivery order for a workspace's mail (notifications,
- * invitations):
- *   1. Unipile — a connected mailbox for this workspace, sent over HTTPS. This
- *      is the ONLY path that actually delivers on Railway (SMTP egress blocked).
+ * invitations, the digest, scheduled reports):
+ *   1. Unipile — a connected mailbox, sent over HTTPS. This is the ONLY path
+ *      that actually delivers on Railway (SMTP egress blocked). Which mailbox:
+ *      the PLATFORM's notification mailbox when the operator set one
+ *      (Settings → Email, 2026-11-30) — unless it lets workspaces with their own
+ *      keep theirs — else this workspace's own (lib/unipile/accounts.ts
+ *      `notificationSender`).
  *   2. SMTP — the workspace's own creds, else the platform's (works only where
  *      the host permits outbound SMTP).
  *   3. Mock — console log.
- * App-level mail (password reset / verification) has no workspace, so it skips
- * Unipile and uses SMTP/mock via the bare `email` export.
+ * Without a workspace (app mail: password reset / verification) step 1 is the
+ * platform's mailbox only.
  */
 export function emailFor(workspaceId?: string): EmailProvider {
   return {
     async send(message) {
       // 1) Unipile-connected mailbox (preferred; HTTPS, not blocked).
-      if (workspaceId) {
+      {
         try {
-          const [{ unipileConfigured, sendEmailViaUnipile }, { resolveEmailSender }] = await Promise.all([
+          const [{ unipileConfigured, sendEmailViaUnipile }, { notificationSender }] = await Promise.all([
             import("@/lib/unipile"),
             import("@/lib/unipile/accounts"),
           ]);
           if (await unipileConfigured()) {
-            const sender = await resolveEmailSender(workspaceId);
+            const sender = await notificationSender(workspaceId);
             if (sender) {
               const id = await sendEmailViaUnipile({
                 accountId: sender.accountId,
@@ -164,11 +168,13 @@ export const email: EmailProvider = emailFor();
  * the mock while the page said the link was on its way (SHL-01). No mailbox
  * among their workspaces → SMTP/mock as before, and `mocked` says so.
  * Deliberately never another company's mailbox: a stranger's reset would
- * name it.
+ * name it — except the platform's notification mailbox, which the operator
+ * chose to send for everyone (2026-11-30): it goes first when set.
  */
 export async function appEmailFor(userEmail: string): Promise<EmailProvider> {
   const { db } = await import("@/lib/db");
-  const { resolveEmailSender } = await import("@/lib/unipile/accounts");
+  const { resolveEmailSender, platformEmailSender } = await import("@/lib/unipile/accounts");
+  if (await platformEmailSender().catch(() => null)) return emailFor();
   const memberships = await db.membership.findMany({
     where: { status: "active", workspace: { deletedAt: null }, user: { email: { equals: userEmail.trim(), mode: "insensitive" } } },
     orderBy: { createdAt: "asc" },

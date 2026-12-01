@@ -16,6 +16,56 @@ export async function resolveEmailSender(workspaceId: string): Promise<{ account
   return row ? { accountId: row.accountId, name: row.name } : null;
 }
 
+// ── The platform's notification mailbox (2026-11-30, the owner's "I want the email account that is
+// configured for sending notifications to be used for notifications for all workspaces") ──────
+//
+// One connected mailbox — in any workspace, chosen by the platform operator on Settings → Email —
+// sends every workspace's notification mail: notices, the digest, scheduled reports, invitations,
+// Agent Mode notices, and the app's own mail (verification, password reset). A connected mailbox is
+// the only thing that delivers on this host (Railway blocks SMTP), so before this a workspace with
+// no mailbox of its own sent nothing. Unset = each workspace uses its own, as before.
+// `ownFirst` = a workspace with a connected mailbox of its own keeps sending from it.
+
+export const PLATFORM_SENDER_KEY = "email:platform_sender";
+
+export type PlatformSenderSetting = { id: string; ownFirst: boolean };
+
+export function parsePlatformSender(raw: string): PlatformSenderSetting | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<PlatformSenderSetting>;
+    return typeof v.id === "string" && v.id ? { id: v.id, ownFirst: v.ownFirst === true } : null;
+  } catch {
+    return null;
+  }
+}
+
+export type PlatformSender = { rowId: string; accountId: string; name: string | null; workspaceName: string; ownFirst: boolean };
+
+/** The platform's notification mailbox while it is set AND still connected; null otherwise. */
+export async function platformEmailSender(): Promise<PlatformSender | null> {
+  const { getSetting } = await import("@/lib/settings");
+  const setting = parsePlatformSender(await getSetting(PLATFORM_SENDER_KEY).catch(() => ""));
+  if (!setting) return null;
+  const row = await db.unipileAccount.findFirst({
+    where: { id: setting.id, kind: "email", status: "connected", workspace: { deletedAt: null } },
+    include: { workspace: { select: { name: true } } },
+  });
+  return row ? { rowId: row.id, accountId: row.accountId, name: row.name, workspaceName: row.workspace.name, ownFirst: setting.ownFirst } : null;
+}
+
+/**
+ * Who sends a workspace's notification mail: the platform's mailbox when set (unless `ownFirst` and
+ * the workspace has its own), else the workspace's own; null = no connected mailbox at all.
+ * Without a workspace (app mail), the platform's mailbox or nothing.
+ */
+export async function notificationSender(workspaceId?: string): Promise<{ accountId: string; name: string | null; platform: boolean } | null> {
+  const platform = await platformEmailSender().catch(() => null);
+  const own = workspaceId ? await resolveEmailSender(workspaceId) : null;
+  if (platform && !(platform.ownFirst && own)) return { accountId: platform.accountId, name: platform.name, platform: true };
+  return own ? { ...own, platform: false } : null;
+}
+
 // ── Hosted-auth state ────────────────────────────────────────────────────────
 // The hosted-auth callback (/api/unipile/webhook) is public. It used to trust
 // the posted `name` as the workspace id and only check that the account existed

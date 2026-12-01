@@ -3797,3 +3797,20 @@ a minute later.
   key resets an OpenRouter default.
 - Checked by `scripts/openrouter-eval.mts` (key order on a throwaway database, the structured filter, the default,
   request bodies, usage and cost metering, the error words and their refusal kinds, retries, streaming).
+
+## ⚠ One mailbox can send every workspace's notification email (2026-11-30, the owner's "I want the email account that is configured for sending notifications to be used for notifications for all workspaces")
+- **Why:** a connected Unipile mailbox is the only thing that delivers on Railway (SMTP is blocked), and a workspace could
+  only send from its OWN — so a workspace without one had every notice, digest, report and invitation mocked.
+- **The setting:** `email:platform_sender` (global, operator only, Settings → Email → "Notifications for every workspace",
+  `savePlatformSenderAction`, audited `email.platform_sender_set`) = `{ id: <UnipileAccount row id>, ownFirst }`. Any
+  workspace's CONNECTED email account may be chosen. Unset = exactly the old behaviour.
+- **Who sends** (`lib/unipile/accounts.ts` `notificationSender`, read by `emailFor` in `lib/email/index.ts`): the platform
+  mailbox when set and still connected (its workspace not deleted) — unless `ownFirst` and the workspace has a connected
+  mailbox of its own — else the workspace's own; then SMTP; then the labelled mock. Without a workspace (`emailFor()`,
+  app mail) the platform mailbox or nothing; `appEmailFor` (verification, reset, email change) uses the platform mailbox
+  first when set, else a mailbox of one of the person's workspaces, as before. Covers every `emailFor` caller: notify.ts,
+  the digest, scheduled reports, invitations (people, the assistant's tool, the operator's), Agent Mode notices.
+- ⚠ The chosen mailbox's Sent folder holds a copy of every workspace's notification mail — the card says so. A mailbox
+  that disconnects falls back silently to each workspace's own; the card then says the saved one isn't connected.
+- Settings → Email tells each workspace's admins which mailbox sends its notifications now (or that nothing can).
+- Checked by `scripts/platform-sender-eval.mts` (the choice in every case, on a throwaway database).
