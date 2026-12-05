@@ -3978,6 +3978,14 @@ removes a function except the two chips; it moves the forms out of the way of th
   them after a navigation (Clear empties the box) — don't give them a `key` instead: remounting drops the keyboard's
   place. Every chip and the view toggle are built with `hrefWith` / `filterHref` from the WHOLE current view (`KEPT`),
   so a format chip no longer throws away the search, Topic and order; a filter change resets `more` and `page`.
+- ⚠ **Several channels' chips wait for Video** (the owner's "Yes, fold them", the same day; `data-channel-chip`): with
+  more than one channel the line shows All · Articles · Video · Social, and each channel's chip only while Video or one
+  of the channels is the filter (a link that arrives with `?channel=` shows them, its own picked). Every channel adds a
+  chip: on production LSI Media's two made the line need 1,396 px where a 1,300 px window gives it 1,161, so the order,
+  Board / Table and Clear sat on a second line under a 1,535 px window. One channel: its chip IS the Video chip and
+  always shows (there is no plain Video chip then). Checked on a local copy with two channels and with one: no channel
+  chip by default (one line at 1300), both after Video, the picked one lit after a channel, kept beside a search and
+  Duplicates, gone again on Social; one channel as before.
 - **Stalled and Duplicates are filters over flags the page already had** — no new data. `?stalled=1` keeps approved
   cards of a format `draftingBlockers` names (IDE-05); `?dup=1` keeps cards with a "Looks like …" line (E-IDE-03, and
   it still only points). They are applied in the page AFTER `loadIdeasBoard`, by filtering each lane's `cards` (the

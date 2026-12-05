@@ -44,7 +44,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "2026-12-05-ideas-board-first",
     date: "2026-12-05",
     title: "Ideas: the board first",
-    body: "The Ideas page opens on the board now. One line above it holds the search, the Topic, the formats, the order and Board or Table, and two new chips narrow the board: Stalled (approved ideas nothing is making, with the reason) and Duplicates. One New idea button adds an idea, and its arrow holds Discover ideas, Generate 10 video ideas and Import a spreadsheet. Recompute priorities, the spreadsheet downloads and the keyboard shortcuts are under More. Tick an idea and the bar for acting on several appears at the foot of the screen.",
+    body: "The Ideas page opens on the board now. One line above it holds the search, the Topic, the formats, the order and Board or Table, and two new chips narrow the board: Stalled (approved ideas nothing is making, with the reason) and Duplicates. One New idea button adds an idea, and its arrow holds Discover ideas, Generate 10 video ideas and Import a spreadsheet. Recompute priorities, the spreadsheet downloads and the keyboard shortcuts are under More. Tick an idea and the bar for acting on several appears at the foot of the screen. With more than one video channel, press Video and a chip for each channel appears.",
     href: "/ideas",
     cta: "Open Ideas",
   },

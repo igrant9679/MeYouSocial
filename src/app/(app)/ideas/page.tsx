@@ -327,8 +327,10 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
           <FilterChip href={filterHref({ format: null, channel: null })} label={`All · ${all}`} on={filterActive === "all"} />
           <FilterChip href={filterHref({ format: "article", channel: null })} label={`Articles · ${totals.article}`} on={filterActive === "article"} />
           {(channels.length > 1 || (channels.length === 0 && totals.video > 0)) && <FilterChip href={filterHref({ format: "video", channel: null })} label={`Video · ${totals.video}`} on={filterActive === "video"} />}
-          {channels.map((c) => (
-            <FilterChip key={c.id} href={filterHref({ format: null, channel: c.id })} label={`Video · ${c.name}`} on={filterActive === `channel:${c.id}`} />
+          {/* One channel: its chip IS the Video chip. Several: their chips come once Video (or one of
+              them) is picked — each adds a chip, and two put the order and Board / Table on a second line. */}
+          {(channels.length === 1 || filterActive === "video" || filterActive.startsWith("channel:")) && channels.map((c) => (
+            <FilterChip key={c.id} href={filterHref({ format: null, channel: c.id })} label={`Video · ${c.name}`} on={filterActive === `channel:${c.id}`} channel />
           ))}
           <FilterChip href={filterHref({ format: "social", channel: null })} label={`Social · ${totals.social}`} on={filterActive === "social"} />
           {(stalled.length > 0 || stalledOn) && (
@@ -702,13 +704,14 @@ function SelectBox({ lane, value, label }: { lane: string; value: string; label:
 }
 
 /** A toolbar chip. `hue` tints one that is a warning while it is off; `flag` marks the two that narrow to flagged cards. */
-function FilterChip({ href, label, on, hue, flag, title }: { href: string; label: string; on: boolean; hue?: string; flag?: string; title?: string }) {
+function FilterChip({ href, label, on, hue, flag, title, channel }: { href: string; label: string; on: boolean; hue?: string; flag?: string; title?: string; channel?: boolean }) {
   return (
     <Link
       href={href}
       aria-current={on ? (flag ? "true" : "page") : undefined}
       title={title}
       data-flag-chip={flag}
+      data-channel-chip={channel ? "" : undefined}
       className="font-mono text-2xs px-2 py-0.5 rounded-full border"
       style={on
         ? { background: "var(--ink)", color: "var(--panel)", borderColor: "var(--ink)" }
