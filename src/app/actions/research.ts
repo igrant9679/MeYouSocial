@@ -9,10 +9,14 @@ import { youtubeFor } from "@/lib/youtube";
 import { placeholderProblem } from "@/lib/studio-ai";
 import { passStamp } from "@/lib/provenance";
 import { anglesFromReport } from "@/lib/report-angles";
+import { deepResearchHref, madeLine, pickSuggested, suggest } from "@/lib/deep-research";
 import { storage } from "@/lib/storage";
 
 /** Research that's a stored file, not a page or a report. */
 const FILE_KINDS = ["pdf", "word", "text", "image"];
+
+/** The research page's address with a notice on it (the app-wide flash). */
+const withNotice = (href: string, kind: "flash" | "flashErr", msg: string) => `${href}${href.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`;
 
 // /..04 — Deep AI Research tool.
 // Multi-source: web search + (optionally) competitor YT channels + LLM synthesis.
@@ -47,18 +51,30 @@ export async function deepResearchAction(formData: FormData) {
   if (!channel) return;
 
   const budget = DEPTH_BUDGETS[depth] ?? DEPTH_BUDGETS.intermediate;
+  const { redirect } = await import("next/navigation");
+  const { webRead, searchReddit, readReddit, searchSocial, readLink, sourceLabel, reasonOf, quoteForPrompt, QUOTED_MATERIAL_RULE } = await import("@/lib/reach");
+  // A run that saves nothing says why in a sentence, and the question goes back
+  // into the box (2026-12-05): it was a person's typing, and a provider's bad
+  // minute shouldn't cost it.
+  const refuse = (why: string): never => redirect(withNotice(deepResearchHref(channelId, { q: question }), "flashErr", why));
+  const notReached: string[] = [];
 
-  // 1) Quick search for primary sources.
+  // 1) Quick search for primary sources. ⚠ A provider that refuses (a spent
+  // allowance, a rejected key) throws: that is a sentence, never the error page.
   const { provider: webSearch } = await getSearchProvider(workspace.id);
-  const webResults = await webSearch.search(question, depth === "exhaustive" ? 15 : depth === "comprehensive" ? 10 : depth === "intermediate" ? 6 : 4);
+  const searched = await webSearch.search(question, depth === "exhaustive" ? 15 : depth === "comprehensive" ? 10 : depth === "intermediate" ? 6 : 4)
+    .then((results) => ({ results, failed: null as string | null }), (e: unknown) => ({ results: [], failed: reasonOf(e) || "no reason given" }));
+  if (searched.failed !== null) refuse(`The web search didn't answer (${searched.failed.slice(0, 160)}), so no report was saved.`);
+  const webResults = searched.results;
 
-  // 2) Optionally pull recent competitor titles for niche context.
+  // 2) Optionally pull recent competitor titles for niche context. They are
+  // context, not sources: a YouTube refusal is named at the foot of the report.
   let competitorContext = "";
   if (includeCompetitors && channel.competitors.length > 0) {
     const titles: string[] = [];
     for (const c of channel.competitors.slice(0, 3)) {
       if (!c.youtubeId) continue;
-      const videos = await youtubeFor(workspace.id).listVideos(c.youtubeId, 4);
+      const videos = await youtubeFor(workspace.id).listVideos(c.youtubeId, 4).catch((e: unknown) => { notReached.push(`Competitor video titles (${c.youtubeHandle ?? c.youtubeId}) — ${reasonOf(e)}`); return []; });
       titles.push(...videos.map((v) => `- (${c.youtubeHandle ?? c.youtubeId}) ${v.title}`));
     }
     competitorContext = titles.join("\n").slice(0, 4_000);
@@ -67,8 +83,6 @@ export async function deepResearchAction(formData: FormData) {
   // 3) Reach: the top results read in full, and Reddit threads — each numbered
   // after the web results so the report can cite them as [n]. A channel that
   // fails is named at the foot of the report, never silently dropped.
-  const { webRead, searchReddit, readReddit, searchSocial, readLink, sourceLabel, reasonOf, quoteForPrompt, QUOTED_MATERIAL_RULE } = await import("@/lib/reach");
-  const notReached: string[] = [];
   const fullReads = readSources ? ({ basic: 1, intermediate: 2, comprehensive: 4, exhaustive: 6 } as const)[depth] ?? 2 : 0;
   const fullText = new Map<string, string>();
   await Promise.all(webResults.filter((r) => /^https?:\/\//i.test(r.url)).slice(0, fullReads).map(async (r) => {
@@ -145,7 +159,7 @@ ${QUOTED_MATERIAL_RULE}`,
   const problem = placeholderProblem(completion, "no report was saved");
   // What couldn't be reached is part of the report: a reader must know a source was missing.
   const foot = notReached.length ? `\n\n---\n_Not reached while researching: ${notReached.slice(0, 8).join("; ")}._` : "";
-  if (problem) (await import("next/navigation")).redirect(`/channels/${channelId}/research?flashErr=${encodeURIComponent(problem)}`);
+  if (problem) refuse(problem);
   const research = await db.researchSource.create({
     data: {
       channelId,
@@ -154,19 +168,21 @@ ${QUOTED_MATERIAL_RULE}`,
       title: question.slice(0, 200),
       content: completion.content + foot,
       // Who wrote it and what it was given (E-IDE-15) — only links a page can open.
+      // ⚠ `n` is the number the prompt gave the source (2026-12-05): the page
+      // links a "[3]" in the text to source 3 only because it is stored. A result
+      // dropped here for its address leaves a gap, never a shifted number.
       writtenBy: passStamp(completion),
       webSources: JSON.stringify([
-        ...webResults.filter((r) => /^https?:\/\//i.test(r.url)).map((r) => ({ title: r.title.slice(0, 200), url: r.url.slice(0, 1000), ...(fullText.has(r.url) ? { read: true } : {}) })),
-        ...threads.map((t) => ({ title: t.title.slice(0, 200), url: t.url.slice(0, 1000), source: "reddit" })),
-        ...posts.map((p) => ({ title: p.title.slice(0, 200), url: p.url.slice(0, 1000), source: "social", platform: p.platform })),
+        ...webResults.map((r, i) => ({ n: i + 1, title: r.title.slice(0, 200), url: r.url.slice(0, 1000), ...(fullText.has(r.url) ? { read: true } : {}) })).filter((r) => /^https?:\/\//i.test(r.url)),
+        ...threads.map((t, i) => ({ n: webResults.length + i + 1, title: t.title.slice(0, 200), url: t.url.slice(0, 1000), source: "reddit" })),
+        ...posts.map((p, i) => ({ n: postStart + i + 1, title: p.title.slice(0, 200), url: p.url.slice(0, 1000), source: "social", platform: p.platform })),
       ]),
       wordCount: (completion.content.match(/[\p{L}\p{N}]+/gu) ?? []).length,
       starred: false,
     },
   });
   revalidatePath(`/channels/${channelId}/research`);
-  const { redirect } = await import("next/navigation");
-  redirect(`/channels/${channelId}/research?focus=${research.id}`);
+  redirect(deepResearchHref(channelId, { focus: research.id }));
 }
 
 /**
@@ -182,11 +198,12 @@ export async function addResearchLinkAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id }, select: { id: true } });
   const { redirect } = await import("next/navigation");
-  const back = (q: string): never => redirect(`/channels/${channelId}/research?${q}`);
-  if (!channel) back(`flashErr=${encodeURIComponent("That channel isn't in this workspace.")}`);
-  if (!/^https?:\/\//i.test(url)) back(`flashErr=${encodeURIComponent("Paste a full link, starting with https://.")}`);
+  // A refusal comes back to the fold the link was typed in (2026-12-05), held open by the address.
+  const refuse = (why: string): never => redirect(withNotice(deepResearchHref(channelId, { open: "saved" }), "flashErr", why));
+  if (!channel) refuse("That channel isn't in this workspace.");
+  if (!/^https?:\/\//i.test(url)) refuse("Paste a full link, starting with https://.");
   const { readLink, reasonOf, linkKind, sourceLabel } = await import("@/lib/reach");
-  const read = await readLink(workspace.id, url, 60_000).catch((e: unknown) => back(`flashErr=${encodeURIComponent(`That link couldn't be read: ${reasonOf(e)}`)}`));
+  const read = await readLink(workspace.id, url, 60_000).catch((e: unknown) => refuse(`That link couldn't be read: ${reasonOf(e)}`));
   const { item, via } = read;
   const kind = linkKind(url);
   const created = await db.researchSource.create({
@@ -202,7 +219,7 @@ export async function addResearchLinkAction(formData: FormData) {
     },
   });
   revalidatePath(`/channels/${channelId}/research`);
-  back(`focus=${created.id}&flash=${encodeURIComponent(`Added “${(item.title ?? url).slice(0, 80)}” — ${sourceLabel(kind, url)}${kind === "social" ? " post" : ""}, read via ${via}.`)}`);
+  redirect(withNotice(deepResearchHref(channelId, { focus: created.id }), "flash", `Added “${(item.title ?? url).slice(0, 80)}” — ${sourceLabel(kind, url)}${kind === "social" ? " post" : ""}, read via ${via}.`));
 }
 
 export async function starResearchAction(formData: FormData) {
@@ -254,6 +271,13 @@ export async function rereadResearchAction(formData: FormData) {
  * "Make ideas from this report" (E-IDE-15): the report's own Suggested angles
  * become `new` ideas on its channel — read from the report, so nothing is spent
  * and nothing is made up. A title the channel already has is skipped.
+ *
+ * Since 2026-12-05 the page lists those angles with a box each, and the form
+ * sends `picked` plus the ticked boxes as `pick` = the angle's place in the
+ * report. ⚠ A number, never a title: what is made is still read from the stored
+ * report, so a browser can't put its own words on the board through this.
+ * Which angles are offered, which are already ideas and what the notice says
+ * are `lib/deep-research.ts` — the page counts with the same functions.
  */
 export async function ideasFromReportAction(formData: FormData) {
   const id = String(formData.get("id"));
@@ -264,18 +288,18 @@ export async function ideasFromReportAction(formData: FormData) {
     select: { id: true, channelId: true, content: true },
   });
   if (!report) return;
-  const back = (msg: string, err = false) => redirect(`/channels/${report.channelId}/research?focus=${report.id}&${err ? "flashErr" : "flash"}=${encodeURIComponent(msg)}`);
+  const back = (msg: string, err = false) => redirect(withNotice(deepResearchHref(report.channelId, { focus: report.id }), err ? "flashErr" : "flash", msg));
   const angles = anglesFromReport(report.content);
   if (!angles.length) back("This report has no Suggested angles list, so no ideas were made.", true);
-  const existing = new Set((await db.idea.findMany({ where: { channelId: report.channelId }, select: { title: true } })).map((i) => i.title.trim().toLowerCase()));
-  const fresh = angles.filter((a) => !existing.has(a.title.toLowerCase()));
-  if (fresh.length) {
-    await db.idea.createMany({ data: fresh.map((a) => ({ channelId: report.channelId, title: a.title, strategy: a.angle || null, status: "new" })) });
+  const existing = (await db.idea.findMany({ where: { channelId: report.channelId }, select: { title: true } })).map((i) => i.title);
+  const picked = formData.has("picked");
+  const { make, already } = pickSuggested(suggest(angles, existing), picked ? formData.getAll("pick") : null);
+  if (make.length) {
+    await db.idea.createMany({ data: make.map((a) => ({ channelId: report.channelId, title: a.title, strategy: a.angle || null, status: "new" })) });
   }
   revalidatePath("/ideas");
   revalidatePath(`/channels/${report.channelId}`);
-  const skipped = angles.length - fresh.length;
-  back(fresh.length
-    ? `${fresh.length} idea${fresh.length === 1 ? "" : "s"} added to the Ideas board${skipped ? ` (${skipped} already there)` : ""}.`
-    : `All ${angles.length} of this report's angles are already ideas on this channel.`);
+  revalidatePath(`/channels/${report.channelId}/research`);
+  const said = madeLine(make.length, already, picked);
+  back(said.msg, said.err);
 }

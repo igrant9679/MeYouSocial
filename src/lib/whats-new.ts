@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-deep-research-report-page",
+    date: "2026-12-05",
+    title: "Deep research: the report is the page",
+    body: "A channel's research page has its own tab now (Research, then Deep research) and opens on the newest report. The question is one line at the top, with what a run reads folded under it. The report fills the page, and the sources it was given sit in a folding column beside it, each with its site and whether it was read in full. In a report written from today on, a [3] in the text is a link: press it and source 3 is marked in the column without losing your place. Under the report are the ideas it suggests, each with a tick. One button, Make ideas from this report, adds the ticked ones to Ideas as discovered, and one the channel already has says Already an idea. Ask again puts a report's question back in the box. Delete asks first. Earlier reports and saved links and files are in the same column. A run that fails says why and keeps your question.",
+    href: "/research",
+    cta: "Open Research",
+  },
+  {
     id: "2026-12-05-competitors-table",
     date: "2026-12-05",
     title: "Competitors: one table, and one Track a channel button",

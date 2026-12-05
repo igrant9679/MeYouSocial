@@ -71,7 +71,10 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
     tabs: ({ channelId }) => [
       { href: "/intel", label: "Intel" },
       { href: "/intel/bookmarks", label: "Bookmarks" },
-      ...(channelId ? [{ href: `/channels/${channelId}/competitors`, label: "Competitors", also: ["/channels/*/competitors", "/channels/*/research"] }] : []),
+      ...(channelId ? [{ href: `/channels/${channelId}/competitors`, label: "Competitors", also: ["/channels/*/competitors"] }] : []),
+      // Deep research (2026-12-05, the "Deep research" mock-up): the channel's research page had no tab of its
+      // own and lit Competitors. The page and its address are unchanged; it is also still a channel sub-tab.
+      ...(channelId ? [{ href: `/channels/${channelId}/research`, label: "Deep research", also: ["/channels/*/research"] }] : []),
       // The Chat tab retired 2026-09-09 — the assistant (Ask, on every page) is the research conversation now.
     ],
   },

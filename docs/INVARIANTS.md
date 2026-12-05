@@ -1014,7 +1014,9 @@ before changing code in that area.
 ## ⚠ Research reports you can use; generated blocks say who wrote them (2026-11-01, audit Phase 5, growth part n)
 - **E-IDE-15**: a deep-research report (`ResearchSource.kind = "ai_research"`) renders through `MarkdownMessage` (no raw
   HTML); other sources stay as extracted text. New reports store `writtenBy` (a provenance stamp) and `webSources`
-  (JSON `[{ title, url }]` of the web results the model was given, http(s) only — filtered again on read). "Make ideas
+  (JSON `[{ title, url }]` of the web results the model was given, http(s) only — filtered again on read; since
+  2026-12-05 each entry also carries `n`, the number it was given to the model under: see the Deep research section
+  at the end of this file). "Make ideas
   from this report" (`ideasFromReportAction`, EDITOR) turns the report's own **Suggested angles** list into `new` ideas
   on its channel — parsed by `lib/report-angles.ts` `anglesFromReport`, not asked of a model again, so it costs nothing
   and makes nothing when the report has no such list. A title the channel already has is skipped and the flash says so.
@@ -2504,7 +2506,8 @@ before changing code in that area.
 - **Research**: Add a link stores any link read by its channel (kind youtube | reddit | github | web, `readNote` says
   how); a link that can't be read is refused with the reason, never saved empty. Deep research reads its top results in
   full (1/2/4/6 by depth) and, ticked, adds Reddit threads as numbered sources + a "What people are saying" section; what
-  couldn't be reached is named at the report's foot; `webSources` carry `read` / `source: "reddit"`.
+  couldn't be reached is named at the report's foot; `webSources` carry `read` / `source: "reddit"` (and, since
+  2026-12-05, `n`).
 - **Ideas**: `discoverIdeasCore` listens on the Topic (or the top two) first; the signals go in as `<source>`-fenced
   quotes with `QUOTED_MATERIAL_RULE`, ideas return `sources: [n]`, and only LISTED numbers become `BlogIdea.evidence`
   (JSON [{title,url,source}], migration `20261109090000_reach`) — "Drawn from" on the idea page, "N sources" on the board.
@@ -4269,3 +4272,100 @@ was tracked.
   Not exercised: a Track or a Read that succeeds against the real YouTube API — so the read-on-track write into Intel
   and its "were read just now" sentence were never seen — a real search's results turning to "Tracked", Research's
   "Track this channel" after this change (the same action, no `back`), dark mode by eye (tokens only), production.
+
+## ⚠ Deep research: the report is the page, its sources in a folding column, and the screen owns no data (2026-12-05, the "Deep research" mock-up; the owner's "proceed on all the way thru without needing interaction from me")
+
+The fourth and last Research mock-up, built. `/channels/[id]/research` (`app/(app)/channels/[id]/research/page.tsx` — no
+new page or route) is one question line over a report, with a folding column beside it. Until now it was a form card,
+a grid of library cards and the open item under them, and it lit the Competitors tab.
+
+- **It owns no data and adds no migration.** A report is a `ResearchSource` with `kind = "ai_research"`; the column is
+  its `webSources`; the ideas are its own Suggested angles (`lib/report-angles.ts` `anglesFromReport`). What opens,
+  what a stored list becomes, which `[n]` may link, which ideas a form may make and what the address carries are
+  `lib/deep-research.ts` — pure, pinned by `scripts/deep-research-eval.mts` (`npm run eval:deep-research`). The six
+  actions are the ones the page already had (`actions/research.ts`); the page and the action import the same functions,
+  so the count on the button and what gets made cannot disagree.
+- **It has its own tab.** `lib/stages.ts`: the Research stage carries **Deep research** while a video channel is active
+  (`also: ["/channels/*/research"]`), and Competitors no longer lights on this page. The channel sub-nav's "Research"
+  entry is the same page. Nothing was added to `instrumentation.ts`.
+- **What opens.** `?focus=<id>` when it is an item of this channel's library — looked up BY ID, so an item past the 60
+  the lists hold still opens — else `defaultFocus`: the NEWEST report, else the first item. It used to be the first
+  row of a starred-first list. An id that is not this channel's falls back, never a 404.
+- **ONE primary button.** While the open report still suggests an idea the channel lacks, it is **Make N ideas from
+  this report** and Run deep research is a plain `.btn`; otherwise Run deep research is the primary. Never both.
+- **A source keeps the number the model was given it under.** `deepResearchAction` stores `n` on every `webSources`
+  entry: a web result is numbered BEFORE the http(s) filter (a dropped entry leaves a gap, it never shifts the rest),
+  threads follow, posts follow those — the same numbers as the prompt's `[n]` blocks. `parseGiven` calls a list
+  `numbered` only when EVERY entry has its own whole number from 1 and no two share one; otherwise every `n` is cleared,
+  the rows count by position as they always did, and `citable` is empty. ⚠ A position is not a citation number:
+  reports saved before 2026-12-05 stored the filtered list without numbers, so their `[n]` marks are never linked and
+  the column says so. Both guards are pinned separately (mutated one at a time, each fails the eval).
+- **A `[n]` becomes a link to a row on this page, and nothing else.** `linkCitations` turns a bare `[3]`, a run
+  `[3][7]` or a list `[3, 7]` into a same-page markdown link to `#given-3` — only for numbers in `citable`, never
+  inside a fenced block or a code span, never a markdown link, a reference or an image. `MarkdownMessage` renders an
+  `href` beginning `#` as a same-page link with no `target`; nothing else about it changed (still no raw HTML).
+  ⚠ That component also renders Elsie's replies: a `#…` link there is now same-page too.
+- **Outside text stays text.** The report goes through `MarkdownMessage`; a saved page or file is a `<pre>`; a
+  source's title is a text node; a source is a link only when it is http(s) (`parseGiven`), opened in a new tab with
+  `rel="noopener noreferrer"`. This page feeds nothing from a report or a source to a prompt.
+- **A block a model wrote says who wrote it**: `ProvenanceChip` from `writtenBy` on the line under the title (a mock
+  reads "Mock — AI unavailable"). A report with no stamp shows none and claims nothing.
+- **Never an invented figure.** The line under the title is counts of the stored list (`givenSummary`), `createdAt`
+  ("finished") and `wordCount`. A report with no stored list says "no sources recorded". The depth a report was run at
+  is not stored, so no page shows it.
+- **Make ideas sends places, never titles.** Each open suggestion is a box `name="pick"` whose value is the angle's
+  index in the report, tied to the button's form by the `form` attribute. `ideasFromReportAction` re-reads the stored
+  report and makes only `pickSuggested(suggest(angles, existingTitles), picks)`; a form without `picked` (a page
+  loaded before this change) makes every one not yet an idea, as before. A title the channel already has
+  (case-insensitive) is "Already an idea"; a title the report lists twice is offered once. ⚠ `MakeIdeasButton` counts
+  the ticked boxes itself: the form holds an input NAMED `id`, so `form.id` is that input — read `getAttribute`; and
+  React resets a form's fields after its action, re-ticking every box — it recounts on the form's `reset`.
+- **A run is one request, and a failure saves nothing.** A web search that throws → "The web search didn't answer (…),
+  so no report was saved."; a model that didn't answer (`placeholderProblem`) → its own sentence. Both come back with
+  the question in `?q=` (300 characters at most, else left out, never cut) so it is in the box again. A competitor's
+  video titles that can't be listed are named at the report's foot instead of ending the run. While the form is
+  pending `ResearchRunning` (`useFormStatus`) says so: no timer, no estimate.
+- **The view is the address**: `focus`, `q`, `open=saved` (`deepResearchHref`). A refused link
+  (`addResearchLinkAction`) comes back with the Saved fold open; a link that was read opens as the page.
+- **Delete asks first** — a `<details>` with "Yes, delete it" (it deleted on one press before). Nothing closes a
+  panel in the submitting click; the action's redirect replaces the page.
+- **Layout.** `<main>` scrolls and the stage strip is sticky inside it: the column is `lg:sticky lg:top-12` with a
+  zoom-corrected `max-height` and scrolls inside itself; `#ask`, the column and each source row carry `scroll-mt-20`.
+  A citation pressed at 1024 px or wider marks the row (`data-cited`) and does NOT move the page; narrower, the page
+  goes to the row and `CitationJump` shows **Back to the text**. ⚠ The browser's Back does not restore `<main>`'s
+  scroll (measured: it stayed at the sources). Rows past seven are hidden until **Show all** (a checkbox, no script);
+  a cited or targeted row shows regardless.
+- **Viewers read**: no form and no action row; the suggestions as a plain list; "Asking a question is for editors and
+  admins." The actions keep their own `requireRole("EDITOR")`.
+- **Not built** (in the mock-up as illustration, with no data behind it): the depth in a report's line and in the
+  list of reports (not stored); ARTICLE / VIDEO / SOCIAL tags on the suggested ideas (they are all video ideas on the
+  channel: that is what the action makes); adding a link INTO a finished report's sources (Add a link saves to the
+  library beside the reports — a report's list is what the model was given, and stays that); "Read again" on a report
+  (**Ask again** puts its question back in the box instead; Read again stays on files); a running or failed state
+  that outlives the request (a run is one request, there is no row to show until it is saved); linked citations for
+  reports saved before this change; the mock-up's inline "N ideas added" banner (the app's own flash, and a standing
+  **Open the Ideas board** link once any suggestion is an idea).
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, a fixture: a numbered report of ten sources
+  with markup in its text and in a source title, a `javascript:` source, four suggestions of which the channel had
+  one; an unnumbered report; a mock-stamped report with no sources; a saved page; a PDF being read; a PDF that
+  failed) as an admin at 1300 px: one primary button, the Deep research tab lit, the window not scrolling, the
+  `<script>`, `<img onerror>` and `<b>` shown as text and nothing run; a `[9]` pressed revealed and marked row 9 with
+  the page still at the same place; Show all listed ten (the `javascript:` one absent); unticking gave "Make 2
+  ideas", none ticked disabled the button with its reason, one gave "Make 1 idea"; making one, then two: "1 idea
+  added…" and "2 ideas added to Ideas, under Discovered.", the rows turned to "Already an idea", the primary became
+  Run deep research, and the database held three `new` ideas with the report's titles and angles and no second copy
+  of the one the channel had; Star; Ask again filled the box; the unnumbered report showed its note and no linked
+  `[n]`; the mock report its amber chip and "no sources recorded"; the saved page as `<pre>`; the file being read
+  without Read again, the failed one with it; Delete asked, then deleted and fell back to the newest report; Add a
+  link refused `ftp://` with a sentence and the fold open, and read a real page and opened it; a run with the model
+  unavailable, and one with a refused search key, each saved nothing, named why and returned the question; a made-up
+  `?focus=` opened the default. 375 px: no sideways scroll, the column under the report, Delete's panel on screen,
+  a citation went to its source and Back to the text returned to the same pixel. 1024 px: two columns, no sideways
+  scroll, the column sticking under the strip. Viewer at 1300, 1024 and 375: no form, no action row, everything
+  readable. `scripts/deep-research-eval.mts` 69 of 69; mutated, it fails: oldest report as the default 1, shared
+  numbers accepted 1, numbers left on an unnumbered list 2, `citable` ignoring `numbered` 1, ideas the channel has
+  made again 2, any `focus` in the address 1, a repeated title offered twice 3, fenced code linked 1, other schemes
+  kept 1, a long question cut into the address 1, an unvouched number linked 1, any `open` value kept 1.
+  Not exercised: a run that SUCCEEDS (it needs a real model) — so numbers written by a real run were never seen, only
+  read from the fixture; Suggest a question producing a draft; Read again succeeding; the line shown when the lists
+  reach 60 items; a viewer calling an action directly; dark mode by eye (tokens only); production.

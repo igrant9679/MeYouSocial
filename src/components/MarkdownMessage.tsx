@@ -10,7 +10,9 @@ import remarkGfm from "remark-gfm";
  *
  * Safety: no rehype-raw, so raw HTML inside model output is never parsed
  * into the DOM — an LLM reply containing markup cannot inject elements.
- * Links force a new tab + noopener; URLs autolink via GFM.
+ * Links force a new tab + noopener; URLs autolink via GFM. A link to a place
+ * on this same page ("#…": a research report's "[3]" pointing at its source's
+ * row, 2026-12-05) stays in the tab.
  *
  * Styling uses the theme tokens (var(--…)) so dark mode comes free — per
  * globals.css, never raw hex. Element styles live here, not in a global
@@ -25,7 +27,9 @@ export function MarkdownMessage({ content, className }: { content: string; class
         remarkPlugins={[remarkGfm]}
         components={{
           p: (p) => <p className="my-1.5 first:mt-0 last:mb-0" {...p} />,
-          a: ({ href, children }) => (
+          a: ({ href, children }) => href?.startsWith("#") ? (
+            <a href={href} className="underline text-[var(--accent-on)]">{children}</a>
+          ) : (
             <a href={href} target="_blank" rel="noopener noreferrer" className="underline text-[var(--accent-on)] break-all">
               {children}
             </a>

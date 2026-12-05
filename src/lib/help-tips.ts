@@ -15,7 +15,7 @@ export const NAV_TIPS: Record<string, string> = {
   "/assistant": "Ask Elsie to do or explain anything in the app. Anything that goes out or is hard to undo is proposed first and waits for your yes. Also the Elsie button on every page (Ctrl+/), where she lists what she'd suggest next.",
   "/inbox": "Everything waiting on a person — approvals, questions, claims, images, invitations — with the action on the card, and how the pipeline is doing beneath.",
   "/channels": "One YouTube channel per entry. Each carries its own voice, audience, ideas and scripts — switch channels and the whole app follows.",
-  "/research": "Search what is already indexed and saved — competitor videos, saved sources and bookmarks — and make an idea from a result. Intel, bookmarks and competitors live here.",
+  "/research": "Search what is already indexed and saved — competitor videos, saved sources and bookmarks — and make an idea from a result. Intel, bookmarks, competitors and deep research live here.",
   "/ideas": "One board for every idea — article, video and social — in a lane per Topic: Discovered, Approved, Drafted, with approve and reject on the card.",
   "/publish": "Everything about articles: what is being written, what's at final approval and when it goes (the publish day, or a date you set), and what went live — with all articles, the content audit, the website and the calendar as tabs.",
   "/distribute": "Everything about social posts: the queue on your posting slots, the drafts behind it, posts waiting for approval, and replies waiting. Compose, the post lists, approvals, calendar and engage are tabs.",
@@ -88,7 +88,7 @@ export const CHANNEL_TAB_TIPS: Record<string, string> = {
   "/voice": "How this channel sounds, trained from its own titles and descriptions. It says so plainly when it hasn't been trained.",
   "/templates": "Reusable script structures — the built-in ones, plus any you clone from a video you like.",
   "/memory": "Durable facts the AI applies to every script here, so you never re-explain them.",
-  "/research": "Multi-source research saved as reports. Star an item to keep it available across every script.",
+  "/research": "Deep research: ask a question, and the report is the page, with the sources it was given beside it and the ideas it suggests under it. Saved links and files are here too. Star an item to keep it for every script.",
   "/submissions": "A public form anyone can use to suggest topics. Review what comes in and promote the good ones to Ideas.",
   "/settings": "This channel's name, model, YouTube link and accent colour.",
 };
