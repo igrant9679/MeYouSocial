@@ -108,13 +108,14 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
     <main className="p-6 w-full">
       {flash.ok && <Banner kind="ok" text={flash.ok} />}
       {flash.err && <Banner kind="err" text={flash.err} />}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
+      {/* One compact line (2026-12-05, the owner's new layout): name, blurb, the Board / List toggle and Create — the board starts right under it. */}
+      <div className="flex flex-wrap items-center gap-3 mb-3" data-page-head>
+        <span className="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
           <FileText className="w-5 h-5" strokeWidth={2.25} />
         </span>
-        <div className="min-w-40 flex-1">
-          <h1 className="font-mono font-bold text-2xl leading-tight">Articles</h1>
-          <p className="text-xs text-[var(--mute)]">Idea → grounded draft → gates → publish. Cards open the editor.</p>
+        <div className="min-w-40 flex-1 flex items-baseline gap-x-3 flex-wrap">
+          <h1 className="font-mono font-bold text-xl leading-tight m-0">Articles</h1>
+          <p className="text-xs text-[var(--mute)] m-0">Idea → grounded draft → gates → publish. Cards open the editor.</p>
         </div>
         {/* The toggle that replaced the second page. */}
         <div className="flex items-center rounded-lg border border-[var(--line)] overflow-hidden" role="group" aria-label="How to show the articles">

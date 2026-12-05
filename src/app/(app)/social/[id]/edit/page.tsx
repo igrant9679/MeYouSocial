@@ -129,7 +129,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   const thread = (await threadsFor([post.id])).get(post.id) ?? [];
 
   return (
-    <main className="w-full">
+    <main className="p-4 md:p-6 w-full" data-page-gutter>
       <Link href={back} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3" data-edit-back>
         <ArrowLeft className="w-3.5 h-3.5" /> {listBackLabel(back)}
       </Link>

@@ -50,7 +50,7 @@ export default async function EvergreenLibrary({ searchParams }: { searchParams:
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
   return (
-    <div>
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
       <div className="flex items-baseline gap-3 flex-wrap mb-3">
         <h1 className="font-mono text-2xl font-bold m-0 flex items-center gap-2"><Recycle className="w-5 h-5" style={{ color: "var(--green-on)" }} /> Evergreen</h1>
         <p className="text-sm text-[var(--mute)] m-0">

@@ -76,7 +76,7 @@ export default async function SocialPostPage({ params, searchParams }: { params:
   const [previewPosts, avatarUrl] = await Promise.all([previewPostsFor(post), brandAvatarUrl(workspace.id).catch(() => null)]);
 
   return (
-    <main className="w-full max-w-4xl">
+    <main className="p-4 md:p-6 w-full max-w-4xl" data-page-gutter>
       <Link href="/social/sent" className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
         <ArrowLeft className="w-3.5 h-3.5" /> Sent
       </Link>

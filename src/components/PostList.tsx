@@ -86,7 +86,7 @@ export async function PostList({
   const sel = "border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-xs";
 
   return (
-    <div>
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
       <div className="flex items-baseline gap-3 flex-wrap mb-3">
         <h1 className="font-mono text-2xl font-bold m-0">{TITLES[tab].title}</h1>
         <p className="text-sm text-[var(--mute)] m-0" data-list-sentence>{sentence}</p>

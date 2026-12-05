@@ -30,6 +30,8 @@ const RETIRED: Retired[] = [
   { re: /\bMeasure\s*(?:→|›)\s*Topics\b/g, write: "Measure → By Topic", since: "2026-11-17, the grouped strips" },
   { re: /\bResearch\s*(?:→|›)\s*Chat\b/g, write: "Elsie (the assistant)", since: "2026-09-09, the Research chat folded into the assistant" },
   { re: /\bPublish Admin\b/g, write: "Settings (the admin pages are Settings tabs)", since: "2026-09-20, the admin pages moved under Settings" },
+  { re: /\bMedia (?:&|&amp;|and) feeds\b/g, write: "Media (Social posts → Media), or RSS (Social posts → More → RSS)", since: "2026-12-05, Social posts is one row of tabs" },
+  { re: /\bSocial posts\s*(?:→|›)\s*Posts\s*(?:→|›)/g, write: "\"Social posts → Queue\", \"→ Sent\", \"→ Drafts\" (the Posts group is gone)", since: "2026-12-05, Social posts is one row of tabs" },
   { re: /\bMeYouSocial Publish\b(?!er)/g, write: "MeYouSocial Publisher (the names live in lib/product.ts)", since: "2026-09-22, the product renamed" },
 ];
 

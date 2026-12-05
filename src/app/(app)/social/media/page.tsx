@@ -25,7 +25,7 @@ export default async function MediaLibraryPage({ searchParams }: { searchParams:
   const items = await db.mediaItem.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: "desc" }, take: 120 });
 
   return (
-    <div>
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
       <div className="flex items-baseline gap-3 flex-wrap mb-3">
         <h1 className="font-mono text-2xl font-bold m-0">Media</h1>
         <p className="text-sm text-[var(--mute)] m-0">Images and videos kept for reuse — attach them to a post, or write a caption for each in Caption Studio from its description.</p>

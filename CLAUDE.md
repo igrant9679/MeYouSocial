@@ -216,7 +216,9 @@ but it means **bad output can look like real output**. Rules learned the hard wa
   say "assistant". What she knows about the customer is `lib/assistant/customer-brief.ts`: stored rows read back, each
   line marked described / AI draft / measured — ⚠ never a model's summary, never a customer's own words, and it rides
   after the cached prompt. Shown to people on Brand (`/brand#customers`).
-- **Left nav** `src/components/LeftRailNav.tsx` — active route via shared `isNavActive()`.
+- **Left nav** `src/components/LeftRailNav.tsx` — active route via shared `isNavActive()`. Since 2026-12-05 ONE narrow
+  rail at every width (76 px, an icon with its name under it); nothing folds. ⚠ An entry's explanation is a native
+  `title` — the rail scrolls, and a scrolling box clips a CSS bubble drawn outside it.
 - **Stages are named by FORMAT** (2026-11-19, the owner's "Name by format"): the rail reads Research · Ideas ·
   **Articles** (`/publish`) · **Social posts** (`/distribute`) · **Video** (`/studio`, only while the studio is shown) ·
   Measure. Drafts / Publish / Distribute are gone as names — `/drafts` redirects to Articles. ⚠ Never name a stage
@@ -227,7 +229,8 @@ but it means **bad output can look like real output**. Rules learned the hard wa
   (per person, 30 days, after they joined, until "Got it"), the Help's What's new category and Elsie's "What changed
   recently". ⚠ A change people will notice adds its entry there in the same commit, beside the Help and Elsie's knowledge.
 - **Stage strip** `src/lib/stages.ts` + `src/components/StageStrip.tsx` — each stage's tabs, as data. Since 2026-11-17
-  Settings, Distribute and Measure are GROUPED: a tab may carry `group`, `stageEntries()` folds the list into the
+  Settings and Measure are GROUPED (Social posts was too, until 2026-12-05: it is ONE row again, and a tab marked
+  `more` sits under the strip's More menu at every width above a phone): a tab may carry `group`, `stageEntries()` folds the list into the
   first row, and the second row lists the pages of the group you are in. ⚠ Pages kept their names and URLs — a new
   page goes into a group (or stands alone) in `stages.ts` and appears in the strip, Ctrl+K, the Help map and the
   Settings index by itself; never render `group` by hand, and never give a tab a name a stage or group already has.
@@ -445,6 +448,7 @@ area, rather than loading all of them into every session.
 - Posts the engine writes end in whole sentences — rewritten once, else closing sentences dropped, else not stored (`lib/social/fit-post.ts`) — 2026-11-24, the owner's "Fix both"
 - The site audit reads one site like a search engine — robots.txt obeyed, every hop vetted, health = pages with no error, page speed on the platform's Google key: `lib/site-audit/`, Measure → Site audit — 2026-12-01, the owner's "Build site audit"
 - Ticked posts stay ticked across the Social posts tabs — one set per list in sessionStorage, pruned when a post leaves the list, hidden ticks counted on the bar (`lib/social/ticked-posts.ts`, `RememberTicks`); the editor returns to the list it was opened from (`lib/social/list-back.ts`) — 2026-12-04, the owner's "I lose my selected posts when I switch between the tabs"
+- The work comes first: a 76 px rail (icon + name) at every width, Social posts one row of tabs with More (`StageTab.more`), Compose message first with ONE send button (`when` is a hidden input; a new post starts on Add to queue), an article opens on its text, Video folds rare settings — 2026-12-05, the owner's "Roll it out throughout the app"
 - The window never scrolls: `<main>` is `relative`, so an absolutely placed box in a page (`sr-only` inputs) can't escape its scrolling and stretch the document — 2026-12-04, the owner's "The screen scrolling isn't working properly"
 - One mailbox can send every workspace's notification email: `email:platform_sender` (operator, Settings → Email), read by `notificationSender` in `lib/unipile/accounts.ts` — 2026-11-30, the owner's "used for notifications for all workspaces"; since 2026-12-05 it can serve only the workspaces ticked (`workspaceIds`, `platformServes`), the rest as if unset
 - OpenRouter writes too: `openrouter:<id>` models, own key → share → the platform's shared key (operator pastes; never read it); pickers offer only structured-capable models; a platform default for workspaces with no model or key of their own; OpenRouter's reported cost in `UsageLog.costMicros` — 2026-11-27, the owner's OpenRouter decisions

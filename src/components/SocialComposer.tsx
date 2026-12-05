@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Send, CalendarClock, ImagePlus, X, Pencil, RotateCcw, Tags, Plus, ListPlus, Megaphone, Recycle, Sparkles, Loader2, Eye, Wand2, Check, Hash, Link2, RefreshCw } from "lucide-react";
+import { Send, CalendarClock, ImagePlus, X, Pencil, RotateCcw, Tags, Plus, ListPlus, Megaphone, Recycle, Sparkles, Loader2, Eye, Wand2, Check, Hash, Link2, RefreshCw, ChevronDown } from "lucide-react";
 import { PostPreviewDialog, type PreviewPost } from "@/components/PostPreview";
 import { suggestHashtagsAction, type HashtagSuggestion } from "@/app/actions/social-hashtags";
 import { TAG_RE, tagsIn, appendTags, removeTag, insertLinkAt } from "@/lib/social/hashtag-text";
@@ -259,8 +259,24 @@ export function SocialComposer({
     new Set([...Object.keys(initial?.variants ?? {}), ...Object.keys(initial?.firstComments ?? {}), ...(initial?.ownMedia ?? [])]),
   );
   const [when, setWhen] = useState<"now" | "schedule" | "draft" | "queue" | "optimal">(
-    initial ? (initial.scheduledAtLocal ? "schedule" : "draft") : accounts.length === 0 ? "draft" : "now",
+    // A new post starts on "Add to queue" when the queue has a free slot (2026-12-05, the owner's new layout):
+    // the one button then files it in the next slot, and "Post now" is a deliberate pick from its menu.
+    initial ? (initial.scheduledAtLocal ? "schedule" : "draft") : accounts.length === 0 ? "draft" : queue?.nextFree ? "queue" : "now",
   );
+  // The send button's menu: open, and closed again by a click elsewhere or Escape.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const sendMenu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (e: MouseEvent) => { if (!sendMenu.current?.contains(e.target as Node)) setMenuOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [menuOpen]);
   const [category, setCategory] = useState(initial?.category ?? seed?.category ?? "");
   const [firstComment, setFirstComment] = useState(initial?.firstComment ?? seed?.firstComment ?? "");
   // Controlled so the previews follow them (E-SOC-09): moving links to the first
@@ -628,14 +644,42 @@ export function SocialComposer({
   // offered until an account exists.
   const noAccounts = accounts.length === 0;
 
+  // ── The one send button (2026-12-05) ──
+  // The ticked networks the post is too long for, named under the message.
+  const overNames = selectedProviders
+    .filter((p) => postLength(p, sendFor(p).text) > (networkFor(p)?.charLimit ?? 3000))
+    .map((p) => networkFor(p)?.label ?? p);
+  // What the button's menu offers — the same choices, on the same conditions, the radios had: a new post can go
+  // out now or on a date once an account exists; an existing post is saved, never sent from here; the queue only
+  // when it has a free slot; the best time only when one was measured.
+  type When = typeof when;
+  const sendChoices: Array<{ value: When; label: string; hint: string }> = [
+    ...(queue?.nextFree ? [{ value: "queue" as const, label: "Add to queue", hint: `The next free slot: ${queue.nextFree}` }] : []),
+    ...(!editing && !noAccounts ? [{ value: "now" as const, label: "Post now", hint: "Sent to the ticked profiles straight away" }] : []),
+    ...(editing || !noAccounts ? [{ value: "schedule" as const, label: "Schedule", hint: "On a date and time you pick" }] : []),
+    ...(!noAccounts && optimalPick ? [{ value: "optimal" as const, label: "Schedule at the best time", hint: optimalPick.label }] : []),
+    { value: "draft" as const, label: editing ? "Keep as draft" : "Save as draft", hint: "Nothing is sent" },
+  ];
+  const sendTip = when === "now" ? SOCIAL_TIPS.postNow : when === "schedule" ? SOCIAL_TIPS.schedule : when === "queue" ? SOCIAL_TIPS.queue : null;
+  const whenLine =
+    when === "queue" ? `Goes out in the next free slot: ${queue?.nextFree ?? "none is free"}.`
+    : when === "now" ? "Goes out to the ticked profiles as soon as you press the button."
+    : when === "schedule" ? `Goes out on the date and time you set${queue?.timeZone ? `, in ${queue.timeZone}` : ""}.`
+    : when === "optimal" ? `Goes out at the best measured time: ${optimalPick?.label ?? "not measured yet"}.`
+    : editing ? "Stays a draft. Nothing is sent." : "Saved to Drafts. Nothing is sent.";
+
   return (
-    <form data-elsie="social-composer" action={editing ? updateSocialPostAction : createSocialPostAction} className="card mb-6 flex flex-col gap-3" encType="multipart/form-data"
+    <form data-elsie="social-composer" action={editing ? updateSocialPostAction : createSocialPostAction} className="card mb-4 @container" encType="multipart/form-data"
       onSubmit={(e) => { if (tooBig) e.preventDefault(); }}>
       {editing && <input type="hidden" name="id" value={initial!.id} />}
       {editing && back && <input type="hidden" name="back" value={back} />}
       {/* Tells the save which networks are customized, so "Use base" can clear a
           network's own image (SOC-18). Older tabs without it keep the old rule. */}
       {editing && <input type="hidden" name="perNetworkMarks" value="1" />}
+      <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_22rem] items-start">
+      {/* LEFT — the writing, top to bottom: who it goes to, the message, what to attach, the options, and the one
+          button that sends it. */}
+      <div className="flex flex-col gap-3 min-w-0" data-composer-write>
       {/* Account picker */}
       <div>
         <div className="text-micro font-mono uppercase tracking-wider text-[var(--mute)] mb-1.5 flex items-center gap-1.5">
@@ -671,111 +715,18 @@ export function SocialComposer({
         </div>
       </div>
 
-      {/* Topic — optional, ties the post to a workspace theme */}
-      {topics.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs">
-            <Tags className="w-3.5 h-3.5" style={{ color: "var(--violet-on)" }} />
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Topic</span>
-            <select name="topicId" value={topicId} onChange={(e) => setTopicId(e.target.value)}
-              className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
-              <option value="">— none —</option>
-              {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </label>
-          {/* Outside the <label> on purpose — a button inside one retargets the
-              click to the select it labels. */}
-          <HelpTip text={SOCIAL_TIPS.topic} side="bottom" wide />
-          {/* That topic's related phrases, click to insert */}
-          {topic?.keywords.map((k) => (
-            <button key={k} type="button" title="Insert into the post"
-              onClick={() => setText((prev) => (prev ? `${prev.replace(/\s+$/, "")} ${k}` : k))}
-              className="inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded-full border border-[var(--line-2)] hover:border-[var(--accent)]">
-              <Plus className="w-2.5 h-2.5" /> {k}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Campaign + category — both optional, both plain selects. */}
-      {(
-        <div className="flex flex-wrap items-center gap-3">
-          {campaigns.length > 0 && (
-            <>
-              <label className="inline-flex items-center gap-1.5 text-xs">
-                <Megaphone className="w-3.5 h-3.5" style={{ color: "var(--blue-on)" }} />
-                <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Campaign</span>
-                <select name="campaignId" value={campaignId} onChange={(e) => setCampaignId(e.target.value)}
-                  className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
-                  <option value="">— none —</option>
-                  {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-              {/* Sibling of the label, same trap as the Topic tip. */}
-              <HelpTip text={SOCIAL_TIPS.campaign} side="bottom" wide />
-            </>
-          )}
-          {/* Category — Socialmonials' label for filing and filtering posts;
-              it still steers the queue (a slot of the same category first). */}
-          <label className="inline-flex items-center gap-1.5 text-xs">
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Category</span>
-            <select name="category" value={category} onChange={(e) => setCategory(e.target.value)}
-              className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
-              <option value="">— none —</option>
-              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-              <option value="__new__">＋ Add category…</option>
-            </select>
-          </label>
-          {category === "__new__" && (
-            <input name="categoryNew" maxLength={40} autoFocus placeholder="New category name"
-              className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs w-44" />
-          )}
-          <HelpTip text={SOCIAL_TIPS.slotCategory} side="bottom" wide />
-          {/* Watermark — the workspace logo on images, at send. */}
-          <label className="inline-flex items-center gap-1.5 text-xs" title={watermarkAvailable ? "Composited onto images when the post goes out; the stored original stays clean" : "Add a logo (Settings → Workspace) to watermark images"}>
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Watermark</span>
-            <select name="watermark" defaultValue={watermarkAvailable ? (initial?.watermark ?? "") : ""} disabled={!watermarkAvailable}
-              className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
-              <option value="">None</option>
-              {WATERMARK_POSITIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-            </select>
-          </label>
-          {!watermarkAvailable && <span className="text-micro text-[var(--mute)]">no logo on file</span>}
-        </div>
-      )}
-
-      {/* Evergreen — flag it now; recycling starts once it has been posted. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
-          <input type="checkbox" name="evergreen" checked={evergreen} onChange={(e) => setEvergreen(e.target.checked)} />
-          <Recycle className="w-3.5 h-3.5" style={{ color: "var(--green-on)" }} />
-          Evergreen — recycle this post
-        </label>
-        <HelpTip text={SOCIAL_TIPS.evergreen} side="bottom" wide />
-        {evergreen && (
-          <label className="inline-flex items-center gap-1.5 text-2xs text-[var(--mute)]">
-            every
-            <input type="number" name="recycleEveryDays" min={1} max={365}
-              defaultValue={initial?.recycleEveryDays ?? 30}
-              className="w-16 border border-[var(--line-2)] rounded-lg px-1.5 py-0.5 text-xs font-mono" />
-            days, into a free queue slot
-          </label>
-        )}
-      </div>
-
-      {/* Base composer */}
+      {/* The message — FIRST since 2026-12-05 (the owner's "I love the new design"): it is what a person came to
+          write, so only "Post to" sits above it. Topic, campaign, category, watermark and evergreen are the Options
+          row under it. */}
       <div>
         <div className="text-micro font-mono uppercase tracking-wider text-[var(--mute)] mb-1 flex items-center gap-2">
-          {selectedProviders.length > 1 ? "Base post (used by any network you don’t customize)" : "Text"}
+          Message
+          {selectedProviders.length > 1 && <span className="normal-case tracking-normal font-sans">the base post — every network you don&apos;t customize uses it</span>}
           <span className="flex-1" />
           {/* type="button" is load-bearing — these sit inside the form. */}
           <button type="button" className="btn sm !px-2 !py-0.5 normal-case tracking-normal inline-flex items-center gap-1" aria-expanded={linkOpen}
             onClick={() => { setLinkOpen((o) => !o); setLinkError(null); }} title="Put a link in the post — any address, or one of your published articles" data-add-link-toggle>
             <Link2 className="w-3.5 h-3.5" /> Add link
-          </button>
-          <button type="button" className="btn sm !px-2 !py-0.5 normal-case tracking-normal inline-flex items-center gap-1"
-            onClick={() => setPreviewOpen(true)} title="See the post the way each network will show it" data-preview-open>
-            <Eye className="w-3.5 h-3.5" /> Preview
           </button>
           <button type="button" className="btn sm !px-1.5 !py-0.5 font-bold normal-case" onClick={() => applyStyle("bold")} title="Bold the selection (or all the text). No network takes markup, so this uses styled Unicode letters — sparingly: screen readers may spell them out.">B</button>
           <button type="button" className="btn sm !px-1.5 !py-0.5 italic normal-case" onClick={() => applyStyle("italic")} title="Italicise the selection (or all the text), as styled Unicode letters — sparingly.">I</button>
@@ -787,10 +738,15 @@ export function SocialComposer({
           // The cursor is remembered on every edit and selection, so "Add link" puts the link where the person was.
           onChange={(e) => { setText(e.target.value); caret.current = e.target.selectionStart; }}
           onSelect={(e) => { caret.current = e.currentTarget.selectionStart; }}
-          rows={4}
+          rows={6}
           placeholder="What do you want to share?"
           className="w-full border border-[var(--line-2)] rounded-lg p-2.5 text-sm resize-y"
         />
+        {/* What was typed, and which ticked network it is too long for — the cards beside it count each one as sent. */}
+        <div className="flex justify-end gap-2 font-mono text-2xs text-[var(--mute)]" data-message-count>
+          <span>{text.length} typed</span>
+          {overNames.length > 0 && <span style={{ color: "var(--rose-on)" }}>over the limit on {overNames.join(", ")}</span>}
+        </div>
         {/* Add link (2026-11-21): typed, or one of the workspace's published articles; it goes where the cursor
             was, or at the end (before a closing line of hashtags). Tagging and "move links to the first comment"
             apply to it at send like any link. */}
@@ -1035,6 +991,103 @@ export function SocialComposer({
         )}
       </div>
 
+      {/* Options — UNDER the message since 2026-12-05 (the owner's new layout): what files the post and what happens
+          around it, in one row. All optional; each kept its name, its tip and its place in the form's fields. */}
+      <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-3" data-composer-options>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Options</span>
+          {campaigns.length > 0 && (
+            <>
+              <label className="inline-flex items-center gap-1.5 text-xs">
+                <Megaphone className="w-3.5 h-3.5" style={{ color: "var(--blue-on)" }} />
+                <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Campaign</span>
+                <select name="campaignId" value={campaignId} onChange={(e) => setCampaignId(e.target.value)}
+                  className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
+                  <option value="">— none —</option>
+                  {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              {/* Sibling of the label, same trap as the Topic tip. */}
+              <HelpTip text={SOCIAL_TIPS.campaign} side="bottom" wide />
+            </>
+          )}
+          {/* Category — Socialmonials' label for filing and filtering posts;
+              it still steers the queue (a slot of the same category first). */}
+          <label className="inline-flex items-center gap-1.5 text-xs">
+            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Category</span>
+            <select name="category" value={category} onChange={(e) => setCategory(e.target.value)}
+              className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
+              <option value="">— none —</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              <option value="__new__">＋ Add category…</option>
+            </select>
+          </label>
+          {category === "__new__" && (
+            <input name="categoryNew" maxLength={40} autoFocus placeholder="New category name"
+              className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs w-44" />
+          )}
+          <HelpTip text={SOCIAL_TIPS.slotCategory} side="bottom" wide />
+          {/* Watermark — the workspace logo on images, at send. */}
+          <label className="inline-flex items-center gap-1.5 text-xs" title={watermarkAvailable ? "Composited onto images when the post goes out; the stored original stays clean" : "Add a logo (Settings → Workspace) to watermark images"}>
+            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Watermark</span>
+            <select name="watermark" defaultValue={watermarkAvailable ? (initial?.watermark ?? "") : ""} disabled={!watermarkAvailable}
+              className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
+              <option value="">None</option>
+              {WATERMARK_POSITIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
+            </select>
+          </label>
+          {!watermarkAvailable && <span className="text-micro text-[var(--mute)]">no logo on file</span>}
+          {/* Topic — optional, ties the post to a workspace theme */}
+          {topics.length > 0 && (
+            <>
+              <label className="inline-flex items-center gap-1.5 text-xs">
+                <Tags className="w-3.5 h-3.5" style={{ color: "var(--violet-on)" }} />
+                <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Topic</span>
+                <select name="topicId" value={topicId} onChange={(e) => setTopicId(e.target.value)}
+                  className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
+                  <option value="">— none —</option>
+                  {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              {/* Outside the <label> on purpose — a button inside one retargets the
+                  click to the select it labels. */}
+              <HelpTip text={SOCIAL_TIPS.topic} side="bottom" wide />
+            </>
+          )}
+        </div>
+        {/* That topic's related phrases, click to insert */}
+        {topic && topic.keywords.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1" data-topic-phrases>
+            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">From the Topic</span>
+            {topic.keywords.map((k) => (
+              <button key={k} type="button" title="Insert into the post"
+                onClick={() => setText((prev) => (prev ? `${prev.replace(/\s+$/, "")} ${k}` : k))}
+                className="inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded-full border border-[var(--line-2)] hover:border-[var(--accent)]">
+                <Plus className="w-2.5 h-2.5" /> {k}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* Evergreen — flag it now; recycling starts once it has been posted. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+            <input type="checkbox" name="evergreen" checked={evergreen} onChange={(e) => setEvergreen(e.target.checked)} />
+            <Recycle className="w-3.5 h-3.5" style={{ color: "var(--green-on)" }} />
+            Evergreen — recycle this post
+          </label>
+          <HelpTip text={SOCIAL_TIPS.evergreen} side="bottom" wide />
+          {evergreen && (
+            <label className="inline-flex items-center gap-1.5 text-2xs text-[var(--mute)]">
+              every
+              <input type="number" name="recycleEveryDays" min={1} max={365}
+                defaultValue={initial?.recycleEveryDays ?? 30}
+                className="w-16 border border-[var(--line-2)] rounded-lg px-1.5 py-0.5 text-xs font-mono" />
+              days, into a free queue slot
+            </label>
+          )}
+        </div>
+      </div>
+
       {/* First comment — only where Zernio documents one (Facebook, Instagram,
           LinkedIn, YouTube; never a Story). Each network can override it in
           its own row below. */}
@@ -1110,7 +1163,146 @@ export function SocialComposer({
         </div>
       )}
 
-      {/* Per-network customization + live counts */}
+      {/* Existing images — an edit keeps them unless you say otherwise. */}
+      {editing && initial!.existingMedia > 0 && (
+        <label className="inline-flex items-center gap-2 text-xs text-[var(--mute)]">
+          <input type="checkbox" name="clearMedia" checked={clearMedia} onChange={(e) => setClearMedia(e.target.checked)} />
+          Remove the {initial!.existingMedia} file{initial!.existingMedia === 1 ? "" : "s"} already on this post
+          <span className="text-micro">(attaching new ones replaces them anyway)</span>
+        </label>
+      )}
+
+      {tooBig && (
+        <p className="text-xs m-0" style={{ color: "var(--rose-on)" }} data-upload-too-big="">
+          These files come to {Math.round(uploadBytes / 1024 / 1024)} MB, and one post can carry {UPLOAD_LIMIT / 1024 / 1024} MB. Remove one, or attach a shorter video.
+        </p>
+      )}
+
+      {/* Send — ONE button since 2026-12-05 (the owner's new layout): the button says what it does, the other ways
+          to send or save are in its menu, and the line under it says when the post goes out. The radios it
+          replaces posted `when`; the hidden input posts the same value, so the save reads what it always read. */}
+      <input type="hidden" name="when" value={when} />
+      <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-3" data-composer-send>
+        <div className="flex flex-wrap items-center gap-2">
+          <div ref={sendMenu} className="relative inline-flex" data-send-split>
+            <SubmitButton
+              className="btn primary !rounded-r-none"
+              // A DRAFT needs no account — the server accepts account-less drafts
+              // and the page promises "you can still write and save drafts". The
+              // button used to be disabled whenever nothing was ticked, so a
+              // workspace with no accounts could never save one (found 2026-10-17).
+              disabled={(selected.size === 0 && when !== "draft") || overBlocks || tiktokBlocks || (brandedSelfOnly && when !== "draft")}
+              pendingText={editing ? "Saving…" : when === "queue" ? "Queueing…" : when === "schedule" || when === "optimal" ? "Scheduling…" : when === "draft" ? "Saving…" : "Posting…"}
+              data-send-main={when}
+            >
+              {editing ? (
+                <><Pencil className="w-4 h-4" /> {when === "queue" ? "Save and add to queue" : when === "optimal" ? "Save and schedule at the best time" : when === "schedule" ? "Save and schedule" : "Save changes"}</>
+              ) : when === "queue" ? (
+                <><ListPlus className="w-4 h-4" /> Add to queue</>
+              ) : when === "optimal" ? (
+                <><CalendarClock className="w-4 h-4" /> Schedule at the best time</>
+              ) : when === "schedule" ? (
+                <><CalendarClock className="w-4 h-4" /> Schedule</>
+              ) : when === "draft" ? (
+                <><Pencil className="w-4 h-4" /> Save as draft</>
+              ) : (
+                <><Send className="w-4 h-4" /> Post now</>
+              )}
+            </SubmitButton>
+            {/* type="button" is load-bearing — it sits in the form. Never disabled: when the main button is refused
+                (over a limit, nothing ticked), the menu is how a person gets to "Save as draft". */}
+            <button type="button" className="btn primary !rounded-l-none !px-2 !border-l-white/40" aria-haspopup="menu" aria-expanded={menuOpen}
+              aria-label="Other ways to send or save" title="Other ways to send or save" onClick={() => setMenuOpen((o) => !o)} data-send-menu-toggle>
+              <ChevronDown className="w-4 h-4" />
+            </button>
+            {menuOpen && (
+              <div role="menu" aria-label="Send or save" data-send-menu
+                className="absolute left-0 bottom-full mb-1 z-40 w-72 max-w-[80vw] rounded-lg border border-[var(--line-2)] shadow-lg py-1 flex flex-col"
+                style={{ background: "var(--bg)" }}>
+                {sendChoices.map((c) => (
+                  <button key={c.value} type="button" role="menuitemradio" aria-checked={when === c.value} data-send-choice={c.value}
+                    onClick={() => { setWhen(c.value); setMenuOpen(false); }}
+                    className="text-left px-3 py-2 hover:bg-[var(--zebra)] flex items-start gap-2">
+                    <span className="w-4 pt-0.5 flex-shrink-0" style={{ color: "var(--accent-on)" }}>{when === c.value && <Check className="w-4 h-4" />}</span>
+                    <span className="flex flex-col min-w-0">
+                      <span className="text-sm font-semibold">{c.label}</span>
+                      <span className="text-2xs text-[var(--mute)]">{c.hint}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {/* Sibling of the buttons, never inside one — the tip for the way of sending that is chosen. */}
+          {sendTip && <HelpTip text={sendTip} wide />}
+          <button type="button" className="btn" onClick={() => setPreviewOpen(true)} data-preview-open-main>
+            <Eye className="w-4 h-4" /> Preview as posted
+          </button>
+          {when === "schedule" && (
+            <label className="flex items-center gap-1.5">
+              <input
+                type="datetime-local"
+                name="scheduledAt"
+                aria-label="Date and time to send"
+                defaultValue={initial?.scheduledAtLocal ?? undefined}
+                className="border border-[var(--line-2)] rounded-lg p-1.5 text-sm font-mono"
+              />
+              {queue?.timeZone && <span className="font-mono text-2xs text-[var(--mute)]">{queue.timeZone}</span>}
+            </label>
+          )}
+        </div>
+        <p className="text-xs text-[var(--mute)] m-0" role="status" data-send-when title={when === "optimal" && optimalPick ? optimalPick.why : undefined}>{whenLine}</p>
+        {/* Add to queue is offered only when there IS a free slot to take, so it never promises a time the schedule can't supply. */}
+        {queue && !queue.nextFree && queue.hasSlots && (
+          <span className="text-2xs" style={{ color: "var(--amber-on)" }}>
+            Queue full — every slot ahead is taken.
+          </span>
+        )}
+        {/* Optimal — the MEASURED best time (social/optimal.ts), or a plain
+            statement of why there isn't one yet. Never a guessed hour. */}
+        {!noAccounts && optimal && "reason" in optimal && (
+          <span>
+            <WithTip text={optimal.reason} side="top" wide>
+              <span className="text-2xs text-[var(--mute)] underline decoration-dotted">Best time: not measured yet</span>
+            </WithTip>
+          </span>
+        )}
+        {approvalNotice && (
+          <span className="text-2xs" style={{ color: "var(--amber-on)" }}>
+            Held for approval before it goes out
+          </span>
+        )}
+        {overBlocks && (
+          <span className="text-2xs" style={{ color: "var(--rose-on)" }}>
+            Over a network&apos;s limit — shorten it, customize that network, or save as draft.
+          </span>
+        )}
+        {tiktokBlocks && (
+          <span className="text-2xs" style={{ color: "var(--rose-on)" }}>
+            Choose who can view the TikTok video — or save as draft.
+          </span>
+        )}
+      </div>
+      </div>
+      {/* RIGHT — one card per ticked network, always in sight beside the message (under it on a narrow screen):
+          the text as that network will be sent it, the room left, what it still needs, and its own extras. */}
+      <div className="flex flex-col gap-2 min-w-0" data-composer-cards>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">As it will post</span>
+          <span className="flex-1" />
+          <button type="button" className="btn sm !px-2 !py-0.5 inline-flex items-center gap-1"
+            onClick={() => setPreviewOpen(true)} title="See the post the way each network will show it" data-preview-open>
+            <Eye className="w-3.5 h-3.5" /> Preview
+          </button>
+        </div>
+        {selectedProviders.length === 0 && (
+          <p className="text-xs text-[var(--mute)] m-0 rounded-lg border border-dashed border-[var(--line-2)] p-3" data-composer-cards-empty>
+            {accounts.length
+              ? "Tick a profile under Post to and its post shows here: the text as it will be sent, how much room is left, and what that network still needs."
+              : "Each network's post shows here once an account is connected. You can still write and save drafts."}
+          </p>
+        )}
+      {/* Per-network cards: customization + live counts + the text as sent */}
       {selectedProviders.length > 0 && (
         <div className="flex flex-col gap-2">
           {/* One click writes a version per network that needs one. Proposes —
@@ -1150,7 +1342,8 @@ export function SocialComposer({
             const net = networkFor(p);
             const limit = net?.charLimit ?? 3000;
             const isCustom = customizing.has(p);
-            const sentLen = postLength(p, sendFor(p).text);
+            const sent = sendFor(p);
+            const sentLen = postLength(p, sent.text);
             const over = sentLen > limit;
             const how = lengthNote(p);
             const mediaCount = effectiveMediaCount(p);
@@ -1219,6 +1412,20 @@ export function SocialComposer({
                     </button>
                   </WithTip>
                 </div>
+                {/* The post as this network will be sent it (sendFor: links tagged, links moved to the first comment),
+                    always in sight beside the message. A customized network shows its own text in its box below. */}
+                {!isCustom && (
+                  <div className="mt-1.5" data-card-text={p}>
+                    {sent.text.trim() ? (
+                      <p className="text-xs whitespace-pre-wrap break-words m-0 line-clamp-5 text-[var(--slate)]">{sent.text}</p>
+                    ) : (
+                      <p className="text-xs m-0 text-[var(--mute)]">Nothing written yet.</p>
+                    )}
+                    {sent.comment && (
+                      <p className="text-2xs whitespace-pre-wrap break-words m-0 mt-1 line-clamp-2 text-[var(--mute)]"><b>First comment:</b> {sent.comment}</p>
+                    )}
+                  </div>
+                )}
                 {/* A proposed AI variant for this network — accept or discard;
                     the author's own text is never overwritten silently. */}
                 {proposed[p.toLowerCase()] && (
@@ -1292,158 +1499,19 @@ export function SocialComposer({
         </div>
       )}
 
-      {/* Preview as posted (2026-11-21) — each network's post drawn the way that network shows it, from exactly
-          what will be sent (sendFor: links tagged, links moved to the first comment). It replaced the row of
-          approximate cards; the look is data in lib/social/preview-skins.ts. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn sm" onClick={() => setPreviewOpen(true)} data-preview-open-main>
-          <Eye className="w-4 h-4" /> Preview as posted
-        </button>
-        <span className="text-2xs text-[var(--mute)]">
-          {selectedProviders.length
-            ? `How it will look on ${selectedProviders.map((p) => networkFor(p)?.label ?? p).join(", ")}`
-            : accounts.length ? "Tick an account to preview it there — or open it to see every connected network" : "See it on the main networks before an account is connected"}
-          {utmCfg?.enabled ? ", links tagged as they'll be sent." : "."}
-        </span>
+        {selectedProviders.length > 0 && (
+          <p className="text-micro text-[var(--mute)] m-0">
+            Each card is what that network will be sent{utmCfg?.enabled ? ", links tagged as they'll go out" : ""}. Preview draws it the way the network shows it.
+          </p>
+        )}
       </div>
+      </div>
+      {/* Preview as posted (2026-11-21) — each network's post drawn the way that network shows it, from exactly
+          what will be sent (sendFor: links tagged, links moved to the first comment). The look is data in
+          lib/social/preview-skins.ts. Opened from the cards' heading and from beside the send button. */}
       {previewOpen && (
         <PostPreviewDialog posts={previewPosts()} avatarUrl={avatarUrl} brandName={brandName || accounts[0]?.name || "Your brand"} onClose={() => setPreviewOpen(false)} />
       )}
-
-      {/* Existing images — an edit keeps them unless you say otherwise. */}
-      {editing && initial!.existingMedia > 0 && (
-        <label className="inline-flex items-center gap-2 text-xs text-[var(--mute)]">
-          <input type="checkbox" name="clearMedia" checked={clearMedia} onChange={(e) => setClearMedia(e.target.checked)} />
-          Remove the {initial!.existingMedia} file{initial!.existingMedia === 1 ? "" : "s"} already on this post
-          <span className="text-micro">(attaching new ones replaces them anyway)</span>
-        </label>
-      )}
-
-      {tooBig && (
-        <p className="text-xs m-0" style={{ color: "var(--rose-on)" }} data-upload-too-big="">
-          These files come to {Math.round(uploadBytes / 1024 / 1024)} MB, and one post can carry {UPLOAD_LIMIT / 1024 / 1024} MB. Remove one, or attach a shorter video.
-        </p>
-      )}
-
-      {/* Schedule + submit */}
-      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] pt-3">
-        {editing ? (
-          <>
-            {/* An existing post is saved, not sent — publishing stays an
-                explicit act from the queue, so an edit can never fire it. */}
-            <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-              <input type="radio" name="when" value="draft" checked={when === "draft"} onChange={() => setWhen("draft")} /> Keep as draft
-            </label>
-            <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-              <input type="radio" name="when" value="schedule" checked={when === "schedule"} onChange={() => setWhen("schedule")} /> Schedule
-            </label>
-          </>
-        ) : (
-          <>
-            {/* Without an account there is nowhere to send — draft is the only
-                honest option, so the send choices don't render at all. */}
-            {!noAccounts && (
-              <>
-                <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-                  <input type="radio" name="when" value="now" checked={when === "now"} onChange={() => setWhen("now")} /> Post now
-                </label>
-                <HelpTip text={SOCIAL_TIPS.postNow} />
-                <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-                  <input type="radio" name="when" value="schedule" checked={when === "schedule"} onChange={() => setWhen("schedule")} /> Schedule
-                </label>
-                <HelpTip text={SOCIAL_TIPS.schedule} />
-              </>
-            )}
-            <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-              <input type="radio" name="when" value="draft" checked={when === "draft"} onChange={() => setWhen("draft")} /> Save as draft
-            </label>
-          </>
-        )}
-        {/* Add to queue — offered only when there IS a free slot to take, so the
-            option never promises a time the schedule can't supply. */}
-        {queue?.nextFree && (
-          <>
-            <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-              <input type="radio" name="when" value="queue" checked={when === "queue"} onChange={() => setWhen("queue")} />
-              Add to queue
-              <span className="font-mono text-2xs text-[var(--mute)]">{queue.nextFree}</span>
-            </label>
-            {/* Sibling, not a child of the label — see the Topic tip above. */}
-            <HelpTip text={SOCIAL_TIPS.queue} wide />
-          </>
-        )}
-        {queue && !queue.nextFree && queue.hasSlots && (
-          <span className="text-2xs" style={{ color: "var(--amber-on)" }}>
-            Queue full — every slot ahead is taken.
-          </span>
-        )}
-        {/* Optimal — the MEASURED best time (social/optimal.ts), or a plain
-            statement of why there isn't one yet. Never a guessed hour. */}
-        {!noAccounts && optimalPick && (
-          <>
-            <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer" title={optimalPick.why}>
-              <input type="radio" name="when" value="optimal" checked={when === "optimal"} onChange={() => setWhen("optimal")} />
-              Optimal
-              <span className="font-mono text-2xs text-[var(--mute)]">{optimalPick.label}</span>
-            </label>
-          </>
-        )}
-        {!noAccounts && optimal && "reason" in optimal && (
-          <WithTip text={optimal.reason} side="top" wide>
-            <span className="text-2xs text-[var(--mute)] underline decoration-dotted">Optimal: not measured yet</span>
-          </WithTip>
-        )}
-        {when === "schedule" && (
-          <label className="flex items-center gap-1.5">
-            <input
-              type="datetime-local"
-              name="scheduledAt"
-              defaultValue={initial?.scheduledAtLocal ?? undefined}
-              className="border border-[var(--line-2)] rounded-lg p-1.5 text-sm font-mono"
-            />
-            {queue?.timeZone && <span className="font-mono text-2xs text-[var(--mute)]">{queue.timeZone}</span>}
-          </label>
-        )}
-        <span className="flex-1" />
-        {approvalNotice && (
-          <span className="text-2xs" style={{ color: "var(--amber-on)" }}>
-            Held for approval before it goes out
-          </span>
-        )}
-        {overBlocks && (
-          <span className="text-2xs" style={{ color: "var(--rose-on)" }}>
-            Over a network&apos;s limit — shorten it, customize that network, or save as draft.
-          </span>
-        )}
-        {tiktokBlocks && (
-          <span className="text-2xs" style={{ color: "var(--rose-on)" }}>
-            Choose who can view the TikTok video — or save as draft.
-          </span>
-        )}
-        <SubmitButton
-          className="btn primary"
-          // A DRAFT needs no account — the server accepts account-less drafts
-          // and the page promises "you can still write and save drafts". The
-          // button used to be disabled whenever nothing was ticked, so a
-          // workspace with no accounts could never save one (found 2026-10-17).
-          disabled={(selected.size === 0 && when !== "draft") || overBlocks || tiktokBlocks || (brandedSelfOnly && when !== "draft")}
-          pendingText={editing ? "Saving…" : when === "queue" ? "Queueing…" : when === "schedule" || when === "optimal" ? "Scheduling…" : when === "draft" ? "Saving…" : "Posting…"}
-        >
-          {editing ? (
-            <><Pencil className="w-4 h-4" /> Save changes</>
-          ) : when === "queue" ? (
-            <><ListPlus className="w-4 h-4" /> Add to queue</>
-          ) : when === "optimal" ? (
-            <><CalendarClock className="w-4 h-4" /> Schedule at the best time</>
-          ) : when === "schedule" ? (
-            <><CalendarClock className="w-4 h-4" /> Schedule</>
-          ) : when === "draft" ? (
-            <><Pencil className="w-4 h-4" /> Save draft</>
-          ) : (
-            <><Send className="w-4 h-4" /> Post now</>
-          )}
-        </SubmitButton>
-      </div>
     </form>
   );
 }

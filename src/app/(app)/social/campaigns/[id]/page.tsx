@@ -76,7 +76,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const undated = posts.filter((p) => !p.publishedAt && !p.scheduledAt);
 
   return (
-    <div>
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
       <div className="flex items-center gap-3 flex-wrap mb-3">
         <Megaphone className="w-5 h-5" style={{ color: "var(--blue-on)" }} />
         <h1 className="font-mono text-2xl font-bold m-0 flex items-center gap-2">

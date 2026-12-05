@@ -77,6 +77,11 @@ export default async function CanvasPage({
   const shorts = await db.script.findMany({ where: { cutFromId: script.id, channel: { workspaceId: workspace.id } }, select: { id: true, title: true }, orderBy: { createdAt: "desc" }, take: 6 });
   const shortBoards = shorts.length ? await db.videoRender.findMany({ where: { workspaceId: workspace.id, scriptId: { in: shorts.map((s) => s.id) } }, select: { id: true, scriptId: true } }) : [];
   const cutFrom = script.cutFromId ? await db.script.findFirst({ where: { id: script.cutFromId, channel: { workspaceId: workspace.id } }, select: { id: true, title: true } }) : null;
+  // What the folded settings line says: the saved model, template and voice, worded as their pickers word them.
+  const settingsModel = script.model ? (choices.find((m) => m.id === script.model)?.label ?? modelLabel(script.model)) : `Channel default (${inherited})`;
+  const settingsTemplate = script.template?.name ?? "None";
+  const savedVoice = voiceProfiles.find((v) => v.id === script.voiceProfileId);
+  const settingsVoice = savedVoice ? `${savedVoice.label}${savedVoice.isDefault ? " (default)" : ""}` : "Channel default";
 
   // Zoom-corrected height: a bare 100vh here renders 22% taller than the window
   // at the XL content size. See the note at the top of globals.css.
@@ -173,46 +178,56 @@ export default async function CanvasPage({
             </p>
           )}
 
-          {/* Title + model + template */}
+          {/* Title + model + template. For an editor they fold to one line, so the tabs and the
+              editor sit higher. The title is edited inside the fold, so the summary carries it —
+              it is the page's heading — beside the saved model, template and voice. */}
           {!editor ? (
             <h1 className="font-mono font-bold text-lg m-0">{script.title}</h1>
           ) : (
-          <form action={updateScriptSettingsAction} className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="scriptId" value={script.id} />
-            <input type="hidden" name="tab" value={activeTab} />
-            <Type className="w-4 h-4 text-[var(--mute)]" />
-            <input name="title" defaultValue={script.title} className="font-mono font-bold text-lg border-0 border-b border-transparent hover:border-[var(--line-2)] focus:border-[var(--accent)] focus:outline-none flex-1 min-w-[200px] bg-transparent" />
-            <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-              Model
-              {/* Keyed on the saved value: React 19 resets a form after its action, and an
-                  unkeyed select snapped back to its first value — "the voice doesn't save" (tracker #9). */}
-              <select key={`model-${script.model ?? ""}`} name="model" defaultValue={script.model ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
-                <option value="">Channel default ({inherited})</option>
-                <ModelOptions choices={choices} current={script.model} />
-              </select>
-            </label>
-            <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-              Template
-              <select key={`tpl-${script.templateId ?? ""}`} name="templateId" defaultValue={script.templateId ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
-                <option value="">None</option>
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-              Voice
-              <select key={`voice-${script.voiceProfileId ?? ""}`} name="voiceProfileId" defaultValue={script.voiceProfileId ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
-                <option value="">Channel default</option>
-                {voiceProfiles.map((v) => (
-                  <option key={v.id} value={v.id}>{v.label}{v.isDefault ? " (default)" : ""}</option>
-                ))}
-              </select>
-            </label>
-            <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
-            {/* Templates are viewed and edited on the channel (tracker #3 — they were hard to find). */}
-            <Link href={`/channels/${script.channelId}/templates`} className="text-2xs underline text-[var(--mute)]">Edit templates</Link>
-          </form>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">
+              <h1 className="inline font-mono font-bold text-lg m-0">{script.title}</h1>{" "}
+              <span className="ml-2 text-xs font-normal text-[var(--mute)]">
+                Title and settings: model {settingsModel} · template {settingsTemplate} · voice {settingsVoice}
+              </span>
+            </summary>
+            <form action={updateScriptSettingsAction} className="flex flex-wrap items-center gap-2 mt-2">
+              <input type="hidden" name="scriptId" value={script.id} />
+              <input type="hidden" name="tab" value={activeTab} />
+              <Type className="w-4 h-4 text-[var(--mute)]" />
+              <input name="title" defaultValue={script.title} className="font-mono font-bold text-lg border-0 border-b border-transparent hover:border-[var(--line-2)] focus:border-[var(--accent)] focus:outline-none flex-1 min-w-[200px] bg-transparent" />
+              <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
+                Model
+                {/* Keyed on the saved value: React 19 resets a form after its action, and an
+                    unkeyed select snapped back to its first value — "the voice doesn't save" (tracker #9). */}
+                <select key={`model-${script.model ?? ""}`} name="model" defaultValue={script.model ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
+                  <option value="">Channel default ({inherited})</option>
+                  <ModelOptions choices={choices} current={script.model} />
+                </select>
+              </label>
+              <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
+                Template
+                <select key={`tpl-${script.templateId ?? ""}`} name="templateId" defaultValue={script.templateId ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
+                  <option value="">None</option>
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
+                Voice
+                <select key={`voice-${script.voiceProfileId ?? ""}`} name="voiceProfileId" defaultValue={script.voiceProfileId ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
+                  <option value="">Channel default</option>
+                  {voiceProfiles.map((v) => (
+                    <option key={v.id} value={v.id}>{v.label}{v.isDefault ? " (default)" : ""}</option>
+                  ))}
+                </select>
+              </label>
+              <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
+              {/* Templates are viewed and edited on the channel (tracker #3 — they were hard to find). */}
+              <Link href={`/channels/${script.channelId}/templates`} className="text-2xs underline text-[var(--mute)]">Edit templates</Link>
+            </form>
+          </details>
           )}
 
           {/* Tabs */}

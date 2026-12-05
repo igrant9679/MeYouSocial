@@ -2795,6 +2795,10 @@ still reads fluently.
 Settings had grown to sixteen tabs in one row (an admin's thirteen), Distribute to ten and Measure to seven, and three
 names were used twice. The owner approved the regrouping proposed on 11-16.
 
+- ⚠ **Superseded for Social posts on 2026-12-05** (the last section, "The work comes first"): its groups are gone —
+  one row of tabs and a More menu. Settings and Measure are still as described here, and so is everything about
+  `group`, `stageEntries` and the calendar's switch.
+
 - **The model** (`src/lib/stages.ts`): a tab may carry `group`, and `stageEntries(tabs, stageHref)` folds a tab list
   into the strip's first row — a page that stands alone, or a group under its own name. ⚠ Pass it the tabs ALREADY
   filtered by `canFollow`: a group left with one page is shown as that page (an editor's "People & access" is just
@@ -3887,3 +3891,54 @@ a minute later.
 - Checked on a local copy at 1904×950 with real wheel scrolling on a post whose X row is customized: without it the
   document was 1,005 px and the window scrolled 70 px (header off-screen); with it the document is 950 px and the window
   stays at 0. Compose, Queue, Calendar, Inbox, Ideas, Workspace and Brand measured 950 px both ways (no change).
+
+## ⚠ The work comes first: a narrow rail, one row of tabs for Social posts, a message-first composer (2026-12-05, the owner's "I love the new design. Roll it out throughout the app including in the Article and Videos areas")
+
+The owner liked how Sociamonials' layout "simplifies its functionality" (its arrangement, not its colours) and approved
+a Compose mock-up in that arrangement. Nothing here adds or removes a function: it moves what is used most to where the
+eye lands first.
+
+- **The rail is one form at every width** (`app/(app)/layout.tsx`, `components/LeftRailNav.tsx`): 76 px, each entry an
+  icon with its name under it, 44 px tall. The 256 px rail with a folding Setup group and the icon-only rail of a narrow
+  window are both gone; Setup is a rule and its name, and nothing folds. ⚠ A name wraps at a space, never mid-word: no
+  `break-words` on the label, and the rail keeps `[scrollbar-width:thin]` (a full scrollbar ate the width and split
+  "Research" in two). The product byline stays under the logo (`data-rail-byline` — co-branded, never white-labelled).
+  Profile and Sign out are only in the header's account menu.
+- ⚠ **A rail entry's explanation is a native `title`**, not `WithTip`. The rail scrolls, a scrolling box clips whatever
+  is drawn outside it, and the bubble (side="right") sat wholly outside — it had not shown since the rail got its
+  scrolling on 2026-08-03. Don't put a CSS bubble back on anything inside the rail.
+- **Social posts is one row of tabs** (`lib/stages.ts`): Compose · Queue · Sent · Drafts · Approvals · Calendar ·
+  Engage · Media, then **More ▾** holding Captions · Evergreen · RSS. `StageTab.more` marks a page kept under More at
+  every width above a phone (`StageEntry.more`; never on a tab that has a `group`). The page you are on always shows on
+  the row. A row of more than seven still folds everything after its sixth entry into the same menu below `lg`. More's
+  badge counts only what waits on a person. Settings and Measure KEEP their groups: this supersedes the 2026-11-17
+  section for Social posts alone. `stripPhrase` says the menu as `More [Captions, Evergreen, RSS]`. "Media & feeds" and
+  "Social posts → Posts →" are retired names (`scripts/check-retired-names.mts`).
+- **Compose is message first** (`components/SocialComposer.tsx`, on `/social/compose` and `/social/[id]/edit`): Post to
+  → Message → its helpers (hashtags, AI draft, media) → ONE row of options (campaign, category, watermark, Topic,
+  Evergreen) → first comment → the send block. Beside it — a second column from the `@3xl` container width, under it
+  below that — "As it will post": one card per ticked network with the text as sent, the count, what the network still
+  needs, and Customize. ⚠ The cards read the same `sendFor()` the send path uses; the 2026-11-03 rule "previews and
+  counts what will be sent" still holds.
+- ⚠ **One send button, and `when` is a hidden input** (`name="when"`: queue | now | schedule | optimal | draft). The five
+  radios are gone; the server actions are unchanged. The button names its act; the arrow beside it
+  (`data-send-menu-toggle`, `type="button"`, never disabled) opens the other ways, so a refused main button still leaves
+  Save as draft reachable. A NEW post starts on **Add to queue** when a slot is free, else Post now, else (no accounts)
+  Save as draft — it used to start on Post now. The line under the button says when the post goes (`data-send-when`).
+  Editing keeps its rules: no Post now, and the labels are "Save changes" / "Save and …".
+- **Page heads are one line** (`SocialHeader` in `SocialPostCard.tsx`, `data-page-head`): icon tile, title, the sentence
+  beside it. ⚠ `social/layout.tsx` is full-bleed, so every `/social` page pads itself (`p-4 md:p-6`; `data-page-gutter`
+  marks the nine that had no side margin at all until this change). A new `/social` page must pad itself too.
+- **An article opens on its text** (`blog/[id]/page.tsx`, Write tab): Title → body editor → Save, then
+  `<details open data-article-settings>` with every other field and a second Save. ⚠ It is still ONE form with the same
+  field names — a field moved outside the form would stop saving without an error.
+- **Video folds what is rarely changed**: `/videos` (a slim budget strip; "Branded short" is a `<details>` that opens by
+  itself while a short has failed), a storyboard's Reference images, and a script's "Title and settings" (the summary
+  carries the title as the page's `<h1>`). Production and Thumbnails got the one-line head only.
+- **Checked** on a local copy (throwaway schema, fixture operator, six sample profiles) at 1280×720, 900 and 375 wide:
+  the rail 76 px with every name whole and no scrolling at 720 tall; the Social posts strip one row, 35 px; the message
+  box 334 px down the page (production before: 581); a post queued from the main button took the next free slot and
+  the line under the button moved on to the following one; Save as draft from the menu, then the edit page's "Save and
+  add to queue", both saved; an article saved through the reordered form; the script editor's folded settings; Settings
+  and Measure strips unchanged; no sideways scroll at 375. Not looked at by eye: dark mode, and an editor's or viewer's
+  strip.

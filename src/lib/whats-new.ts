@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-work-first-layout",
+    date: "2026-12-05",
+    title: "A simpler layout: your work first",
+    body: "The left rail is narrow now — an icon with its name under it — so every page is wider. Social posts has one row of tabs (Captions, Evergreen and RSS are under More). Compose starts with the message, shows each network's version beside it, and has one send button: it adds to your queue when a slot is free, and its arrow holds Post now, Schedule and Save as draft. An article opens on its text, with its settings below; Video folds the settings you rarely change. Your profile and Sign out are under your initials, top right.",
+    href: "/social/compose",
+    cta: "Open Compose",
+  },
+  {
     id: "2026-12-04-ticks-stay",
     date: "2026-12-04",
     title: "Ticked posts stay ticked",

@@ -44,7 +44,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
   const formId = "batch-form";
 
   return (
-    <div>
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
       <Link href={`/social/captions?s=${scenario}`} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-2">
         <ArrowLeft className="w-3.5 h-3.5" /> Caption Studio
       </Link>

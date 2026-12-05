@@ -24,6 +24,14 @@ export type StageTab = {
    * by hand.
    */
   group?: string;
+  /**
+   * Kept under the strip's "More" menu at every width above a phone
+   * (2026-12-05, the owner's "I love the new design. Roll it out throughout
+   * the app"): a page people open now and then, so the row holds the pages
+   * they open daily. On a phone the row scrolls sideways and every page is in
+   * it. The page you are on is always shown in the row, lit. Not with `group`.
+   */
+  more?: boolean;
 };
 
 export type StageCtx = {
@@ -108,28 +116,32 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
     // Queue / Sent / Drafts joined 2026-10-17 (Socialmonials parity): the
     // same posts as the Calendar, as searchable lists with filters.
     //
-    // Grouped 2026-11-17: ten tabs in one row became five entries. Writing a
-    // post (Compose, Captions), the lists of posts (the same PostList under
-    // four filters), and what posts are made from (Media, RSS) each sit under
-    // one name; Calendar and Engage stand alone. "Drafts" again since
-    // 2026-11-19: it was "Post drafts" while Drafts was a stage on the rail.
+    // ONE ROW since 2026-12-05 (the owner's "I love the new design. Roll it
+    // out throughout the app", after the Compose mock-up): the pages a person
+    // opens daily stand in the row by their own names — Compose, the three
+    // lists, Approvals, Calendar, Engage, Media — and the three opened now and
+    // then (Captions, Evergreen, RSS) sit under More. It was five entries with
+    // a second row inside three of them (2026-11-17); Queue was two clicks
+    // away. Settings and Measure keep their groups.
+    // "Drafts" again since 2026-11-19: it was "Post drafts" while Drafts was a
+    // stage on the rail.
     tabs: () => [
-      { href: "/social/compose", label: "Compose", group: "Compose" },
-      // Caption Studio (2026-10-17): the team's caption scenarios, run here.
-      { href: "/social/captions", label: "Captions", group: "Compose" },
-      { href: "/social/queue", label: "Queue", group: "Posts" },
-      { href: "/social/sent", label: "Sent", group: "Posts" },
-      { href: "/social/drafts", label: "Drafts", group: "Posts" },
-      // The posts set to recycle, with their controls (E-SOC-15).
-      { href: "/social/evergreen", label: "Evergreen", group: "Posts" },
+      { href: "/social/compose", label: "Compose" },
+      { href: "/social/queue", label: "Queue" },
+      { href: "/social/sent", label: "Sent" },
+      { href: "/social/drafts", label: "Drafts" },
       // Posts held for an admin's yes — here since 2026-11-18, from the old Publish stage.
-      // It stands alone rather than under Posts: with Engage it is the strip's
-      // red count, and a person asked to approve should see where in one look.
+      // With Engage it is the strip's red count, and a person asked to approve
+      // should see where in one look.
       { href: "/social/approvals", label: "Approvals" },
       { href: "/social/calendar", label: "Calendar" },
       { href: "/social/engage", label: "Engage" },
-      { href: "/social/media", label: "Media", group: "Media & feeds" },
-      { href: "/social/rss", label: "RSS", group: "Media & feeds" },
+      { href: "/social/media", label: "Media" },
+      // Caption Studio (2026-10-17): the team's caption scenarios, run here.
+      { href: "/social/captions", label: "Captions", more: true },
+      // The posts set to recycle, with their controls (E-SOC-15).
+      { href: "/social/evergreen", label: "Evergreen", more: true },
+      { href: "/social/rss", label: "RSS", more: true },
     ],
   },
   // VIDEO (2026-11-19, the owner's "Name by format"): the studio's pages were
@@ -263,6 +275,8 @@ export type StageEntry = {
   group: boolean;
   /** True when it holds the stage's own page — it is then the strip's Overview. */
   home: boolean;
+  /** True when it sits under the strip's More menu (StageTab.more) — a page standing alone, never a group. */
+  more: boolean;
 };
 
 /**
@@ -281,7 +295,7 @@ export function stageEntries(tabs: StageTab[], stageHref: string): StageEntry[] 
   for (const t of tabs) {
     const g = t.group ? byGroup.get(t.group) : undefined;
     if (g) { g.tabs.push(t); continue; }
-    const e: StageEntry = { key: t.group ?? t.href, label: t.group ?? t.label, href: t.href, tabs: [t], group: !!t.group, home: false };
+    const e: StageEntry = { key: t.group ?? t.href, label: t.group ?? t.label, href: t.href, tabs: [t], group: !!t.group, home: false, more: !t.group && !!t.more };
     out.push(e);
     if (t.group) byGroup.set(t.group, e);
   }

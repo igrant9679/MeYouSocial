@@ -252,11 +252,18 @@ export default async function StoryboardPage({
         )}
       </div>
 
-      {/* Reference images (2026-11-24): what Google's Flow calls ingredients — kept the same in every scene. */}
+      {/* Reference images (2026-11-24): what Google's Flow calls ingredients — kept the same in every scene.
+          Folded to one line so the scenes come first. Open by itself only on a fresh board (editable, none set,
+          nothing rendered): the one moment a reference reaches every scene for free. */}
       {(editable || refKeys.length > 0) && (
-        <div className="card mb-3" data-video-references="">
-          <h2 className="font-mono text-sm font-bold mb-1">Reference images <span className="font-normal text-[var(--mute)]">· {refKeys.length} of 6</span></h2>
-          <p className="text-2xs text-[var(--mute)] mb-2">
+        <details className="card mb-3" open={editable && refKeys.length === 0 && renderedClips === 0} data-video-references="">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Reference images{" "}
+            <span className="font-normal text-[var(--mute)]">
+              · {refKeys.length} of 6 · {editable ? "they steer the next render" : "every scene is made to keep them looking the same"}
+            </span>
+          </summary>
+          <p className="text-2xs text-[var(--mute)] mt-2 mb-2">
             Pictures of a person, character or product. Every scene is made to keep them looking the same. A scene with its own start image uses that instead.
             {editable ? " Changes apply to scenes not rendered yet." : ""}
           </p>
@@ -284,7 +291,7 @@ export default async function StoryboardPage({
               <SubmitButton className="btn sm" pendingText="Adding…"><Plus className="w-3 h-3" /> Add reference</SubmitButton>
             </form>
           )}
-        </div>
+        </details>
       )}
 
       {/* Scenes */}

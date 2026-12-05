@@ -15,7 +15,7 @@ const HELP_FOR: Record<string, string> = {
   "/studio": "videos", "/measure": "insights", "/brand": "brand", "/setup": "team-admin",
 };
 
-/** Entries shown inline at laptop widths before the rest fold into More (E-SHL-13). */
+/** Entries shown inline at tablet widths before the rest fold into More (E-SHL-13). */
 const INLINE = 6;
 
 /**
@@ -25,6 +25,11 @@ const INLINE = 6;
  * the tabs lived on the overview page only and each module page brought its
  * own unrelated bar (the owner: "I'm either lost with no way back or taken to
  * a completely different navigation").
+ *
+ * ONE ROW WHERE IT CAN BE (2026-12-05, the owner's "I love the new design.
+ * Roll it out throughout the app"): Social posts lists its daily pages by
+ * their own names and keeps the rest under More (`StageTab.more`), at every
+ * width above a phone. Settings and Measure still have groups:
  *
  * TWO ROWS since 2026-11-17 (the owner's "Yes, regroup tabs"). The first row
  * is the stage's entries (lib/stages.ts `stageEntries`): a page that stands
@@ -116,11 +121,21 @@ export function StageStrip({
     return n > 0 ? pill(n, true, `${n} waiting on a person`) : null;
   };
 
-  // Past INLINE, an entry folds into More between phone and wide widths — never the one you're in.
-  const overflow = entries.length > INLINE + 1;
-  const folded = overflow ? entries.slice(INLINE).filter((e) => !isOn(e)) : [];
-  const moreBadge = folded.reduce((n, e) => n + (e.group ? urgentIn(e) : counts[e.tabs[0].href.split("?")[0]]?.n ?? 0), 0);
-  const moreUrgent = folded.some((e) => (e.group ? urgentIn(e) > 0 : counts[e.tabs[0].href.split("?")[0]]?.urgent));
+  // Two ways into More, and never for the entry you're in:
+  //  · a `more` page (Social posts' Captions, Evergreen, RSS) at every width above a phone;
+  //  · past INLINE, an entry of the row between phone and laptop widths (E-SHL-13).
+  // The rail is 76 px at every width since 2026-12-05, so the row has its room from `lg` up (it was `xl`).
+  const row = entries.filter((e) => !e.more);
+  const overflow = row.length > INLINE + 1;
+  const foldsAlways = (e: StageEntry) => e.more && !isOn(e);
+  const foldsMid = (e: StageEntry) => !e.more && overflow && row.indexOf(e) >= INLINE && !isOn(e);
+  const alwaysFolded = entries.filter(foldsAlways);
+  const midFolded = entries.filter(foldsMid);
+  // ⚠ More's badge counts only what waits on a person, as a group's does: the
+  // pages under it count different things, and their sum would be a number of nothing.
+  const urgentOf = (list: StageEntry[]) => list.reduce((n, e) => n + urgentIn(e), 0);
+  const alwaysUrgent = urgentOf(alwaysFolded);
+  const midUrgent = urgentOf(midFolded);
 
   const linkClass = "text-2xs font-semibold px-2.5 py-2 border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5";
   const lit = { borderColor: "var(--accent)", color: "var(--accent-on)" };
@@ -146,16 +161,16 @@ export function StageStrip({
             Overview{badge(stage.href)}
           </Link>
         )}
-        {entries.map((e, i) => {
+        {entries.map((e) => {
           const on = isOn(e);
-          const folds = overflow && i >= INLINE && !on;
+          const fold = foldsAlways(e) ? " sm:hidden" : foldsMid(e) ? " sm:hidden lg:inline-flex" : "";
           return (
             <Link
               key={e.key}
               href={e.href}
               // A page standing alone IS the current page when lit; inside a group the second row says which page.
               aria-current={on && !pendingHref ? (e.group ? "true" : "page") : undefined}
-              className={`${linkClass} hover:text-[var(--ink)]${folds ? " sm:hidden xl:inline-flex" : ""}`}
+              className={`${linkClass} hover:text-[var(--ink)]${fold}`}
               style={on ? lit : dim}
               onClick={press(e.href)}
               data-pending={on ? pendingMark : undefined}
@@ -167,15 +182,22 @@ export function StageStrip({
             </Link>
           );
         })}
-        {overflow && (
+        {(alwaysFolded.length > 0 || midFolded.length > 0) && (
           // Keyed on the clicked tab too, so picking one from More closes the menu at once.
-          <details key={`${pathname}|${pendingHref ?? ""}`} className="relative hidden sm:block xl:hidden" data-strip-more>
-            <summary className={`${linkClass} cursor-pointer list-none`} style={dim}>
-              More ▾{moreBadge > 0 && <span className="font-mono text-micro font-bold px-1.5 py-px rounded-full leading-4" style={{ background: moreUrgent ? "var(--rose-soft)" : "var(--zebra)", color: moreUrgent ? "var(--rose-on)" : "var(--mute)" }}>{moreBadge}</span>}
+          <details key={`${pathname}|${pendingHref ?? ""}`} className={"relative hidden sm:block" + (alwaysFolded.length ? "" : " lg:hidden")} data-strip-more>
+            <summary className={`${linkClass} cursor-pointer list-none hover:text-[var(--ink)]`} style={dim}>
+              More ▾
+              {alwaysUrgent + midUrgent > 0 && <span className="lg:hidden">{pill(alwaysUrgent + midUrgent, true, `${alwaysUrgent + midUrgent} waiting on a person`)}</span>}
+              {alwaysUrgent > 0 && <span className="hidden lg:inline">{pill(alwaysUrgent, true, `${alwaysUrgent} waiting on a person`)}</span>}
             </summary>
             <div className="absolute right-0 top-full mt-1 z-40 min-w-44 rounded-lg border border-[var(--line)] bg-[var(--panel)] shadow-lg py-1 flex flex-col">
-              {folded.map((e) => (
-                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-xs px-3 py-1.5 hover:bg-[var(--zebra)] flex items-center justify-between gap-2">
+              {midFolded.map((e) => (
+                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-xs px-3 py-1.5 hover:bg-[var(--zebra)] flex items-center justify-between gap-2 lg:hidden">
+                  {e.label}{entryBadge(e)}
+                </Link>
+              ))}
+              {alwaysFolded.map((e) => (
+                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-xs px-3 py-1.5 hover:bg-[var(--zebra)] flex items-center justify-between gap-2" data-strip-more-page>
                   {e.label}{entryBadge(e)}
                 </Link>
               ))}

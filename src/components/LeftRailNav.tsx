@@ -1,32 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, Home, Inbox, Layers, ShieldCheck, SlidersHorizontal, Telescope, Sparkles, PenLine, MessageCircle, Image as ImageIcon, KanbanSquare, Settings, HelpCircle, FileText, Clapperboard, FileBarChart, Share2, Palette, LineChart, Globe, ChevronRight } from "lucide-react";
-import { WithTip } from "@/components/HelpTip";
+import { Bot, Home, Inbox, Layers, ShieldCheck, SlidersHorizontal, Telescope, Sparkles, PenLine, MessageCircle, Image as ImageIcon, KanbanSquare, Settings, HelpCircle, FileText, Clapperboard, FileBarChart, Share2, Palette, LineChart, Globe } from "lucide-react";
 import { NAV_TIPS } from "@/lib/help-tips";
 import { STAGE_HREFS, stageFor } from "@/lib/stages";
 
-// Client-side left-rail nav. Renders the chip strip and highlights the active
+// Client-side left-rail nav. Renders the rail's entries and highlights the active
 // route via usePathname. Kept tiny so the rest of the app shell can stay server-rendered.
 //
-// Since 2026-08-10 the rail is GROUPED BY WORKFLOW STAGE (Research → Create →
-// Distribute → Measure → Setup) instead of listing ~16 modules flat — the
-// user's word for the flat rail was "overwhelming". Groups collapse; the group
-// holding the active route opens itself. Every href is unchanged: this is a
-// re-grouping, not a re-routing.
+// ONE FORM AT EVERY WIDTH since 2026-12-05 (the owner's "I love the new design.
+// Roll it out throughout the app"): a narrow rail, each entry an icon with its
+// name under it. The wide rail (256 px, names beside the icons, a folding
+// "Setup" group) is gone; so is the icon-only rail a narrow window got, whose
+// names lived in a tooltip. The page gets the width back, and a name is always
+// on screen. Every href is unchanged.
 //
-// ⚠ Collapse is a WIDE-RAIL affordance only. The narrow (icon-only) rail shows
-// every icon exactly as before — headers have no room at 68px, and hiding
-// icons behind an invisible header would just be a maze with extra steps.
-//
-// ⚠ THE ELSIE BRIDGE: tours anchor to nav items (`data-elsie="nav/<href>"`),
-// and a collapsed item is display:none — getBoundingClientRect() returns an
-// all-zero box and the spotlight would point confidently at the viewport
-// corner. Elsie dispatches `elsie:reveal` with the anchor key before it
-// measures; we listen and expand the owning group. Her delayed re-measure
-// (60ms after step entry) then sees the expanded layout.
+// A group (Setup) is a thin rule and its name above its entries. Nothing folds,
+// so the old `elsie:reveal` bridge (expand a group before the tour measures an
+// entry inside it) has nothing left to do: every entry is always laid out.
 
 const ICONS = {
   Bot, Home, Inbox, Layers, ShieldCheck, SlidersHorizontal, Telescope, Sparkles, PenLine, MessageCircle, ImageIcon, KanbanSquare, Settings, HelpCircle, FileText, Clapperboard, FileBarChart, Share2, Palette, LineChart, Globe,
@@ -75,30 +67,12 @@ function sequence(items: LeftRailItem[]): Array<{ group: string; items: LeftRail
 
 export function LeftRailNav({ items }: { items: LeftRailItem[] }) {
   const pathname = usePathname() ?? "";
-  // Manual toggles override the default (only the active group open). Keyed by
-  // group name; absence = follow the active route.
-  const [manual, setManual] = useState<Record<string, boolean>>({});
 
-  const activeGroup = items.find((n) => isNavActive(n.href, pathname))?.group ?? null;
-  const isOpen = (g: string) => manual[g] ?? g === activeGroup;
-
-  // The Elsie bridge — see the header note.
-  useEffect(() => {
-    const reveal = (e: Event) => {
-      const key = (e as CustomEvent<string>).detail;
-      if (typeof key !== "string" || !key.startsWith("nav/")) return;
-      const item = items.find((n) => `nav${n.href}` === key);
-      if (item?.group) setManual((m) => ({ ...m, [item.group!]: true }));
-    };
-    window.addEventListener("elsie:reveal", reveal);
-    return () => window.removeEventListener("elsie:reveal", reveal);
-  }, [items]);
-
-  const renderItem = (n: LeftRailItem, hiddenWide: boolean) => {
+  const renderItem = (n: LeftRailItem) => {
     const Icon = ICONS[n.icon];
     const isActive = isNavActive(n.href, pathname);
     const tip = NAV_TIPS[n.href];
-    const link = (
+    return (
       <Link
         key={n.href}
         href={n.href}
@@ -106,34 +80,26 @@ export function LeftRailNav({ items }: { items: LeftRailItem[] }) {
         // it targetable without touching the tour engine.
         data-elsie={`nav${n.href}`}
         aria-current={isActive ? "page" : undefined}
+        // What the entry is for, as the browser's own tooltip. The rail scrolls when a window is short,
+        // and a scrolling box clips anything drawn outside it: the CSS bubble (WithTip, side="right")
+        // sat wholly outside the rail and so never showed — from 2026-08-03, when the rail got its
+        // scrolling, until this was found on 2026-12-05. A `title` belongs to the browser and can't be clipped.
+        title={tip ? `${n.label} — ${tip}` : undefined}
         className={
-          // justify-center + hidden label = icon-only mode when the shell
-          // container is narrow (rail collapse; see (app)/layout.tsx).
-          // `hiddenWide` = this item's group is folded: gone from the wide
-          // rail, still present as an icon in the narrow one.
-          "group flex items-center justify-center @6xl:justify-start gap-3 px-2 @6xl:px-3.5 py-2.5 rounded-xl text-sm font-semibold min-h-[48px] transition-colors " +
-          (hiddenWide ? "@6xl:hidden " : "") +
+          "group flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 rounded-xl min-h-[44px] w-full text-micro font-semibold leading-tight text-center transition-colors " +
           (isActive ? "text-white" : "text-[var(--slate)] hover:bg-[var(--zebra)]")
         }
         style={isActive ? { background: n.color, boxShadow: `0 4px 12px color-mix(in srgb, ${n.color} 27%, transparent)` } : undefined}
       >
         <Icon
-          className="w-[22px] h-[22px] flex-shrink-0 transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transform-none"
+          className="w-[18px] h-[18px] flex-shrink-0 transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transform-none"
           strokeWidth={2.25}
           style={{ color: isActive ? "white" : n.color }}
         />
-        <span className="hidden @6xl:inline">{n.label}</span>
+        {/* The name, always: two short lines at most ("Social posts"). It wraps at a space and never
+            mid-word — "Researc / h" is what a broken word looked like with a scrollbar beside it. */}
+        <span className="max-w-full">{n.label}</span>
       </Link>
-    );
-    // The label leads the bubble because the rail collapses to icons on a
-    // narrow shell — in that mode this tooltip is the only place the name
-    // appears at all, which is what the old `title` was doing.
-    return tip ? (
-      <WithTip key={n.href} text={`${n.label} — ${tip}`} side="right" wide block>
-        {link}
-      </WithTip>
-    ) : (
-      link
     );
   };
 
@@ -141,38 +107,13 @@ export function LeftRailNav({ items }: { items: LeftRailItem[] }) {
     <nav className="flex flex-col gap-0.5">
       {sequence(items).map((entry) =>
         entry.group === null ? (
-          renderItem(entry.item, false)
+          renderItem(entry.item)
         ) : (
-          <div key={entry.group} className="flex flex-col gap-0.5">
-            {/* Header exists only where there's room for words. On the narrow
-                rail the group is just a wordless run of icons, as before.
-                Coloured with its FIRST item's hue (one source of truth — the
-                items already carry the palette), on that item's soft tint. */}
-            <button
-              type="button"
-              onClick={() => setManual((m) => ({ ...m, [entry.group]: !isOpen(entry.group) }))}
-              aria-expanded={isOpen(entry.group)}
-              className="hidden @6xl:flex items-center gap-1.5 px-3 py-1.5 mt-2 rounded-lg font-mono text-xs font-bold uppercase tracking-[0.14em] transition-transform hover:translate-x-0.5 motion-reduce:transform-none select-none"
-              style={{ color: entry.items[0].color, background: entry.items[0].soft }}
-            >
-              <ChevronRight
-                className={"w-3.5 h-3.5 transition-transform " + (isOpen(entry.group) ? "rotate-90" : "")}
-                strokeWidth={2.75}
-                aria-hidden
-              />
+          <div key={entry.group} role="group" aria-label={entry.group} className="flex flex-col gap-0.5 mt-1.5 pt-1.5 border-t border-[var(--line)]">
+            <span className="font-mono text-micro font-bold uppercase tracking-wider text-[var(--mute)] text-center select-none" aria-hidden>
               {entry.group}
-              {/* When folded, say what's inside — the count keeps a closed
-                  header honest about not being empty. */}
-              {!isOpen(entry.group) && (
-                <span
-                  className="ml-auto text-micro font-bold px-1.5 py-0.5 rounded-full text-white"
-                  style={{ background: entry.items[0].color }}
-                >
-                  {entry.items.length}
-                </span>
-              )}
-            </button>
-            {entry.items.map((n) => renderItem(n, !isOpen(entry.group)))}
+            </span>
+            {entry.items.map((n) => renderItem(n))}
           </div>
         ),
       )}

@@ -43,7 +43,7 @@ export default async function RssPage({ searchParams }: { searchParams: Promise<
     : "Draft posts — they wait in Drafts until someone queues them.";
 
   return (
-    <div>
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
       <div className="flex items-baseline gap-3 flex-wrap mb-3">
         <h1 className="font-mono text-2xl font-bold m-0">RSS</h1>
         <p className="text-sm text-[var(--mute)] m-0">Follow a blog or news feed and its new items arrive here as social ideas or drafts — checked about once an hour.</p>

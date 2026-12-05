@@ -42,12 +42,13 @@ export default async function ThumbnailsPage({ searchParams }: { searchParams: P
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-5">
-        <span className="w-12 h-12 rounded-2xl grid place-items-center" style={{ background: "var(--pink-soft)", color: "var(--pink-on)" }}>
-          <ImageIcon className="w-6 h-6" strokeWidth={2.25} />
+      {/* Compact header: the blurb rides the h1's line and wraps under it on a narrow screen. */}
+      <div className="flex items-center gap-3 mb-4">
+        <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: "var(--pink-soft)", color: "var(--pink-on)" }}>
+          <ImageIcon className="w-5 h-5" strokeWidth={2.25} />
         </span>
-        <div>
-          <h1 className="font-mono font-bold text-2xl leading-tight">Thumbnail Studio</h1>
+        <div className="flex-1 min-w-0 flex items-baseline gap-x-3 flex-wrap">
+          <h1 className="font-mono font-bold text-xl leading-tight">Thumbnail Studio</h1>
           <p className="text-xs text-[var(--mute)]">Channel: <b>{active.name}</b></p>
         </div>
       </div>

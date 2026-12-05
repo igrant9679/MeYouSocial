@@ -66,17 +66,21 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
       })
     ).map((p) => [p.id, p.title]),
   );
+  // The Branded short fold's own facts, counted from the shorts its grid shows.
+  const brandedFailed = brandedShorts.filter((s) => s.status === "failed").length;
+  const brandedRendering = brandedShorts.filter((s) => s.status === "rendering").length;
 
   return (
     // Full width like the rest of the app (the shell main already pads 24px —
     // the old p-6 here double-padded on top of it).
     <main className="w-full">
-      <div className="flex items-center gap-3 mb-1.5">
-        <span className="w-12 h-12 rounded-2xl grid place-items-center" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
-          <Clapperboard className="w-6 h-6" strokeWidth={2.25} />
+      {/* Compact header: the blurb rides the h1's line and wraps under it on a narrow screen. */}
+      <div className="flex items-center gap-3 mb-3">
+        <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
+          <Clapperboard className="w-5 h-5" strokeWidth={2.25} />
         </span>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-mono font-bold text-2xl leading-tight">Videos</h1>
+        <div className="flex-1 min-w-0 flex items-baseline gap-x-3 flex-wrap">
+          <h1 className="font-mono font-bold text-xl leading-tight">Videos</h1>
           <p className="text-xs text-[var(--mute)]">
             Storyboards → scene renders → captions → voiceover. Provider:{" "}
             <b>{providerSetting === "mock" ? "mock (no cost)" : providerSetting === "google" ? "Google (Gemini Omni Flash)" : "auto"}</b>
@@ -87,47 +91,57 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
         </div>
       </div>
 
-      {/* Budget bar — renders + estimated spend against today's cap */}
-      <div className="card mb-4">
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-micro font-bold uppercase tracking-wider text-[var(--mute)] shrink-0 inline-flex items-center gap-1.5">
-            Today <HelpTip text={VIDEO_TIPS.budget} side="bottom" wide />
-          </span>
-          <div className="flex-1 h-2.5 rounded-full bg-[var(--panel)] overflow-hidden">
-            <div
-              className="h-full rounded-full anim-grow"
-              style={{
-                width: `${Math.min(100, (todayCount / env.VIDEO_DAILY_RENDER_CAP) * 100)}%`,
-                background: todayCount >= env.VIDEO_DAILY_RENDER_CAP ? "var(--rose)" : "var(--amber)",
-              }}
-            />
-          </div>
-          <span className="font-mono text-xs font-bold tabular-nums shrink-0">
-            {todayCount}/{env.VIDEO_DAILY_RENDER_CAP} renders{todayPriced.length ? ` · about $${todaySpend.toFixed(2)}` : ""}
-          </span>
+      {/* What an action just did: right under the header, above everything else. */}
+      {renders.some((r) => r.status === "queued" || r.status === "rendering") && <AutoRefresh />}
+      {sp.flash && <Banner kind="ok" text={sp.flash} />}
+      {sp.flashErr && <Banner kind="err" text={sp.flashErr} />}
+
+      {/* Budget bar — renders + estimated spend against today's cap. One slim strip:
+          a fact to glance at before Render now (the bar turns rose at the cap), not a
+          block above the list. Still a card, because the track is --panel and so is the page. */}
+      <div className="card !py-2 !px-3 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-mono text-micro font-bold uppercase tracking-wider text-[var(--mute)] shrink-0 inline-flex items-center gap-1.5">
+          Today <HelpTip text={VIDEO_TIPS.budget} side="bottom" wide />
+        </span>
+        <div className="w-40 h-2.5 rounded-full bg-[var(--panel)] overflow-hidden shrink-0">
+          <div
+            className="h-full rounded-full anim-grow"
+            style={{
+              width: `${Math.min(100, (todayCount / env.VIDEO_DAILY_RENDER_CAP) * 100)}%`,
+              background: todayCount >= env.VIDEO_DAILY_RENDER_CAP ? "var(--rose)" : "var(--amber)",
+            }}
+          />
         </div>
-        <p className="text-2xs text-[var(--mute)] mt-1.5">
+        <span className="font-mono text-xs font-bold tabular-nums shrink-0">
+          {todayCount}/{env.VIDEO_DAILY_RENDER_CAP} renders{todayPriced.length ? ` · about $${todaySpend.toFixed(2)}` : ""}
+        </span>
+        <p className="text-2xs text-[var(--mute)] flex-1 min-w-64">
           The cap counts every scene render. Package videos from a published post&apos;s Distribute tab, or let
           autopilot do it — <Link href="/setup/automation" className="underline">Automation</Link>.
         </p>
       </div>
 
       {/* Branded shorts — a title card from the workspace BrandKit; no blog post
-          needed. Renders free locally when Chrome is present, else HeyGen cloud. */}
-      <div className="card mb-4">
-        <div className="flex flex-wrap items-center gap-2 mb-1">
-          <h2 className="font-mono text-sm font-bold flex-1 min-w-40 flex items-center gap-1.5">
-            Branded short <HelpTip text={VIDEO_TIPS.brandedShort} side="bottom" wide />
-          </h2>
-          <span className="text-2xs text-[var(--mute)]">
+          needed. Renders free locally when Chrome is present, else HeyGen cloud.
+          Folded to one line above the list: the form makes another, and its shorts
+          are in the grid inside (not in the render list below). A failed short is
+          told nowhere else, so the fold opens by itself while one is there. */}
+      <details className="card mb-4" open={brandedFailed > 0}>
+        <summary className="cursor-pointer text-sm font-semibold">
+          Branded short <HelpTip text={VIDEO_TIPS.brandedShort} side="bottom" wide />{" "}
+          <span className="font-normal text-[var(--mute)]">
+            · {brandedShorts.length > 0 ? `${brandedShorts.length} inside` : "none yet"}
+            {brandedRendering > 0 ? ` · ${brandedRendering} rendering` : ""}
+            {brandedFailed > 0 ? <b style={{ color: "var(--rose-on)" }}> · {brandedFailed} failed</b> : null}
+            {" · "}
             {brandedReadiness.mode === "local"
               ? "Renders free on this server."
               : brandedReadiness.mode === "cloud"
                 ? "Renders on HeyGen's cloud (pay-per-credit)."
                 : "Not set up yet."}
           </span>
-        </div>
-        <p className="text-2xs text-[var(--mute)] mb-2">
+        </summary>
+        <p className="text-2xs text-[var(--mute)] mt-2 mb-2">
           A 6-second vertical title card in this workspace&apos;s brand colours — straight from a headline, no blog post required.
         </p>
         {editor && brandedReadiness.ready ? (
@@ -175,11 +189,8 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
             ))}
           </div>
         )}
-      </div>
+      </details>
 
-      {renders.some((r) => r.status === "queued" || r.status === "rendering") && <AutoRefresh />}
-      {sp.flash && <Banner kind="ok" text={sp.flash} />}
-      {sp.flashErr && <Banner kind="err" text={sp.flashErr} />}
       {renders.length === 0 ? (
         <EmptyState
           line="No videos have been rendered yet."

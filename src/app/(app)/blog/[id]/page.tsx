@@ -1381,159 +1381,10 @@ export default async function BlogPostPage({
           <input name="title" defaultValue={post.title} required className="w-full font-semibold" disabled={!editor} />
         </label>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Focus keyword</span>
-            <input name="focusKeyword" defaultValue={post.focusKeyword ?? ""} className="w-full" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Audience</span>
-            <input name="audience" defaultValue={post.audience ?? ""} className="w-full" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">URL slug</span>
-            <input name="slug" defaultValue={post.slug ?? ""} placeholder="my-post-slug" className="w-full font-mono" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Word-count target</span>
-            <input name="wordCountTarget" type="number" min={100} defaultValue={post.wordCountTarget ?? ""} placeholder="900" className="w-full font-mono" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Secondary keywords (comma-separated)</span>
-            <input name="secondaryKeywords" defaultValue={secondaryKw.join(", ")} placeholder="grant software, nonprofit tools" className="w-full text-xs" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Template</span>
-            <select key={`templateKey:${post.templateKey ?? ""}`} name="templateKey" defaultValue={post.templateKey ?? ""} className="w-full text-xs" disabled={!editor}>
-              <option value="">none</option>
-              {BLOG_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Content tier</span>
-            <select key={`contentTier:${post.contentTier?.toString() ?? ""}`} name="contentTier" defaultValue={post.contentTier?.toString() ?? ""} className="w-full text-xs" disabled={!editor}>
-              <option value="">unset</option>
-              {[1, 2, 3, 4].map((t) => <option key={t} value={t}>Tier {t}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">
-              Topic {topics.length === 0 && <Link href="/ideas/topics" className="underline">add topics</Link>}
-            </span>
-            <select key={`topicId:${post.topicId ?? ""}`} name="topicId" defaultValue={post.topicId ?? ""} className="w-full text-xs" disabled={!editor}>
-              <option value="">none</option>
-              {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Reading level</span>
-            <select key={`readingLevel:${post.readingLevel ?? ""}`} name="readingLevel" defaultValue={post.readingLevel ?? ""} className="w-full text-xs" disabled={!editor}>
-              <option value="">default</option>
-              {["simple", "standard", "advanced"].map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">
-              Expert <span className="font-mono">{post.smeProfileId ? "" : matchedSme ? `(auto: ${matchedSme.name})` : "(none matched)"}</span>
-            </span>
-            <select key={`smeProfileId:${post.smeProfileId ?? ""}`} name="smeProfileId" defaultValue={post.smeProfileId ?? ""} className="w-full text-xs" disabled={!editor}>
-              <option value="">the expert on this post&apos;s Topic</option>
-              {experts.map((e) => <option key={e.id} value={e.id}>{e.name}{e.role ? ` — ${e.role}` : ""}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Model (this post)</span>
-            <select key={`model:${post.model ?? ""}`} name="model" defaultValue={post.model ?? ""} className="w-full text-xs font-mono" disabled={!editor}>
-              <option value="">workspace default ({inheritedModel})</option>
-              <ModelOptions choices={modelChoiceList} current={post.model} />
-            </select>
-            <ModelChoiceNote choices={modelChoiceList} current={post.model} runs={postModelRuns} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Meta title <span className="font-mono">({(post.metaTitle ?? "").length}/60)</span></span>
-            <input name="metaTitle" defaultValue={post.metaTitle ?? ""} maxLength={60} className="w-full" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Meta description <span className="font-mono">({(post.metaDescription ?? "").length}/155)</span></span>
-            <input name="metaDescription" defaultValue={post.metaDescription ?? ""} maxLength={155} className="w-full" disabled={!editor} />
-          </label>
-          {/* FR-7: canonical + OG overrides. Blank OG fields fall back to the meta pair. */}
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">Canonical URL</span>
-            <input name="canonicalUrl" type="url" defaultValue={post.canonicalUrl ?? ""} placeholder="leave blank to self-canonicalise" className="w-full font-mono text-xs" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">OG title <span className="font-mono">(defaults to meta title)</span></span>
-            <input name="ogTitle" defaultValue={post.ogTitle ?? ""} maxLength={95} className="w-full text-xs" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">OG description <span className="font-mono">(defaults to meta description)</span></span>
-            <input name="ogDescription" defaultValue={post.ogDescription ?? ""} maxLength={200} className="w-full text-xs" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">WP categories (comma-separated)</span>
-            <input name="categories" defaultValue={categories.join(", ")} placeholder="connection default" className="w-full text-xs" disabled={!editor} />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-[var(--mute)] mb-1">WP tags (comma-separated)</span>
-            <input name="tags" defaultValue={tags.join(", ")} placeholder="connection default" className="w-full text-xs" disabled={!editor} />
-          </label>
-        </div>
-
-        {/* E-ART-06: how the fields above will look in Google and on cards — live as they're typed. */}
-        <details className="border-t border-[var(--line)] pt-3" open data-previews-fold>
-          <summary className="cursor-pointer select-none text-sm font-semibold mb-2">Search and social previews</summary>
-          <SearchSocialPreview
-            initial={{ title: post.title, slug: post.slug ?? "", metaTitle: post.metaTitle ?? "", metaDescription: post.metaDescription ?? "", ogTitle: post.ogTitle ?? "", ogDescription: post.ogDescription ?? "" }}
-            site={previewSite}
-            excerpt={previewExcerpt}
-            ogImage={previewImage ? { url: previewImage.url, width: previewImage.width, height: previewImage.height, role: previewImage.role } : null}
-          />
-        </details>
-
-        {/* FR-2: motif voice — single or weighted blend. Blank = inherit the
-            workspace default for this tier/audience. */}
-        <div>
-          <div className="flex flex-wrap items-baseline gap-2 mb-1">
-            <span className="text-xs text-[var(--mute)]">Motif voice</span>
-            <span className="text-2xs text-[var(--mute)]">
-              {postMotifs.length
-                ? "Highest weight is dominant — it sets structure and voice; the rest colour the intro and CTA."
-                : `Inheriting: ${effectiveMotifs.length ? motifSummaryLabel(effectiveMotifs) : "no workspace default set"}`}
-            </span>
-            <Link href="/blog/brand" className="text-2xs text-[var(--mute)] underline ml-auto">Edit motifs</Link>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {directives.map((d) => {
-              const hue = motifHue(d.key);
-              const weight = postMotifs.find((m) => m.key === d.key)?.weight;
-              return (
-                <label key={d.key} className="text-sm" title={d.summary}>
-                  <span
-                    className="block text-2xs font-mono font-semibold px-1.5 py-0.5 rounded-full mb-1 w-fit"
-                    style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }}
-                  >
-                    {d.label}
-                  </span>
-                  <input
-                    name={`motif_${d.key}`}
-                    type="number"
-                    min={0}
-                    max={100}
-                    defaultValue={weight ?? ""}
-                    placeholder="0"
-                    className="w-full font-mono text-xs"
-                    disabled={!editor}
-                  />
-                </label>
-              );
-            })}
-          </div>
-          <p className="text-2xs text-[var(--mute)] mt-1">
-            Weights are relative and normalised to 100% on save (up to 3 motifs). Leave every field blank to inherit.
-          </p>
-        </div>
-
+        {/* THE TEXT FIRST since 2026-12-05 (the owner's "I love the new design. Roll it out throughout the app
+            including in the Article and Videos areas"): the title, the article and Save. The settings that used
+            to sit between the title and the text — some thirty fields — are the section under it, in this same
+            form, so one Save still writes everything. */}
         <BlogBodyEditor postId={post.id} initialBody={post.body ?? ""} serverHash={bodyHash(post.body)} disabled={!editor} extras={editorExtras} />
 
         {editor && (
@@ -1541,6 +1392,175 @@ export default async function BlogPostPage({
             <SubmitButton className="btn primary">Save</SubmitButton>
           </div>
         )}
+
+        {/* Article settings: every field kept its name, so the save reads what it always read. Open by default —
+            it folds for a person who only writes. A closed <details> still submits its fields. */}
+        <details className="border-t border-[var(--line)] pt-3" open data-article-settings>
+          <summary className="cursor-pointer select-none text-sm font-semibold">
+            Article settings{" "}
+            <span className="font-normal text-xs text-[var(--mute)]">keywords, address, template, expert, model, the search and social fields, and the motif voice — saved with the text</span>
+          </summary>
+          <div className="flex flex-col gap-4 mt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Focus keyword</span>
+                <input name="focusKeyword" defaultValue={post.focusKeyword ?? ""} className="w-full" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Audience</span>
+                <input name="audience" defaultValue={post.audience ?? ""} className="w-full" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">URL slug</span>
+                <input name="slug" defaultValue={post.slug ?? ""} placeholder="my-post-slug" className="w-full font-mono" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Word-count target</span>
+                <input name="wordCountTarget" type="number" min={100} defaultValue={post.wordCountTarget ?? ""} placeholder="900" className="w-full font-mono" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Secondary keywords (comma-separated)</span>
+                <input name="secondaryKeywords" defaultValue={secondaryKw.join(", ")} placeholder="grant software, nonprofit tools" className="w-full text-xs" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Template</span>
+                <select key={`templateKey:${post.templateKey ?? ""}`} name="templateKey" defaultValue={post.templateKey ?? ""} className="w-full text-xs" disabled={!editor}>
+                  <option value="">none</option>
+                  {BLOG_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Content tier</span>
+                <select key={`contentTier:${post.contentTier?.toString() ?? ""}`} name="contentTier" defaultValue={post.contentTier?.toString() ?? ""} className="w-full text-xs" disabled={!editor}>
+                  <option value="">unset</option>
+                  {[1, 2, 3, 4].map((t) => <option key={t} value={t}>Tier {t}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">
+                  Topic {topics.length === 0 && <Link href="/ideas/topics" className="underline">add topics</Link>}
+                </span>
+                <select key={`topicId:${post.topicId ?? ""}`} name="topicId" defaultValue={post.topicId ?? ""} className="w-full text-xs" disabled={!editor}>
+                  <option value="">none</option>
+                  {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Reading level</span>
+                <select key={`readingLevel:${post.readingLevel ?? ""}`} name="readingLevel" defaultValue={post.readingLevel ?? ""} className="w-full text-xs" disabled={!editor}>
+                  <option value="">default</option>
+                  {["simple", "standard", "advanced"].map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">
+                  Expert <span className="font-mono">{post.smeProfileId ? "" : matchedSme ? `(auto: ${matchedSme.name})` : "(none matched)"}</span>
+                </span>
+                <select key={`smeProfileId:${post.smeProfileId ?? ""}`} name="smeProfileId" defaultValue={post.smeProfileId ?? ""} className="w-full text-xs" disabled={!editor}>
+                  <option value="">the expert on this post&apos;s Topic</option>
+                  {experts.map((e) => <option key={e.id} value={e.id}>{e.name}{e.role ? ` — ${e.role}` : ""}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Model (this post)</span>
+                <select key={`model:${post.model ?? ""}`} name="model" defaultValue={post.model ?? ""} className="w-full text-xs font-mono" disabled={!editor}>
+                  <option value="">workspace default ({inheritedModel})</option>
+                  <ModelOptions choices={modelChoiceList} current={post.model} />
+                </select>
+                <ModelChoiceNote choices={modelChoiceList} current={post.model} runs={postModelRuns} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Meta title <span className="font-mono">({(post.metaTitle ?? "").length}/60)</span></span>
+                <input name="metaTitle" defaultValue={post.metaTitle ?? ""} maxLength={60} className="w-full" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Meta description <span className="font-mono">({(post.metaDescription ?? "").length}/155)</span></span>
+                <input name="metaDescription" defaultValue={post.metaDescription ?? ""} maxLength={155} className="w-full" disabled={!editor} />
+              </label>
+              {/* FR-7: canonical + OG overrides. Blank OG fields fall back to the meta pair. */}
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Canonical URL</span>
+                <input name="canonicalUrl" type="url" defaultValue={post.canonicalUrl ?? ""} placeholder="leave blank to self-canonicalise" className="w-full font-mono text-xs" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">OG title <span className="font-mono">(defaults to meta title)</span></span>
+                <input name="ogTitle" defaultValue={post.ogTitle ?? ""} maxLength={95} className="w-full text-xs" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">OG description <span className="font-mono">(defaults to meta description)</span></span>
+                <input name="ogDescription" defaultValue={post.ogDescription ?? ""} maxLength={200} className="w-full text-xs" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">WP categories (comma-separated)</span>
+                <input name="categories" defaultValue={categories.join(", ")} placeholder="connection default" className="w-full text-xs" disabled={!editor} />
+              </label>
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">WP tags (comma-separated)</span>
+                <input name="tags" defaultValue={tags.join(", ")} placeholder="connection default" className="w-full text-xs" disabled={!editor} />
+              </label>
+            </div>
+
+            {/* E-ART-06: how the fields above will look in Google and on cards — live as they're typed. */}
+            <details className="border-t border-[var(--line)] pt-3" open data-previews-fold>
+              <summary className="cursor-pointer select-none text-sm font-semibold mb-2">Search and social previews</summary>
+              <SearchSocialPreview
+                initial={{ title: post.title, slug: post.slug ?? "", metaTitle: post.metaTitle ?? "", metaDescription: post.metaDescription ?? "", ogTitle: post.ogTitle ?? "", ogDescription: post.ogDescription ?? "" }}
+                site={previewSite}
+                excerpt={previewExcerpt}
+                ogImage={previewImage ? { url: previewImage.url, width: previewImage.width, height: previewImage.height, role: previewImage.role } : null}
+              />
+            </details>
+
+            {/* FR-2: motif voice — single or weighted blend. Blank = inherit the
+                workspace default for this tier/audience. */}
+            <div>
+              <div className="flex flex-wrap items-baseline gap-2 mb-1">
+                <span className="text-xs text-[var(--mute)]">Motif voice</span>
+                <span className="text-2xs text-[var(--mute)]">
+                  {postMotifs.length
+                    ? "Highest weight is dominant — it sets structure and voice; the rest colour the intro and CTA."
+                    : `Inheriting: ${effectiveMotifs.length ? motifSummaryLabel(effectiveMotifs) : "no workspace default set"}`}
+                </span>
+                <Link href="/blog/brand" className="text-2xs text-[var(--mute)] underline ml-auto">Edit motifs</Link>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {directives.map((d) => {
+                  const hue = motifHue(d.key);
+                  const weight = postMotifs.find((m) => m.key === d.key)?.weight;
+                  return (
+                    <label key={d.key} className="text-sm" title={d.summary}>
+                      <span
+                        className="block text-2xs font-mono font-semibold px-1.5 py-0.5 rounded-full mb-1 w-fit"
+                        style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }}
+                      >
+                        {d.label}
+                      </span>
+                      <input
+                        name={`motif_${d.key}`}
+                        type="number"
+                        min={0}
+                        max={100}
+                        defaultValue={weight ?? ""}
+                        placeholder="0"
+                        className="w-full font-mono text-xs"
+                        disabled={!editor}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-2xs text-[var(--mute)] mt-1">
+                Weights are relative and normalised to 100% on save (up to 3 motifs). Leave every field blank to inherit.
+              </p>
+            </div>
+
+            {editor && (
+              <div className="flex items-center gap-2">
+                <SubmitButton className="btn">Save</SubmitButton>
+              </div>
+            )}
+          </div>
+        </details>
       </form>
 
       {/* Craft & optimize (Wave A′) */}

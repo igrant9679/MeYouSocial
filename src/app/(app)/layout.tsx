@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { LogOut, Layers, User } from "lucide-react";
+import { Layers } from "lucide-react";
 import { unreadCount } from "@/lib/notify";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EngineStatus } from "@/components/EngineStatus";
@@ -216,78 +216,52 @@ html[data-theme="dark"] .ws-brand {
   }));
 
   return (
-    // @container: the rail + header adapt to EFFECTIVE width (container queries
+    // @container: the header adapts to EFFECTIVE width (container queries
     // measure the zoom-scaled space, viewport breakpoints don't — the XL
     // content-size setting shrinks effective width ~18% without moving any
-    // media query). Below ~72rem effective the rail collapses to icons.
+    // media query).
     <div className={"flex-1 flex min-h-screen @container" + (brandCss ? " ws-brand" : "")}>
       {brandCss && <style dangerouslySetInnerHTML={{ __html: brandCss }} />}
-      {/* max-h + overflow-y-auto: the rail's intrinsic height (~980px with all
-          16 modules) exceeds shorter viewports — 1080p at 125% Windows scaling,
-          or any browser zoom. Without the cap its content spills past the shell,
-          the WINDOW grows a scrollbar, and scrolling clips the (non-sticky)
-          header — the "truncated page with the rail extending past the content"
-          reported from screenshots on 2026-08-01 and 08-03. The shell's scroll
-          container is <main>; the window must never scroll. 100vh is divided by
-          --ui-zoom for the same reason .min-h-screen is (see globals.css). */}
-      <aside className="w-[68px] @6xl:w-64 left-rail border-r border-[var(--line)] hidden md:flex flex-col gap-1 py-4 px-2 @6xl:px-3 flex-shrink-0 sticky top-0 max-h-[calc(100vh/var(--ui-zoom))] overflow-y-auto overscroll-contain z-40 transition-[width] duration-200 motion-reduce:transition-none">
+      {/* THE RAIL IS NARROW AT EVERY WIDTH (2026-12-05, the owner's "I love the
+          new design. Roll it out throughout the app"): 76 px, each entry an icon
+          with its name under it (LeftRailNav). The 256 px rail a wide window got
+          is gone, and so are the profile and Sign out links at its foot: both
+          are behind the avatar in the header (AccountMenu), which shows at the
+          same widths the rail does.
+          max-h + overflow-y-auto: on a short window the rail's own height can
+          still exceed the viewport — without the cap its content spills past
+          the shell, the WINDOW grows a scrollbar, and scrolling clips the
+          (non-sticky) header (reported from screenshots on 2026-08-01 and
+          08-03). The shell's scroll container is <main>; the window must never
+          scroll. 100vh is divided by --ui-zoom for the same reason
+          .min-h-screen is (see globals.css). */}
+      <aside className="w-[76px] left-rail border-r border-[var(--line)] hidden md:flex flex-col gap-1 py-2 px-1 flex-shrink-0 sticky top-0 max-h-[calc(100vh/var(--ui-zoom))] overflow-y-auto overscroll-contain [scrollbar-width:thin] z-40" data-rail>
         <Link
           href="/inbox"
-          className="flex items-center justify-center @6xl:justify-start gap-2.5 px-0 @6xl:px-2 py-1.5 mb-2 rounded-xl"
+          className="flex flex-col items-center gap-0.5 py-0.5 mb-0.5 rounded-xl"
           title={isBranded ? `${workspace.name} on ${PRODUCT} · Inbox` : `${PRODUCT} · Inbox`}
         >
           <span className="flex-shrink-0 shadow-lg shadow-ink/25 rounded-xl">
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt={`${workspace.name} logo`} width={38} height={38} className="w-[38px] h-[38px] rounded-xl object-cover" />
+              <img src={logoUrl} alt={`${workspace.name} logo`} width={32} height={32} className="w-8 h-8 rounded-xl object-cover" />
             ) : (
-              <BrandLogo size={38} />
+              <BrandLogo size={32} />
             )}
           </span>
-          <span className="hidden @6xl:flex flex-col min-w-0">
-            <span className="font-mono font-bold text-base tracking-tight truncate max-w-[160px] leading-tight">{brandName}</span>
-            {/* The product byline — "Publisher" under the family wordmark, or the
-                full product name under a tenant's own name. Hidden with the
-                wordmark when the rail collapses to icons; there is no room. */}
-            <span className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)] leading-tight mt-0.5">
-              {isBranded && <BrandLogo size={11} />} {byline}
-            </span>
+          {/* The product byline — co-branded, not white-labelled: a workspace's
+              own logo leads, and the product it runs on stays in sight under
+              it. The workspace's name is in the header beside the rail. */}
+          <span className="text-micro font-semibold text-[var(--mute)] leading-tight text-center break-words max-w-full" data-rail-byline>
+            {byline}
           </span>
         </Link>
 
         <span data-elsie="rail" className="contents"><LeftRailNav items={navItems} /></span>
-
-        {/* Profile + sign out */}
-        <div className="mt-auto flex flex-col gap-1 pt-2 border-t border-[var(--line)]">
-          <Link
-            href="/settings"
-            className="flex items-center justify-center @6xl:justify-start gap-3 px-0 @6xl:px-3 py-2 rounded-xl text-sm font-semibold min-h-[44px] text-[var(--slate)] hover:bg-[var(--zebra)] transition-colors"
-            aria-label={`Open ${userLabel}'s settings`}
-            title={`${userLabel} · Settings`}
-          >
-            <span
-              className="w-7 h-7 rounded-lg text-white grid place-items-center flex-shrink-0"
-              style={{ background: "linear-gradient(135deg,var(--accent-strong),var(--violet))" }}
-              aria-hidden
-            >
-              <User className="w-[16px] h-[16px]" strokeWidth={2.25} />
-            </span>
-            <span className="truncate hidden @6xl:inline">{userLabel}</span>
-          </Link>
-          <form action={signOutAction}>
-            <button
-              title="Sign out"
-              className="w-full flex items-center justify-center @6xl:justify-start gap-3 px-0 @6xl:px-3 py-2 rounded-xl text-sm font-semibold min-h-[44px] text-[var(--mute)] hover:text-[var(--brand-on)] hover:bg-[var(--brand-soft)] transition-colors"
-            >
-              <LogOut className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={2.25} />
-              <span className="hidden @6xl:inline">Sign out</span>
-            </button>
-          </form>
-        </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="min-h-[60px] border-b border-[var(--line)] app-header flex items-center gap-2 md:gap-3 px-3 md:px-6 py-2 flex-shrink-0 flex-wrap">
+        <header className="min-h-[52px] border-b border-[var(--line)] app-header flex items-center gap-2 md:gap-3 px-3 md:px-5 py-1.5 flex-shrink-0 flex-wrap">
           <div className="md:hidden">
             <MobileNav items={navItems} userLabel={userLabel} signOutAction={signOutAction} logoUrl={logoUrl} brandName={brandName} coBranded={isBranded}
               // E-SHL-10: on a phone the header keeps Elsie, the bell and the avatar; the engine
