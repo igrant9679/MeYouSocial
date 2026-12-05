@@ -3814,6 +3814,14 @@ a minute later.
   that disconnects falls back silently to each workspace's own; the card then says the saved one isn't connected.
 - Settings → Email tells each workspace's admins which mailbox sends its notifications now (or that nothing can).
 - Checked by `scripts/platform-sender-eval.mts` (the choice in every case, on a throwaway database).
+- **Only some workspaces** (2026-12-05, the owner's "use the LSI Media Outlook mailbox for notifications for the LSI
+  Media workspace and workspace I share it with"): the card's "Sends for" saves `workspaceIds` in the same setting.
+  Absent (or an empty list, which parses as absent) = every workspace, exactly as before. A list = ONLY those
+  workspaces (`platformServes`); every other workspace resolves as if nothing were set (its own mailbox, else nothing),
+  app mail with no workspace gets no platform sender, and `appMailWorkspace` sends a person's verification/reset through
+  the first of their workspaces that has a sender (the platform's for a listed one). `ownFirst` still applies inside the
+  list. ⚠ "Only some" with nothing ticked is REFUSED, never saved as "every". A non-operator admin's card says "the
+  operator chose it for this workspace" and never names the other workspaces on the list.
 
 ## ⚠ The site audit reads one site like a search engine, and says only what it measured (2026-12-01, the owner's "Build site audit")
 - **Where:** Measure → Site audit (`/measure/site-audit`); `lib/site-audit/` — `parse.ts` (HTML, robots.txt, sitemaps;

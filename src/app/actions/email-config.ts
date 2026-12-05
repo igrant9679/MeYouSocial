@@ -99,20 +99,29 @@ export async function savePlatformSenderAction(formData: FormData) {
   if (!isPlatformOperator(user.email)) back(`error=sender&msg=${encodeURIComponent("Only the platform operator chooses the platform's notification mailbox.")}`);
   const id = String(formData.get("account") ?? "").trim();
   const ownFirst = formData.get("ownFirst") === "on";
+  // "Sends for" (2026-12-05): every workspace, or only the ones ticked — see lib/unipile/accounts.ts.
+  const onlySome = formData.get("scope") === "some";
+  const picked = [...new Set(formData.getAll("workspaceIds").map((v) => String(v).trim()).filter(Boolean))];
   const { db } = await import("@/lib/db");
   const { setPlatformSetting, getSetting } = await import("@/lib/settings");
   const { PLATFORM_SENDER_KEY, parsePlatformSender } = await import("@/lib/unipile/accounts");
   let name: string | null = null;
+  let workspaceIds: string[] | null = null;
   if (id) {
     const row = await db.unipileAccount.findFirst({ where: { id, kind: "email", status: "connected", workspace: { deletedAt: null } }, select: { name: true } });
     if (!row) back(`error=sender&msg=${encodeURIComponent("That mailbox isn't connected any more — reconnect it under Settings → Connections, or pick another.")}`);
     name = row?.name ?? null;
+    if (onlySome) {
+      const real = picked.length ? await db.workspace.findMany({ where: { id: { in: picked }, deletedAt: null }, select: { id: true } }) : [];
+      if (!real.length) back(`error=sender&msg=${encodeURIComponent("Tick at least one workspace for it to send for, or choose Every workspace.")}`);
+      workspaceIds = real.map((w) => w.id);
+    }
   }
   const before = parsePlatformSender(await getSetting(PLATFORM_SENDER_KEY).catch(() => ""));
-  const value = id ? JSON.stringify({ id, ownFirst }) : "";
+  const value = id ? JSON.stringify(workspaceIds ? { id, ownFirst, workspaceIds } : { id, ownFirst }) : "";
   await setPlatformSetting(PLATFORM_SENDER_KEY, value);
   const { writeAudit } = await import("@/lib/governance");
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "email.platform_sender_set", entityType: "setting", entityId: PLATFORM_SENDER_KEY, meta: { from: before, to: id ? { id, ownFirst, name } : null } });
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "email.platform_sender_set", entityType: "setting", entityId: PLATFORM_SENDER_KEY, meta: { from: before, to: id ? { id, ownFirst, name, workspaceIds } : null } });
   revalidatePath("/admin/email");
   back(`ok=sender`);
 }

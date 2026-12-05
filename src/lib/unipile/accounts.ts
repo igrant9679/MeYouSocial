@@ -25,22 +25,35 @@ export async function resolveEmailSender(workspaceId: string): Promise<{ account
 // the only thing that delivers on this host (Railway blocks SMTP), so before this a workspace with
 // no mailbox of its own sent nothing. Unset = each workspace uses its own, as before.
 // `ownFirst` = a workspace with a connected mailbox of its own keeps sending from it.
+//
+// `workspaceIds` (2026-12-05, the owner's "use the LSI Media Outlook mailbox for notifications for
+// the LSI Media workspace and workspace I share it with"): null = every workspace, as before; a list =
+// ONLY those workspaces — every other one sends from its own mailbox exactly as if nothing were set,
+// and app mail with no workspace gets no platform sender (appMailWorkspace follows the person's
+// workspace instead).
 
 export const PLATFORM_SENDER_KEY = "email:platform_sender";
 
-export type PlatformSenderSetting = { id: string; ownFirst: boolean };
+export type PlatformSenderSetting = { id: string; ownFirst: boolean; workspaceIds: string[] | null };
 
 export function parsePlatformSender(raw: string): PlatformSenderSetting | null {
   if (!raw) return null;
   try {
-    const v = JSON.parse(raw) as Partial<PlatformSenderSetting>;
-    return typeof v.id === "string" && v.id ? { id: v.id, ownFirst: v.ownFirst === true } : null;
+    const v = JSON.parse(raw) as { id?: unknown; ownFirst?: unknown; workspaceIds?: unknown };
+    if (typeof v.id !== "string" || !v.id) return null;
+    const ids = Array.isArray(v.workspaceIds) ? v.workspaceIds.filter((w): w is string => typeof w === "string" && w !== "") : [];
+    return { id: v.id, ownFirst: v.ownFirst === true, workspaceIds: ids.length ? ids : null };
   } catch {
     return null;
   }
 }
 
-export type PlatformSender = { rowId: string; accountId: string; name: string | null; workspaceName: string; ownFirst: boolean };
+export type PlatformSender = { rowId: string; accountId: string; name: string | null; workspaceName: string; ownFirst: boolean; workspaceIds: string[] | null };
+
+/** Whether the platform's mailbox sends for this workspace at all (before `ownFirst`). No workspace = app mail. */
+export function platformServes(p: Pick<PlatformSender, "workspaceIds">, workspaceId?: string): boolean {
+  return p.workspaceIds === null || (workspaceId !== undefined && p.workspaceIds.includes(workspaceId));
+}
 
 /** The platform's notification mailbox while it is set AND still connected; null otherwise. */
 export async function platformEmailSender(): Promise<PlatformSender | null> {
@@ -51,18 +64,21 @@ export async function platformEmailSender(): Promise<PlatformSender | null> {
     where: { id: setting.id, kind: "email", status: "connected", workspace: { deletedAt: null } },
     include: { workspace: { select: { name: true } } },
   });
-  return row ? { rowId: row.id, accountId: row.accountId, name: row.name, workspaceName: row.workspace.name, ownFirst: setting.ownFirst } : null;
+  return row
+    ? { rowId: row.id, accountId: row.accountId, name: row.name, workspaceName: row.workspace.name, ownFirst: setting.ownFirst, workspaceIds: setting.workspaceIds }
+    : null;
 }
 
 /**
- * Who sends a workspace's notification mail: the platform's mailbox when set (unless `ownFirst` and
- * the workspace has its own), else the workspace's own; null = no connected mailbox at all.
- * Without a workspace (app mail), the platform's mailbox or nothing.
+ * Who sends a workspace's notification mail: the platform's mailbox when set and it sends for this
+ * workspace (unless `ownFirst` and the workspace has its own), else the workspace's own; null = no
+ * connected mailbox at all. Without a workspace (app mail), the platform's mailbox when it sends for
+ * every workspace, or nothing.
  */
 export async function notificationSender(workspaceId?: string): Promise<{ accountId: string; name: string | null; platform: boolean } | null> {
   const platform = await platformEmailSender().catch(() => null);
   const own = workspaceId ? await resolveEmailSender(workspaceId) : null;
-  if (platform && !(platform.ownFirst && own)) return { accountId: platform.accountId, name: platform.name, platform: true };
+  if (platform && platformServes(platform, workspaceId) && !(platform.ownFirst && own)) return { accountId: platform.accountId, name: platform.name, platform: true };
   return own ? { ...own, platform: false } : null;
 }
 

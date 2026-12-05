@@ -111,7 +111,7 @@ async function buildSmtpTransport(workspaceId?: string) {
  *      the host permits outbound SMTP).
  *   3. Mock — console log.
  * Without a workspace (app mail: password reset / verification) step 1 is the
- * platform's mailbox only.
+ * platform's mailbox only, and only while it sends for every workspace.
  */
 export function emailFor(workspaceId?: string): EmailProvider {
   return {
@@ -170,20 +170,30 @@ export const email: EmailProvider = emailFor();
  * Deliberately never another company's mailbox: a stranger's reset would
  * name it — except the platform's notification mailbox, which the operator
  * chose to send for everyone (2026-11-30): it goes first when set.
+ * When the operator limited that mailbox to some workspaces (2026-12-05), a
+ * person's app mail goes from whatever sends their first workspace's
+ * notifications that has a sender — the platform's for a workspace on the
+ * list, the workspace's own otherwise.
  */
 export async function appEmailFor(userEmail: string): Promise<EmailProvider> {
+  return emailFor(await appMailWorkspace(userEmail));
+}
+
+/** The workspace whose sender a person's app mail goes through; undefined = the platform's mailbox, or none. */
+export async function appMailWorkspace(userEmail: string): Promise<string | undefined> {
   const { db } = await import("@/lib/db");
-  const { resolveEmailSender, platformEmailSender } = await import("@/lib/unipile/accounts");
-  if (await platformEmailSender().catch(() => null)) return emailFor();
+  const { notificationSender, platformEmailSender } = await import("@/lib/unipile/accounts");
+  const platform = await platformEmailSender().catch(() => null);
+  if (platform && platform.workspaceIds === null) return undefined;
   const memberships = await db.membership.findMany({
     where: { status: "active", workspace: { deletedAt: null }, user: { email: { equals: userEmail.trim(), mode: "insensitive" } } },
     orderBy: { createdAt: "asc" },
     select: { workspaceId: true },
   });
   for (const m of memberships) {
-    if (await resolveEmailSender(m.workspaceId).catch(() => null)) return emailFor(m.workspaceId);
+    if (await notificationSender(m.workspaceId).catch(() => null)) return m.workspaceId;
   }
-  return emailFor();
+  return undefined;
 }
 
 /**

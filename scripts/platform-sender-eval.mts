@@ -9,8 +9,10 @@
 //
 // The real resolver (notificationSender, platformEmailSender) on the database: who sends a
 // workspace's notification mail with no platform mailbox, with one, with ownFirst, when the chosen
-// mailbox disconnects or its workspace is deleted, and for app mail. Nothing is sent. It makes its
-// own rows and deletes them; exit 1 on any failure.
+// mailbox disconnects or its workspace is deleted, and for app mail. Since 2026-12-05 also when the
+// mailbox sends only for some workspaces (`workspaceIds`), and whose sender a person's app mail
+// (verification, reset) goes through (appMailWorkspace). Nothing is sent. It makes its own rows and
+// deletes them; exit 1 on any failure.
 
 import { randomBytes } from "node:crypto";
 
@@ -30,22 +32,40 @@ function check(name: string, ok: boolean, detail?: unknown) {
 }
 
 const { notificationSender, platformEmailSender, parsePlatformSender, PLATFORM_SENDER_KEY } = await import("../src/lib/unipile/accounts");
+const { appMailWorkspace } = await import("../src/lib/email/index");
 const { setPlatformSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { db } = await import("../src/lib/db");
 
 check("parse: empty → none", parsePlatformSender("") === null);
 check("parse: garbage → none", parsePlatformSender("{nope") === null && parsePlatformSender('{"id":""}') === null);
-check("parse: id and ownFirst", JSON.stringify(parsePlatformSender('{"id":"x","ownFirst":true}')) === JSON.stringify({ id: "x", ownFirst: true }));
+check("parse: id and ownFirst", JSON.stringify(parsePlatformSender('{"id":"x","ownFirst":true}')) === JSON.stringify({ id: "x", ownFirst: true, workspaceIds: null }));
 check("parse: ownFirst defaults to false", parsePlatformSender('{"id":"x"}')?.ownFirst === false);
+check("parse: no list → every workspace", parsePlatformSender('{"id":"x"}')?.workspaceIds === null);
+check("parse: an empty or junk list → every workspace (never 'no workspace')",
+  parsePlatformSender('{"id":"x","workspaceIds":[]}')?.workspaceIds === null && parsePlatformSender('{"id":"x","workspaceIds":[1,""]}')?.workspaceIds === null);
+check("parse: a list is kept", JSON.stringify(parsePlatformSender('{"id":"x","workspaceIds":["a","b"]}')?.workspaceIds) === '["a","b"]');
 
 const tag = randomBytes(4).toString("hex");
 const made: string[] = [];
+const people: string[] = [];
 const set = async (v: string) => { await setPlatformSetting(PLATFORM_SENDER_KEY, v); invalidateSettingsCache(); };
 try {
   const lsi = await db.workspace.create({ data: { name: `Platform ${tag}` } });
   const own = await db.workspace.create({ data: { name: `Own mailbox ${tag}` } });
   const none = await db.workspace.create({ data: { name: `No mailbox ${tag}` } });
-  made.push(lsi.id, own.id, none.id);
+  const shared = await db.workspace.create({ data: { name: `Shares with platform ${tag}` } });
+  made.push(lsi.id, own.id, none.id, shared.id);
+  // People for app mail: one in the shared workspace only, one in the no-mailbox workspace only,
+  // one in the own-mailbox workspace only.
+  const person = async (label: string, workspaceId: string) => {
+    const u = await db.user.create({ data: { email: `${label}-${tag}@people.test` } });
+    people.push(u.id);
+    await db.membership.create({ data: { userId: u.id, workspaceId, role: "ADMIN" } });
+    return u.email;
+  };
+  const inShared = await person("shared", shared.id);
+  const inNone = await person("none", none.id);
+  const inOwn = await person("own", own.id);
   const notices = await db.unipileAccount.create({ data: { workspaceId: lsi.id, accountId: `acc-notices-${tag}`, kind: "email", provider: "GOOGLE", name: "notices@platform.test", isDefault: true } });
   await db.unipileAccount.create({ data: { workspaceId: own.id, accountId: `acc-own-${tag}`, kind: "email", provider: "OUTLOOK", name: "team@own.test" } });
 
@@ -79,9 +99,37 @@ try {
 
   await set(JSON.stringify({ id: "no-such-row", ownFirst: false }));
   check("a stale id: not used", (await platformEmailSender()) === null && (await notificationSender(own.id))?.accountId === `acc-own-${tag}`);
+
+  // ── Only some workspaces (2026-12-05): the mailbox's own workspace and the one it shares with ──
+  await set("");
+  check("unset: app mail of a person whose workspace has no mailbox has no sender", (await appMailWorkspace(inNone)) === undefined);
+  check("unset: app mail of a person with a mailboxed workspace goes through it", (await appMailWorkspace(inOwn)) === own.id);
+
+  await set(JSON.stringify({ id: notices.id, ownFirst: false }));
+  check("every workspace: app mail goes through the platform's mailbox for everyone", (await appMailWorkspace(inOwn)) === undefined && (await appMailWorkspace(inNone)) === undefined);
+
+  await set(JSON.stringify({ id: notices.id, ownFirst: false, workspaceIds: [lsi.id, shared.id] }));
+  const sh = await notificationSender(shared.id);
+  check("some: a ticked workspace without a mailbox sends from the platform's", sh?.accountId === `acc-notices-${tag}` && sh?.platform === true, sh);
+  check("some: so does the mailbox's own workspace, when ticked", (await notificationSender(lsi.id))?.accountId === `acc-notices-${tag}`);
+  const ownSome = await notificationSender(own.id);
+  check("some: an unticked workspace keeps its own mailbox", ownSome?.accountId === `acc-own-${tag}` && ownSome?.platform === false, ownSome);
+  check("some: an unticked workspace without one still has no sender (as if unset)", (await notificationSender(none.id)) === null);
+  check("some: app mail with no workspace gets no platform sender", (await notificationSender()) === null);
+  check("some: a person in a ticked workspace gets app mail through it", (await appMailWorkspace(inShared)) === shared.id);
+  check("some: a person in an unticked mailboxed workspace gets it through their own", (await appMailWorkspace(inOwn)) === own.id);
+  check("some: a person in an unticked workspace without a mailbox gets no sender", (await appMailWorkspace(inNone)) === undefined);
+  check("some: the setting names its list", JSON.stringify((await platformEmailSender())?.workspaceIds) === JSON.stringify([lsi.id, shared.id]));
+
+  await set(JSON.stringify({ id: notices.id, ownFirst: true, workspaceIds: [own.id] }));
+  const ownTicked = await notificationSender(own.id);
+  check("some + ownFirst: a ticked workspace with its own mailbox keeps it", ownTicked?.accountId === `acc-own-${tag}` && ownTicked?.platform === false, ownTicked);
+  check("some: the mailbox's own workspace, unticked, sends from its own default", (await notificationSender(lsi.id))?.platform === false);
 } finally {
   await set("").catch(() => {});
   await db.unipileAccount.deleteMany({ where: { workspaceId: { in: made } } }).catch(() => {});
+  await db.membership.deleteMany({ where: { userId: { in: people } } }).catch(() => {});
+  await db.user.deleteMany({ where: { id: { in: people } } }).catch(() => {});
   await db.workspace.deleteMany({ where: { id: { in: made } } }).catch(() => {});
   await db.$disconnect();
 }

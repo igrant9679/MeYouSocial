@@ -43,6 +43,13 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
         select: { id: true, name: true, provider: true, workspace: { select: { name: true } } },
       })
     : [];
+  // The workspaces it can be limited to (2026-12-05) — the operator's view only.
+  const workspaces = operator
+    ? await db.workspace.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+    : [];
+  const scopeNames = platform?.workspaceIds
+    ? workspaces.filter((w) => platform.workspaceIds!.includes(w.id)).map((w) => w.name)
+    : null;
   // The form edits THIS workspace's own SMTP (multi-tenant); the platform
   // config/env stays as the fallback for workspaces that never set one.
   const { getWorkspaceSettingRaw } = await import("@/lib/settings");
@@ -71,7 +78,11 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
       {error === "missing" && <Banner kind="err" text="Host, port, and From email are required." />}
       {error === "notest"  && <Banner kind="err" text="Enter a recipient address before sending a test." />}
       {error === "send"    && <Banner kind="err" text={`Test send failed: ${msg ?? "(no error message)"}.`} />}
-      {ok === "sender"     && <Banner kind="ok"  text={platform ? `Notifications for every workspace now go out from ${platform.name ?? "the chosen mailbox"}.` : "No platform mailbox: each workspace sends from its own connected mailbox again."} />}
+      {ok === "sender"     && <Banner kind="ok"  text={platform
+        ? scopeNames
+          ? `Notifications for ${scopeNames.length > 1 ? `${scopeNames.slice(0, -1).join(", ")} and ${scopeNames[scopeNames.length - 1]}` : scopeNames.join("")} now go out from ${platform.name ?? "the chosen mailbox"}; every other workspace sends from its own.`
+          : `Notifications for every workspace now go out from ${platform.name ?? "the chosen mailbox"}.`
+        : "No platform mailbox: each workspace sends from its own connected mailbox again."} />}
       {error === "sender"  && <Banner kind="err" text={msg ?? "That couldn't be saved."} />}
 
       {/* Who sends this workspace's notification mail right now (2026-11-30). */}
@@ -79,7 +90,9 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
         <b>Notification emails from {workspace.name} go out from:</b>{" "}
         {sender
           ? sender.platform
-            ? <>{sender.name ?? "the platform's mailbox"} — the platform&apos;s notification mailbox, which sends for every workspace.</>
+            ? platform?.workspaceIds
+              ? <>{sender.name ?? "the platform's mailbox"} — the platform&apos;s notification mailbox, which the operator chose for this workspace.</>
+              : <>{sender.name ?? "the platform's mailbox"} — the platform&apos;s notification mailbox, which sends for every workspace.</>
             : <>{sender.name ?? "this workspace's connected mailbox"} — this workspace&apos;s own connected mailbox.</>
           : <>nothing that can deliver: no mailbox is connected under <a href="/admin/connections" className="underline">Settings → Connections</a>, so they fall back to SMTP below{" "}(blocked on this server) and are not sent.</>}
       </div>
@@ -87,11 +100,11 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
       {/* The platform's notification mailbox — the operator's alone. */}
       {operator && (
         <form action={savePlatformSenderAction} id="platform-sender" className="card mb-4 text-xs flex flex-col gap-2 scroll-mt-20" data-platform-sender>
-          <div className="font-mono font-bold text-sm">Notifications for every workspace <span className="font-normal text-[var(--mute)]">— platform operator</span></div>
+          <div className="font-mono font-bold text-sm">The platform&apos;s notification mailbox <span className="font-normal text-[var(--mute)]">— platform operator</span></div>
           <p className="m-0 text-[var(--mute)] leading-relaxed">
-            One connected mailbox sends every workspace&apos;s notification emails: notices, the digest, scheduled reports,
-            invitations, Agent Mode notices, and sign-up verification and password resets. Its Sent folder will hold a copy of
-            each, for every workspace.
+            One connected mailbox sends the notification emails of every workspace, or only of the workspaces you tick: notices,
+            the digest, scheduled reports, invitations, Agent Mode notices, and sign-up verification and password resets. Its
+            Sent folder will hold a copy of each.
           </p>
           <label className="flex flex-col gap-0.5">
             <span className="text-[var(--mute)]">Send from</span>
@@ -106,6 +119,30 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
             <p className="m-0" style={{ color: "var(--rose-on)" }}>The mailbox saved here is no longer connected, so each workspace is using its own. Reconnect it, or pick another.</p>
           )}
           {mailboxes.length === 0 && <p className="m-0 text-[var(--mute)]">No mailbox is connected in any workspace yet — connect one under Settings → Connections first.</p>}
+          {/* Every workspace, or only some (2026-12-05, the owner's "for the LSI Media workspace and workspace I share it with"). */}
+          <fieldset className="flex flex-col gap-1 border-0 p-0 m-0 min-w-0" data-sender-scope>
+            <legend className="text-[var(--mute)] mb-0.5 p-0">Sends for</legend>
+            <label className="inline-flex items-center gap-2">
+              <input type="radio" name="scope" value="all" defaultChecked={!platformSetting?.workspaceIds} />
+              <span>Every workspace</span>
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input type="radio" name="scope" value="some" defaultChecked={!!platformSetting?.workspaceIds} />
+              <span>Only the workspaces ticked here:</span>
+            </label>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pl-6">
+              {workspaces.map((w) => (
+                <label key={w.id} className="inline-flex items-center gap-1.5">
+                  <input type="checkbox" name="workspaceIds" value={w.id} defaultChecked={platformSetting?.workspaceIds?.includes(w.id) ?? false} />
+                  <span>{w.name}</span>
+                </label>
+              ))}
+            </div>
+            <p className="m-0 pl-6 text-[var(--mute)] leading-relaxed">
+              Every other workspace sends from its own connected mailbox, as if none were chosen here. A person&apos;s sign-up
+              and password-reset mail then comes from whichever mailbox sends their workspace&apos;s notifications.
+            </p>
+          </fieldset>
           <label className="inline-flex items-center gap-2">
             <input type="checkbox" name="ownFirst" defaultChecked={platformSetting?.ownFirst ?? false} />
             <span>A workspace with its own connected mailbox keeps sending from it</span>
