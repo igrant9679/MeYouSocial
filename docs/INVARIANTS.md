@@ -1020,6 +1020,13 @@ before changing code in that area.
   from this report" (`ideasFromReportAction`, EDITOR) turns the report's own **Suggested angles** list into `new` ideas
   on its channel — parsed by `lib/report-angles.ts` `anglesFromReport`, not asked of a model again, so it costs nothing
   and makes nothing when the report has no such list. A title the channel already has is skipped and the flash says so.
+  ⚠ `anglesFromReport` reads TWO shapes (2026-12-05), because models write both: a LIST where each item is an angle,
+  and BLOCKS where each angle has a line of its own ("**Angle 1: Title**", a deeper heading, or one of two or more bare
+  bold lines) and the list under it is its details. Blocks are read only when an angle's own line comes BEFORE the first
+  list item, so a list means what it always did. Found on production the day the page listed the suggestions: a real
+  report's four angles, three detail bullets each, were offered as eight ideas titled "*Inspiration:* …". The old button
+  would have made those eight without showing them. Both shapes are in `scripts/deep-research-eval.mts`; a new shape a
+  model writes goes there first.
   The research page is read-only for viewers (no run, star, delete or make-ideas) and dates use `formatZonedMoment`.
 - **E-VID-13 provenance**: `lib/provenance.ts` `passStamp(res)` = `"provider|model|ISO"`, where provider is the one that
   ANSWERED (the router's stamp, fallback included). `Script.outlineBy` / `Script.bodyBy` are written by every model

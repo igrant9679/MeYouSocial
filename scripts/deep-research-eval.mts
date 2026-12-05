@@ -125,6 +125,62 @@ check("a title the report lists twice is offered once", sug.length === 3 && sug.
 check("an idea the channel already has is marked, whatever its case", sug[1].taken && !sug[0].taken && !sug[2].taken);
 check("no angles → nothing suggested", suggest([], ["x"]).length === 0);
 
+// A report whose angles each have a line of their own, with the list under it as
+// the details. This is the shape of a real report on production (2026-12-05):
+// read as a list, its twelve detail bullets were offered as eight ideas.
+const blocks = [
+  "#### 5. Suggested Angles",
+  "",
+  "**Angle 1: What AI Tools Can Actually Grow Your Social Media in 2026**",
+  "* *Inspiration:* (@danmartell) What AI tools can actually make you money",
+  "* *Concept:* A deep-dive into \"predictive media intelligence\" [5]. You predict trends *before* they happen.",
+  "* *Hook:* \"Everybody is using ChatGPT to write captions.\"",
+  "",
+  "**Angle 2: 25 Years in Tech Taught Me This About Social Media Algorithms**",
+  "* *Inspiration:* (@danmartell) You have more impact than you think",
+  "* *Concept:* Contrast the automated side with the human element [3].",
+  "* *Hook:* \"Automating your engagement is the fastest way to kill your channel.\"",
+  "",
+  "**Angle 3: Social Media Automation Roadmap 2026 | From Zero to Qualified Leads**",
+  "* *Inspiration:* (@simplilearnofficial) Python Roadmap 2026",
+  "* *Concept:* A whiteboard-style tutorial [1][6].",
+  "* *Hook:* \"Stop trying to get more likes.\"",
+  "",
+  "**Angle 4: TikTok vs. LinkedIn in 2026: Where Should You Spend Your Time?**",
+  "* *Inspiration:* The channel's focus on digital media.",
+  "* *Concept:* Analyze the Sprinklr data [4].",
+  "* *Hook:* \"You are posting in the wrong place.\"",
+  "",
+  "#### 6. Sources",
+  "[1] A study",
+].join("\n");
+const blockAngles = anglesFromReport(blocks);
+check("angles with a line of their own: one idea per angle, not one per detail", blockAngles.length === 4, blockAngles);
+check("the angle's own line is the title, without its label", blockAngles[0]?.title === "What AI Tools Can Actually Grow Your Social Media in 2026" && blockAngles[2]?.title === "Social Media Automation Roadmap 2026 | From Zero to Qualified Leads", blockAngles.map((a) => a.title));
+check("a colon inside the title is kept", blockAngles[3]?.title === "TikTok vs. LinkedIn in 2026: Where Should You Spend Your Time?", blockAngles[3]);
+check("no detail is offered as an idea", blockAngles.every((a) => !/^\*|inspiration|concept:|hook:/i.test(a.title)));
+check("the details under it are its angle, as plain text", blockAngles[0]?.angle === "Inspiration: (@danmartell) What AI tools can actually make you money Concept: A deep-dive into \"predictive media intelligence\". You predict trends before they happen. Hook: \"Everybody is using ChatGPT to write captions.\"", blockAngles[0]?.angle);
+check("the next section still ends the list", blockAngles.every((a) => !/A study/.test(a.angle)));
+check("all four are offered, none marked", suggest(blockAngles, []).length === 4 && suggest(blockAngles, []).every((x) => !x.taken));
+
+const firstTitles = (md: string[]) => anglesFromReport(md.join("\n")).map((a) => a.title).join(" | ");
+check("a bold label with the title after it", firstTitles(["## Suggested angles", "**Angle 1:** The quiet launch", "- Concept: say less", "**Angle 2:** The loud launch", "- Concept: say more"]) === "The quiet launch | The loud launch");
+check("a bold title with its why on the same line", (() => { const a = anglesFromReport(["## Suggested angles", "**Idea 1: The quiet launch** — say less", "- *Hook:* shh"].join("\n")); return a.length === 1 && a[0].title === "The quiet launch" && a[0].angle === "say less Hook: shh"; })());
+check("labelled lines with no list under them", firstTitles(["## Suggested angles", "Angle 1: The quiet launch", "Angle 2 — The loud launch", "## Sources", "1. A study"]) === "The quiet launch | The loud launch");
+check("a deeper heading is one angle's own line", firstTitles(["## Suggested angles", "### Angle 1: The quiet launch", "- Concept: say less", "### The loud launch", "- Concept: say more", "## Sources", "- A study"]) === "The quiet launch | The loud launch");
+check("a deeper heading naming another section ends the list", firstTitles(["## Suggested angles", "### Angle 1: The quiet launch", "### Sources", "- A study"]) === "The quiet launch");
+check("under a bold label the blocks are read, and the next label ends them", firstTitles(["5. **Suggested angles** (3-5 video ideas)", "**Angle 1: The quiet launch**", "- Concept: say less", "**Angle 2: The loud launch**", "6. **Sources**", "1. A study"]) === "The quiet launch | The loud launch");
+check("two bare bold lines are two titles", firstTitles(["## Suggested angles", "**The quiet launch**", "- Concept: say less", "**The loud launch**", "- Concept: say more"]) === "The quiet launch | The loud launch");
+check("at most eight, each with its details", (() => { const md = ["## Suggested angles"]; for (let i = 1; i <= 10; i++) md.push(`**Angle ${i}: Title ${i}**`, `- Concept: detail ${i}`); const a = anglesFromReport(md.join("\n")); return a.length === 8 && a[7].title === "Title 8" && a[7].angle === "Concept: detail 8"; })());
+
+// A list keeps meaning what it always did.
+check("a bold line that ends in a colon introduces the list, it is not a title", firstTitles(["## Suggested angles", "**Here are the angles:**", "1. **Alpha** — why", "2. **Beta** — why"]) === "Alpha | Beta");
+check("one bare bold line over a list is not a title", firstTitles(["## Suggested angles", "**Angles**", "1. **Alpha** — why", "2. **Beta** — why"]) === "Alpha | Beta");
+check("a labelled line after the list began is a detail of the item above", (() => { const a = anglesFromReport(["## Suggested angles", "1. **Alpha** — why", "Angle 2: said in passing", "2. **Beta** — why"].join("\n")); return a.length === 2 && a[0].title === "Alpha" && /Angle 2: said in passing/.test(a[0].angle); })());
+check("a heading after the list began still ends it", firstTitles(["## Suggested angles", "- **Alpha** — why", "### Notes", "- **Not an angle** — no"]) === "Alpha");
+check("a sentence that starts like a label is not one", firstTitles(["## Suggested angles", "Video 10 tips are below", "- **Alpha** — why"]) === "Alpha");
+check("a report with no such section offers nothing", anglesFromReport("## Key facts\n**Angle 1: Not offered**\n- a").length === 0);
+
 const all = pickSuggested(sug, null);
 check("a form with no boxes makes every one not yet an idea", all.make.map((s) => s.index).join() === "0,3" && all.already === 1, all);
 const some = pickSuggested(sug, ["3"]);
