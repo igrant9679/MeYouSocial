@@ -14,6 +14,13 @@ import { SubmitButton } from "@/components/SubmitButton";
  * Keys, never while typing: j / k move between visible cards (`data-idea-card`),
  * x ticks the focused one, a / r press its own Approve / Reject button
  * (`data-key`), ? shows the list.
+ *
+ * Since 2026-12-05 (the work comes first) the bar takes no room until it has
+ * something to say: it shows when an idea is ticked, or when the keys are asked
+ * for — by `?`, or by the head's More menu, which sends `ideas:keys`. It is the
+ * LAST thing in the board's column and sticks to the foot of the screen, so
+ * showing it never moves the card that was just ticked.
+ * ⚠ It stays in the page either way: the cards' boxes name this form.
  */
 export function IdeaTriage({ formId, back, topics }: { formId: string; back: string; topics: { id: string; name: string }[] }) {
   const [count, setCount] = useState(0);
@@ -69,17 +76,20 @@ export function IdeaTriage({ formId, back, topics }: { formId: string; back: str
     };
     // Boxes keep their state across a soft navigation's re-render; read it once.
     recount();
+    const onAsk = () => setHelp(true);
     document.addEventListener("change", onChange);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("ideas:keys", onAsk);
     return () => {
       document.removeEventListener("change", onChange);
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("ideas:keys", onAsk);
     };
   }, [formId]);
 
   const n = count === 1 ? "1 idea" : `${count} ideas`;
   return (
-    <form id={formId} action={bulkIdeasAction} className="card mb-3 text-xs flex items-center gap-2 flex-wrap sticky top-0 z-10" aria-label="Act on selected ideas">
+    <form id={formId} action={bulkIdeasAction} className={`card text-xs flex items-center gap-2 flex-wrap sticky bottom-3 z-20 shadow-lg !border-[var(--line-2)]${count === 0 && !help ? " !hidden" : ""}`} aria-label="Act on selected ideas" data-idea-triage>
       <input type="hidden" name="back" value={back} />
       {count === 0 ? (
         <span className="text-[var(--mute)]">

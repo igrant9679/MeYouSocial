@@ -306,7 +306,8 @@ before changing code in that area.
   won't draft approved articles or social posts by itself (AUTOPILOT off, paused, the function's mode manual, the daily
   budget, the weekly cap, `social:autogen` off, the rotation rollback, no text-capable account). It MIRRORS the sweep's
   checks in `blog-autopilot.ts` and `social/drafting.ts` — keep them in step. The board shows "Approved, but not being made"
-  and no longer promises the engine will make them.
+  and no longer promises the engine will make them. (Since 2026-12-05 it shows it when the toolbar's **Stalled** chip is
+  on, and the chip and the head's sentence are there whenever something is held — see "Ideas opens on the board".)
 - **Social ideas have Draft now** (`draftSocialIdeaNowAction` → `draftSocialIdeaNow`): the sweep's own writer
   (`writePostFromIdea`), without the autogen switch or the weekly quota (a person asked); it saves a DRAFT for them (no
   slot), `createdById` set, approval pending unless an admin pressed it. The idea is claimed in the write (conditional
@@ -523,6 +524,7 @@ before changing code in that area.
 - **Today's AI allowance is visible** (E-ENG-06): Automation shows "N of 20 unattended runs, resets at midnight
   <zone>"; the Inbox says when it's used. Only unattended work counts (`generationsToday`).
 - **"Approved, but not being made" links to the dial** (E-IDE-05): `draftingBlockers` returns `{ text, href? }`.
+  (Shown with the Stalled chip on, since 2026-12-05.)
 - **Quick additions report back** (E-ART-19): Add FAQ, Add key takeaways, Suggest internal links and Link it
   redirect to `?tab=optimize` with `flash`/`flashErr` — already there, paused, protected, no site pages, the AI gave a
   placeholder (`placeholderProblem`), nothing usable, or what was added. A placeholder no longer wipes saved link
@@ -928,7 +930,8 @@ before changing code in that area.
   social | keywords` (any member, active workspace). `importIdeasCsvAction` (editors; 1 MB, 500 rows): articles need a
   `title` column — they arrive as **Discovered** (approval stays a person's), Topic matched by name (unknown → no Topic,
   named in the flash), `priority` 0–100 kept, duplicates of open ideas skipped; keywords need `phrase` (tier/intent/
-  cluster/notes read). Audited `ideas.imported`. Controls in a "Spreadsheet" disclosure on Ideas and Keywords.
+  cluster/notes read). Audited `ideas.imported`. Controls in a "Spreadsheet" disclosure on Keywords; on Ideas (since
+  2026-12-05) the downloads are under the head's More menu and the import is one of New idea's ways.
 - **People** (E-SET-02): the invite field takes up to 20 addresses (commas, spaces, lines) — each checked against the
   workspace's domains, its own invitation, email and audit; the flash names who wasn't invited and why. Pending invitations
   show "expired" (rose) or "tomorrow / in N days" (amber within two days), **Resend** (same link, seven more days,
@@ -3942,3 +3945,61 @@ eye lands first.
   add to queue", both saved; an article saved through the reordered form; the script editor's folded settings; Settings
   and Measure strips unchanged; no sideways scroll at 375. Not looked at by eye: dark mode, and an editor's or viewer's
   strip.
+## ⚠ Ideas opens on the board: one head line, one toolbar line, the rest behind two buttons (2026-12-05, the owner's "Ideas board")
+
+The owner picked the Ideas board from the Ideas and Research mock-ups. Like the section above, nothing here adds or
+removes a function except the two chips; it moves the forms out of the way of the board.
+
+- **The head is one line** (`components/IdeasHead.tsx`, `data-page-head`): the name, the four state counts, one short
+  sentence, **More**, and ONE primary button, **New idea**. `StageHeader` is not used on this page any more (it is
+  still shared by other stages — don't edit it for Ideas). ⚠ Don't put a form, a card or a notice above the board again:
+  a way to add ideas goes in `ways`, something rarely pressed goes in More.
+- **New idea is a split button**: the button opens "Add an idea" (it stays open to add several; the title takes the
+  focus), its arrow (`data-new-idea-toggle`) lists every way — Add an idea · Discover ideas · Generate 10 video ideas
+  (only while the studio shows channels) · Import a spreadsheet. The open way is a panel under the head line
+  (`data-new-idea-panel`). Each body is the page's OWN server-rendered form, passed in as a node: same actions, same
+  field names, same guards (the manual ceiling's sentence is in the Discover panel; IDE-03 and E-IDE-07 unchanged).
+  Viewers get no New idea; they keep More (the downloads and the priority fold).
+- ⚠ **A menu or panel never closes in the click that submits a form inside it.** React commits a click's state change
+  at once, and a form taken out of the page before the browser submits it is not submitted. `<CloseWhenDone />` inside
+  the form closes it when the action has FINISHED (`useFormStatus`). The download links close the menu a tick later
+  for the same reason.
+- ⚠ **Both menus hang from the buttons' shared box** (`relative ml-auto`), not from their own button: when the head
+  wraps on a narrow page, a menu hung from More's right edge ran off the left of the screen. The head has `pt-1`
+  because the sticky stage strip sits 4 px over the first line of every stage page.
+- **More** (`data-ideas-more`): Recompute priorities (editors; the same `rescoreBlogIdeasAction`), How article
+  priority is calculated (opens the fold at the foot, `#ideas-priority`, and scrolls `<main>` to it), Keyboard
+  shortcuts (sends `ideas:keys`; only when the bulk bar is on the page), and the three CSV downloads (E-IDE-24).
+- **The toolbar is one line** (`data-ideas-toolbar`): search, Topic, the format chips, **Stalled · N**,
+  **Duplicates · N**, then the order, Board / Table and Clear. The search box and the two selects sit on that line but
+  belong to a hidden GET form by `form="ideas-find"` (`components/SoftGetForm.tsx`): a select goes as soon as it
+  changes, Enter in the box presses a visually hidden Show button, and the address changes without a reload
+  (`router.push`, `scroll: false`). ⚠ The fields are uncontrolled, so `sync` writes the address's values back into
+  them after a navigation (Clear empties the box) — don't give them a `key` instead: remounting drops the keyboard's
+  place. Every chip and the view toggle are built with `hrefWith` / `filterHref` from the WHOLE current view (`KEPT`),
+  so a format chip no longer throws away the search, Topic and order; a filter change resets `more` and `page`.
+- **Stalled and Duplicates are filters over flags the page already had** — no new data. `?stalled=1` keeps approved
+  cards of a format `draftingBlockers` names (IDE-05); `?dup=1` keeps cards with a "Looks like …" line (E-IDE-03, and
+  it still only points). They are applied in the page AFTER `loadIdeasBoard`, by filtering each lane's `cards` (the
+  same card objects, so the table's `lanes.some(…includes)` still works); a lane a chip empties is hidden; the head's
+  counts stay the whole board's and each chip's number is counted before the chips apply. A chip shows while it has
+  something to show or is on. Both ride `back`, so a bulk action returns to the narrowed view.
+- ⚠ **IDE-05 moved, it did not go**: "Approved, but not being made", its reasons and "Change it" now show when the
+  Stalled chip is on (`data-stalled-why`). While anything is held the chip is on the toolbar in amber with the reasons
+  as its `title`, and the head's sentence says "Some approved ideas aren't being made — the Stalled chip says why".
+  The head must never again promise the engine will make approved ideas while a blocker exists.
+- **The bulk bar takes no room until it has something to say** (`components/IdeaTriage.tsx`, E-IDE-01 unchanged
+  otherwise): hidden (`!hidden` — `.card` is unlayered) until an idea is ticked or the keys are asked for. ⚠ It is the
+  LAST child of the board's column and `sticky bottom-3`, so it floats at the foot of the screen: at the top it pushed
+  the board down under the pointer on the first tick. It stays in the page while hidden — the cards' boxes name its form.
+- **Not built** (they were in the mock-up as illustration): a fourth lane column, per-card "stalled N days" flags, the
+  review screen, and the Research screens.
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, fixture ideas in three Topics, an admin and a
+  viewer) at 1440, 1300 and 375 wide: head and toolbar one line each at 1440; an idea added from New idea (the panel
+  stayed open, the form emptied); Discover and a two-row CSV import ran from their panels and the panel closed when the
+  action finished; Recompute from More; Stalled showed 3 cards in 2 lanes with the reasons, Duplicates the 4 cards with
+  a "Looks like" line, and both with a Topic and a search together; Topic and search changed the address without a
+  reload and kept the keyboard's place; Clear emptied the box; a ticked card did not move (356 px before and after) and
+  a bulk approve from the floating bar came back to the view; the table kept the filters; the viewer saw no New idea, no
+  boxes, and More with the fold and the downloads; no sideways scroll at 375 and the menu inside the screen. Not
+  exercised: Generate 10 video ideas (same form and action as before), dark mode.

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-ideas-board-first",
+    date: "2026-12-05",
+    title: "Ideas: the board first",
+    body: "The Ideas page opens on the board now. One line above it holds the search, the Topic, the formats, the order and Board or Table, and two new chips narrow the board: Stalled (approved ideas nothing is making, with the reason) and Duplicates. One New idea button adds an idea, and its arrow holds Discover ideas, Generate 10 video ideas and Import a spreadsheet. Recompute priorities, the spreadsheet downloads and the keyboard shortcuts are under More. Tick an idea and the bar for acting on several appears at the foot of the screen.",
+    href: "/ideas",
+    cta: "Open Ideas",
+  },
+  {
     id: "2026-12-05-work-first-layout",
     date: "2026-12-05",
     title: "A simpler layout: your work first",

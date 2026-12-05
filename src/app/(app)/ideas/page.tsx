@@ -28,7 +28,8 @@ import { importIdeasCsvAction } from "@/app/actions/ideas-csv";
 import { laneHealth, laneKey, STALE_DAYS, type LaneHealth } from "@/lib/lane-health";
 import { ideaChange } from "@/lib/idea-drafting";
 import { requestNow } from "@/lib/request-time";
-import { StageHeader } from "@/components/StageShell";
+import { IdeasHead, CloseWhenDone, type IdeaWay } from "@/components/IdeasHead";
+import { SoftGetForm } from "@/components/SoftGetForm";
 import { IdeaTriage } from "@/components/IdeaTriage";
 import { IdeaTopicDialog } from "@/components/IdeaTopicDialog";
 import { formatDay } from "@/lib/zoned-dates";
@@ -56,15 +57,27 @@ const OPEN_LANES = 8; // lanes past this many open collapsed, with their counts
 // The bulk toolbar's form (components/IdeaTriage.tsx): every selectable card's
 // box names it, so ticking anywhere on the page fills the one form (E-IDE-01).
 const BULK = "idea-bulk";
+// The toolbar's find form (components/SoftGetForm.tsx): the search box and the
+// two selects sit on the toolbar line and name it the same way.
+const FIND = "ideas-find";
+// What a view is made of, in the address. A link built from the current view keeps all of these.
+const KEPT = ["format", "channel", "q", "topic", "sort", "stalled", "dup", "view", "more", "page"] as const;
+// Sheets (E-IDE-24): the board as CSV. The head's More menu lists them; importing is one of New idea's ways.
+const SHEETS = [
+  { label: "Article ideas", href: "/api/ideas/export?kind=articles" },
+  { label: "Social ideas", href: "/api/ideas/export?kind=social" },
+  { label: "Keywords", href: "/api/ideas/export?kind=keywords" },
+];
+const PRIORITY = "ideas-priority"; // the fold at the foot; More → "How article priority is calculated" opens it
 
-export default async function IdeasBoard({ searchParams }: { searchParams: Promise<{ format?: string; channel?: string; q?: string; topic?: string; sort?: string; view?: string; more?: string; page?: string; ok?: string; err?: string }> }) {
+export default async function IdeasBoard({ searchParams }: { searchParams: Promise<{ format?: string; channel?: string; q?: string; topic?: string; sort?: string; stalled?: string; dup?: string; view?: string; more?: string; page?: string; ok?: string; err?: string }> }) {
   const { workspace, membership, user } = await requireMembership();
   const editor = canEdit(membership.role);
   // What this person just rejected (E-IDE-18): Undo, and why — from the audit rows.
   const recent = editor ? await justRejected(workspace.id, user.id) : [];
   const sp = await searchParams;
   const [board, studio] = await Promise.all([loadIdeasBoard(workspace.id, sp), studioState(workspace.id)]);
-  const { lanes, counts, topics, totals } = board;
+  const { counts, topics, totals } = board;
   // Video-idea CONTROLS (add, generate, channel filters) follow the video
   // studio switch (lib/studio.ts); existing video cards always show — nothing
   // is deleted by turning the studio off.
@@ -101,37 +114,261 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
     .map(([f, one, many]) => ({ f, n: waiting(f), label: waiting(f) === 1 ? one : many, why: blockers[f] }))
     .filter((s) => s.n > 0 && s.why);
   const engineMakes = !blockers.article || !blockers.social;
+  // The toolbar's two chips (2026-12-05): each narrows the board to cards the
+  // page already flags — approved ideas of a format nothing is making (IDE-05),
+  // and ideas that carry a "Looks like …" line (E-IDE-03). Applied here, after
+  // the load, so the head's counts stay the whole board's; a lane a chip
+  // empties is hidden, as a search hides it (E-IDE-02).
+  const stalledOn = sp.stalled === "1";
+  const dupOn = sp.dup === "1";
+  const blocked = new Set<IdeaFormat>(stalled.map((s) => s.f));
+  const isStalled = (c: BoardCard) => c.state === "approved" && blocked.has(c.format);
+  const isDup = (c: BoardCard) => dups.has(`${c.format}:${c.row.id}`);
+  const stalledCount = board.cards.filter(isStalled).length;
+  const dupCount = board.cards.filter(isDup).length;
+  const lanes = stalledOn || dupOn
+    ? board.lanes
+        .map((l) => ({ ...l, cards: l.cards.filter((c) => (!stalledOn || isStalled(c)) && (!dupOn || isDup(c))) }))
+        .filter((l) => l.cards.length > 0)
+    : board.lanes;
   // Bulk actions come back to this exact view, filters kept.
   const backParams = new URLSearchParams();
-  for (const k of ["format", "channel", "q", "topic", "sort", "view", "more", "page"] as const) if (sp[k]) backParams.set(k, sp[k]!);
+  for (const k of KEPT) if (sp[k]) backParams.set(k, sp[k]!);
   const back = backParams.toString() ? `/ideas?${backParams.toString()}` : "/ideas";
   // E-IDE-17: the board pages each column; the table pages the rows. Both in the URL.
   const more = parseMore(sp.more);
   const table = sp.view === "table";
-  const hrefWith = (over: Partial<Record<"view" | "more" | "page", string | null>>, hash = "") => {
+  const hrefWith = (over: Partial<Record<(typeof KEPT)[number], string | null>>, hash = "") => {
     const q = new URLSearchParams(backParams);
     for (const [k, v] of Object.entries(over)) { if (v) q.set(k, v); else q.delete(k); }
     return `/ideas${q.toString() ? `?${q.toString()}` : ""}${hash}`;
   };
+  // A filter keeps the other filters, and starts every column and the table from the top again.
+  const filterHref = (over: Partial<Record<(typeof KEPT)[number], string | null>>) => hrefWith({ ...over, more: null, page: null });
+  const narrowed = Boolean(sp.q || sp.topic || (sp.sort && sp.sort !== "priority") || stalledOn || dupOn);
+  const hasPriority = openArticles.some((i) => i.priorityReason);
+  const blurb = topics.length === 0
+    ? "Add a Topic and discovery runs per Topic, so every idea arrives knowing what it is about."
+    : stalled.length > 0
+      ? "Some approved ideas aren't being made — the Stalled chip says why; Draft now makes one straight away."
+      : engineMakes ? "Approve an idea and the engine makes it." : "Approve an idea, then Draft now makes it.";
+
+  // The ways an idea arrives (editors): the head's New idea button opens the
+  // first, its arrow lists them all. Each body is this page's own form — the
+  // head only shows and hides it. A form with <CloseWhenDone /> shuts its panel
+  // when its action has finished; Add leaves it out, to add several in a row.
+  const ways: IdeaWay[] = !editor ? [] : [
+    {
+      key: "add",
+      label: "Add an idea",
+      hint: "Type a title, pick its format and Topic",
+      body: (
+        <form action={addIdeaAction} className="flex flex-wrap items-end gap-2">
+          <label className="flex-1 min-w-48 text-sm">
+            <span className="block text-xs text-[var(--mute)] mb-1">Title</span>
+            <input name="title" required maxLength={240} autoFocus placeholder="a specific, non-generic title — or a post's hook in one line" className="w-full" />
+          </label>
+          <label className="text-sm w-44">
+            <span className="block text-xs text-[var(--mute)] mb-1">Format</span>
+            <select name="format" className="w-full text-xs" defaultValue={sp.channel ? `video:${sp.channel}` : sp.format === "social" ? "social" : "article"}>
+              <option value="article">Article</option>
+              {channels.map((c) => <option key={c.id} value={`video:${c.id}`}>Video · {c.name}</option>)}
+              <option value="social">Social post</option>
+            </select>
+          </label>
+          <label className="text-sm w-36">
+            <span className="block text-xs text-[var(--mute)] mb-1">Keyword <span className="opacity-60">(articles)</span></span>
+            <input name="keyword" placeholder="optional" className="w-full text-xs" />
+          </label>
+          {topics.length > 0 && (
+            <label className="text-sm w-40">
+              <span className="block text-xs text-[var(--mute)] mb-1">Topic</span>
+              <select name="topicId" className="w-full text-xs" defaultValue="">
+                <option value="">none yet</option>
+                {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+          )}
+          <SubmitButton className="btn primary" pendingText="Adding…"><Plus className="w-4 h-4" /> Add</SubmitButton>
+        </form>
+      ),
+    },
+    {
+      key: "discover",
+      label: "Discover ideas",
+      hint: "The engine looks for article or social ideas, Topic by Topic",
+      body: (
+        <div className="flex flex-col gap-2">
+          {/* Per Topic by construction: with no focus it fills the emptiest
+              lanes first (lib/ideation.ts).
+              ⚠ When every Topic is at the manual ceiling the article choices
+              give way to the sentence — on 2026-10-15 four presses put 48 ideas
+              onto a board nobody had approved anything from. Social stays: its
+              ceiling is its own (E-IDE-07). */}
+          {saturated && (
+            <p className="text-xs m-0 px-3 py-2 rounded-lg" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
+              Every Topic already has {MANUAL_CEILING}+ open article ideas ({openArticlesByTopic.map((t) => `${t.name.slice(0, 28)}: ${t.open}`).join(" · ")}) — approve or reject some before discovering more articles.
+            </p>
+          )}
+          <form action={discoverIdeasAction} className="flex items-center gap-2 flex-wrap" data-discover>
+            <CloseWhenDone />
+            <input type="hidden" name="back" value="/ideas" />
+            <select key={`formats:${saturated ? "social" : "article"}`} name="formats" defaultValue={saturated ? "social" : "article"} className="text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5" aria-label="Which kind of idea to discover">
+              <option value="article" disabled={saturated}>article ideas</option>
+              <option value="social">social post ideas</option>
+              <option value="article,social" disabled={saturated}>both</option>
+            </select>
+            {topics.length > 0 && (
+              <select name="topicId" defaultValue="" className="text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5" aria-label="Which Topic to discover ideas for">
+                <option value="">emptiest Topics first</option>
+                {topics.map((t) => {
+                  const open = openArticlesByTopic.find((o) => o.id === t.id)?.open ?? 0;
+                  return <option key={t.id} value={t.id}>only: {t.name}{open >= MANUAL_CEILING ? ` (${open} open articles — at the ceiling)` : ""}</option>;
+                })}
+              </select>
+            )}
+            <SubmitButton className="btn primary" pendingText="Discovering…"><Sparkles className="w-3.5 h-3.5" /> Discover</SubmitButton>
+          </form>
+          <p className="text-2xs text-[var(--mute)] m-0">
+            {topics.length === 0
+              ? "Without a Topic, discovery runs once workspace-wide and its ideas arrive untagged."
+              : "New ideas arrive as Discovered, each in its Topic's lane."}
+          </p>
+        </div>
+      ),
+    },
+    ...(channels.length > 0 ? [{
+      key: "video",
+      label: "Generate 10 video ideas",
+      hint: "For a YouTube channel — on the board in a minute or two",
+      body: (
+        <form action={regenerateIdeasAction} className="flex items-center gap-2 flex-wrap">
+          <CloseWhenDone />
+          {channels.length > 1 ? (
+            <select key={`channelId:${sp.channel ?? channels[0].id}`} name="channelId" defaultValue={sp.channel ?? channels[0].id} className="text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5" aria-label="Channel to generate video ideas for">
+              {channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          ) : (
+            <input type="hidden" name="channelId" value={channels[0].id} />
+          )}
+          <SubmitButton className="btn primary" pendingText="Queued…"><Sparkles className="w-3.5 h-3.5" /> Generate 10 video ideas</SubmitButton>
+          <span className="text-2xs text-[var(--mute)]">{channels.length === 1 ? `For ${channels[0].name}. ` : ""}A video idea&apos;s number is the measured outlier of the competitor video that inspired it.</span>
+        </form>
+      ),
+    }] : []),
+    {
+      key: "import",
+      label: "Import a spreadsheet",
+      hint: "Article ideas from a CSV file",
+      body: (
+        // Sheets (E-IDE-24): the board as CSV, and back. The downloads are under More.
+        <form action={importIdeasCsvAction} className="flex flex-wrap items-center gap-2 text-xs" data-sheets>
+          <CloseWhenDone />
+          <input type="hidden" name="kind" value="articles" />
+          <input type="file" name="file" accept=".csv,text/csv" required className="text-xs" />
+          <SubmitButton className="btn primary" pendingText="Importing…">Import article ideas</SubmitButton>
+          <span className="text-[var(--mute)] basis-full">The export&apos;s own columns; a <b>title</b> column is all it needs — ideas arrive as Discovered, a Topic is matched by name, duplicates are skipped. For a file to start from, download the article ideas under More.</span>
+        </form>
+      ),
+    },
+  ];
 
   return (
     <div>
-      <StageHeader
-        title="Ideas"
-        sentence={
-          topics.length === 0
-            ? "One board for article, video and social ideas. Add a Topic and discovery runs per Topic, so every idea arrives knowing what it is about."
-            : counts.approved > 0
-              ? `${counts.approved} approved idea${counts.approved === 1 ? "" : "s"} wait to be made — ${stalled.length ? "see below for what's holding them; Draft now makes one straight away" : "articles and social posts by the engine on its weekly allowances, videos by you on Write"}.`
-              : `${topics.length} Topic${topics.length === 1 ? "" : "s"}, one lane each. ${engineMakes ? "Approve an idea and the engine makes it" : "Approve an idea, then Draft now makes it"}; a lane with nothing in it is a Topic nobody has thought about yet.`
+      {/* One line (2026-12-05, the owner's "Ideas board"): the name, the counts, More, and ONE
+          New idea button whose arrow holds the other ways an idea arrives. Nothing else sits
+          above the board but the toolbar — don't put a form back up here. */}
+      <IdeasHead
+        lead={
+          <>
+            <h1 className="font-mono font-bold text-xl leading-tight m-0">Ideas</h1>
+            <span className="flex items-center gap-1.5 flex-wrap" aria-label="Ideas by state" data-idea-counts>
+              {STATES.map((s) => (
+                <span key={s.state} className="font-mono text-2xs px-2 py-0.5 rounded-full" style={{ background: `var(--${s.hue}-soft)`, color: `var(--${s.hue}-on)` }}>
+                  <b className="tabular-nums">{counts[s.state]}</b> {s.state}
+                </span>
+              ))}
+            </span>
+            <p className="text-xs text-[var(--mute)] m-0" data-ideas-blurb>{blurb}</p>
+          </>
         }
-        counts={STATES.map((s) => ({ label: s.state, n: counts[s.state], hue: s.hue }))}
+        ways={ways}
+        recompute={editor ? rescoreBlogIdeasAction : undefined}
+        downloads={SHEETS}
+        priorityId={hasPriority ? PRIORITY : undefined}
+        keys={editor && lanes.length > 0}
       />
 
       {sp.ok && <p className="text-xs mb-3 px-3 py-2 rounded-lg" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>{sp.ok}</p>}
       {sp.err && <p className="text-xs mb-3 px-3 py-2 rounded-lg" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>{sp.err}</p>}
-      {stalled.length > 0 && (
-        <div className="card mb-3 text-xs flex flex-col gap-1" style={{ borderColor: "var(--amber)" }}>
+
+      {/* ONE toolbar line: find a card (E-IDE-02 — title search, one Topic, an order), the
+          formats (the old boards live on as filters of the one), the two flags as filters,
+          and the view. The box and the selects belong to the find form by `form`. */}
+      {all > 0 && (
+        <div className="flex items-center gap-1.5 flex-wrap mb-3" role="search" aria-label="Find ideas" data-ideas-toolbar>
+          <SoftGetForm id={FIND} action="/ideas" defaults={{ sort: "priority" }} sync={{ q: sp.q ?? "", topic: sp.topic ?? "", sort: sp.sort ?? "priority" }}>
+            {sp.format && <input type="hidden" name="format" value={sp.format} />}
+            {sp.channel && <input type="hidden" name="channel" value={sp.channel} />}
+            {stalledOn && <input type="hidden" name="stalled" value="1" />}
+            {dupOn && <input type="hidden" name="dup" value="1" />}
+            {table && <input type="hidden" name="view" value="table" />}
+          </SoftGetForm>
+          <input type="search" name="q" form={FIND} defaultValue={sp.q ?? ""} placeholder="Search titles" aria-label="Search idea titles" className="text-xs w-44" />
+          {topics.length > 0 && (
+            <select name="topic" form={FIND} defaultValue={sp.topic ?? ""} aria-label="Topic" className="text-xs max-w-44">
+              <option value="">every Topic</option>
+              {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              <option value="none">no Topic yet</option>
+            </select>
+          )}
+          {/* Enter in the box presses this; the selects go by themselves. */}
+          <button form={FIND} className="sr-only" tabIndex={-1}>Show</button>
+          <FilterChip href={filterHref({ format: null, channel: null })} label={`All · ${all}`} on={filterActive === "all"} />
+          <FilterChip href={filterHref({ format: "article", channel: null })} label={`Articles · ${totals.article}`} on={filterActive === "article"} />
+          {(channels.length > 1 || (channels.length === 0 && totals.video > 0)) && <FilterChip href={filterHref({ format: "video", channel: null })} label={`Video · ${totals.video}`} on={filterActive === "video"} />}
+          {channels.map((c) => (
+            <FilterChip key={c.id} href={filterHref({ format: null, channel: c.id })} label={`Video · ${c.name}`} on={filterActive === `channel:${c.id}`} />
+          ))}
+          <FilterChip href={filterHref({ format: "social", channel: null })} label={`Social · ${totals.social}`} on={filterActive === "social"} />
+          {(stalled.length > 0 || stalledOn) && (
+            <FilterChip
+              href={filterHref({ stalled: stalledOn ? null : "1" })}
+              label={`Stalled · ${stalledCount}`}
+              on={stalledOn}
+              hue="amber"
+              flag="stalled"
+              title={stalled.length ? `Approved, but not being made — ${stalled.map((s) => `${s.n} ${s.label}: ${s.why!.text}`).join(" · ")}` : "Nothing approved is held up now"}
+            />
+          )}
+          {(dupCount > 0 || dupOn) && (
+            <FilterChip
+              href={filterHref({ dup: dupOn ? null : "1" })}
+              label={`Duplicates · ${dupCount}`}
+              on={dupOn}
+              flag="dup"
+              title="Ideas that look like other open work. It only points — nothing is merged or hidden without you"
+            />
+          )}
+          <span className="flex-1" />
+          <select name="sort" form={FIND} defaultValue={sp.sort ?? "priority"} aria-label="Order within each column" className="text-xs">
+            <option value="priority">by priority</option>
+            <option value="newest">newest first</option>
+            <option value="source">by source</option>
+          </select>
+          <span className="inline-flex rounded-lg border border-[var(--line-2)] overflow-hidden text-xs" data-view-toggle>
+            <Link href={hrefWith({ view: null, page: null })} className="px-2 py-1" style={!table ? { background: "var(--blue-soft)", color: "var(--blue-on)" } : undefined} aria-current={!table ? "page" : undefined}>Board</Link>
+            <Link href={hrefWith({ view: "table", more: null })} className="px-2 py-1 border-l border-[var(--line-2)]" style={table ? { background: "var(--blue-soft)", color: "var(--blue-on)" } : undefined} aria-current={table ? "page" : undefined}>Table</Link>
+          </span>
+          {narrowed && (
+            <Link href={filterHref({ q: null, topic: null, sort: null, stalled: null, dup: null })} className="text-xs underline" data-ideas-clear>Clear</Link>
+          )}
+        </div>
+      )}
+
+      {/* IDE-05, since 2026-12-05 behind the Stalled chip: what is holding approved ideas, and the dial that changes it. */}
+      {stalledOn && stalled.length > 0 && (
+        <div className="card mb-3 text-xs flex flex-col gap-1" style={{ borderColor: "var(--amber)" }} data-stalled-why>
           <b className="text-2xs uppercase tracking-wide font-mono" style={{ color: "var(--amber-on)" }}>Approved, but not being made</b>
           {stalled.map((s) => (
             <span key={s.f}>
@@ -144,154 +381,11 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      {/* Filter chips — the old boards live on as filters of the one. */}
-      {all > 0 && (
-        <div className="flex items-center gap-1.5 flex-wrap mb-3" aria-label="Show">
-          <FilterChip href="/ideas" label={`All · ${all}`} on={filterActive === "all"} />
-          <FilterChip href="/ideas?format=article" label={`Articles · ${totals.article}`} on={filterActive === "article"} />
-          {(channels.length > 1 || (channels.length === 0 && totals.video > 0)) && <FilterChip href="/ideas?format=video" label={`Video · ${totals.video}`} on={filterActive === "video"} />}
-          {channels.map((c) => (
-            <FilterChip key={c.id} href={`/ideas?channel=${c.id}`} label={`Video · ${c.name}`} on={filterActive === `channel:${c.id}`} />
-          ))}
-          <FilterChip href="/ideas?format=social" label={`Social · ${totals.social}`} on={filterActive === "social"} />
-        </div>
-      )}
-      {/* E-IDE-02: find a card — title search, one Topic, an order. */}
-      {all > 0 && (
-        <form method="get" action="/ideas" role="search" className="flex items-center gap-1.5 flex-wrap mb-3">
-          {sp.format && <input type="hidden" name="format" value={sp.format} />}
-          {sp.channel && <input type="hidden" name="channel" value={sp.channel} />}
-          <input type="search" name="q" defaultValue={sp.q ?? ""} placeholder="Search titles" aria-label="Search idea titles" className="text-xs w-48" />
-          {topics.length > 0 && (
-            <select key={`topic:${sp.topic ?? ""}`} name="topic" defaultValue={sp.topic ?? ""} aria-label="Topic" className="text-xs max-w-48">
-              <option value="">every Topic</option>
-              {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              <option value="none">no Topic yet</option>
-            </select>
-          )}
-          <select key={`sort:${sp.sort ?? "priority"}`} name="sort" defaultValue={sp.sort ?? "priority"} aria-label="Order within each column" className="text-xs">
-            <option value="priority">by priority</option>
-            <option value="newest">newest first</option>
-            <option value="source">by source</option>
-          </select>
-          {table && <input type="hidden" name="view" value="table" />}
-          <button className="btn sm">Show</button>
-          <span className="inline-flex rounded-lg border border-[var(--line-2)] overflow-hidden text-xs ml-1" data-view-toggle>
-            <Link href={hrefWith({ view: null, page: null })} className="px-2 py-1" style={!table ? { background: "var(--blue-soft)", color: "var(--blue-on)" } : undefined} aria-current={!table ? "page" : undefined}>Board</Link>
-            <Link href={hrefWith({ view: "table", more: null })} className="px-2 py-1 border-l border-[var(--line-2)]" style={table ? { background: "var(--blue-soft)", color: "var(--blue-on)" } : undefined} aria-current={table ? "page" : undefined}>Table</Link>
-          </span>
-          {(sp.q || sp.topic || (sp.sort && sp.sort !== "priority")) && (
-            <Link href={sp.channel ? `/ideas?channel=${sp.channel}` : sp.format ? `/ideas?format=${sp.format}` : "/ideas"} className="text-xs underline">Clear</Link>
-          )}
-        </form>
-      )}
-
-      {editor && (
-        <div className="card mb-4 flex flex-col gap-3">
-          <form action={addIdeaAction} className="flex flex-wrap items-end gap-2">
-            <label className="flex-1 min-w-48 text-sm">
-              <span className="block text-xs text-[var(--mute)] mb-1">New idea</span>
-              <input name="title" required maxLength={240} placeholder="a specific, non-generic title — or a post's hook in one line" className="w-full" />
-            </label>
-            <label className="text-sm w-44">
-              <span className="block text-xs text-[var(--mute)] mb-1">Format</span>
-              <select name="format" className="w-full text-xs" defaultValue={sp.channel ? `video:${sp.channel}` : sp.format === "social" ? "social" : "article"}>
-                <option value="article">Article</option>
-                {channels.map((c) => <option key={c.id} value={`video:${c.id}`}>Video · {c.name}</option>)}
-                <option value="social">Social post</option>
-              </select>
-            </label>
-            <label className="text-sm w-36">
-              <span className="block text-xs text-[var(--mute)] mb-1">Keyword <span className="opacity-60">(articles)</span></span>
-              <input name="keyword" placeholder="optional" className="w-full text-xs" />
-            </label>
-            {topics.length > 0 && (
-              <label className="text-sm w-40">
-                <span className="block text-xs text-[var(--mute)] mb-1">Topic</span>
-                <select name="topicId" className="w-full text-xs" defaultValue="">
-                  <option value="">none yet</option>
-                  {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-              </label>
-            )}
-            <SubmitButton className="btn primary" pendingText="Adding…"><Plus className="w-4 h-4" /> Add</SubmitButton>
-          </form>
-          <div className="flex flex-wrap items-center gap-2">
-            {/* The ONE primary action. Per Topic by construction: with no
-                focus it fills the emptiest lanes first (lib/ideation.ts).
-                ⚠ When every Topic is at the manual ceiling the button gives
-                way to the sentence — on 2026-10-15 four presses put 48 ideas
-                onto a board nobody had approved anything from. */}
-            {/* Article or social ideas, for one Topic or the emptiest (E-IDE-07) —
-                social ideation used to be the assistant's alone. When every Topic is
-                at the ceiling for articles the article choices give way, but social
-                stays (its ceiling is its own). */}
-            {saturated && (
-              <p className="text-xs m-0 px-3 py-2 rounded-lg basis-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-                Every Topic already has {MANUAL_CEILING}+ open article ideas ({openArticlesByTopic.map((t) => `${t.name.slice(0, 28)}: ${t.open}`).join(" · ")}) — approve or reject some before discovering more articles.
-              </p>
-            )}
-            <form action={discoverIdeasAction} className="flex items-center gap-2 flex-wrap" data-discover>
-              <input type="hidden" name="back" value="/ideas" />
-              <select key={`formats:${saturated ? "social" : "article"}`} name="formats" defaultValue={saturated ? "social" : "article"} className="text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5" aria-label="Which kind of idea to discover">
-                <option value="article" disabled={saturated}>article ideas</option>
-                <option value="social">social post ideas</option>
-                <option value="article,social" disabled={saturated}>both</option>
-              </select>
-              {topics.length > 0 && (
-                <select name="topicId" defaultValue="" className="text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5" aria-label="Which Topic to discover ideas for">
-                  <option value="">emptiest Topics first</option>
-                  {topics.map((t) => {
-                    const open = openArticlesByTopic.find((o) => o.id === t.id)?.open ?? 0;
-                    return <option key={t.id} value={t.id}>only: {t.name}{open >= MANUAL_CEILING ? ` (${open} open articles — at the ceiling)` : ""}</option>;
-                  })}
-                </select>
-              )}
-              <SubmitButton className="btn primary" pendingText="Discovering…"><Sparkles className="w-3.5 h-3.5" /> Discover</SubmitButton>
-            </form>
-            {channels.length > 0 && (
-              <form action={regenerateIdeasAction} className="flex items-center gap-2">
-                {channels.length > 1 ? (
-                  <select key={`channelId:${sp.channel ?? channels[0].id}`} name="channelId" defaultValue={sp.channel ?? channels[0].id} className="text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5" aria-label="Channel to generate video ideas for">
-                    {channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                ) : (
-                  <input type="hidden" name="channelId" value={channels[0].id} />
-                )}
-                <SubmitButton className="btn" pendingText="Queued…"><Sparkles className="w-3.5 h-3.5" /> Generate 10 video ideas</SubmitButton>
-              </form>
-            )}
-            <form action={rescoreBlogIdeasAction}>
-              <SubmitButton className="btn" pendingText="Scoring…">Recompute priorities</SubmitButton>
-            </form>
-            <Link href="/ideas/topics" className="btn"><Tags className="w-3.5 h-3.5" /> Topics</Link>
-            <span className="text-2xs text-[var(--mute)]">
-              {topics.length === 0
-                ? "Without a Topic, discovery runs once workspace-wide and its ideas arrive untagged."
-                : "Article priority shows its working on the card; a video's number is the measured outlier of the competitor video that inspired it."}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Sheets (E-IDE-24): the board as CSV, and back. */}
-      <details className="card mb-4 text-xs" data-sheets>
-        <summary className="cursor-pointer select-none text-[var(--mute)]">Spreadsheet — export or import CSV</summary>
-        <div className="mt-2 flex flex-col gap-2">
-          <span>Download: <a href="/api/ideas/export?kind=articles" className="underline">article ideas</a> · <a href="/api/ideas/export?kind=social" className="underline">social ideas</a> · <a href="/api/ideas/export?kind=keywords" className="underline">keywords</a>.</span>
-          {editor && (
-            <form action={importIdeasCsvAction} className="flex flex-wrap items-center gap-2">
-              <input type="hidden" name="kind" value="articles" />
-              <input type="file" name="file" accept=".csv,text/csv" required className="text-xs" />
-              <SubmitButton className="btn sm" pendingText="Importing…">Import article ideas</SubmitButton>
-              <span className="text-[var(--mute)] basis-full">The export&apos;s own columns; a <b>title</b> column is all it needs — ideas arrive as Discovered, a Topic is matched by name, duplicates are skipped.</span>
-            </form>
-          )}
-        </div>
-      </details>
-
-      {lanes.length === 0 && (sp.q || sp.topic) ? (
-        <p className="text-sm text-[var(--mute)]">No ideas match{sp.q ? ` “${sp.q}”` : ""}{sp.topic ? " in that Topic" : ""}. <Link href="/ideas" className="underline">Show everything</Link>.</p>
+      {lanes.length === 0 && (sp.q || sp.topic || stalledOn || dupOn) ? (
+        <p className="text-sm text-[var(--mute)]">
+          {`No ${stalledOn ? "stalled " : ""}${dupOn ? "duplicate " : ""}ideas ${sp.q || sp.topic ? `match${sp.q ? ` “${sp.q}”` : ""}${sp.topic ? " in that Topic" : ""}` : "here"}.`}{" "}
+          <Link href="/ideas" className="underline">Show everything</Link>.
+        </p>
       ) : lanes.length === 0 ? (
         <EmptyState
           line={topics.length === 0 ? "No Topics and no ideas yet." : "No ideas yet."}
@@ -325,7 +419,6 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
               <p className="m-0 text-micro text-[var(--mute)]">A reason tells discovery what to steer away from. This bar shows your rejections from the last two minutes.</p>
             </div>
           )}
-          {editor && <IdeaTriage formId={BULK} back={back} topics={topics} />}
           {editor && topics.length > 0 && <IdeaTopicDialog topics={topics} />}
           {table ? (
             <IdeasTable
@@ -350,12 +443,16 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
               moreHref={(col) => hrefWith({ more: moreParam(more, lane.topic?.id ?? "none", col) }, `#lane-${lane.topic?.id ?? "none"}`)}
             />
           ))}
+          {/* LAST in this column on purpose: the bar floats at the foot of the screen while ideas are
+              ticked, so showing it never moves the card under the pointer (it used to push the board down). */}
+          {editor && <IdeaTriage formId={BULK} back={back} topics={topics} />}
         </div>
       )}
 
-      {openArticles.some((i) => i.priorityReason) && (
-        <details className="card mt-4">
+      {hasPriority && (
+        <details className="card mt-4" id={PRIORITY}>
           <summary className="text-sm font-semibold cursor-pointer">How article priority is calculated</summary>
+          <p className="text-2xs text-[var(--mute)] mt-2 mb-0">Article priority shows its working on the card too. A video&apos;s number is different: the measured outlier of the competitor video that inspired it.</p>
           <ul className="text-xs mt-2 flex flex-col gap-2">
             {openArticles.filter((i) => i.priorityReason).slice(0, 12).map((i) => (
               <li key={i.id} className="border-b border-[var(--line)] pb-2 last:border-0">
@@ -604,15 +701,20 @@ function SelectBox({ lane, value, label }: { lane: string; value: string; label:
   return <input type="checkbox" name="sel" value={value} form={BULK} data-lane={lane} aria-label={`Select “${label.slice(0, 80)}”`} className="mt-0.5 shrink-0" />;
 }
 
-function FilterChip({ href, label, on }: { href: string; label: string; on: boolean }) {
+/** A toolbar chip. `hue` tints one that is a warning while it is off; `flag` marks the two that narrow to flagged cards. */
+function FilterChip({ href, label, on, hue, flag, title }: { href: string; label: string; on: boolean; hue?: string; flag?: string; title?: string }) {
   return (
     <Link
       href={href}
-      aria-current={on ? "page" : undefined}
+      aria-current={on ? (flag ? "true" : "page") : undefined}
+      title={title}
+      data-flag-chip={flag}
       className="font-mono text-2xs px-2 py-0.5 rounded-full border"
       style={on
         ? { background: "var(--ink)", color: "var(--panel)", borderColor: "var(--ink)" }
-        : { background: "var(--panel)", color: "var(--mute)", borderColor: "var(--line)" }}
+        : hue
+          ? { background: `var(--${hue}-soft)`, color: `var(--${hue}-on)`, borderColor: `var(--${hue})` }
+          : { background: "var(--panel)", color: "var(--mute)", borderColor: "var(--line)" }}
     >
       {label}
     </Link>
