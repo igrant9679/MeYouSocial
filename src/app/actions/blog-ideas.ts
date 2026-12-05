@@ -9,6 +9,7 @@ import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { readMotifWeights, serializeMotifs } from "@/lib/motifs";
 import { cleanTitle } from "@/lib/list-marker";
+import { reviewReturn } from "@/lib/ideas-review";
 
 /**
  * Blog idea engine (Spark FR-5 port): AI discovery grounded in the org profile,
@@ -198,6 +199,10 @@ export async function deleteBlogIdeaAction(formData: FormData) {
  * Draft an idea now — through the same claim and refresh rules as the sweep
  * (lib/idea-drafting.ts). Lands on the article; a site-change idea (retire,
  * merge, a rewrite of a page the app didn't write) explains itself instead.
+ *
+ * The review screen (/ideas/review) sends its own address as `back`: then the
+ * person stays in their queue — the screen names the draft and links to it, or
+ * shows why nothing was written. Any other `back` is ignored (lib/ideas-review.ts).
  */
 export async function draftFromIdeaAction(formData: FormData) {
   const id = String(formData.get("id"));
@@ -206,6 +211,8 @@ export async function draftFromIdeaAction(formData: FormData) {
   const r = await draftIdeaCore(workspace.id, id, { from: ["discovered", "approved"], actorId: user.id, finish: "job" });
   revalidatePath("/blog");
   revalidatePath("/ideas");
+  const review = reviewReturn(formData.get("back"), r.ok ? "ok" : "err", r.ok ? "Drafted — the article is in Articles." : r.message);
+  if (review) redirect(review);
   if (r.ok) redirect(`/blog/${r.postId}`);
   if (r.postId && r.reason === "taken") redirect(`/blog/${r.postId}`);
   redirect(`/ideas?err=${encodeURIComponent(r.message)}`);

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { cleanTitle } from "@/lib/list-marker";
 import { ownTopicId } from "@/lib/topics";
 import { writeAudit } from "@/lib/governance";
+import { reviewReturn } from "@/lib/ideas-review";
 
 // Social ideas on the one Ideas board ("Topics as the spine", 2026-09-21).
 // Same verbs as an article idea — add, approve, reject, restore — and the
@@ -75,6 +76,10 @@ export async function updateSocialIdeaAction(formData: FormData) {
  * Draft now (IDE-05): write the post for this idea immediately, with the same
  * writer the sweep uses, and open it. Approved social ideas used to have no
  * button at all and could wait for good.
+ *
+ * The review screen (/ideas/review) sends its own address as `back`: then the
+ * person stays in their queue, and the screen names the post and links to it.
+ * Any other `back` is ignored (lib/ideas-review.ts).
  */
 export async function draftSocialIdeaNowAction(formData: FormData) {
   const { user, workspace, membership } = await requireRole("EDITOR");
@@ -84,5 +89,7 @@ export async function draftSocialIdeaNowAction(formData: FormData) {
   revalidate();
   revalidatePath("/social", "layout");
   const { redirect } = await import("next/navigation");
+  const review = reviewReturn(formData.get("back"), r.ok ? "ok" : "err", r.ok ? "Drafted — the post is in Drafts." : r.message);
+  if (review) redirect(review);
   redirect(r.ok ? `/social/${r.postId}/edit` : `/ideas?err=${encodeURIComponent(r.message)}`);
 }

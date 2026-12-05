@@ -10,7 +10,7 @@ import { OutlierChip } from "@/components/OutlierChip";
 import { IDEA_TIPS } from "@/lib/help-tips";
 import { motifHue, motifSummaryLabel, parseMotifs } from "@/lib/motifs";
 import {
-  loadIdeasBoard, LANE_STATES, STATES, TABLE_PAGE, cardTitle, moreParam, parseMore, shownIn,
+  loadIdeasBoard, LANE_STATES, STATES, TABLE_PAGE, cardTitle, isIdeaFormat, moreParam, parseMore, shownIn,
   type ArticleRow, type BoardCard, type BoardState, type IdeaFormat, type Lane, type SocialRow, type VideoRow,
 } from "@/lib/ideas-board";
 import { studioState } from "@/lib/studio";
@@ -32,6 +32,8 @@ import { IdeasHead, CloseWhenDone, type IdeaWay } from "@/components/IdeasHead";
 import { SoftGetForm } from "@/components/SoftGetForm";
 import { IdeaTriage } from "@/components/IdeaTriage";
 import { IdeaTopicDialog } from "@/components/IdeaTopicDialog";
+import { FormatChip, Tag } from "@/components/IdeaChips";
+import { reviewHref } from "@/lib/ideas-review";
 import { formatDay } from "@/lib/zoned-dates";
 import { canFollow, whoCanFix } from "@/lib/role-links";
 import { duplicatesAmong, openWorkIndex, KIND_LABEL, type Match } from "@/lib/idea-duplicates";
@@ -147,6 +149,10 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
   const filterHref = (over: Partial<Record<(typeof KEPT)[number], string | null>>) => hrefWith({ ...over, more: null, page: null });
   const narrowed = Boolean(sp.q || sp.topic || (sp.sort && sp.sort !== "priority") || stalledOn || dupOn);
   const hasPriority = openArticles.some((i) => i.priorityReason);
+  // The way in to the review screen (/ideas/review): what is still Discovered in this view's format,
+  // channel, Topic and search — the filters that screen keeps. The two flag chips don't travel.
+  const toReview = board.cards.filter((c) => c.state === "discovered").length;
+  const review = { count: toReview, href: reviewHref({ format: isIdeaFormat(sp.format) ? sp.format : undefined, channel: sp.channel, topic: sp.topic, q: sp.q }) };
   const blurb = topics.length === 0
     ? "Add a Topic and discovery runs per Topic, so every idea arrives knowing what it is about."
     : stalled.length > 0
@@ -293,6 +299,7 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
           </>
         }
         ways={ways}
+        review={review}
         recompute={editor ? rescoreBlogIdeasAction : undefined}
         downloads={SHEETS}
         priorityId={hasPriority ? PRIORITY : undefined}
@@ -724,27 +731,7 @@ function FilterChip({ href, label, on, hue, flag, title, channel }: { href: stri
   );
 }
 
-function FormatChip({ format, channel }: { format: IdeaFormat; channel?: string }) {
-  const hue = format === "article" ? "rose" : format === "video" ? "violet" : "blue";
-  const label = format === "article" ? "Article" : format === "video" ? `Video${channel ? ` · ${channel}` : ""}` : "Post";
-  return (
-    <span className="font-mono text-micro font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0" style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }} title={format === "video" ? `Video idea${channel ? ` on ${channel}` : ""}` : format === "article" ? "Article idea" : "Social post idea"}>
-      {label}
-    </span>
-  );
-}
-
-function Tag({ children, hue, title }: { children: React.ReactNode; hue?: string; title?: string }) {
-  return (
-    <span
-      className="font-mono text-micro px-1.5 py-0.5 rounded-full"
-      style={hue ? { background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` } : { background: "var(--panel)", color: "var(--mute)" }}
-      title={title}
-    >
-      {children}
-    </span>
-  );
-}
+// FormatChip and Tag live in components/IdeaChips.tsx — the review screen draws the same two.
 
 /** "N sources" on any card discovery grounded in live discussions (Reach) — the links are on the idea's page. */
 function SourcesChip({ raw }: { raw: string | null | undefined }) {

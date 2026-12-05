@@ -81,7 +81,11 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
     // Topics moved here from Brand on 2026-09-21 ("Topics as the spine"): a
     // tab, not a rail entry, four days after the audit took the rail from
     // fourteen entries to twelve. The per-Topic page is under it.
+    // Review (2026-12-05, the owner's "Ideas review"): the Discovered ideas one
+    // at a time. First, beside Overview — it is the board's other face, and the
+    // board's "Review N discovered" button opens it in the board's filters.
     tabs: () => [
+      { href: "/ideas/review", label: "Review" },
       { href: "/ideas/topics", label: "Topics" },
       { href: "/blog/keywords", label: "Keywords" },
       { href: "/blog/experts", label: "Experts" },

@@ -30,7 +30,8 @@
     "eval:membership-trial": "tsx scripts/membership-trial-eval.mts",
     "eval:platform-sender": "tsx scripts/platform-sender-eval.mts",
     "eval:site-audit": "tsx scripts/site-audit-eval.mts",
-    "eval:ticked-posts": "tsx scripts/ticked-posts-eval.mts"
+    "eval:ticked-posts": "tsx scripts/ticked-posts-eval.mts",
+    "eval:ideas-review": "tsx scripts/ideas-review-eval.mts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

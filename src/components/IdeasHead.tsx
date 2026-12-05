@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ChevronDown, Plus, X } from "lucide-react";
@@ -37,9 +38,11 @@ export function CloseWhenDone() {
  * before the browser submits it is not submitted. CloseWhenDone closes it
  * when the action has finished instead.
  */
-export function IdeasHead({ lead, ways, recompute, downloads, priorityId, keys }: {
+export function IdeasHead({ lead, ways, review, recompute, downloads, priorityId, keys }: {
   lead: React.ReactNode;
   ways: IdeaWay[];
+  /** The review screen for what is still Discovered in this view; the button shows only while something waits. */
+  review?: { href: string; count: number };
   /** Re-score open article ideas (editors). */
   recompute?: () => Promise<void>;
   downloads: { label: string; href: string }[];
@@ -81,6 +84,13 @@ export function IdeasHead({ lead, ways, recompute, downloads, priorityId, keys }
           {/* ⚠ Both menus hang from THIS box's right edge, not from their own button: on a narrow page the
               buttons wrap, and a menu hung from More's edge ran off the left of the screen. */}
           <div ref={box} className="relative ml-auto flex items-center gap-2">
+            {review && review.count > 0 && (
+              // Not on a phone: three buttons don't fit one line there (New idea broke in two at 375 px), and the
+              // strip's Review tab is one tap away. ⚠ `.btn` sets its own display, so the hiding needs the `!`.
+              <Link href={review.href} className="btn !hidden sm:!inline-flex whitespace-nowrap" title="One idea at a time — approve, not yet or reject, with its evidence beside it" data-ideas-review>
+                Review {review.count} discovered
+              </Link>
+            )}
             <div className="inline-flex">
               <button type="button" className="btn" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu((m) => (m === "more" ? "" : "more"))} data-ideas-more>
                 More <ChevronDown className="w-4 h-4" />

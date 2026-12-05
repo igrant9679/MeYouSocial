@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-ideas-review",
+    date: "2026-12-05",
+    title: "Ideas: review them one at a time",
+    body: "Ideas has a Review tab now, and the board a Review button that opens it with the board's search, Topic and format. It shows the ideas waiting for a yes or no one at a time: the list at the left, the idea with Approve, Draft now, Not yet and Reject on top, and beside it what the idea was drawn from. Each press moves to the next idea and can be undone; Not yet only passes an idea over for now. The keys A, D, N, R, U, J and K do the same.",
+    href: "/ideas/review",
+    cta: "Review ideas",
+  },
+  {
     id: "2026-12-05-ideas-board-first",
     date: "2026-12-05",
     title: "Ideas: the board first",

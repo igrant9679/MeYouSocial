@@ -311,7 +311,7 @@ export async function register() {
 }
 
 const WARM_ROUTES = [
-  "/inbox", "/research", "/intel", "/ideas", "/ideas/topics", "/blog", "/blog/keywords", "/blog/experts",
+  "/inbox", "/research", "/intel", "/ideas", "/ideas/review", "/ideas/topics", "/blog", "/blog/keywords", "/blog/experts",
   "/blog/audit", "/publish", "/distribute", "/studio", "/social/compose", "/social/queue", "/social/sent", "/social/calendar",
   "/social/engage", "/measure", "/reports", "/insights", "/measure/topics", "/social/performance", "/youtube",
   "/assistant", "/setup", "/setup/automation", "/setup/connections", "/admin/api-keys", "/admin/usage", "/help", "/videos",

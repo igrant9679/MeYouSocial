@@ -3981,8 +3981,12 @@ removes a function except the two chips; it moves the forms out of the way of th
 - ⚠ **Several channels' chips wait for Video** (the owner's "Yes, fold them", the same day; `data-channel-chip`): with
   more than one channel the line shows All · Articles · Video · Social, and each channel's chip only while Video or one
   of the channels is the filter (a link that arrives with `?channel=` shows them, its own picked). Every channel adds a
-  chip: on production LSI Media's two made the line need 1,396 px where a 1,300 px window gives it 1,161, so the order,
-  Board / Table and Clear sat on a second line under a 1,535 px window. One channel: its chip IS the Video chip and
+  chip: on production LSI Media's two made the line need 1,304 px (1,340 with Clear) where a 1,300 px window gives it
+  1,161, so the order and Board / Table sat on a second line under a window of about 1,445 px. (Commit 55a5df9's message
+  and this note first said 1,396 px and 1,535 px: that sum counted the `flex-1` spacer's stretch. Measure a wrapping
+  line by its `flex-grow: 0` children only.) On production after the deploy: nothing picked needs 1,045 px, one line
+  from a window of about 1,185 px; Video picked shows both chips and needs 1,222 px, so Board / Table wraps under about
+  1,360 px; a channel picked lights its chip; Social hides them. One channel: its chip IS the Video chip and
   always shows (there is no plain Video chip then). Checked on a local copy with two channels and with one: no channel
   chip by default (one line at 1300), both after Video, the picked one lit after a channel, kept beside a search and
   Duplicates, gone again on Social; one channel as before.
@@ -4011,3 +4015,76 @@ removes a function except the two chips; it moves the forms out of the way of th
   a bulk approve from the floating bar came back to the view; the table kept the filters; the viewer saw no New idea, no
   boxes, and More with the fold and the downloads; no sideways scroll at 375 and the menu inside the screen. Not
   exercised: Generate 10 video ideas (same form and action as before), dark mode.
+
+## ⚠ Ideas review: one idea at a time, and the screen owns no data (2026-12-05, the "Ideas review" mock-up; the owner's "proceed on all the way thru without needing interaction from me")
+
+The second Ideas mock-up, built (the section above still lists "the review screen" under Not built — it is here now).
+`/ideas/review` (`app/(app)/ideas/review/page.tsx`; the **Review** tab in `stages.ts`; the board's
+**Review N discovered** button) shows the ideas still waiting for a yes or no one at a time: the list at the left, the
+idea with its buttons on top in the middle, what it was drawn from at the right.
+
+- ⚠ **The screen owns no data and no action of its own.** No table, no column, no migration, no "reviewed" flag.
+  Its list is `loadIdeasBoard(…)`'s cards whose `state` is `discovered`, newest first, in the board's own `format` /
+  `channel` / `topic` / `q` (`REVIEW_KEPT`), so the board's button arrives with the view it had and "Only … Review
+  everything" says when the list is narrowed. The duplicate note is `duplicatesAmong` over `openWorkIndex`, as on the
+  board; the evidence is the idea's stored `evidence` and `sourceUrl`. Approve and Reject are the board's
+  `bulkIdeasAction` with ONE `sel`; Undo, the four reasons, Merge and the Topic picker are the board's own forms.
+  Whatever the screen says must be readable from the idea's row — don't give it a state the board can't show.
+- **What it remembers is in the address** (`lib/ideas-review.ts`, pure; `npm run eval:ideas-review`, 48 checks): `at`
+  the idea shown, `did` the one just decided, `skip` the ideas passed over (the newest 40, pruned to what still
+  waits), `later` the one just passed over. The notice for `did` is drawn from that idea's CURRENT state (approved /
+  rejected / drafted), so it can't claim what didn't happen. ⚠ `did` still waiting wins over `at`: a press that
+  failed, or was undone, shows that idea again instead of moving on in silence.
+- ⚠ **"Not yet" writes nothing.** It is a link, not a form: the idea stays Discovered, is marked "Not yet" in the
+  list for this visit, and later presses step across it. Never word it as a snooze or give it a date — nothing would
+  bring the idea back ("set aside for 14 days" in the mock-up was illustration). The board's "Not yet" on an APPROVED
+  card is a different thing (E-IDE-25: back to Discovered), and is what Undo uses after an approval.
+- **A press moves on and says what it did.** Approve, Reject and Draft now come back to `at=<next>&did=<this>`; next
+  is the next idea down the list that wasn't passed over, else the first such above it (`nextWaiting`). When
+  everything left was passed over the page says so and offers "Go through them again" (drops `skip`). An idea that
+  left the list some other way (merged from here, decided by someone else) gives way to the idea at its place by
+  `createdAt`, with a line saying where it went. A plain "1 idea approved." flash is not shown beside the notice.
+- ⚠ **The two draft actions take `back` only from this screen.** `draftFromIdeaAction` and `draftSocialIdeaNowAction`
+  gained one optional field; `reviewReturn` accepts exactly `/ideas/review` with a query (checked as text AND parsed:
+  same origin, same path) and nothing else, and without it both go where they always went. A draft that could not be
+  written comes back to the SAME idea with the writer's reason. A video's button is **Write the script**
+  (`writeIdeaToCanvasAction`): a person writes a script, so it opens the canvas and leaves the list.
+- **Keys press buttons** (`components/IdeaReviewKeys.tsx`): a d n r u j k click the control that carries
+  `data-review-key`, so a key can do nothing its button couldn't, and a viewer — who has no buttons — gets j and k.
+  Quiet while typing, with Ctrl / Alt / Cmd, on auto-repeat, inside an open dialog (the Topic picker), and while a
+  button is busy. The letters inside the buttons hide under `md`; the hint line hides there too.
+- **The idea stays in sight.** From `lg` the list is its own scrolling box (`max-h` divided by `--ui-zoom`), a page
+  of 25 around the idea shown (`queueWindow`, "↑ N newer" / "↓ N older"); when `at` changes the current row is
+  brought into its box and `<main>` back to its top. Three columns from `xl`, two from `lg` (evidence under the
+  idea), and on a phone the order is idea, evidence, list.
+- **Viewers read**: list, idea, evidence, Previous / Next, and "Read-only — an editor approves or rejects ideas." No
+  form is rendered for them, and every action keeps its own `requireRole("EDITOR")`.
+- **The board's button** (`IdeasHead` `review`, `data-ideas-review`): N is the Discovered cards in the board's
+  current view; it shows only while N > 0, and from `sm` up — at 375 px a third button broke New idea in two, and the
+  strip's Review tab is one tap away there. `.btn` sets its own display, so the hiding is `!hidden sm:!inline-flex`.
+- `FormatChip` and `Tag` moved from the board's page to `components/IdeaChips.tsx`, unchanged (a page file can export
+  only its page). `/ideas/review` is in `WARM_ROUTES`.
+- **Not built** (in the mock-up as illustration, with no data behind them): "set aside for 14 days" or any snooze;
+  the tally of a pass ("N of M reviewed") and decided rows staying in the list — the list is what still waits; "Keep
+  both" on a duplicate (there is nothing to store: Approve or Not yet already keeps both); notes or a relevance score
+  per source; "Change format"; a Draft now for a video that stays in the list.
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, fixture ideas — 6 article, 28 social, 3 video
+  in two Topics — an admin and a viewer) at 1300, 1024 and 375 wide. Admin: 37 waiting, 25 rows and "↓ 12 older";
+  J / K moved; A took it to 36 with the notice, U back to 37 on the same idea; N twice gave "2 not yet" and marked the
+  rows; R to 36, "Too broad" pressed, Undo to 37; Draft now on an article (the local writer is the mock, which
+  refuses) and on a post (no account connected) each stayed on the idea with the reason; a same-format Merge went on
+  to the next idea, a cross-format duplicate showed no Merge; A typed inside the Topic picker did nothing to the list;
+  an article merged from here left "… is no longer waiting — it is merged into another idea now" and pruned `skip`
+  from 2 to 1; the second page read "Idea 26 of 35" with 10 rows; `?format=social` 27, `?format=video` 3, and N three
+  times there gave "That is everything waiting. 3 ideas are set aside as Not yet and stay in Discovered." with Go
+  through them again; a search with no match gave "Nothing in this view is waiting for a yes or no."; D on a video
+  opened `/scripts/<id>` and the Drafted notice linked to it. The board's head stayed one line at 1300 (39 px). 1024:
+  two columns, the four buttons on one line. 375: idea, evidence, list at 341 / 901 / 1424 px, no sideways scroll,
+  four 44 px buttons in two rows, and a row tapped far down the list brought `<main>` back to 0. Viewer at 1300 and
+  375: no form, no button, A / R / N / D did nothing, J / K moved. Dark: tokens only (title 16:1, the read-only line
+  6:1). The eval was mutation-checked: `nextWaiting` ignoring `skip` fails 4 checks, `did` no longer winning fails 1,
+  both guards of `reviewReturn` removed fail 2 (one alone survives — the other still refuses). Not exercised: a Draft
+  now that SUCCEEDS for an article or a post (only the refusals, and the notice with a drafted video), evidence from a
+  live discovery run (the fixture's rows), production. ⚠ In the app's browser pane the first key after a full page
+  load never reaches the page (`document.hasFocus()` is false and no keydown arrives; a synthetic keydown moved the
+  list) — click the page first, and don't read a lost first key as a bug in the handler.
