@@ -13,6 +13,7 @@ import { ownTopicId } from "@/lib/topics";
 import { isIdeaFormat } from "@/lib/ideas-board";
 import { writeAudit } from "@/lib/governance";
 import { softLimitProblem } from "@/lib/soft-limits";
+import { researchReturn } from "@/lib/research-search";
 
 registerOnboardingJobs();
 
@@ -110,52 +111,100 @@ export async function setBoardIdeaTopicAction(formData: FormData) {
 
 /**
  * Research → the board, in any format, with its Topic and its source
- * (components/ResearchIdeaForm.tsx). `format` is "article", "social" or
- * "video:<channelId>". The idea keeps `sourceVideoId` so it always points
- * back at the evidence; a video idea also carries the measured outlier.
+ * (components/ResearchIdeaForm.tsx, and Research's search screen). `format` is
+ * "article", "social" or "video:<channelId>". The idea keeps `sourceVideoId` so
+ * it always points back at the evidence; a video idea also carries the
+ * measured outlier.
+ *
+ * Since 2026-12-05 it also takes `sourceId` in place of `videoId`: a source
+ * saved in a channel's research library (a page, a thread, a file, a report).
+ * That idea has no video behind it, so its link back is the stored `evidence`
+ * JSON every idea table already has — the source's own link, when it has one.
+ * ⚠ The saved title is outside text: it goes into `evidence` (shown, never
+ * sent to a model) and into the title box a person reads before pressing —
+ * never into the angle.
+ *
+ * `back` is honoured with its query only when it is Research's search screen
+ * (`researchReturn`: one path, parsed), so making an idea keeps the search.
  */
 export async function ideaFromResearchAction(formData: FormData) {
   const { user, workspace } = await requireRole("EDITOR");
   const videoId = String(formData.get("videoId") ?? "").trim();
-  const video = await db.intelVideo.findFirst({
-    where: { id: videoId, intelChannel: { workspaceId: workspace.id } },
-    select: { id: true, title: true, outlierScore: true, intelChannel: { select: { name: true } } },
-  });
-  if (!video) return;
+  const sourceId = String(formData.get("sourceId") ?? "").trim();
+  const back = String(formData.get("back") ?? "/research");
+  const video = videoId
+    ? await db.intelVideo.findFirst({
+        where: { id: videoId, intelChannel: { workspaceId: workspace.id } },
+        select: { id: true, title: true, outlierScore: true, intelChannel: { select: { name: true } } },
+      })
+    : null;
+  const saved = !video && sourceId
+    ? await db.researchSource.findFirst({
+        where: { id: sourceId, scriptId: null, channel: { workspaceId: workspace.id } },
+        select: { id: true, title: true, ref: true, kind: true },
+      })
+    : null;
+  if (!video && !saved) return;
   const topicId = await ownTopicId(workspace.id, formData.get("topicId"));
   const raw = String(formData.get("format") ?? "article");
-  // A remixed title the person picked (E-IDE-21); the competitor's own stays in
-  // the angle as the evidence, so the idea still says where it came from.
+  // A remixed title the person picked (E-IDE-21), or one they typed on the
+  // search screen; the competitor's own stays in the angle as the evidence, so
+  // the idea still says where it came from.
+  const original = (video?.title ?? saved?.title ?? "").trim();
   const picked = cleanTitle(String(formData.get("title") ?? ""), 200);
-  const title = picked || cleanTitle(video.title, 200);
-  if (!title) return;
-  const remixed = !!picked && picked.toLowerCase() !== video.title.trim().toLowerCase();
-  const source = video.outlierScore != null
-    ? `Beat ${video.intelChannel.name ?? "its channel"}'s average by ${video.outlierScore.toFixed(1)}×`
-    : `From ${video.intelChannel.name ?? "a competitor"}`;
-  const angle = remixed
-    ? `${source} with “${cleanTitle(video.title, 160)}” — this title keeps its hook on a new subject.`
-    : `${source} — remix the hook, not the subject.`;
+  const title = picked || cleanTitle(original, 200);
+  if (!title) {
+    const to = researchReturn(back, "err", "Give the idea a title first — this source was saved without one.");
+    if (to) redirect(to);
+    return;
+  }
+  const changed = !!picked && picked.toLowerCase() !== original.toLowerCase();
+  const typed = changed && formData.get("typed") === "1";
+  const remixed = changed && !typed;
+
+  let angle: string;
+  let evidence: string | null = null;
+  if (video) {
+    const source = video.outlierScore != null
+      ? `Beat ${video.intelChannel.name ?? "its channel"}'s average by ${video.outlierScore.toFixed(1)}×`
+      : `From ${video.intelChannel.name ?? "a competitor"}`;
+    angle = remixed
+      ? `${source} with “${cleanTitle(video.title, 160)}” — this title keeps its hook on a new subject.`
+      : typed
+        ? `${source} with “${cleanTitle(video.title, 160)}” — a person wrote this idea's title.`
+        : `${source} — remix the hook, not the subject.`;
+  } else {
+    const link = /^https?:\/\//i.test(saved!.ref) ? saved!.ref : null;
+    let host = "";
+    if (link) { try { host = new URL(link).hostname.replace(/^www\./, "").replace(/[^a-z0-9.-]/gi, "").slice(0, 80); } catch { host = ""; } }
+    const what = saved!.kind === "ai_research" ? "a research report" : link ? "a source" : "a file";
+    angle = `From ${what} saved in research${host ? ` (${host})` : ""}.`;
+    if (link) {
+      const { linkKind } = await import("@/lib/reach");
+      evidence = JSON.stringify([{ title: cleanTitle(original, 200) || host || "Saved source", url: link, source: linkKind(link) }]);
+    }
+  }
 
   let made = "article idea";
   if (raw.startsWith("video:")) {
     const channel = await db.channel.findFirst({ where: { id: raw.slice("video:".length), workspaceId: workspace.id }, select: { id: true } });
     if (!channel) return;
-    await db.idea.create({ data: { channelId: channel.id, title, strategy: angle, sourceVideoId: video.id, outlierScore: video.outlierScore, topicId, status: "new" } });
+    await db.idea.create({ data: { channelId: channel.id, title, strategy: angle, sourceVideoId: video?.id ?? null, outlierScore: video?.outlierScore ?? null, evidence, topicId, status: "new" } });
     revalidatePath(`/channels/${channel.id}`);
     made = "video idea";
   } else if (raw === "social") {
-    await db.socialIdea.create({ data: { workspaceId: workspace.id, hook: picked || cleanTitle(video.title, 240), angle, sourceVideoId: video.id, topicId, source: "research", createdById: user.id } });
+    await db.socialIdea.create({ data: { workspaceId: workspace.id, hook: picked || cleanTitle(original, 240), angle, sourceVideoId: video?.id ?? null, evidence, topicId, source: "research", createdById: user.id } });
     made = "social idea";
   } else {
-    await db.blogIdea.create({ data: { workspaceId: workspace.id, title, angle, sourceVideoId: video.id, topicId, source: "research" } });
+    await db.blogIdea.create({ data: { workspaceId: workspace.id, title, angle, sourceVideoId: video?.id ?? null, evidence, topicId, source: "research" } });
   }
   revalidatePath("/ideas", "layout");
   revalidatePath("/inbox");
-  const back = String(formData.get("back") ?? "/research");
-  const to = /^\/(research|intel)(\/|$)/.test(back) ? back.split("?")[0] : "/research";
-  const { redirect } = await import("next/navigation");
-  redirect(`${to}?ok=${encodeURIComponent(`Added as ${made === "article idea" ? "an" : "a"} ${made}${topicId ? " with its Topic" : ""}${remixed ? ", with the remixed title" : ""} — it is on the board as discovered.`)}`);
+  const msg = `Added as ${made === "article idea" ? "an" : "a"} ${made}${topicId ? " with its Topic" : ""}${remixed ? ", with the remixed title" : typed ? ", with your title" : ""} — it is on the board as discovered.`;
+  // The search screen comes back to the same search; every other page to itself, without a query.
+  const to = researchReturn(back, "ok", msg)
+    ?? `${/^\/(research|intel)(\/|$)/.test(back) ? back.split("?")[0] : "/research"}?ok=${encodeURIComponent(msg)}`;
+  redirect(to);
 }
 
 /**

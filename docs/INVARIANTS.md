@@ -460,7 +460,8 @@ before changing code in that area.
   posting timezone. Don't print `toISOString().slice(...)` or a bare `toLocaleString()` to a person.
 - **Outliers** (IDE-09, IDE-10): `OUTLIER_MIN_VIEWS` (1,000) — the indexer stores no score under it, averages Shorts
   and long-form separately and needs 3 of a format; lists filter on views; `outlierBand(null)` is "not scored".
-  Research matches every indexed outlier per Topic and shows each group's true count.
+  Research matches every indexed outlier per Topic and shows each group's true count. (Since 2026-12-05 the groups
+  are the Topic filter under More filters; its counts are still over the whole set — "Research is one search".)
 - **Social copy** (SOC-27): Approvals says whether new posts queue (auto-queue) or wait; Engage's unread list is
   "Not marked seen yet"; Distribute's queue count is a count query, not the 10 listed.
 - **Assistant** (ENG-30): its example prompts are swapped for this workspace's held article, approved idea and
@@ -536,7 +537,8 @@ before changing code in that area.
   `sourceVideo.views`). No score reads "not scored": Intel printed a missing score as "0.0x" and four places as a
   bare "x". Don't format `outlierScore` by hand again.
 - **Research rows: one "Make it an idea" button** (E-IDE-12): `ResearchIdeaForm compact` is a `<details>` with the
-  format and Topic inside (it opens without JavaScript); the video page keeps the full form.
+  format and Topic inside (it opens without JavaScript); the video page keeps the full form. Since 2026-12-05 the
+  rows that carry it are Bookmarks' — Research's own search has ONE Make an idea button, in its pane.
 - **The header is calmer** (E-SHL-04): role, email, settings and Sign out are behind the avatar
   (`components/AccountMenu.tsx`, closes on navigation, click-away and Escape); "+ Channel" shows only to editors
   whose studio shows (`studioState().show`).
@@ -1487,7 +1489,8 @@ before changing code in that area.
   names itself unless given them, so Research's count and the Topics card agree.
 - **Ideas → Topics → "Suggested from Research"** (editors): name, outliers · channels · median ratio, the three strongest
   titles linked to their video pages, Add as Topic (the theme's words as phrases, so its titles then match it) and
-  Discard. Research's Unmatched group links to it when it has themes.
+  Discard. Research links to it when it has themes (a line under the result list since 2026-12-05; nothing typed,
+  editors, at least `MIN_VIDEOS` unmatched outliers).
 - `createTopicAction` refuses a name another Topic has in any case ("grant" when "Grant" exists), as a rename does.
 
 ## ⚠ The site's internal links are an inventory: who links to whom, orphans, offers both ways (2026-11-02, audit Phase 5, growth part aw)
@@ -4088,3 +4091,97 @@ idea with its buttons on top in the middle, what it was drawn from at the right.
   live discovery run (the fixture's rows), production. ⚠ In the app's browser pane the first key after a full page
   load never reaches the page (`document.hasFocus()` is false and no keydown arrives; a synthetic keydown moved the
   list) — click the page first, and don't read a lost first key as a bug in the handler.
+
+## ⚠ Research is one search with two panes, and the screen owns no data (2026-12-05, the "Research search" mock-up; the owner's "proceed on all the way thru without needing interaction from me")
+
+The first Research mock-up, built. `/research` (`app/(app)/research/page.tsx`, the stage's Overview — no new page, tab
+or route) is a search box, the places to look in, the results at the left and the selected result at the right with
+ONE primary button, **Make an idea**. Until now it was the strong outliers grouped by Topic with a "Make it an idea"
+fold on every row; the Intel video page and Bookmarks keep that chooser (`ResearchIdeaForm`, E-IDE-12).
+
+- ⚠ **It searches what Publisher already holds, and asks nobody outside.** No table, column or migration. Videos are
+  `IntelVideo` rows of this workspace's `IntelChannel`s (the title contains any query word, case ignored —
+  `queryWords`: Intel's stopwords, ten words at most); sources are `ResearchSource` rows with `scriptId: null` of this
+  workspace's channels (title or content contains; the content is never selected — a saved document can be a million
+  characters). Typing never calls YouTube, a search provider or a model. Don't word the box, a chip or an empty state
+  as if it looked outside: the no-match state says so and offers Intel's own search (`/intel?q=`), which is how more
+  arrives. Intel's token syntax (`subs:>100k`, `vph:>100`) is Intel's — this box matches words.
+- **Four places, from real rows** (`lib/research-search.ts` `SCOPES`): `tracked` = a video whose Intel channel is on a
+  Competitors list of one of the workspace's channels (`Competitor.youtubeId` / `intelChannelId`); `indexed` = every
+  other indexed video; `saved` = the saved sources; `marked` = a bookmarked video, which therefore counts in two
+  places. A workspace with no channel of its own is offered `indexed` and `marked` only — no Competitors list and no
+  library exist there. Chip counts are taken before the places narrow the list, so a chip says what turning it on
+  brings. `in` absent = all on, `none` = all off; junk in `in` is all on (a broken link shows results, not nothing).
+- **Nothing typed is not "everything"**: the list is the videos at 2×+ past `OUTLIER_MIN_VIEWS` (the set Research
+  always listed), the bookmarked videos and the saved sources, and a line under the count says so.
+- **A view is its address** (`VIEW_KEYS`: `q in format sort topic subsMin subsMax n at`; `researchHref`): chips and
+  rows are links, the selects go at once (`SoftGetForm`), so a search can be linked and each control keeps the rest.
+  `ok` / `err` are never part of a view.
+- ⚠ **A figure nobody measured sorts last, never as a zero** (`sortResults`, and `nulls: "last"` in the query — Postgres
+  puts NULL first in a descending order): an unscored video and a saved source come after every scored one, newest
+  first among themselves. A tile without a measurement is a dash with "not measured" / "not read"; the outlier chip is
+  `OutlierChip`. The format select narrows videos only (a saved page has no format, so it stays). The Topic counts
+  under More filters are over the whole set in the places that are on (IDE-09), before the Topic narrows it; a
+  result's Topic is `matchTopic` at render, and the pane says "by keyword".
+- **What was looked at has a ceiling and says so**: `LOAD_CAP` 1,000 videos in the chosen order (an amber line when
+  reached), `SOURCE_CAP` 300 sources, 40 rows shown and "Show N more" up to `MAX_SHOWN` 400.
+- ⚠ **One primary button.** Search is a plain `.btn`; Make an idea is the page's only `.primary` (an empty state's one
+  action aside, when there is no result to act on). The pane IS the idea form, keyed by the result so a title typed
+  for one never follows to the next; Bookmark and Track this channel submit two side forms by `form=` — a form can't
+  sit inside a form.
+- **Make an idea is `ideaFromResearchAction`**, with three optional fields added: `sourceId` (a saved source instead of
+  a video: the idea's `evidence` is the source's own link when it is http(s), its angle says where it was saved from,
+  `sourceVideoId` and `outlierScore` stay null), `typed` (the title is the person's own words and the angle says so; a
+  remixed title is marked as before) and `back`. ⚠ `back` is honoured with its query only when it is exactly
+  `/research` (`researchReturn`: checked as text AND parsed, same origin, same path); anything else keeps the action's
+  old destinations, so Bookmarks and the video page behave as they did. ⚠ A source saved without a title starts the
+  box EMPTY (the list shows its link; an idea is never named after a link) and the action refuses a blank title with a
+  reason, back on the same result.
+- **The idea box** (`components/ResearchIdeaTitle.tsx`): Remix the title for the Topic is `remixTitlesAction` (videos
+  only, with Topics); a refusal is shown, never a made-up title. Format is Article · Social post, and Video per channel
+  only while `studioState().show`. The Topic is picked from the keyword match. `alreadyAnIdea` says when the result
+  already became an idea — by `sourceVideoId` for a video; a saved source has no such column, so one made into an idea
+  under a NEW title is not marked.
+- **Track this channel** is `addCompetitorAction` for the ACTIVE own channel, offered only for a video whose channel is
+  not tracked; it lands on that channel's Competitors page with the action's own message.
+- **On a phone the pane is under the list**: a row press brings it into view once it shows that result
+  (`components/ResearchResultLink.tsx` — a press only, never a new search), and "Back to the results" returns to the
+  pressed row. From `lg` the pane sticks under the header with its own scrolling, `max-h` divided by `--ui-zoom`.
+- **Viewers read**: the search, chips, list, facts and outward links, and "Read-only — an editor makes ideas from
+  research." The search is the only form rendered for them (no Make an idea, Bookmark or Track here); every action
+  keeps its own role check.
+- The strip is unchanged (Overview · Intel · Bookmarks · Competitors): the mock-up's "Search | Competitors | Deep
+  research" tabs were the canvas's own navigation. `toggleBookmarkAction` also revalidates `/research`. The link to
+  Ideas → Topics → "Suggested from Research" (E-IDE-22) is a line under the list now.
+- `lib/research-search.ts` is pure; `npm run eval:research-search` (46 checks) covers the places, the address, the
+  order, the counts, the selected result and `researchReturn`.
+- **Not built** (in the mock-up as illustration, with no data behind it): a live search of YouTube, the web or
+  discussions for each query, with comment and upvote counts; the "over the last 48 hours" pulse (views an hour is one
+  lifetime average); a channel-average tile (the ratio is stored, the average is not); an AI-suggested idea title
+  (Remix remains, for videos); channels as results; bookmarking or starring a saved source from this screen (starring
+  stays in the library); per-Topic groups (the Topic filter with whole-set counts replaces them).
+- **Checked** on a local copy (`prisma dev`, every migration, the seed — 12 Intel channels, 96 videos, 3 strong
+  outliers — and a fixture: two Topics, one tracked channel, two Shorts, two bookmarks, five saved sources with one
+  untitled, an admin and a viewer, and a second workspace with no channel) at 1300, 1024 and 375 wide. Admin at 1300:
+  "10 to start from" (3 outliers, 2 bookmarked, 5 sources) and one `.primary`; a row press changed `at` and the pane
+  while `<main>` stayed put, and the pane stayed in view with the list scrolled 1,245 px; "leadership" and Enter gave
+  15 results (12 videos, 3 sources) with chips 1 / 11 / 3 / 1; most views put the 1.2M video first and the sources
+  last; Shorts only gave 4 (1 Short and the 3 sources); with the places that held them off, "Nothing in the places
+  that are on. 4 in the ones turned off."; `?in=none` asked for a place to be turned on; More filters listed
+  "Leadership · 15 / Wellness · 0 / no Topic matches · 0"; a seven-word search gave 64 results, 40 shown, and "Show 24
+  more" listed all 64 without moving `<main>`; a search with no match offered "Search YouTube in Intel". Make an idea:
+  a video as an article came back to the same search and result with the green line and "Already made into the article
+  idea…", and its card was under Discovered in the Topic's lane on the board; a saved Reddit thread with a typed title
+  as a social post stored the typed hook, an angle naming reddit.com, the thread's link as evidence and no
+  `sourceVideoId`; an untracked channel's video as a video idea; the untitled source's box was empty, a press was
+  stopped at the box, and a typed title gave "…with your title". Bookmark toggled in place (chip 1 → 2). Remix with
+  the local mock writer showed the refusal and left the title. Track this channel reached `addCompetitorAction` (the
+  seed's channel ids are not real, so its own "YouTube has no channel matching…" came back on the Competitors page).
+  1024: two panes (349 and 524 px), the head in three lines. 375: no sideways scroll, the box and Search on one line,
+  a row tap moved `<main>` from 476 to 2,574 px to the pane, and "Back to the results" returned to the row. Viewer at
+  1300 and 375: the list, the facts, the two outward links and the read-only line; the search was the page's only
+  form. The second workspace: two chips ("Indexed channels", "Your bookmarks"), "No competitor channels are indexed
+  yet…" while nothing was indexed, then one outlier with Article and Social post only and no Track, and its article
+  idea on that workspace's board. Not exercised: a Remix that succeeds and a Track that succeeds (both need a real
+  provider), `LOAD_CAP` reached, the blank-title refusal itself (the box is `required`, so only a hand-made request
+  reaches it), dark mode by eye (tokens only), production.

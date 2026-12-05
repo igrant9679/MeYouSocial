@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-research-search",
+    date: "2026-12-05",
+    title: "Research: one search, and one Make an idea button",
+    body: "Research opens on a search now. Type a few words and it looks through what Publisher already holds for this workspace: videos Intel indexed from the channels you track, videos from other indexed channels, the sources saved in a channel's research library, and your bookmarks. The chips under the box turn each of those places on or off. Before you type, it lists the videos that beat their channel's average by 2× or more, your bookmarks and the saved sources. Press a result and it opens beside the list with its measured figures and one main button, Make an idea, with the title, the format and the Topic under it; the idea lands on the board as discovered and you stay in the search. It does not search YouTube or the web when you type. Intel still does that.",
+    href: "/research",
+    cta: "Open Research",
+  },
+  {
     id: "2026-12-05-ideas-review",
     date: "2026-12-05",
     title: "Ideas: review them one at a time",

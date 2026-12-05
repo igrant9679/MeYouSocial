@@ -4,7 +4,7 @@ import { readJson } from "@/lib/db/json";
  * Which Topic a piece of text is about, by keyword overlap — computed where it
  * is needed, never stored as if it were a fact.
  *
- * Research's overview groups outliers under the Topic they match, and a video
+ * Research's search tags each result with the Topic it matches, and a video
  * idea born from a competitor seed gets its Topic from the same rule. Both are
  * labelled "matched by keyword" wherever a person sees them, because this is
  * a heuristic: a Topic's name and related phrases against a title (and tags,

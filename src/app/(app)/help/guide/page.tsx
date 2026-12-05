@@ -100,9 +100,10 @@ export default async function GuidePage() {
             no separate Review stage.
           </Stage>
           <Stage href="/research" name="Research" tabs={tabsOf("/research")}>
-            Competitor channels and the videos that beat their own average (2× is strong, 5× exceptional — measured
-            or a dash, never estimated), grouped under the Topic they match by keyword. &ldquo;Make it an idea&rdquo; turns
-            an outlier into an article, video or social idea, tagged with its Topic.
+            One search over what is already indexed and saved: competitor videos that beat their own average (2× is
+            strong, 5× exceptional — measured or a dash, never estimated), saved sources and bookmarks, each tagged with
+            the Topic it matches by keyword. &ldquo;Make an idea&rdquo; turns a result into an article, video or social
+            idea, tagged with its Topic.
           </Stage>
           <Stage href="/ideas" name="Ideas" tabs={tabsOf("/ideas")}>
             One board for article, video and social ideas, in each Topic&apos;s lane: Discovered → Approved → Drafted →

@@ -37,6 +37,8 @@ export async function toggleBookmarkAction(formData: FormData) {
   }
   revalidatePath("/intel");
   revalidatePath("/intel/bookmarks");
+  // Research's search lists bookmarks as one of its places and marks each result.
+  revalidatePath("/research");
   if (intelChannelId) revalidatePath(`/intel/channels/${intelChannelId}`);
   if (intelVideoId) revalidatePath(`/intel/videos/${intelVideoId}`);
 }
