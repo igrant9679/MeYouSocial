@@ -464,8 +464,16 @@ html[data-theme="dark"] .ws-brand {
             column of it (`.elsie-side`); floating, she is out of the flow and
             the row is <main> alone. ⚠ min-h-0 keeps the row to the height the
             column has left — without it <main> stops being the scroll container. */}
+        {/* ⚠ `relative` makes <main> the containing block of every absolutely
+            placed box in a page that has no positioned parent of its own — the
+            `sr-only` file inputs and checkboxes in the post editor, for one
+            (2026-12-04, the owner's "The screen scrolling isn't working
+            properly"). Without it such a box is placed against the WINDOW, at
+            its spot in the page's full length: it escapes <main>'s scrolling,
+            makes the document taller than the screen, and the window scrolls
+            — the header slides off and a blank band shows under the shell. */}
         <div className="flex-1 min-h-0 flex">
-        <main className={"flex-1 min-w-0 overflow-auto bg-[var(--panel)] p-6 @container" + (tabBar ? " max-md:pb-24" : "")}>
+        <main className={"relative flex-1 min-w-0 overflow-auto bg-[var(--panel)] p-6 @container" + (tabBar ? " max-md:pb-24" : "")}>
           {/* The persistent stage strip: Overview + the stage's tabs on every
               page a stage owns, so entering a tab never loses the tabs. */}
           <StageStrip

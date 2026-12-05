@@ -3864,3 +3864,18 @@ a minute later.
   `updateSocialPostAction` returns to (errors too). Saving used to land on the Calendar every time.
 - Checked by `scripts/ticked-posts-eval.mts` (the rules, the store on a fake storage, the back-path rule); the component in a
   real browser on a local copy (tick → other tab → back; next page; edit → save → back to the list, still ticked).
+
+## ⚠ The window never scrolls: `<main>` is positioned, so nothing in a page escapes its scrolling (2026-12-04, the owner's "The screen scrolling isn't working properly")
+- **Where:** `app/(app)/layout.tsx` — `<main className="relative … overflow-auto …">`.
+- **Why:** a box with `position: absolute` is placed against its nearest POSITIONED ancestor. `<main>` scrolls but wasn't
+  positioned, so in a page with no positioned parent of its own such a box was placed against the window instead, at its
+  spot in the page's full (unscrolled) length. It escaped `<main>`'s scrolling, made the document taller than the screen,
+  and when `<main>` reached its end the wheel scrolled the WINDOW: the header slid off and a blank band showed under the
+  shell. The owner's case was the post editor — the `sr-only` file input behind a customized network's "Image or video
+  for …" button (and the account checkboxes, and the base media input). Tailwind's `sr-only` is `position: absolute`, and
+  `.btn` isn't positioned.
+- ⚠ Keep `relative` on `<main>`. It covers every page at once; don't fix this page by page. A popup that must sit over
+  the whole window uses `fixed` (PostPreview, CommandPalette, the tour), which `<main>` doesn't affect.
+- Checked on a local copy at 1904×950 with real wheel scrolling on a post whose X row is customized: without it the
+  document was 1,005 px and the window scrolled 70 px (header off-screen); with it the document is 950 px and the window
+  stays at 0. Compose, Queue, Calendar, Inbox, Ideas, Workspace and Brand measured 950 px both ways (no change).
