@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-competitors-table",
+    date: "2026-12-05",
+    title: "Competitors: one table, and one Track a channel button",
+    body: "A channel's Competitors page (Research, then Competitors) is one table now. Each tracked channel shows its subscribers, its uploads a week, its average views, how many of its uploads from the last 30 days beat its own average by 2× or more, its last upload and the Topics its titles match. A box filters the list and there are three orders. One button, Track a channel, opens a search: a name or a topic searches YouTube, and an exact @handle or channel link goes straight to that channel. Tracking a channel now reads its latest uploads at once, so its row is filled in and Research can search its videos. A channel tracked earlier says not read yet until you press Read its uploads on its row. Remove offers Track it again. A dash is a figure nobody measured, never a zero.",
+    href: "/research",
+    cta: "Open Research",
+  },
+  {
     id: "2026-12-05-research-search",
     date: "2026-12-05",
     title: "Research: one search, and one Make an idea button",

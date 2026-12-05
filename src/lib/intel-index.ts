@@ -4,6 +4,10 @@ import { youtubeFor } from "@/lib/youtube";
 
 // Lives outside the "use server" actions file on purpose: every export there
 // is callable from a browser, and this takes a workspace id as an argument.
+
+/** How many of a channel's latest uploads one read lists. The Competitors table's footnote quotes it. */
+export const INTEL_READ_UPLOADS = 8;
+
 /**
  * Index one channel (and a handful of its videos) into the Intel corpus.
  *
@@ -14,7 +18,7 @@ import { youtubeFor } from "@/lib/youtube";
 export async function indexIntelChannel(
   workspaceId: string,
   source: { id: string; handle?: string; name: string; subscribers: number; videoCount: number; totalViews: number; language?: string; category?: string; thumbnailUrl?: string },
-  videoLimit = 8,
+  videoLimit = INTEL_READ_UPLOADS,
 ) {
   // Re-indexing re-reads the channel, so its counts replace the stored ones;
   // they used to stay at the first index while only lastIndexedAt moved —

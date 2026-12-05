@@ -4185,3 +4185,87 @@ fold on every row; the Intel video page and Bookmarks keep that chooser (`Resear
   idea on that workspace's board. Not exercised: a Remix that succeeds and a Track that succeeds (both need a real
   provider), `LOAD_CAP` reached, the blank-title refusal itself (the box is `required`, so only a hand-made request
   reaches it), dark mode by eye (tokens only), production.
+
+## ⚠ Competitors is one table with one Track a channel button, and the screen owns no data (2026-12-05, the "Competitors" mock-up; the owner's "proceed on all the way thru without needing interaction from me")
+
+The third Research mock-up, built. `/channels/[id]/competitors` (`app/(app)/channels/[id]/competitors/page.tsx`, the
+Research strip's Competitors tab — no new page, tab or route) is one head line (the title, what is tracked, a filter,
+an order and ONE primary button, **Track a channel**: `components/CompetitorsHead.tsx`) over one table. Until now it
+was a search card, a results card, a handle card and a list of cards showing two figures frozen on the day a channel
+was tracked.
+
+- **It owns no data and adds no migration.** A row is a `Competitor` joined to the `IntelChannel` of the same YouTube
+  channel in the same workspace (`youtubeId`, else `intelChannelId`). Every figure is one Intel read
+  (`indexIntelChannel`) or arithmetic over the uploads that read stored — `lib/competitors-list.ts`, pure, pinned by
+  `scripts/competitors-eval.mts` (`npm run eval:competitors`).
+- **What each column rests on.** Subscribers and Uploads a week are the Intel row's, as last read. **Average views**
+  is the mean over the uploads of the channel's LAST read — the `IntelVideo` rows sharing the newest `measuredAt` that
+  have a view count — and says "over N uploads"; an upload last looked at weeks ago never enters it. **Outliers, 30
+  days** counts the read uploads published in the last `OUTLIER_DAYS` (30) with `outlierScore ≥ 2` and views ≥
+  `OUTLIER_MIN_VIEWS`, shown "n of m" (m = the read uploads in that window). **Matches your Topic** is `matchTopic`
+  over the read uploads' titles, tallied (`topTopics`), labelled a keyword match and never stored. ⚠ A read lists a
+  channel's latest `INTEL_READ_UPLOADS` (8) uploads; the mock-up's "last 30 uploads" was never true, and the footnote
+  quotes the constant.
+- **Never an invented figure.** A channel Intel has not read shows the subscriber count stored on the day it was
+  tracked, marked "when tracked", "not read yet" under its name, and a dash elsewhere. A dash carries its reason (a
+  `title` and screen-reader text). A true zero stays a zero ("None of 3"). An unmeasured row sorts LAST in every order.
+- **Tracking reads the channel.** `addCompetitorAction` now also runs `indexIntelChannel` on the channel it tracked.
+  Tracked channels were never in Intel unless someone added them there as well, so Research's "Channels you track"
+  could be empty and nothing re-read them. ⚠ Only when `youtubeConfigured` (a key and no mock: the mock must never
+  store invented figures as measured ones), not again for a channel Intel already holds, and a failed read never
+  undoes the tracking — the sentence says which of the two happened. `readCompetitorAction` (EDITOR; "Read its
+  uploads" on a row never read, offered only with a real key) does the same for one row.
+- **A refusal is named.** `findChannel` THROWS when YouTube refuses (a spent allowance is a 403): the actions catch it
+  (`lookUp`) and the page catches its own search, and only the status is shown — it used to be the app's error page.
+  With no key the provider answers "nothing" to everything, so that case says "no YouTube key", not "no such
+  channel". Results from the mock carry a "made up, not real" line.
+- **One box finds a channel.** A name or a topic is `searchChannels` (100 units, editors, only when asked, kept 24 h:
+  IDE-13 stands). An exact @handle, channel link or id (`parseChannelQuery`) is `findChannel`, one lookup. The
+  separate "add by exact handle" form is gone.
+- **The view is the address**: `q` (the YouTube search), `f` (the list filter), `sort` (`outliers` by default, `subs`,
+  `name`), `again`. Two `SoftGetForm`s, each carrying the other's fields hidden, so filtering never drops a search and
+  typing in one box never sends the other.
+- **Forms come back to where they were sent from.** The three actions take `back`, honoured ONLY when it is this
+  channel's Competitors page (`competitorsReturn`: one path, parsed, no other origin; an old `flash`, `flashErr` or
+  `again` is dropped). Without one they land on the bare page as before — Research's "Track this channel" sends none.
+- **Remove offers the channel back.** `removeCompetitorAction` says what was removed (the name the table showed) and
+  carries the channel's id in `again`; the page shows "… is no longer tracked" above the head with **Track it again**
+  (a fresh lookup and a fresh row, not an undo) and Dismiss. The name comes from Intel's row, never from the address.
+  What Intel read is kept.
+- **The panel stays open** after a Track — several from one search, each result turning to "Tracked" — and opens on
+  arrival when the address holds a search. It closes on Close.
+- **Viewers** get the table, the filter, the order and "Its videos". No Track button, panel, search, Read or Remove,
+  and `q` / `again` in the address do nothing for them. (The old page showed its handle and Remove forms to viewers;
+  the actions refused them.)
+- **Phones and narrow windows**: below `md` a row is a card (each `<td>` has its `data-label` — a column added needs
+  one). ⚠ The headers wrap on purpose: on one line each, the table ran 203 px past its card at 1024 px and hid Actions.
+- **Not built** (in the mock-up as illustration, with no data behind it): figures "over the last 30 uploads";
+  uploads a week in a search result (a search returns no upload dates: a result shows subscribers and the video
+  count); a true Undo of a removal (the row and its tracked-day figures are gone: Track it again makes a new one);
+  filtering as you type (Enter sends it); a dash's reason on a phone beyond the row's "not read yet" (a `title` needs
+  a pointer); a per-channel "re-read now" on a row already read (the Intel channel page has Re-read).
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, a fixture of five tracked channels: read
+  yesterday with two outliers; read a week ago with none; read with no upload listed; never read; read with one
+  undated upload and no view count) as an admin at 1300 px with the YouTube stand-in on: "5 channels tracked · 1 not
+  read yet · not being re-read · last read 4 Dec 2026"; the first row 48.2K, 2.3, "15.8K over 4 uploads" (two older
+  uploads read 15 days before left out of the mean), "2 of 5", 3 Dec 2026 and both Topics; "None of 3"; "None" for an
+  undated upload; the never-read row "88.0K when tracked" and dashes with their reasons; the three orders with the
+  unmeasured rows last; "now" in the filter left one row; a filter matching nothing gave the line and Clear the
+  filter, which emptied the box. Track a channel opened the panel with the cursor in its box; "grant writing" listed
+  8 stand-in channels under the "made up" line with the order still in the address; Track gave "Now tracking…", a
+  sixth row, the panel still open and the search kept; an exact @handle gave "The channel at…" and one result; a
+  result whose id is tracked read "Tracked" (set by the fixture: asked for an id, the stand-in invents another
+  channel, so a Track there never turns its own result). Remove gave "Stopped tracking…" and the notice above the
+  head; Track it again tracked it; Dismiss dropped `again`. An empty list: "0 channels tracked", the empty line, no
+  filter and no table. With an invalid key in place of the stand-in: "re-read every week", Read its uploads on the
+  never-read row, and pressing it gave "YouTube refused the request (HTTP 400)…" as a red line, not the error page; a
+  search and an exact handle showed the same refusal inside the panel. With no key at all: "not being re-read", no
+  Read button, the search said there is no YouTube key, and Track it again came back with the no-key sentence. 1024:
+  no sideways scroll once the headers wrapped. 375: cards with their labels, no sideways scroll, the filter and the
+  order on one line, the search button under its box. Viewer at 1300 and 375 with `?q=…&again=…` in the address: the
+  table, "Its videos", the filter as the page's only form, no button. `scripts/competitors-eval.mts` 49 of 49;
+  mutated, it fails: the mean over every stored upload 2, unmeasured rows first 3, no minimum views 2, no 30-day
+  window 3, both guards of `competitorsReturn` removed 3 (one alone survives — the other still refuses).
+  Not exercised: a Track or a Read that succeeds against the real YouTube API — so the read-on-track write into Intel
+  and its "were read just now" sentence were never seen — a real search's results turning to "Tracked", Research's
+  "Track this channel" after this change (the same action, no `back`), dark mode by eye (tokens only), production.

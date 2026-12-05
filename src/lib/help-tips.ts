@@ -74,7 +74,7 @@ export const IDEA_TIPS = {
   intelIndex:
     "Add a channel by @handle or search a keyword. What's indexed here is public YouTube metadata, shared across workspaces.",
   competitors:
-    "The channels an idea's outliers are measured against. Getting these right is what makes the numbers meaningful.",
+    "The channels an idea's outliers are measured against, in one table with each one's figures as last read. Getting these right is what makes the numbers meaningful.",
 };
 
 /** The channel sub-nav. Most of these names mean nothing until you've opened
@@ -84,7 +84,7 @@ export const CHANNEL_TAB_TIPS: Record<string, string> = {
   "/ideas": "Video ideas for this channel, each carrying the measured outlier of the competitor video that inspired it.",
   "/scripts": "Every script for this channel. Open one to write with the AI or run the agent over it.",
   "/audience": "Who this channel is talking to, inferred from its own videos. Generations use it for level and framing.",
-  "/competitors": "The channels your outliers are measured against. Add by @handle, or search if you don't already know who they are.",
+  "/competitors": "The channels your outliers are measured against, in one table. Track a channel searches YouTube by name, or takes an exact @handle.",
   "/voice": "How this channel sounds, trained from its own titles and descriptions. It says so plainly when it hasn't been trained.",
   "/templates": "Reusable script structures — the built-in ones, plus any you clone from a video you like.",
   "/memory": "Durable facts the AI applies to every script here, so you never re-explain them.",
