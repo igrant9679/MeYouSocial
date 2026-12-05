@@ -17,6 +17,7 @@ import { normaliseWatermark } from "@/lib/social/watermark";
 import { addCategory } from "@/lib/social/categories";
 import { claimNextFreeSlot, formatInZone, getPostingTimeZone, parseZonedInput, queueFailureMessage } from "@/lib/social/slots";
 import { holdBy, RELEASED } from "@/lib/social/hold";
+import { safeListBack } from "@/lib/social/list-back";
 
 // Social scheduler actions. A post fans out to one or more connected social
 // accounts (Zernio), either now or at a scheduled time. Media is optional and
@@ -76,8 +77,7 @@ const tabFlash = (to: string): Flash => (msg, kind = "err") => flashTo(to, msg, 
 function listBack(formData: FormData): Flash {
   const raw = String(formData.get("back") ?? "");
   // The list tabs, or one post's page (a cuid — lowercase letters and digits).
-  const ok = /^\/social\/(queue|sent|drafts|calendar|evergreen|c[a-z0-9]{20,32})(\?[\w=&%.+-]*)?$/.test(raw);
-  if (!ok) return backTo;
+  if (!safeListBack(raw)) return backTo;
   const [path, query] = raw.split("?");
   // Keep the list's own filters; the flash rides alongside them.
   return (msg, kind = "err") => redirect(`${path}?${query ? `${query}&` : ""}${kind === "err" ? "err" : "ok"}=${encodeURIComponent(msg)}`);
@@ -597,7 +597,8 @@ async function loadEditablePost(workspaceId: string, id: string) {
 }
 
 export async function updateSocialPostAction(formData: FormData) {
-  const backTo: Flash = tabFlash("/social/calendar");
+  // Back to the list the editor was opened from (Queue, Drafts…), else the Calendar.
+  const backTo: Flash = safeListBack(formData.get("back")) ? listBack(formData) : tabFlash("/social/calendar");
   const id = String(formData.get("id") ?? "");
   const { workspace, user, membership } = await requireRole("EDITOR");
   const post = await loadEditablePost(workspace.id, id);

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-ticks-stay",
+    date: "2026-12-04",
+    title: "Ticked posts stay ticked",
+    body: "On Social posts, the posts you tick in Queue, Drafts, Approvals or the Calendar now stay ticked when you switch tabs, edit a post or change page, and the bulk bar says how many are ticked. Editing a post from Queue or Drafts brings you back to that list instead of the Calendar.",
+    href: "/social/queue",
+    cta: "Open the Queue",
+  },
+  {
     id: "2026-12-01-site-audit",
     date: "2026-12-01",
     title: "Audit your website like a search engine",

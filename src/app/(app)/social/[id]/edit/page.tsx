@@ -15,6 +15,7 @@ import { readTargetOptions } from "@/lib/social/platform-options";
 import { threadsFor } from "@/lib/social/post-comments";
 import { PostThread } from "@/components/SocialPostCard";
 import { composerExtras } from "@/lib/social/composer-extras";
+import { listBackLabel, safeListBack } from "@/lib/social/list-back";
 import { storage } from "@/lib/storage";
 
 // Editing an unsent post. Reuses the composer wholesale so per-network rules
@@ -26,8 +27,12 @@ import { storage } from "@/lib/storage";
 
 const EDITABLE = new Set(["draft", "scheduled"]);
 
-export default async function EditSocialPostPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditSocialPostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ back?: string }> }) {
   const { id } = await params;
+  // The list the editor was opened from (Queue, Drafts…): its link and the save
+  // go back there, filters and page kept, where its ticks are remembered. Saving
+  // always landed on the Calendar before (2026-12-04).
+  const back = safeListBack((await searchParams).back) ?? "/social/calendar";
   const { workspace } = await requireRole("EDITOR");
 
   // E-SOC-09: the previews show links as the send will tag them.
@@ -125,8 +130,8 @@ export default async function EditSocialPostPage({ params }: { params: Promise<{
 
   return (
     <main className="w-full">
-      <Link href="/social/calendar" className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
-        <ArrowLeft className="w-3.5 h-3.5" /> Calendar
+      <Link href={back} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3" data-edit-back>
+        <ArrowLeft className="w-3.5 h-3.5" /> {listBackLabel(back)}
       </Link>
 
       <div className="flex items-center gap-3 mb-1">
@@ -175,6 +180,7 @@ export default async function EditSocialPostPage({ params }: { params: Promise<{
           brandName={extras.brandName}
           imageStyle={extras.imageStyle}
           frameLayout={extras.frameLayout}
+          back={back}
         />
       )}
 

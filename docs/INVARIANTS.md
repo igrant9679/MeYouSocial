@@ -3840,3 +3840,27 @@ a minute later.
   site's numbers; the newest 12 per workspace are kept (`KEEP_AUDITS`).
 - Checked by `scripts/site-audit-eval.mts` (a site held in memory: the parsers, every finding, the crawl's limits, the
   stored run on a throwaway database).
+
+## ⚠ Ticked posts stay ticked across the Social posts tabs; the editor returns to its list (2026-12-04, the owner's "when editing posts - I lose my selected posts when I switch between the tabs")
+- **Where:** `lib/social/ticked-posts.ts` (the rules, pure, plus the sessionStorage store read through
+  `useSyncExternalStore`), `components/RememberTicks.tsx` (keeps a server-rendered list's uncontrolled row boxes and the store
+  in step), used by `PostList` (Queue, Drafts) and `ApprovalBar` (Approvals); `SocialCalendar` reads the same store. The
+  editor's way back is `lib/social/list-back.ts` — the ONE rule for a `back` path, shared with `listBack` in
+  `actions/social.ts`.
+- **One set per list** (`queue`, `drafts`, `approvals`, `calendar`), keyed by workspace, in **sessionStorage** — this browser
+  tab only, so nothing from another day comes back ticked. ⚠ Never one shared set: a post that leaves a list (queued, moved
+  to drafts, approved, sent, deleted) is PRUNED from that list's ticks against `inList` — every post in the list, all pages,
+  no filters (`listIds`, first 2,000) — and arrives unticked in the next list, so a bulk action there can't carry a post
+  nobody ticked on that page.
+- **Ticks not on the page go with the bulk form as hidden inputs, and the bar says so** ("3 ticked (1 not on this page)").
+  A bulk action must never act on posts the person can't account for: anything that sends hidden ids shows their count.
+- A tick lasts until it's unticked, **Clear** is pressed, or its post leaves the list — an action that leaves posts in place
+  (Shift days, Hold, a drag) keeps them ticked.
+- `RememberTicks` dispatches a `change` event for every box it restores, and reads the boxes after every other change handler
+  (`setTimeout 0`): Approvals' bar counts by listening for changes, and its Select all ticks boxes inside its own handler.
+- **The editor returns to where it was opened:** the list's Edit link carries `?back=<the list's own URL>`; the edit page
+  validates it with `safeListBack` (Queue, Sent, Drafts, Calendar, Evergreen with their filters, or one post's page —
+  anything else is the Calendar), labels its back link with it, and the composer sends it as `back`, which
+  `updateSocialPostAction` returns to (errors too). Saving used to land on the Calendar every time.
+- Checked by `scripts/ticked-posts-eval.mts` (the rules, the store on a fake storage, the back-path rule); the component in a
+  real browser on a local copy (tick → other tab → back; next page; edit → save → back to the list, still ticked).

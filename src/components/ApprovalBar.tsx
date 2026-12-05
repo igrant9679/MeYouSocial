@@ -4,15 +4,17 @@ import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { bulkReviewSocialAction } from "@/app/actions/social-workflow";
 import { SubmitButton } from "@/components/SubmitButton";
+import { RememberTicks } from "@/components/RememberTicks";
 
 /**
  * Approvals' bulk bar (E-SOC-02). Each pending post's card carries
  * `<input name="sel" form={formId}>` (PostCard `selectForm`), so ticking cards
  * fills this one form; "Select all" ticks every one of them. Approve runs each
  * post through its own Approve path; Request changes sends the same note to
- * every author.
+ * every author. The ticks are remembered while the person looks at other tabs
+ * (RememberTicks, 2026-12-04); an approved post leaves the list and its tick.
  */
-export function ApprovalBar({ formId, pending }: { formId: string; pending: number }) {
+export function ApprovalBar({ formId, pending, workspaceId, ids }: { formId: string; pending: number; workspaceId: string; ids: string[] }) {
   const [count, setCount] = useState(0);
   const [asking, setAsking] = useState(false);
 
@@ -41,6 +43,7 @@ export function ApprovalBar({ formId, pending }: { formId: string; pending: numb
 
   return (
     <form id={formId} action={bulkReviewSocialAction} className="card mb-3 text-xs flex items-center gap-2 flex-wrap sticky top-0 z-10" aria-label="Review selected posts">
+      <RememberTicks workspaceId={workspaceId} list="approvals" formId={formId} name="sel" inList={ids} onPage={ids} label={false} />
       <label className="inline-flex items-center gap-1.5 cursor-pointer">
         <input type="checkbox" data-select-all={formId} aria-label="Select every post awaiting approval" />
         Select all {pending}

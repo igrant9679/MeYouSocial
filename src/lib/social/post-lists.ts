@@ -174,3 +174,21 @@ export async function listCounts(workspaceId: string) {
   ]);
   return { queue, sent, drafts };
 }
+
+/** The most ids `listIds` returns — a list longer than this keeps ticks only on its first 2,000. */
+export const TICKABLE_IDS_MAX = 2000;
+
+/**
+ * Every post in a tickable list, ignoring filters and pages — what the
+ * remembered ticks (lib/social/ticked-posts.ts) are checked against, so a tick
+ * on a post that has left the list is dropped rather than sent with a bulk action.
+ */
+export async function listIds(workspaceId: string, tab: Exclude<ListTab, "sent">): Promise<string[]> {
+  const rows = await db.socialPost.findMany({
+    where: { workspaceId, status: tab === "queue" ? { in: ["scheduled", "publishing"] } : "draft" },
+    orderBy: { createdAt: "desc" },
+    take: TICKABLE_IDS_MAX,
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
+}

@@ -88,7 +88,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
           {awaiting.length > 0 && (
             <>
               <Section icon={<ShieldCheck className="w-4 h-4" style={{ color: "var(--amber-on)" }} />} title="Awaiting approval" count={awaiting.length} />
-              {isAdmin && awaiting.length > 1 && <ApprovalBar formId={BULK} pending={awaiting.length} />}
+              {isAdmin && awaiting.length > 1 && <ApprovalBar formId={BULK} pending={awaiting.length} workspaceId={workspace.id} ids={awaiting.map((p) => p.id)} />}
               <div className="flex flex-col gap-2 mb-6">
                 {awaiting.map((p) => (
                   <PostCard key={p.id} post={p} returnTo="/social/approvals" canQueue={hasSlots} timeZone={queue.timeZone} isAdmin={isAdmin} approvalOn={requireApproval} selectForm={awaiting.length > 1 ? BULK : undefined} thread={threads.get(p.id)} />

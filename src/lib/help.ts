@@ -512,9 +512,15 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Can I edit a social post after writing it?",
-        a: "Yes — **Edit** appears on any post that hasn't been sent (drafts and scheduled). It opens the full composer with everything already filled in: base text, per-network variants, targets, topic and time. Saving **never sends** — you choose \"keep as draft\" or \"schedule\", and publishing stays a separate, deliberate act from the queue. Once a post has actually gone out it can no longer be edited, because the record has to keep saying what really was published; duplicate it instead. Images stay as they are unless you tick remove or attach new ones.",
+        a: "Yes — **Edit** appears on any post that hasn't been sent (drafts and scheduled). It opens the full composer with everything already filled in: base text, per-network variants, targets, topic and time. Saving **never sends** — you choose \"keep as draft\" or \"schedule\", and publishing stays a separate, deliberate act from the queue. Once a post has actually gone out it can no longer be edited, because the record has to keep saying what really was published; duplicate it instead. Images stay as they are unless you tick remove or attach new ones. Saving takes you back to the list you opened it from — **Queue** or **Drafts**, with your filters, page and ticks as you left them — or to the **Calendar** when you started there.",
         links: [{ label: "Social posts →", href: "/distribute" }],
         tags: ["social", "edit", "draft", "reschedule", "scheduled"],
+      },
+      {
+        q: "Do ticked posts stay ticked when I switch tabs?",
+        a: "Yes. On **Queue**, **Drafts**, **Approvals** and the **Calendar**, the posts you tick stay ticked while you look at another tab, open a post's editor or go to the list's next page, for as long as this browser tab stays open.\n\n· **Each list keeps its own ticks.** A draft you tick and then add to the queue arrives in the Queue unticked; a post that's sent, deleted, approved or moved out of a list drops out of its ticks.\n· **The bulk bar counts them**, and says how many aren't on this page (another page, or hidden by the filters). Its buttons act on all of them, so check that number before you press one.\n· **Clear** unticks the whole list.\n· An action that leaves the posts where they are (**Shift days**, **Hold**, a drag on the Calendar) keeps them ticked, so you can do it again.",
+        links: [{ label: "Open the Queue →", href: "/social/queue" }],
+        tags: ["tick", "ticked", "select", "selected", "selection", "bulk", "queue", "drafts", "tabs", "lost", "calendar", "approvals"],
       },
       {
         q: "Can the app generate posts and articles on a schedule, by itself?",

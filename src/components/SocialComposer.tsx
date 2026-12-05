@@ -187,7 +187,10 @@ export function SocialComposer({
   brandName = "",
   imageStyle = "editorial",
   frameLayout = "off",
+  back,
 }: {
+  /** Editing: the list the editor was opened from, where saving returns (lib/social/list-back.ts). */
+  back?: string;
   /** The workspace's image style (Brand → Post images); the AI image button starts from it. */
   imageStyle?: ImageStyleSetting;
   /** The workspace's branded frame ("off" = none); the AI image button can leave it off one image. */
@@ -629,6 +632,7 @@ export function SocialComposer({
     <form data-elsie="social-composer" action={editing ? updateSocialPostAction : createSocialPostAction} className="card mb-6 flex flex-col gap-3" encType="multipart/form-data"
       onSubmit={(e) => { if (tooBig) e.preventDefault(); }}>
       {editing && <input type="hidden" name="id" value={initial!.id} />}
+      {editing && back && <input type="hidden" name="back" value={back} />}
       {/* Tells the save which networks are customized, so "Use base" can clear a
           network's own image (SOC-18). Older tabs without it keep the old rule. */}
       {editing && <input type="hidden" name="perNetworkMarks" value="1" />}

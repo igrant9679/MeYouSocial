@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pencil, CalendarClock, FileText } from "lucide-react";
 import { rescheduleSocialPostAction } from "@/app/actions/social";
 import { networkFor } from "@/lib/social/networks";
+import { pruneTicks, useTicks, withTick } from "@/lib/social/ticked-posts";
 
 /**
  * Month + week calendar for the scheduling queue — the views the original
@@ -226,7 +227,9 @@ type Mode = "month" | "week";
 /** Which half-hour of a week cell the pointer is over. */
 type CellTarget = { key: string; half: 0 | 30 };
 
-export function SocialCalendar({ posts, freeSlots = [], articles = NO_ARTICLES, initialFilter }: {
+export function SocialCalendar({ workspaceId, posts, freeSlots = [], articles = NO_ARTICLES, initialFilter }: {
+  /** Keys the remembered ticks — one set per workspace and list (lib/social/ticked-posts.ts). */
+  workspaceId: string;
   posts: CalendarPost[];
   freeSlots?: string[];
   /** Articles to mark on the grid — empty when the page shows posts alone. */
@@ -264,8 +267,11 @@ export function SocialCalendar({ posts, freeSlots = [], articles = NO_ARTICLES, 
   const [filter, setFilter] = useState<CalendarFilter>(() => ({
     net: initialFilter?.net ?? "", cat: initialFilter?.cat ?? "", camp: initialFilter?.camp ?? "", ghosts: initialFilter?.ghosts ?? true,
   }));
-  // Ticked chips move together: drag one and the rest follow (E-SOC-12).
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // Ticked chips move together: drag one and the rest follow (E-SOC-12). The
+  // ticks are remembered for this browser tab (2026-12-04), so a look at the
+  // Queue or a post's editor doesn't lose them; a post no longer on the
+  // calendar drops out.
+  const [selected, saveSelected] = useTicks(workspaceId, "calendar");
 
   /** Change a filter and write it into the URL without a round trip. */
   const applyFilter = (next: CalendarFilter) => {
@@ -275,7 +281,13 @@ export function SocialCalendar({ posts, freeSlots = [], articles = NO_ARTICLES, 
     if (next.ghosts) q.delete("ghosts"); else q.set("ghosts", "0");
     window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}`);
   };
-  const toggleSelected = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleSelected = (id: string) => saveSelected(withTick(selected, id, !selected.has(id)));
+  // Only a post with a time that isn't held has a tick box (see Chip), so a
+  // post that lost its time or was held keeps no invisible tick.
+  useEffect(() => {
+    const kept = pruneTicks(selected, items.filter((p) => p.scheduledAt && p.kind !== "held").map((p) => p.id));
+    if (kept !== selected) saveSelected(kept);
+  }, [selected, items, saveSelected]);
 
   const shown = useMemo(() => items.filter((p) => matchesFilter(p, filter)), [items, filter]);
   const hiddenByFilter = items.length - shown.length;
@@ -614,7 +626,7 @@ export function SocialCalendar({ posts, freeSlots = [], articles = NO_ARTICLES, 
           <span className="inline-flex items-center gap-1.5">
             <b>{ticked.length} ticked</b>
             <span className="text-[var(--mute)]">{ticked.length > 1 ? "— drag one and the others move with it, keeping their spacing" : "— tick another to move them together"}</span>
-            <button type="button" className="btn sm" onClick={() => setSelected(new Set())}>Clear</button>
+            <button type="button" className="btn sm" onClick={() => saveSelected(new Set())}>Clear</button>
           </span>
         )}
       </div>

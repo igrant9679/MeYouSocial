@@ -210,6 +210,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
 
       {mode === "calendar" && (
         <SocialCalendar
+          workspaceId={workspace.id}
           posts={[...scheduled, ...drafts, ...pending].map(toCalendar)}
           freeSlots={freeSlotIso}
           articles={articles?.marks}

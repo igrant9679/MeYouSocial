@@ -5,7 +5,7 @@ import { isFullyAutonomous } from "@/lib/autonomy";
 import { networkFor } from "@/lib/social/networks";
 import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
 import { listCategories } from "@/lib/social/categories";
-import { loadPostList, listCounts, SOURCES, TYPES, DELETABLE_POST_STATUSES, NATURAL_SORT, type ListFilter, type ListTab } from "@/lib/social/post-lists";
+import { loadPostList, listCounts, listIds, SOURCES, TYPES, DELETABLE_POST_STATUSES, NATURAL_SORT, type ListFilter, type ListTab } from "@/lib/social/post-lists";
 import { bulkPostsAction, swapQueuedPostsAction } from "@/app/actions/social-lists";
 import { duplicateSocialPostAction, publishNowAction, setEvergreenAction, unscheduleSocialPostAction } from "@/app/actions/social";
 import { compact, resultsForPosts, topPerformers, type PostResult } from "@/lib/social/post-results";
@@ -14,6 +14,7 @@ import { mayHavePosted } from "@/lib/social/unknown-outcome";
 import { SubmitButton } from "@/components/SubmitButton";
 import { EmptyState } from "@/components/EmptyState";
 import { Banner, MediaThumbs, listKeys, STATUS_STYLE } from "@/components/SocialPostCard";
+import { RememberTicks } from "@/components/RememberTicks";
 
 /**
  * Queue · Sent · Drafts — the three Socialmonials list tabs (2026-10-17), one
@@ -66,6 +67,9 @@ export async function PostList({
     ? await Promise.all([resultsForPosts(rows.map((r) => r.row.id)), topPerformers(workspaceId)])
     : [new Map<string, PostResult>(), { ids: new Set<string>() }];
   const filtered = Boolean(filter.q || filter.category || filter.type || filter.profile || filter.source);
+  // Every post in the list, for the remembered ticks (2026-12-04): a tick lasts
+  // across tabs, pages and the editor, until its post leaves this list.
+  const tickable = editor && tab !== "sent" && rows.length > 0 ? await listIds(workspaceId, tab) : [];
 
   // The list's own URL with the current filters — where actions come back to.
   const qs = new URLSearchParams();
@@ -127,7 +131,8 @@ export async function PostList({
       {editor && rows.length > 0 && tab !== "sent" && (
         <form id="bulk" action={bulkPostsAction} className="flex flex-wrap items-center gap-2 mb-2 text-xs">
           <input type="hidden" name="back" value={here} />
-          <span className="text-[var(--mute)]">With the ticked posts:</span>
+          {/* The label, and the ticked posts on other pages as hidden inputs (lib/social/ticked-posts.ts). */}
+          <RememberTicks workspaceId={workspaceId} list={tab} formId="bulk" name="ids" inList={tickable} onPage={rows.map((r) => r.row.id)} />
           {tab === "queue" && <SubmitButton className="btn sm" name="op" value="unschedule" pendingText="…"><Undo2 className="w-3 h-3" /> Move to drafts</SubmitButton>}
           {tab === "queue" && (
             <>
@@ -265,7 +270,8 @@ export async function PostList({
                             <form action={swapQueuedPostsAction}><input type="hidden" name="a" value={p.id} /><input type="hidden" name="b" value={next!.id} /><input type="hidden" name="back" value={here} />
                               <SubmitButton className="btn sm" pendingText="…" title="Later — swap times with the post below"><ArrowDown className="w-3 h-3" /></SubmitButton></form>
                           )}
-                          {unsent ? <Link href={`/social/${p.id}/edit`} className="btn sm" title="Edit"><Pencil className="w-3 h-3" /></Link>
+                          {/* The editor comes back here, filters and page kept — saving used to land on the Calendar. */}
+                          {unsent ? <Link href={`/social/${p.id}/edit?back=${encodeURIComponent(here)}`} className="btn sm" title="Edit"><Pencil className="w-3 h-3" /></Link>
                             : <Link href={`/social/${p.id}`} className="btn sm" title="Each network's result, link and error"><Eye className="w-3 h-3" /></Link>}
                           {/* A failed or partly-posted post is retried here — only its failed
                               legs are sent again (SOC-20: Sent offered only Duplicate). */}
