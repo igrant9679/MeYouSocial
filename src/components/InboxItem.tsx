@@ -34,6 +34,9 @@ import { resendInviteAction } from "@/app/actions/people";
  * A server component with server-action forms: nothing here needs JavaScript.
  */
 
+/** What a post's Approve says while its key asks first — also what a screen reader is told. */
+const ASK_POST = "Press A again to approve";
+
 const MAIN = "inbox-main";
 const SECOND = "inbox-second";
 const OVERRIDE = "inbox-override";
@@ -176,7 +179,13 @@ function partsFor(p: Props): Parts {
             <form action={approveSocialPostAction}>
               <input type="hidden" name="id" value={post.id} />
               <Back to={decideBack} />
-              <SubmitButton className="btn primary" pendingText="Approving…" data-inbox-key="a">Approve <BtnKey>A</BtnKey></SubmitButton>
+              {/* ⚠ A asks first here (`data-inbox-confirm`, InboxKeys): an approval has no undo in the
+                  Inbox. While it asks, InboxKeys marks the button `data-asking` and the label turns. A
+                  click approves in one click: the click is the deliberate act. */}
+              <SubmitButton className="btn primary group/ask" pendingText="Approving…" data-inbox-key="a" data-inbox-confirm={ASK_POST}>
+                <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">Approve <BtnKey>A</BtnKey></span>
+                <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again to approve</span>
+              </SubmitButton>
             </form>
             <form id={SECOND} action={requestChangesSocialPostAction}>
               <input type="hidden" name="id" value={post.id} />

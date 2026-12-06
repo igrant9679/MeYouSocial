@@ -4446,8 +4446,22 @@ Start something, Your channels). `components/NeedsYou.tsx` (the cards) is gone; 
 - **Keys press buttons** (`components/InboxKeys.tsx`): a n u j k click the control that carries `data-inbox-key`, so
   a key can do nothing its button couldn't; a viewer gets j and k. Quiet while typing, with Ctrl / Alt / Cmd, on
   auto-repeat, inside an open dialog, and while a button is busy. N opens the Not now menu and focuses its first
-  choice. ⚠ A approves a post in ONE press, and an approval has no undo in the Inbox — the guards above are what
-  stand between a stray key and a sent post; don't loosen them.
+  choice. ⚠ **A asks first on a post** (2026-12-06, the owner's "Yes, add it"; write-up v31 had named it: A approved a
+  post in ONE press, and an approval has no undo in the Inbox). The post's Approve carries `data-inbox-confirm`. The
+  first A only marks it `data-asking` — its label turns into "Press A again to approve", and a polite live region
+  (`data-inbox-asking-say`) says so — and a second A on the same item from `ASK_MIN_MS` (400 ms) to `ASK_MS` (6 s)
+  later presses it: `secondPress`, pure in `lib/inbox-keys.ts`, checked in `inbox-queue-eval`. Any other key,
+  typing, 6 s, or another item (`at`) ends the question; a second A sooner than 400 ms is not an answer (a word typed
+  at the page, a bounce) and leaves the question open. A CLICK still approves in one click: the click is the
+  deliberate act. The guards above still apply — don't loosen them — and a new main button whose effect leaves the
+  app with no undo carries `data-inbox-confirm` too. The hint beside the chips says "(twice for a post)" to an admin
+  on a post. Checked on a local copy (2026-12-06, three fixture posts, an admin): at rest the button reads "Approve A"
+  only; one A turns it to "Press A again to approve" and fills the live region; 6 s puts it back; A then J moves on
+  and approves nothing; "a a" typed fast only asks, and an A a second later approves (the next item, the banner);
+  Escape ends it; an A typed in the note box ends it, and the next A only asks; a click approves at once; an image's
+  main button carries no `data-inbox-confirm` and the hint drops "(twice for a post)". `inbox-queue-eval` 97 of 97
+  (11 new; 13 mutations of `secondPress`, none survived); `assistant-eval` 33 of 33. ⚠ The pane's `type` action
+  inserts text with no keydown: test "typing ends the question" with `key`, not `type`.
 - **Not now** is E-SHL-03's snooze under a plainer name: a day, 3 days or a week (`snoozeChoices` — the values
   `actions/inbox.ts` takes, each shown with the day it comes back), this person's Inbox and count only. The notice
   after it carries **Bring it back** (U); **Set aside (N)** under the chips lists them all (it was "Snoozed").

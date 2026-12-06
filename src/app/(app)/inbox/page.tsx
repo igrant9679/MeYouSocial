@@ -265,7 +265,7 @@ async function NeedsYou({
           {item && (
             <span className="hidden md:inline-flex flex-wrap items-center gap-1.5" data-inbox-keys>
               Keys:
-              {editor && <><Kbd>A</Kbd> the main button <Kbd>N</Kbd> not now</>}
+              {editor && <><Kbd>A</Kbd> the main button{admin && item.kind === "post" ? " (twice for a post)" : ""} <Kbd>N</Kbd> not now</>}
               <Kbd>J</Kbd> <Kbd>K</Kbd> next, previous
             </span>
           )}

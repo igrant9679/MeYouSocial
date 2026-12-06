@@ -171,5 +171,27 @@ const choices = snoozeChoices(now);
 check("three lengths, the values the action takes", choices.map((c) => c.value).join(",") === "1d,3d,1w");
 check("…each back the day it says", choices.map((c) => (c.back.getTime() - now) / 86_400_000).join(",") === "1,3,7");
 
+// ── A post's Approve asks first (lib/inbox-keys.ts; the owner's "Yes, add it") ──────────────────
+const { ASK_MS, ASK_MIN_MS, secondPress } = await import("../src/lib/inbox-keys");
+const P = `post:${id("p")}`;
+const Q = `post:${id("q")}`;
+const t0 = 1_000_000;
+const first = secondPress(null, P, t0);
+check("the first press only asks", first.press === false && first.asked?.item === P && first.asked?.at === t0, first);
+check("a second press a second later answers, and the question is over", (() => { const s = secondPress(first.asked, P, t0 + 1000); return s.press && s.asked === null; })());
+const soon = secondPress(first.asked, P, t0 + 100);
+check("a second press too soon is not an answer, and the same question stays open", soon.press === false && soon.asked === first.asked, soon);
+check("…so a third press after the gap answers it", secondPress(soon.asked, P, t0 + ASK_MIN_MS + 50).press === true);
+check("the gap is the least: exactly ASK_MIN_MS answers, a moment less does not", secondPress(first.asked, P, t0 + ASK_MIN_MS).press === true && secondPress(first.asked, P, t0 + ASK_MIN_MS - 1).press === false);
+check("the wait is the most: exactly ASK_MS answers", secondPress(first.asked, P, t0 + ASK_MS).press === true);
+const late = secondPress(first.asked, P, t0 + ASK_MS + 1);
+check("…a moment later only asks again, from then", late.press === false && late.asked?.item === P && late.asked?.at === t0 + ASK_MS + 1, late);
+const other = secondPress(first.asked, Q, t0 + 1000);
+check("a press on another item asks about that one", other.press === false && other.asked?.item === Q && other.asked?.at === t0 + 1000, other);
+const back = secondPress(first.asked, P, t0 - 5000);
+check("a clock that went back asks anew, never answers", back.press === false && back.asked?.at === t0 - 5000, back);
+check("an item with no key of its own still asks first", secondPress(null, "", t0).press === false && secondPress({ item: "", at: t0 }, "", t0 + 1000).press === true);
+check("the gap is shorter than the wait, and both are sane", ASK_MIN_MS > 0 && ASK_MIN_MS < 1000 && ASK_MS >= 3000 && ASK_MS <= 10_000 && ASK_MIN_MS < ASK_MS);
+
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
