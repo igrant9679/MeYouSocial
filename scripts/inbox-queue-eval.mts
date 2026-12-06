@@ -1,0 +1,148 @@
+// The Inbox queue's arithmetic (2026-12-06, the owner's "Build Inbox").
+//
+//   npx tsx scripts/inbox-queue-eval.mts        (npm run eval:inbox-queue)
+//
+// Pure functions from src/lib/inbox-queue.ts — the order of the one list, who each item waits on,
+// which item is shown, which comes next, what the address may carry, and which `back` the actions
+// accept. No browser, no database; the screen itself is checked in a real browser (see the
+// INVARIANTS section). Exit 1 on any failure.
+
+const {
+  INBOX_PATH, INBOX_GROUPS, GROUP_LABEL, isInboxKey, isInboxGroup, buildQueue, behindLists, waitingOnYou, currentKey, nextKey,
+  inboxHref, inboxReturn, snoozeChoices,
+} = await import("../src/lib/inbox-queue");
+
+let failed = 0;
+let passed = 0;
+function check(name: string, ok: boolean, detail?: unknown) {
+  if (ok) { passed++; return; }
+  failed++;
+  console.error(`✗ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 400)}` : ""}`);
+}
+
+const day = (n: number) => new Date(Date.UTC(2026, 11, n, 9, 0, 0));
+const id = (s: string) => `c${s.padEnd(23, s)}`;
+
+// ── Keys and kinds ───────────────────────────────────────────────────────────
+check("the five prefixes are keys", ["post", "article", "image", "citation", "invite"].every((p) => isInboxKey(`${p}:${id("a")}`)));
+check("a seeded id with a dash is a key", isInboxKey("post:demo-post-1"));
+check("other prefixes, short ids and junk are not", !isInboxKey("idea:cabcdefgh") && !isInboxKey("post:abc") && !isInboxKey("post:") && !isInboxKey("post:a b c d e f") && !isInboxKey(`post:${id("a")},post:${id("b")}`) && !isInboxKey(null) && !isInboxKey(7));
+check("six kinds, each with a name", INBOX_GROUPS.length === 6 && INBOX_GROUPS.every((g) => isInboxGroup(g) && GROUP_LABEL[g].length > 0));
+check("an unknown kind is not one", !isInboxGroup("drafts") && !isInboxGroup("") && !isInboxGroup(undefined));
+
+// ── The queue ────────────────────────────────────────────────────────────────
+const post = (n: string, at: Date) => ({ id: id(n), text: `Post ${n}`, submittedBy: null, createdAt: at, scheduledAt: null, providers: ["linkedin"], approval: "pending", media: 0 });
+const article = (n: string, at: Date, failing: string[] = ["One claim has no source"]) => ({ id: id(n), title: `Article ${n}`, status: "draft_review", failing, checks: [], openQuestions: 0, unverifiedCitations: 0, updatedAt: at });
+const question = (n: string, postId: string, at: Date) => ({ findingId: id(n), postId, postTitle: `Article of ${postId.slice(1, 2)}`, title: `Question ${n}`, detail: null, questions: [{ q: "?", intakeId: "x" }], createdAt: at });
+const claim = (n: string, at: Date) => ({ id: id(n), postId: id("z"), postTitle: "Article z", claim: `Claim ${n}`, unsourceable: true, createdAt: at });
+const image = (n: string, at: Date) => ({ id: id(n), postId: id("z"), postTitle: "Article z", role: "featured", url: "/x.png", altText: null, rejections: 2, createdAt: at });
+const invite = (n: string, at: Date) => ({ id: id(n), email: `${n}@example.com`, role: "EDITOR", token: "t", expiresAt: day(30), createdAt: at });
+
+const lists = {
+  socialPosts: [post("p", day(5)), post("q", day(1))],
+  articles: [article("a", day(3)), article("b", day(6), [])],
+  // Two questions on the held article a; two on article m, which is not held (asked on the 4th and the 2nd).
+  questions: [question("f", id("a"), day(2)), question("g", id("m"), day(4)), question("h", id("m"), day(2)), question("i", id("a"), day(7))],
+  images: [image("j", day(8))],
+  citations: [claim("k", day(4))],
+  invitations: [invite("n", day(9))],
+  autonomous: false,
+};
+const admin = { admin: true, editor: true };
+const editor = { admin: false, editor: true };
+const viewer = { admin: false, editor: false };
+const order = (q: { key: string }[]) => q.map((i) => i.key.replace(/^(\w+):c(.).*$/, "$1:$2")).join(" ");
+
+const qa = buildQueue(lists, admin);
+check("an admin's queue is oldest first, every kind in one list", order(qa) === "post:q article:m article:a citation:k post:p article:b image:j invite:n", order(qa));
+check("everything waits on the admin", qa.every((i) => i.lane === "you"));
+check("one item per article: seven things, eight items less the folded questions", qa.length === 8);
+const heldA = qa.find((i) => i.key === `article:${id("a")}`);
+check("a held article carries its own questions", heldA?.kind === "article" && heldA.findings.length === 2 && heldA.findings.every((f) => f.postId === id("a")));
+const looseM = qa.find((i) => i.key === `article:${id("m")}`);
+check("questions of an article that isn't held are one item", looseM?.kind === "questions" && looseM.findings.length === 2 && looseM.group === "questions");
+check("…dated by the oldest of them", looseM?.since === day(2).getTime());
+check("a held article is dated by its last change, not its questions", heldA?.since === day(3).getTime());
+check("the kinds the chips count", ["posts", "questions", "claims", "images", "articles", "invitations"].map((g) => qa.filter((i) => i.group === g).length).join(",") === "2,1,1,1,2,1");
+
+const qe = buildQueue({ ...lists, invitations: [] }, editor);
+check("an editor's own work comes first, posts after it", order(qe) === "article:m article:a citation:k article:b image:j post:q post:p", order(qe));
+check("…and the posts wait on someone else", qe.filter((i) => i.lane === "others").every((i) => i.kind === "post") && qe.filter((i) => i.lane === "others").length === 2);
+check("an invitation is an admin's to settle, never an editor's", buildQueue(lists, editor).find((i) => i.kind === "invite")?.lane === "others");
+
+const qv = buildQueue({ ...lists, invitations: [] }, viewer);
+check("nothing waits on a viewer", qv.length === 7 && qv.every((i) => i.lane === "others"));
+check("…and their list is plain oldest first", order(qv) === "post:q article:m article:a citation:k post:p article:b image:j", order(qv));
+
+const auto = buildQueue({ ...lists, autonomous: true }, admin);
+check("full autonomy: a passing article with nothing to answer is the engine's, and last", auto[auto.length - 1].key === `article:${id("b")}` && auto[auto.length - 1].lane === "engine");
+check("…a failing one still waits on a person", auto.find((i) => i.key === `article:${id("a")}`)?.lane === "you");
+check("…with or without a question on it", buildQueue({ ...lists, autonomous: true, questions: [] }, admin).find((i) => i.key === `article:${id("a")}`)?.lane === "you");
+const autoQ = buildQueue({ ...lists, autonomous: true, questions: [question("f", id("b"), day(2))] }, admin);
+check("…and so does a passing one with a question to answer", autoQ.find((i) => i.key === `article:${id("b")}`)?.lane === "you");
+check("full autonomy off: a passing article waits on a person", qa.find((i) => i.key === `article:${id("b")}`)?.lane === "you");
+check("the engine's lane holds for a viewer too", buildQueue({ ...lists, autonomous: true }, viewer).find((i) => i.key === `article:${id("b")}`)?.lane === "engine");
+
+const same = buildQueue({ ...lists, socialPosts: [post("y", day(1)), post("x", day(1))], articles: [], questions: [], images: [], citations: [], invitations: [] }, admin);
+check("the same moment falls back to the key, so the order never flips between two reads", order(same) === "post:x post:y");
+check("an empty Inbox is an empty queue", buildQueue({ socialPosts: [], articles: [], questions: [], images: [], citations: [], invitations: [], autonomous: false }, admin).length === 0);
+
+// ── The page's one number ────────────────────────────────────────────────────
+const counted = (c: Record<string, number> = {}) => ({ ...lists, counts: { socialPosts: 2, articles: 2, questions: 4, images: 1, citations: 1, invitations: 1, ...c } });
+check("lists that hold everything leave nothing behind", behindLists(counted()).length === 0);
+const more = behindLists(counted({ socialPosts: 9, questions: 6, invitations: 3 }));
+check("what the lists left out, by kind", JSON.stringify(more) === '[["posts",7],["questions",2],["invitations",2]]', more);
+check("one article with two questions is one item", waitingOnYou(qa, [], admin) === 8);
+check("an admin: the whole queue and everything behind it", waitingOnYou(qa, more, admin) === 8 + 11);
+check("an editor: their own stretch, and only their kinds behind it", waitingOnYou(qe, more, editor) === 5 + 2);
+check("a viewer: nothing waits on them", waitingOnYou(qv, more, viewer) === 0);
+check("the engine's article is not counted", waitingOnYou(auto, [], admin) === 7);
+
+// ── Which item is shown ──────────────────────────────────────────────────────
+const [A, B, C, D] = [`post:${id("a")}`, `article:${id("b")}`, `citation:${id("c")}`, `image:${id("d")}`];
+const keys = [A, B, C, D];
+check("nothing asked for → the first, the oldest", currentKey(keys, {}) === A);
+check("`at` is shown when it waits", currentKey(keys, { at: C }) === C);
+check("`at` gone → the first", currentKey(keys, { at: `post:${id("z")}` }) === A);
+check("`did` gone → `at`: the press worked and moved on", currentKey(keys, { at: C, did: `post:${id("z")}` }) === C);
+check("`did` still waiting wins: a press that failed stays on its item", currentKey(keys, { at: C, did: B }) === B);
+check("an empty list shows nothing", currentKey([], { at: A, did: B }) === null);
+
+// ── Where a press moves on to ────────────────────────────────────────────────
+check("the next one down", nextKey(keys, B) === C);
+check("from the last, back to the first — the oldest still waiting", nextKey(keys, D) === A);
+check("the only one → nothing", nextKey([A], A) === null);
+check("a key that isn't in the list → the first", nextKey(keys, `post:${id("z")}`) === A);
+check("never itself", nextKey([A, A], A) === null);
+
+// ── The address ──────────────────────────────────────────────────────────────
+check("the queue is the bare path", inboxHref() === INBOX_PATH && inboxHref({ view: "queue", only: null, at: null, did: null }) === "/inbox");
+check("the second tab", inboxHref({ view: "status" }) === "/inbox?view=status");
+check("one kind", inboxHref({ only: "claims" }) === "/inbox?only=claims");
+check("an item, in its kind, after a press", inboxHref({ only: "posts", at: A, did: B }) === `/inbox?only=posts&at=${encodeURIComponent(A)}&did=${encodeURIComponent(B)}`);
+
+// ── `back`: the Inbox's own address or nothing ───────────────────────────────
+check("the bare path comes back", inboxReturn("/inbox") === "/inbox");
+check("its own address, kept as it is", inboxReturn(`/inbox?only=posts&at=${A}`) === `/inbox?only=posts&at=${encodeURIComponent(A)}`);
+check("a sentence rides `flash`", inboxReturn(`/inbox?at=${A}`, "ok", "Image approved.") === `/inbox?at=${encodeURIComponent(A)}&flash=Image+approved.`);
+check("a refusal rides `flashErr`", inboxReturn("/inbox", "err", "No.") === "/inbox?flashErr=No.");
+check("an old sentence is replaced, not kept", inboxReturn("/inbox?flash=old&flashErr=older", "ok", "new") === "/inbox?flash=new");
+check("…and dropped when there is no new one", inboxReturn("/inbox?flash=old&at=x") === "/inbox?at=x");
+check("a long sentence is cut to 300", new URL(`http://x${inboxReturn("/inbox", "ok", "a".repeat(400))}`).searchParams.get("flash")?.length === 300);
+for (const bad of [
+  "", "/", "/inboxes", "/inbox/", "/inbox/../admin", "/inbox#x", "/social/approvals", "//evil.example/inbox", "https://evil.example/inbox",
+  "http://inbox.local/inbox", "/inbox\\..\\admin", " /inbox", "/Inbox", "inbox", "/ideas/review?at=x",
+]) {
+  check(`refused: ${JSON.stringify(bad)}`, inboxReturn(bad) === null, inboxReturn(bad));
+}
+check("refused: not a string", inboxReturn(null) === null && inboxReturn(undefined) === null && inboxReturn(7) === null && inboxReturn(["/inbox"]) === null);
+check("a query can't change the path", inboxReturn("/inbox?next=https://evil.example") === "/inbox?next=https%3A%2F%2Fevil.example");
+
+// ── Not now ──────────────────────────────────────────────────────────────────
+const now = Date.UTC(2026, 11, 6, 5, 0, 0);
+const choices = snoozeChoices(now);
+check("three lengths, the values the action takes", choices.map((c) => c.value).join(",") === "1d,3d,1w");
+check("…each back the day it says", choices.map((c) => (c.back.getTime() - now) / 86_400_000).join(",") === "1,3,7");
+
+console.log(`${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);

@@ -33,6 +33,7 @@ const RETIRED: Retired[] = [
   { re: /\bMedia (?:&|&amp;|and) feeds\b/g, write: "Media (Social posts → Media), or RSS (Social posts → More → RSS)", since: "2026-12-05, Social posts is one row of tabs" },
   { re: /\bSocial posts\s*(?:→|›)\s*Posts\s*(?:→|›)/g, write: "\"Social posts → Queue\", \"→ Sent\", \"→ Drafts\" (the Posts group is gone)", since: "2026-12-05, Social posts is one row of tabs" },
   { re: /\bMeYouSocial Publish\b(?!er)/g, write: "MeYouSocial Publisher (the names live in lib/product.ts)", since: "2026-09-22, the product renamed" },
+  { re: /\bAdvance anyway\b/g, write: "\"Override and move it on\" (the Inbox's held article; \"Override the checks\" at final approval)", since: "2026-12-06, the Inbox is one queue" },
 ];
 
 /** Mentions that are about a rename, not directions to an old place. `phrase` must contain the match. */
@@ -43,6 +44,7 @@ const ALLOWED: { file: string; phrase: string; why: string }[] = [
   { file: "src/lib/assistant/knowledge.ts", phrase: "The Research → Chat tab was folded into me", why: "Elsie explains where the old chat went" },
   { file: "src/lib/help.ts", phrase: "The old Research → Chat tab was folded into the assistant", why: "the Help explains where the old chat went" },
   { file: "src/lib/help.ts", phrase: "Blog analytics and Blog report are", why: "the \"Where did the tabs go?\" answer maps old names to new" },
+  { file: "src/lib/assistant/knowledge.ts", phrase: "called Advance anyway until 2026-12-06", why: "tells Elsie the override's old name, so she can answer someone who still uses it" },
 ];
 
 const root = process.cwd();

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06-inbox-one-queue",
+    date: "2026-12-06",
+    title: "Inbox: one list, one item open, one main button",
+    body: "The Inbox opens on Needs you: one list of everything waiting on a person, oldest first, with one item open beside it. The open item has one main button, and its words follow the item: Approve for a post, Verify the source for a claim, Approve the image, Save the answer and write for a question, Move to final approval or Open the article for a held article. Not now sets an item aside for a day, 3 days or a week, and Set aside under the chips brings it back. Why it is waiting, beside the item, says the rule that holds it and what happens if it is left. The chips narrow the list to one kind, and the number on the tab counts what waits on you. Keys, when you are not typing: A presses the main button, N opens Not now, J and K go to the next and the previous item. An admin's override of a held article is called Override and move it on now; it is a second button and has no key. The pipeline, coming up, what the engine did and results are on a second tab, How things are, and What's new is one line at the top that opens.",
+    href: "/inbox",
+    cta: "Open the Inbox",
+  },
+  {
     id: "2026-12-05-deep-research-report-page",
     date: "2026-12-05",
     title: "Deep research: the report is the page",

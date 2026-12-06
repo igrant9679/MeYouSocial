@@ -360,18 +360,18 @@ export default async function GuidePage() {
             variants follow under the social mode.
           </Step>
           <Step icon={ListChecks} title="A held article you want out anyway (admin).">
-            Inbox → the held-article card → an optional reason → <i>Advance anyway</i>. It records who,
+            Inbox → the held article → an optional reason → <i>Override and move it on</i>. It records who,
             when and why on the article and in the audit log, moves it to final approval now, and carries through
             the sweep and publishing. Every clearing act — answering or dismissing a question, verifying or
             dropping a claim, approving an image — also moves the article at once when it was the last thing
             holding it; nothing waits for the next sweep.
           </Step>
           <Step icon={ListChecks} title="A held image.">
-            Inbox → <i>Images that need your eye</i> → Approve, or <i>Pick or upload instead</i> in the article. The
+            Inbox → the image that needs your eye → <i>Approve the image</i>, or <i>Pick or upload instead</i> in the article. The
             brake means auto-review already spent up to three renders on it.
           </Step>
           <Step icon={ListChecks} title="A claim with no source.">
-            Inbox → <i>Claims with no source</i> → Verify with a URL that genuinely supports the sentence, or Drop the
+            Inbox → the claim with no source → <i>Verify the source</i> with a URL that genuinely supports the sentence, or Drop the
             claim (removes the marker and the record; edit the sentence in the article if it should go). The next
             sweep advances the article.
           </Step>

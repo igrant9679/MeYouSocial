@@ -34,6 +34,8 @@ export type InboxSocialPost = {
   scheduledAt: Date | null;
   providers: string[];
   approval: string;
+  /** Pictures or videos attached — the Inbox shows the text and says how many there are to look at. */
+  media: number;
 };
 
 export type InboxArticle = {
@@ -42,8 +44,12 @@ export type InboxArticle = {
   status: string;
   /** Required checks currently failing, by label. Empty = passing (waits on a cycle). */
   failing: string[];
+  /** Every required check with how it stands, for an article at review; empty where only the failing ones are known (final approval). */
+  checks: { label: string; pass: boolean }[];
   openQuestions: number;
   unverifiedCitations: number;
+  /** When the article last changed: its place in the Inbox's queue (lib/inbox-queue.ts). */
+  updatedAt: Date;
 };
 
 export type InboxQuestion = {
@@ -53,6 +59,7 @@ export type InboxQuestion = {
   title: string;
   detail: string | null;
   questions: FindingQuestion[];
+  createdAt: Date;
 };
 
 export type InboxImage = {
@@ -63,6 +70,7 @@ export type InboxImage = {
   url: string;
   altText: string | null;
   rejections: number;
+  createdAt: Date;
 };
 
 export type InboxCitation = {
@@ -71,9 +79,10 @@ export type InboxCitation = {
   postTitle: string;
   claim: string;
   unsourceable: boolean;
+  createdAt: Date;
 };
 
-export type InboxInvitation = { id: string; email: string; role: string; token: string; expiresAt: Date };
+export type InboxInvitation = { id: string; email: string; role: string; token: string; expiresAt: Date; createdAt: Date };
 
 export type InboxData = {
   home: HomeData;
@@ -108,6 +117,11 @@ export const inboxKey = {
 
 const WEEK = 7 * 24 * 3600_000;
 
+/** How many files a post's `mediaKeys` (a JSON array of storage keys) names; 0 when it can't be read. */
+function mediaCount(raw: string): number {
+  try { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? v.length : 0; } catch { return 0; }
+}
+
 /** Category decisions that the item cards above now render one-by-one. */
 const REPLACED_KINDS = new Set(["awaiting-approval", "blog-review"]);
 
@@ -134,6 +148,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
     scheduledAt: p.scheduledAt,
     providers: [...new Set(p.targets.map((t) => t.provider))],
     approval: p.approval ?? "pending",
+    media: mediaCount(p.mediaKeys),
   }));
 
   // ── Articles held at review — with the check that holds them ────────────
@@ -150,10 +165,11 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
       loadEditorialContext(workspaceId, post),
       db.blogFinding.count({ where: { postId: post.id, kind: "knowledge", status: "open" } }),
     ]);
-    const failing = runBlogChecks(post, unverified, assets, editorial)
-      .filter((c) => c.required && !c.pass)
-      .map((c) => c.label);
-    articles.push({ id: post.id, title: post.title, status: post.status, failing, openQuestions, unverifiedCitations: unverified });
+    const checks = runBlogChecks(post, unverified, assets, editorial)
+      .filter((c) => c.required)
+      .map((c) => ({ label: c.label, pass: c.pass }));
+    const failing = checks.filter((c) => !c.pass).map((c) => c.label);
+    articles.push({ id: post.id, title: post.title, status: post.status, failing, checks, openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
   }
   // …and articles at final approval that no longer pass (an edit, a new
   // marker): publishing re-checks and won't send them, so a person has to
@@ -162,7 +178,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
     where: { workspaceId, status: "final_approval" },
     orderBy: { updatedAt: "asc" },
     take: 10,
-    select: { id: true, title: true, status: true },
+    select: { id: true, title: true, status: true, updatedAt: true },
   });
   for (const post of finals) {
     const failing = await blockingChecks(workspaceId, post.id);
@@ -171,7 +187,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
       db.blogCitation.count({ where: { postId: post.id, verified: false } }),
       db.blogFinding.count({ where: { postId: post.id, kind: "knowledge", status: "open" } }),
     ]);
-    articles.push({ id: post.id, title: post.title, status: post.status, failing, openQuestions, unverifiedCitations: unverified });
+    articles.push({ id: post.id, title: post.title, status: post.status, failing, checks: [], openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
   }
 
   // ── Questions only the author can answer (knowledge findings) ───────────
@@ -184,7 +200,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   const questions: InboxQuestion[] = openFindings.map((f) => {
     let qs: FindingQuestion[] = [];
     try { qs = JSON.parse(f.questions) as FindingQuestion[]; } catch { qs = []; }
-    return { findingId: f.id, postId: f.post.id, postTitle: f.post.title, title: f.title, detail: f.detail, questions: qs };
+    return { findingId: f.id, postId: f.post.id, postTitle: f.post.title, title: f.title, detail: f.detail, questions: qs, createdAt: f.createdAt };
   });
 
   // ── Images a person has to look at ──────────────────────────────────────
@@ -196,6 +212,8 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   const pendingImages = await db.blogImage.findMany({
     where: { status: "pending", source: "ai", post: { workspaceId, status: { in: ["draft_review", "final_approval"] } } },
     include: { post: { select: { id: true, title: true } } },
+    // Oldest first, so the few the Inbox lists are the ones that have waited longest.
+    orderBy: { createdAt: "asc" },
     take: 300,
   });
   const rejectedRows = pendingImages.length
@@ -210,7 +228,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   for (const img of pendingImages) {
     const rejections = rejectedBy.get(img.id) ?? 0;
     if (!autonomous || rejections >= 2) {
-      allImages.push({ id: img.id, postId: img.post.id, postTitle: img.post.title, role: img.role, url: img.url, altText: img.altText, rejections });
+      allImages.push({ id: img.id, postId: img.post.id, postTitle: img.post.title, role: img.role, url: img.url, altText: img.altText, rejections, createdAt: img.createdAt });
     }
   }
 
@@ -220,6 +238,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   const unverifiedCits = await db.blogCitation.findMany({
     where: { verified: false, post: { workspaceId, status: "draft_review" } },
     include: { post: { select: { id: true, title: true } } },
+    orderBy: { createdAt: "asc" },
     take: 300,
   });
   // The week's "searched, nothing supports it" records, read once.
@@ -232,7 +251,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   const allCitations: InboxCitation[] = [];
   for (const c of unverifiedCits) {
     const unsourceable = unsourceableRows.some((r) => (r.meta ?? "").includes(c.id));
-    if (!autonomous || unsourceable) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable });
+    if (!autonomous || unsourceable) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable, createdAt: c.createdAt });
   }
 
   // ── Invitations (admins), with the join link that email may never carry ──
@@ -241,7 +260,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
         where: { workspaceId, acceptedAt: null, expiresAt: { gt: new Date() } },
         orderBy: { createdAt: "desc" },
         take: 6,
-      })).map((i) => ({ id: i.id, email: i.email, role: i.role, token: i.token, expiresAt: i.expiresAt }))
+      })).map((i) => ({ id: i.id, email: i.email, role: i.role, token: i.token, expiresAt: i.expiresAt, createdAt: i.createdAt }))
     : [];
 
   // ── Snoozed and taken (E-SHL-03) ─────────────────────────────────────────

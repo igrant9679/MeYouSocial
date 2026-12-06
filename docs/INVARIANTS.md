@@ -4376,3 +4376,89 @@ a grid of library cards and the open item under them, and it lit the Competitors
   Not exercised: a run that SUCCEEDS (it needs a real model) — so numbers written by a real run were never seen, only
   read from the fixture; Suggest a question producing a draft; Read again succeeding; the line shown when the lists
   reach 60 items; a viewer calling an action directly; dark mode by eye (tokens only); production.
+
+## ⚠ The Inbox is one queue: one item open, one main button, and the screen owns no data (2026-12-06, the "Inbox" mock-up; the owner's "Build Inbox")
+
+The first of the four section mock-ups, built. `/inbox` (`app/(app)/inbox/page.tsx`) has two tabs: **Needs you** — ONE
+list of everything waiting on a person, oldest first, with one item open beside it — and **How things are**
+(`?view=status`), everything that is only for reading (the pipeline strip, Coming up, What the engine did, results,
+Start something, Your channels). `components/NeedsYou.tsx` (the cards) is gone; the item is `components/InboxItem.tsx`.
+
+- ⚠ **The screen owns no data and no action of its own.** No table, no column, no migration. The queue is
+  `lib/inbox.ts` `getInboxData`'s lists put in one order (`lib/inbox-queue.ts` `buildQueue`, pure;
+  `npm run eval:inbox-queue`, 74 checks); every button is the action the old card had. Whatever the screen says must be
+  readable from the item's own row — don't give it a state the article, post or claim page can't show.
+- **The order** (`buildQueue`): what this person can decide first, then what someone with a higher role decides
+  (`Lane` `others`: a post or an invitation for anyone but an admin, everything for a viewer), then what moves on by
+  itself (`engine`: an article that passes every check, with no open question, while full autonomy is on). Inside a
+  lane, oldest first by `since`, ties by key. A post, claim, image and invitation are dated by `createdAt`, loose
+  questions by their oldest, ⚠ **a held article by `updatedAt`** — so answering a question or verifying a claim on a
+  held article moves it to the end of its lane. That is the article's own date; don't "fix" it with a stored order.
+- **One item per article** (audit D6, unchanged): a held article carries its open questions, and the questions of an
+  article that isn't held are one item with the article's key (`article:<id>`).
+- ⚠ **One number.** The header sentence, the pill on the Needs you tab and the "Waiting on you" heading are
+  `waitingOnYou(queue, behindLists(inbox), who)`: this person's stretch of the queue plus what the lists cut off of
+  the kinds they decide (SHL-05's caps; `behindLists`, and the list's foot says "Behind these: N more …"). An article
+  counts once however many questions it carries. `lib/inbox.ts` `total` counts every question and is NOT the page's
+  number any more (nothing reads it now) — don't put it back on the page beside a list it can't match.
+- **What it remembers is in the address** (`inboxHref`): `at` the item shown, `did` the one just decided or set aside,
+  `only` one kind (the chips), `view=status`. ⚠ `did` still waiting wins over `at` (`currentKey`): a press that failed
+  or changed nothing shows that item again instead of moving on in silence. A press that settles the item comes back
+  to `at=<next>&did=<this>` (`nextKey`: the one after it, else the first of the list); one that leaves it waiting
+  (assign, a question dismissed with others open) comes back to the same item.
+- ⚠ **Actions take `back` only for the Inbox's own address** (`inboxReturn`: exactly `/inbox` or `/inbox?…`, checked
+  as text AND parsed — same origin, same path; `flash` / `flashErr` are stripped and set by the action, 300 characters
+  at most). With it an action returns to the queue with a sentence on the app's banner (`FlashBanner`); without it
+  each goes where it always went — Approvals still returns to Approvals (`reviewFlash`), the article page to the
+  article. Taking it: `approveSocialPostAction` / `requestChangesSocialPostAction` (`actions/social-workflow.ts`),
+  `answerFindingsAction` / `dismissFindingAction`, `verifyCitationAction` / `deleteCitationAction` /
+  `advanceBlogStatusAction` / `overrideGateAction`, `approveBlogImageAction`, snooze and assign (`actions/inbox.ts`).
+  A refusal is SAID from the queue (a source that isn't a web address, an article that no longer passes, an empty
+  answer) — these used to return silently. The invitation's resend keeps its own `returnTo` (`actions/people.ts`).
+- ⚠ **ONE main button, and its words follow the item**: Approve (a post) · Save the answer(s) and write · Verify the
+  source · Approve the image · Move to final approval (a held article that passes) · Open the article (one that
+  fails). Everything else on the row is a plain `.btn`.
+- ⚠ **The override is never the main button and never on a key.** An admin's override of a held article is a second
+  button, **Override and move it on** (**Override the checks** when the article is already at final approval), with
+  its optional reason under the checks. It sets required checks aside on the record, and taking it back is on another
+  page (the article's Review tab, Clear override), so it takes a deliberate click. The mock-up drew it as the main
+  button; A would have fired it with no reason and no confirmation. The button was "Advance anyway" until this change
+  — that name is in `check-retired-names.mts` now, and the report's sentence no longer quotes a button.
+- ⚠ **Send it again has no key either**: it emails someone outside the workspace and the item stays open, so A held
+  or pressed twice would mail them twice.
+- **Keys press buttons** (`components/InboxKeys.tsx`): a n u j k click the control that carries `data-inbox-key`, so
+  a key can do nothing its button couldn't; a viewer gets j and k. Quiet while typing, with Ctrl / Alt / Cmd, on
+  auto-repeat, inside an open dialog, and while a button is busy. N opens the Not now menu and focuses its first
+  choice. ⚠ A approves a post in ONE press, and an approval has no undo in the Inbox — the guards above are what
+  stand between a stray key and a sent post; don't loosen them.
+- **Not now** is E-SHL-03's snooze under a plainer name: a day, 3 days or a week (`snoozeChoices` — the values
+  `actions/inbox.ts` takes, each shown with the day it comes back), this person's Inbox and count only. The notice
+  after it carries **Bring it back** (U); **Set aside (N)** under the chips lists them all (it was "Snoozed").
+  **Assign to me / Take it / Let it go** are unchanged (one person per item, everyone sees it).
+- **Why it is waiting** (`InboxWhy`, beside the item): every sentence is a rule the app enforces — what Approve will
+  do to a post is read from `social:autoqueue` and the post's own time, never guessed. Under it: **Also needs
+  attention** (the category conditions) and **Running by itself** (the next send, one line).
+- **Roles.** An editor sees posts and invitations under "Waiting on an admin" with no form; a viewer sees every item,
+  no form and no Not now, and J / K. ⚠ The all-clear card shows only when the LIST is empty too: someone who can
+  decide nothing still sees what waits on others, and the header sentence then names how many wait on whom.
+- ⚠ **What's new is one line here** (`<WhatsNew folded />`: a `<details>` with the count and the newest change's
+  name): the unfolded card — 26 entries for a long-standing member — pushed the item waiting for a decision off the
+  first screen. Same entries, same Got it.
+- **The item stays in sight.** From `lg` the list is its own scrolling box (`max-h` divided by `--ui-zoom`); when `at`
+  changes the current row is brought into its box and `<main>` back to its top. Three columns from `xl`, two from
+  `lg`; on a phone the order is item, why, list.
+- **Not built** (in the mock-up as illustration, with no data or action behind them): Undo after a decision; "What
+  happened to it so far"; a "Whose it is" picker (the one-person Assign button instead); "Until tomorrow 8:00 / next
+  week" (the real lengths are a day, 3 days, a week); "Make another" for an image; "Skip this question" (each
+  question's own Dismiss instead).
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, fixture items of all six kinds; an admin, an
+  editor and a viewer) at 1300, 1024 and 375 wide, light and dark: J / K / A / N / U; a claim verified (a bad address
+  refused with its sentence, a good one accepted) and dropped; a post approved, and sent back with a note; a question
+  answered (empty refused, real saved) and dismissed; an image approved; a passing article moved to final approval;
+  the override by click with a reason; an invitation sent again; set aside and brought back; Assign to me (Yours /
+  Let it go shown); each chip including a kind with nothing in it; the second tab; no sideways scroll and the window
+  never scrolling; the Approvals page unchanged without `back`; the empty queue. `scripts/inbox-queue-eval.mts` 74 of
+  74; mutated (46 mutations), none survived. `scripts/assistant-eval.mts` 33 of 33 (Elsie's knowledge and one tool
+  description changed). Not exercised: the engine lane under full autonomy (the eval only); the
+  "Behind these" foot; Copy the join link (clipboard); Bring it back from the Set aside list (only the notice's U);
+  Let it go pressed; the real model writing a passage after an answer (the local writer is the mock); production.

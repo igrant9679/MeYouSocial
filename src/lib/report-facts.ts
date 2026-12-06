@@ -30,7 +30,7 @@ export async function complianceFacts(workspaceId: string): Promise<ComplianceFa
 export function overrideSentence(f: ComplianceFacts): string {
   if (!f.published) return "Nothing published yet.";
   if (!f.overridden) return `None of the ${f.published} published post${f.published === 1 ? "" : "s"} went out under an admin override of the required checks.`;
-  return `${f.overridden} of ${f.published} published post${f.published === 1 ? "" : "s"} went out under an admin override of the required checks (“Advance anyway”); the other ${f.published - f.overridden} without one.`;
+  return `${f.overridden} of ${f.published} published post${f.published === 1 ? "" : "s"} went out under an admin override of the required checks; the other ${f.published - f.overridden} without one.`;
 }
 
 /** Search Console as a report should state it: from the config and the last sync. */

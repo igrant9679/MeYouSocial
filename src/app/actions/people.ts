@@ -28,6 +28,11 @@ function back(formData: FormData): string {
   return raw.startsWith("/") && !raw.startsWith("//") ? raw : "/setup/people";
 }
 
+/** `to` with a sentence for the app's banner. `to` may carry a query of its own — the Inbox's queue sends its address. */
+function withFlash(to: string, kind: "flash" | "flashErr", msg: string): string {
+  return `${to}${to.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`;
+}
+
 function revalidateBoth() {
   revalidatePath("/admin");
   revalidatePath("/setup/people");
@@ -94,9 +99,9 @@ export async function resendInviteAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const to = back(formData);
   const invite = await db.invitation.findFirst({ where: { id, workspaceId: workspace.id, acceptedAt: null } });
-  if (!invite) redirect(`${to}?flashErr=${encodeURIComponent("That invitation was accepted or withdrawn.")}`);
+  if (!invite) redirect(withFlash(to, "flashErr", "That invitation was accepted or withdrawn."));
   const refusal = await joinRefusal(workspace.id, invite!.email);
-  if (refusal) redirect(`${to}?flashErr=${encodeURIComponent(refusal)}`);
+  if (refusal) redirect(withFlash(to, "flashErr", refusal));
   const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
   await db.invitation.update({ where: { id: invite!.id }, data: { expiresAt } });
   const origin = await getPublicUrl();
@@ -108,7 +113,7 @@ export async function resendInviteAction(formData: FormData) {
   }).catch(() => null);
   await writeAudit({ workspaceId: workspace.id, actorId: actor.id, action: "membership.invite_resent", entityType: "invitation", entityId: invite!.id, meta: { email: invite!.email } });
   revalidateBoth();
-  redirect(`${to}?flash=${encodeURIComponent(`Sent ${invite!.email} the invitation again${sent?.mocked ? " (logged, not delivered — no mailbox is connected; copy the link instead)" : ""} — it now expires in 7 days.`)}`);
+  redirect(withFlash(to, "flash", `Sent ${invite!.email} the invitation again${sent?.mocked ? " (logged, not delivered — no mailbox is connected; copy the link instead)" : ""} — it now expires in 7 days.`));
 }
 
 /** Bring a revoked member back with the role they had (E-SET-02). */

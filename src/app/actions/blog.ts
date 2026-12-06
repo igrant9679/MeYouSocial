@@ -15,6 +15,7 @@ import { jobs } from "@/lib/jobs";
 import { readMotifWeights, serializeMotifs } from "@/lib/motifs";
 import { loadAssetGate } from "@/lib/blog-images";
 import { loadEditorialContext } from "@/lib/blog-slop";
+import { inboxReturn } from "@/lib/inbox-queue";
 import { notify } from "@/lib/notify";
 import { autoTaskForAssets, autoTaskForReview } from "@/lib/auto-tasks";
 import { cleanTitle } from "@/lib/list-marker";
@@ -182,7 +183,12 @@ export async function advanceBlogStatusAction(formData: FormData) {
       loadEditorialContext(workspace.id, post),
     ]);
     // An admin's "Advance anyway" override counts as passing (lib/blog-gates.ts).
-    if (!gatesSatisfied(post, runBlogChecks(post, unverified, assets, editorial))) return;
+    if (!gatesSatisfied(post, runBlogChecks(post, unverified, assets, editorial))) {
+      // From the Inbox's queue (lib/inbox-queue.ts `inboxReturn`) the refusal is said, not silent.
+      const held = inboxReturn(formData.get("back"), "err", "It no longer passes every required check, so it stayed where it was.");
+      if (held) redirect(held);
+      return;
+    }
   }
 
   // ⚠ With a WordPress connection, "publish" must MEAN publish. This action
@@ -325,6 +331,11 @@ export async function advanceBlogStatusAction(formData: FormData) {
   }
   revalidatePath(`/blog/${post.id}`);
   revalidatePath("/blog");
+  // "Move to final approval" pressed in the Inbox's queue comes back to the queue.
+  if (dir > 0 && next === "final_approval") {
+    const back = inboxReturn(formData.get("back"), "ok", "Moved to final approval.");
+    if (back) redirect(back);
+  }
 }
 
 export async function deleteBlogPostAction(formData: FormData) {
@@ -545,7 +556,12 @@ export async function verifyCitationAction(formData: FormData) {
   // Verification requires a source URL — a claim can't be "verified" against nothing.
   // It is written into the article as a link, so only a web address is taken.
   const url = webUrl(sourceUrl || cit.sourceUrl || "");
-  if (!url) return;
+  if (!url) {
+    // From the Inbox's queue (lib/inbox-queue.ts `inboxReturn`) the refusal is said, not silent.
+    const refused = inboxReturn(formData.get("back"), "err", "That is not a web address, so nothing was verified. Paste a link that starts with https://.");
+    if (refused) redirect(refused);
+    return;
+  }
   await db.blogCitation.update({
     where: { id },
     data: { verified: true, sourceUrl: url },
@@ -567,6 +583,10 @@ export async function verifyCitationAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/inbox");
   revalidatePath("/publish");
+  const back = inboxReturn(formData.get("back"), "ok", markerLinked
+    ? "Source attached. The marker in the article is a link to it now."
+    : "Source attached to the claim. Its marker was not found in the article's text, so the sentence was left as it is.");
+  if (back) redirect(back);
 }
 
 /**
@@ -586,7 +606,9 @@ export async function overrideGateAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/publish");
   const what = result.failing.length ? ` Overrode: ${result.failing.join("; ")}.` : "";
-  redirect(`/inbox?flash=${encodeURIComponent(result.moved ? `Advanced to final approval on your say-so — recorded with your name.${what}` : `Override recorded, but the article is not at review, so nothing moved.${what}`)}`);
+  const said = result.moved ? `Advanced to final approval on your say-so — recorded with your name.${what}` : `Override recorded, but the article is not at review, so nothing moved.${what}`;
+  // The queue's own address when the form came from it (the next item, lib/inbox-queue.ts); the Inbox either way.
+  redirect(inboxReturn(formData.get("back"), "ok", said) ?? `/inbox?flash=${encodeURIComponent(said)}`);
 }
 
 export async function deleteCitationAction(formData: FormData) {
@@ -613,6 +635,10 @@ export async function deleteCitationAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/inbox");
   revalidatePath("/publish");
+  const back = inboxReturn(formData.get("back"), "ok", markerRemoved
+    ? "Claim dropped: its marker and its record are gone. The sentence itself still stands in the article."
+    : "The claim's record is gone. No marker for it was found in the article's text.");
+  if (back) redirect(back);
 }
 
 // ---- Org profile -------------------------------------------------------------

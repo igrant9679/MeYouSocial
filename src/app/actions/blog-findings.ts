@@ -2,8 +2,10 @@
 
 import { advanceIfReadyCore } from "@/lib/blog-gates";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { inboxReturn } from "@/lib/inbox-queue";
 import {
   addFindingToIdeasCore,
   answerFindingCore,
@@ -63,6 +65,10 @@ export async function answerFindingAction(formData: FormData) {
  * rather than per finding — so answering the last open question still advances
  * the article immediately instead of waiting for the next sweep. A finding
  * whose boxes were all left empty is skipped, not answered blank.
+ *
+ * From the Inbox's queue (a `back` that is the Inbox's own address,
+ * lib/inbox-queue.ts `inboxReturn`) it comes back there and says what was
+ * saved — or that nothing was. From anywhere else it ends as it always did.
  */
 export async function answerFindingsAction(formData: FormData) {
   const ids = String(formData.get("ids") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20);
@@ -71,6 +77,13 @@ export async function answerFindingsAction(formData: FormData) {
 
   let postId: string | null = null;
   let answered = 0;
+  let saved = 0;
+  let written = 0;
+  /** Back to the queue with a sentence, when the form came from it. */
+  const toInbox = (kind: "ok" | "err", msg: string) => {
+    const back = inboxReturn(formData.get("back"), kind, msg);
+    if (back) redirect(back);
+  };
   for (const id of ids) {
     const owner = await findingPost(workspace.id, id);
     // Tenancy and grouping in one: a finding from another workspace — or from
@@ -79,15 +92,22 @@ export async function answerFindingsAction(formData: FormData) {
     postId = owner;
     const answers = [0, 1, 2].map((i) => String(formData.get(`a_${id}_${i}`) ?? ""));
     if (!answers.some((a) => a.trim())) continue;
-    await answerFindingCore(workspace.id, id, answers, { id: user.id, name: user.name ?? null, email: user.email });
+    const r = await answerFindingCore(workspace.id, id, answers, { id: user.id, name: user.name ?? null, email: user.email });
     answered++;
+    if (r.ok) { saved++; if (r.woven) written++; }
   }
-  if (!postId || !answered) return;
+  if (!postId) { toInbox("err", "Nothing was saved: those questions are no longer open."); return; }
+  if (!answered) { toInbox("err", "Nothing was saved: the answer boxes were empty."); return; }
 
   await advanceIfReadyCore(workspace.id, postId, answered === 1 ? "answered a question" : `answered ${answered} questions`);
   revalidatePath(`/blog/${postId}`);
   revalidatePath("/inbox");
   revalidatePath("/publish");
+  if (!saved) toInbox("err", "Nothing was saved: the question had already been answered or dismissed.");
+  const what = saved === 1 ? "Answer" : `${saved} answers`;
+  toInbox("ok", written === saved
+    ? `${what} saved to the Experts profile, and a passage was written from ${saved === 1 ? "it" : "them"} for the article.`
+    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Optimize tab.`);
 }
 
 export async function weaveFindingAction(formData: FormData) {
@@ -113,6 +133,9 @@ export async function dismissFindingAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/inbox");
   revalidatePath("/publish");
+  // From the Inbox's queue: back to it, on the same article if it still has questions.
+  const back = inboxReturn(formData.get("back"), "ok", "Question dismissed.");
+  if (back) redirect(back);
 }
 
 export async function addFindingToIdeasAction(formData: FormData) {

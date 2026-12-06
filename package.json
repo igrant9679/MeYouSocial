@@ -32,6 +32,7 @@
     "eval:site-audit": "tsx scripts/site-audit-eval.mts",
     "eval:ticked-posts": "tsx scripts/ticked-posts-eval.mts",
     "eval:ideas-review": "tsx scripts/ideas-review-eval.mts",
+    "eval:inbox-queue": "tsx scripts/inbox-queue-eval.mts",
     "eval:research-search": "tsx scripts/research-search-eval.mts",
     "eval:competitors": "tsx scripts/competitors-eval.mts",
     "eval:deep-research": "tsx scripts/deep-research-eval.mts"

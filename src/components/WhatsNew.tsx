@@ -16,8 +16,13 @@ import { SubmitButton } from "@/components/SubmitButton";
  * to the app is the same everywhere. Dismissals are read across all the person's
  * workspaces for that reason. A server component with a server-action form: no
  * JavaScript needed.
+ *
+ * `folded` (the Inbox's queue, 2026-12-06): the same card as ONE line that opens
+ * — its count and the newest change's name — so reading matter never pushes the
+ * item waiting for a decision off the first screen. Nothing else differs: the
+ * same entries, the same "Got it".
  */
-export async function WhatsNew({ userId, role, joinedAt }: { userId: string; role: Role; joinedAt: Date }) {
+export async function WhatsNew({ userId, role, joinedAt, folded = false }: { userId: string; role: Role; joinedAt: Date; folded?: boolean }) {
   const dismissed = await db.elsieDismissal.findMany({ where: { userId, key: { startsWith: "new:" } }, select: { key: true } });
   const entries = whatsNewFor({
     now: new Date(),
@@ -30,16 +35,18 @@ export async function WhatsNew({ userId, role, joinedAt }: { userId: string; rol
   const shown = entries.slice(0, CARD_MAX);
   const more = entries.length - shown.length;
 
-  return (
-    <section className="card mb-4" data-whats-new={entries.length} aria-labelledby="whats-new-title">
-      <div className="flex items-baseline gap-2 flex-wrap mb-2">
-        <h2 id="whats-new-title" className="font-mono text-sm font-bold m-0 flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4" style={{ color: "var(--violet-on)" }} aria-hidden />{" "}What&apos;s new
-        </h2>
-        <span className="text-xs text-[var(--mute)]">
-          {entries.length === 1 ? "One change to the app" : `${entries.length} changes to the app`} since you last looked
-        </span>
-      </div>
+  const head = (
+    <>
+      <h2 id="whats-new-title" className="font-mono text-sm font-bold m-0 flex items-center gap-1.5">
+        <Sparkles className="w-4 h-4" style={{ color: "var(--violet-on)" }} aria-hidden />{" "}What&apos;s new
+      </h2>
+      <span className="text-xs text-[var(--mute)]">
+        {entries.length === 1 ? "One change to the app" : `${entries.length} changes to the app`} since you last looked
+      </span>
+    </>
+  );
+  const body = (
+    <>
       <ul className="m-0 p-0 list-none flex flex-col gap-2">
         {shown.map((e) => (
           <li key={e.id} data-whats-new-entry={e.id}>
@@ -77,6 +84,27 @@ export async function WhatsNew({ userId, role, joinedAt }: { userId: string; rol
           .
         </span>
       </form>
+    </>
+  );
+
+  if (folded) {
+    return (
+      <details className="card !py-2 mb-3 group" data-whats-new={entries.length} data-whats-new-folded aria-labelledby="whats-new-title">
+        <summary className="cursor-pointer list-none flex items-baseline gap-x-2 gap-y-1 flex-wrap">
+          {head}
+          <span className="text-xs min-w-0 flex-1 truncate">Newest: {shown[0].title}</span>
+          <span className="text-xs underline text-[var(--mute)] group-open:hidden">Show</span>
+          <span className="text-xs underline text-[var(--mute)] hidden group-open:inline">Hide</span>
+        </summary>
+        <div className="mt-2">{body}</div>
+      </details>
+    );
+  }
+
+  return (
+    <section className="card mb-4" data-whats-new={entries.length} aria-labelledby="whats-new-title">
+      <div className="flex items-baseline gap-2 flex-wrap mb-2">{head}</div>
+      {body}
     </section>
   );
 }

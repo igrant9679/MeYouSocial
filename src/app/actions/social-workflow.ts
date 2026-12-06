@@ -9,6 +9,7 @@ import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { CSV_MAX_BYTES, parseCsv, planImport } from "@/lib/social/csv-import";
 import { approvePost, requestChanges } from "@/lib/social/review";
+import { inboxReturn } from "@/lib/inbox-queue";
 
 /**
  * Campaigns, the approval workflow, and bulk CSV import.
@@ -40,6 +41,18 @@ function flashTo(to: string, msg: string, kind: "err" | "ok"): never {
 type Flash = (msg: string, kind?: "err" | "ok") => never;
 
 const tabFlash = (to: string): Flash => (msg, kind = "err") => flashTo(to, msg, kind);
+
+/**
+ * Approve and Request changes pressed in the Inbox's queue come back to the
+ * queue (2026-12-06): the form's `back` is the Inbox's own address
+ * (lib/inbox-queue.ts `inboxReturn` — that path or nothing), and the sentence
+ * rides the app's banner. Anything else lands on Approvals, as before.
+ */
+const reviewFlash = (formData: FormData): Flash => (msg, kind = "err") => {
+  const back = inboxReturn(formData.get("back"), kind, msg);
+  if (back) redirect(back);
+  return flashTo("/social/approvals", msg, kind);
+};
 
 // ---- Campaigns -----------------------------------------------------------------
 
@@ -90,7 +103,7 @@ export async function toggleCampaignAction(formData: FormData) {
 // ---- Approval workflow ---------------------------------------------------------
 
 export async function approveSocialPostAction(formData: FormData) {
-  const backTo: Flash = tabFlash("/social/approvals");
+  const backTo: Flash = reviewFlash(formData);
   const { workspace, user } = await requireRole("ADMIN");
   const id = String(formData.get("id") ?? "");
   // "Approve for a time" (E-SOC-02): a datetime-local, read in the posting timezone.
@@ -108,7 +121,7 @@ export async function approveSocialPostAction(formData: FormData) {
 }
 
 export async function requestChangesSocialPostAction(formData: FormData) {
-  const backTo: Flash = tabFlash("/social/approvals");
+  const backTo: Flash = reviewFlash(formData);
   const { workspace, user } = await requireRole("ADMIN");
   const id = String(formData.get("id") ?? "");
   const note = String(formData.get("note") ?? "").trim().slice(0, 500);

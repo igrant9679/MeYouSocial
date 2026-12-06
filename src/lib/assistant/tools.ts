@@ -903,7 +903,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "override_gate",
-    description: "Admin override: move a held article to final approval despite failing checks ('Advance anyway'). Recorded with the person's name and reason; carries through publishing.",
+    description: "Admin override: move a held article to final approval despite failing checks (the Inbox's 'Override and move it on'). Recorded with the person's name and reason; carries through publishing.",
     args: { articleId: "the article id", reason: "why (recorded)" },
     confirm: true,
     minRole: "ADMIN",

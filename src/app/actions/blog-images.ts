@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { inboxReturn } from "@/lib/inbox-queue";
 import { writeAudit } from "@/lib/governance";
 import {
   attachImageCore,
@@ -132,6 +133,9 @@ export async function approveBlogImageAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/inbox");
   revalidatePath("/publish");
+  // From the Inbox's queue (lib/inbox-queue.ts `inboxReturn`): on to the next item, and said.
+  const back = inboxReturn(formData.get("back"), "ok", `${img.role === "og" ? "Open Graph image" : "Featured image"} approved.`);
+  if (back) redirect(back);
 }
 
 export async function saveImageAltAction(formData: FormData) {
