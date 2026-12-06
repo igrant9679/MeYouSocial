@@ -151,7 +151,9 @@ export const TOOLS: Tool[] = [
       let rank = 1;
       const push = (s: string) => lines.push(`${rank++}. ${s}`);
       for (const p of inbox.socialPosts) push(`Approve or request changes on social post ${p.id} ("${p.text.slice(0, 60)}…") — approve_social_post / request_changes_social_post (admin). Page /social/approvals`);
-      for (const q of inbox.questions) push(`Answer the question "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) — answer_finding or dismiss_finding. Page /blog/${q.postId}?tab=optimize`);
+      // The first eight, as this list always held (the Inbox now loads every question of the articles it lists).
+      for (const q of inbox.questions.slice(0, 8)) push(`Answer the question "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) — answer_finding or dismiss_finding. Page /blog/${q.postId}?tab=optimize`);
+      if (inbox.counts.questions > 8) push(`${inbox.counts.questions - 8} more open question(s) wait behind these — inbox_items lists more of them. Page /inbox?only=questions`);
       for (const c of inbox.citations) push(`Source or drop the claim "${c.claim.slice(0, 70)}…" in "${c.postTitle}" (citation ${c.id}) — verify_claim with a URL, or drop_claim. Page /blog/${c.postId}`);
       for (const i of inbox.images) push(`Approve or replace the ${i.role} image for "${i.postTitle}" (image ${i.id}) — approve_image. Page /blog/${i.postId}`);
       for (const a of inbox.articles) push(a.failing.length ? `Article "${a.title}" (${a.id}) is held by: ${a.failing.join("; ")} — fix it, or advance_article / override_gate (admin). Page /blog/${a.id}` : `Article "${a.title}" (${a.id}) passes every check — advance_article moves it to final approval now.`);

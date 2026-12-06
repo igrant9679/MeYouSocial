@@ -8,8 +8,8 @@
 // INVARIANTS section). Exit 1 on any failure.
 
 const {
-  INBOX_PATH, INBOX_GROUPS, GROUP_LABEL, isInboxKey, isInboxGroup, buildQueue, behindLists, waitingOnYou, currentKey, nextKey,
-  inboxHref, inboxReturn, snoozeChoices,
+  INBOX_PATH, INBOX_GROUPS, GROUP_LABEL, QUESTION_ARTICLES, isInboxKey, isInboxGroup, buildQueue, behindLists, behindWords, pickQuestionArticles,
+  waitingOnYou, currentKey, nextKey, inboxHref, inboxReturn, snoozeChoices,
 } = await import("../src/lib/inbox-queue");
 
 let failed = 0;
@@ -88,10 +88,37 @@ check("the same moment falls back to the key, so the order never flips between t
 check("an empty Inbox is an empty queue", buildQueue({ socialPosts: [], articles: [], questions: [], images: [], citations: [], invitations: [], autonomous: false }, admin).length === 0);
 
 // ── The page's one number ────────────────────────────────────────────────────
-const counted = (c: Record<string, number> = {}) => ({ ...lists, counts: { socialPosts: 2, articles: 2, questions: 4, images: 1, citations: 1, invitations: 1, ...c } });
+// `questions` is every open question; `questionArticles` the articles that carry them and are not held (m, here).
+const counted = (c: Record<string, number> = {}) => ({ ...lists, counts: { socialPosts: 2, articles: 2, questions: 4, questionArticles: 1, images: 1, citations: 1, invitations: 1, ...c } });
 check("lists that hold everything leave nothing behind", behindLists(counted()).length === 0);
-const more = behindLists(counted({ socialPosts: 9, questions: 6, invitations: 3 }));
+const more = behindLists(counted({ socialPosts: 9, questionArticles: 3, invitations: 3 }));
 check("what the lists left out, by kind", JSON.stringify(more) === '[["posts",7],["questions",2],["invitations",2]]', more);
+check("behind is counted in articles: the number of open questions never moves it", behindLists(counted({ questions: 40 })).length === 0);
+const heldOnly = { ...counted({ questionArticles: 2 }), questions: [question("f", id("a"), day(2)), question("i", id("a"), day(7))] };
+check("a held article's questions are its own item, so they take nothing off what is behind", JSON.stringify(behindLists(heldOnly)) === '[["questions",2]]', behindLists(heldOnly));
+check("two questions of one article are one article listed", JSON.stringify(behindLists(counted({ questionArticles: 2 }))) === '[["questions",1]]');
+check("the foot names one more of each kind", behindWords("posts", 1) === "1 more post" && behindWords("posts", 7) === "7 more posts" && behindWords("invitations", 2) === "2 more invitations");
+check("…and an item of the questions kind is an article", behindWords("questions", 1) === "1 more article with questions" && behindWords("questions", 2) === "2 more articles with questions");
+
+// ── Which articles' questions are loaded ─────────────────────────────────────
+const asked = [
+  { postId: id("a"), oldest: day(9).getTime() }, // held, and asked last
+  { postId: id("m"), oldest: day(4).getTime() },
+  { postId: id("o"), oldest: day(6).getTime() },
+  { postId: id("p"), oldest: day(2).getTime() },
+  { postId: id("n"), oldest: day(2).getTime() }, // the same moment as p
+];
+const heldSet = new Set([id("a"), id("b")]);
+const cut = pickQuestionArticles(asked, heldSet, 2);
+check("a held article always brings its questions; of the rest, the ones asked longest ago", cut.load.join(" ") === [id("a"), id("n"), id("p")].join(" "), cut.load);
+check("…and the count is every article that is not held, cut or not", cut.loose === 4);
+check("the order asked in does not change the pick", pickQuestionArticles([...asked].reverse(), heldSet, 2).load.join(" ") === cut.load.join(" "));
+check("a cut of none still loads the held article's", pickQuestionArticles(asked, heldSet, 0).load.join(" ") === id("a") && pickQuestionArticles(asked, heldSet, 0).loose === 4);
+check("a cut wider than the list loads them all", pickQuestionArticles(asked, heldSet, 9).load.length === 5);
+const many = Array.from({ length: 15 }, (_, k) => ({ postId: id(String.fromCharCode(97 + k)), oldest: day(k + 1).getTime() }));
+const wide = pickQuestionArticles(many, new Set<string>());
+check("the list holds twelve articles' questions unless told otherwise", QUESTION_ARTICLES === 12 && wide.load.length === 12 && wide.loose === 15 && wide.load[0] === id("a") && wide.load[11] === id("l"));
+check("nothing asked is nothing loaded", pickQuestionArticles([], heldSet).load.length === 0 && pickQuestionArticles([], heldSet).loose === 0);
 check("one article with two questions is one item", waitingOnYou(qa, [], admin) === 8);
 check("an admin: the whole queue and everything behind it", waitingOnYou(qa, more, admin) === 8 + 11);
 check("an editor: their own stretch, and only their kinds behind it", waitingOnYou(qe, more, editor) === 5 + 2);

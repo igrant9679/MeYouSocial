@@ -4396,11 +4396,28 @@ Start something, Your channels). `components/NeedsYou.tsx` (the cards) is gone; 
   held article moves it to the end of its lane. That is the article's own date; don't "fix" it with a stored order.
 - **One item per article** (audit D6, unchanged): a held article carries its open questions, and the questions of an
   article that isn't held are one item with the article's key (`article:<id>`).
-- ⚠ **One number.** The header sentence, the pill on the Needs you tab and the "Waiting on you" heading are
+- ⚠ **One number, in one unit.** The header sentence and the pill on the Needs you tab are
   `waitingOnYou(queue, behindLists(inbox), who)`: this person's stretch of the queue plus what the lists cut off of
-  the kinds they decide (SHL-05's caps; `behindLists`, and the list's foot says "Behind these: N more …"). An article
-  counts once however many questions it carries. `lib/inbox.ts` `total` counts every question and is NOT the page's
-  number any more (nothing reads it now) — don't put it back on the page beside a list it can't match.
+  the kinds they decide (SHL-05's caps), and BOTH halves count items. The list's foot says what is behind
+  (`behindWords`: "Behind these: 3 more articles with questions"), so the number is the list plus its foot; the
+  chips and the "Waiting on you" heading count what is listed. An article counts once however many questions it
+  carries. `lib/inbox.ts` `total` counts every question and is NOT the page's number any more (nothing reads it
+  now) — don't put it back on the page beside a list it can't match.
+- ⚠ **Questions are cut by article, never by question** (2026-12-06, seen on production the day it went live: the
+  tab said 7 over a list of 3). The loader used to take the eight oldest QUESTIONS, so one article's questions could
+  fall either side of the cut, and `behindLists` subtracted questions from questions while the list counted
+  articles. Now `pickQuestionArticles` (pure, in `lib/inbox-queue.ts`) says whose questions are loaded: every held
+  article's, and of the rest the `QUESTION_ARTICLES` (12) asked longest ago. An article set aside takes no place in
+  that cut (the snoozes are read first, and its title is read apart for the Set aside list).
+  `counts.questionArticles` is the true number of those others, and `behindLists` subtracts the ARTICLES listed
+  that are not held. `counts.questions` still counts every question (Elsie's `next_steps` lists the first eight
+  and says how many more). A new kind whose item is not its row needs the same: count what is behind in items.
+- **The row of buttons stays in sight** (`[data-inbox-actions]`, `sm:sticky sm:-top-6`; 2026-12-06, seen on
+  production: a real article with three questions is about 1,200 px tall, so the ONE main button had scrolled away
+  by the last box). ⚠ `-top-6` is `<main>`'s `p-6`: at `top-0` the row stops 24 px below the edge and a strip of
+  text shows above it. It holds because nothing between the row and `<main>` has `overflow`; a wrapper with
+  `overflow-hidden`, or a scrolling box round the item, breaks it without an error. Not on a phone (the row wraps
+  to two lines there), so on a phone the button still scrolls away.
 - **What it remembers is in the address** (`inboxHref`): `at` the item shown, `did` the one just decided or set aside,
   `only` one kind (the chips), `view=status`. ⚠ `did` still waiting wins over `at` (`currentKey`): a press that failed
   or changed nothing shows that item again instead of moving on in silence. A press that settles the item comes back
@@ -4459,6 +4476,15 @@ Start something, Your channels). `components/NeedsYou.tsx` (the cards) is gone; 
   Let it go shown); each chip including a kind with nothing in it; the second tab; no sideways scroll and the window
   never scrolling; the Approvals page unchanged without `back`; the empty queue. `scripts/inbox-queue-eval.mts` 74 of
   74; mutated (46 mutations), none survived. `scripts/assistant-eval.mts` 33 of 33 (Elsie's knowledge and one tool
-  description changed). Not exercised: the engine lane under full autonomy (the eval only); the
-  "Behind these" foot; Copy the join link (clipboard); Bring it back from the Set aside list (only the notice's U);
-  Let it go pressed; the real model writing a passage after an answer (the local writer is the mock); production.
+  description changed). Not exercised: the engine lane under full autonomy (the eval only);
+  Copy the join link (clipboard); Bring it back from the Set aside list (only the notice's U);
+  Let it go pressed; the real model writing a passage after an answer (the local writer is the mock).
+- **Looked at on production** (2026-12-06, signed in, nothing pressed that saves): CommunityForce Inc. (three
+  articles with questions) and LSI Media (one held article; the override a second button with no key), both tabs,
+  768 and 375 wide, no errors. Not seen there: a post, a claim, an image, an invitation (none was waiting). That
+  look found the two rules above (the cut by article; the row of buttons in sight). Their fix was checked on a
+  local copy with fifteen articles carrying questions: twelve listed, "3 more articles with questions" behind, the
+  tab equal to the list plus its foot; a question asked two hours ago arriving with its article's older ones; set
+  aside and brought back with the count following and the Set aside list naming the article; the row pinned at
+  1134 and 768 wide in light and dark with the Not now menu opening over the text, and not pinned at 375.
+  `inbox-queue-eval` 86 of 86; 17 more mutations, none survived. `assistant-eval` 33 of 33 (`next_steps` changed).

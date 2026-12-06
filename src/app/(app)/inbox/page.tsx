@@ -11,7 +11,7 @@ import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getInboxData, type InboxData } from "@/lib/inbox";
 import {
-  behindLists, buildQueue, currentKey, inboxHref, isInboxGroup, isInboxKey, nextKey, waitingOnYou, GROUP_LABEL, INBOX_GROUPS,
+  behindLists, behindWords, buildQueue, currentKey, inboxHref, isInboxGroup, isInboxKey, nextKey, waitingOnYou, GROUP_LABEL, INBOX_GROUPS,
   type InboxGroup, type Lane, type QueueItem,
 } from "@/lib/inbox-queue";
 import { isGloballyPaused } from "@/lib/governance";
@@ -78,8 +78,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   // can fix it — but it doesn't make the page say something needs YOU (SHL-07).
   const yourWarn = warn.filter((d) => canFollow(d.href, membership.role));
   // ONE number on this page: the items of the queue that wait on this person,
-  // plus what the lists left out. An article with three questions is one item,
-  // so the sentence, the tab and the list's chips agree (lib/inbox-queue.ts).
+  // plus what the lists left out, counted in items too. An article with three
+  // questions is one item, so the sentence and the tab are the list plus the
+  // foot under it (lib/inbox-queue.ts).
   const queue = buildQueue(inbox, { admin, editor });
   const behind = behindLists(inbox);
   const waiting = waitingOnYou(queue, behind, { admin, editor });
@@ -380,7 +381,7 @@ function Queue({
           {behind.map(([g, n, more], k) => (
             <span key={g}>
               {k > 0 && ", "}
-              {n} more {GROUP_LABEL[g].toLowerCase()}
+              {behindWords(g, n)}
               {more && <> (<Link href={more} className="underline">see all</Link>)</>}
             </span>
           ))}

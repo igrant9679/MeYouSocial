@@ -134,7 +134,14 @@ export function InboxItem(p: Props) {
   const parts = partsFor(p);
   return (
     <section aria-label="The item" className="card flex flex-col gap-3 min-w-0" data-inbox-item={item.key} data-inbox-kind={item.kind}>
-      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--line)]" data-inbox-actions>
+      {/* ⚠ Stays in sight from `sm` up (2026-12-06, seen on production): a real article with three
+          questions is twice the height of the window, and the ONE main button had scrolled away by the
+          time the last box was filled. `<main>` is the scrolling box and nothing between it and this
+          row has `overflow`, so `sticky` holds. `-top-6` is `<main>`'s own padding (`p-6`): at `top-0`
+          the row stops that far below the edge and a strip of text shows above it. The negative
+          margins take the row to the card's edge, so the text passes under it. Not on a phone: the
+          row wraps to two lines there. */}
+      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--line)] sm:sticky sm:-top-6 sm:z-10 sm:-mx-4 sm:-mt-4 sm:px-4 sm:pt-4 sm:rounded-t-xl sm:bg-[var(--card)]" data-inbox-actions>
         {parts.bar}
         {editor && me && <NotNow key={item.key} itemKey={item.key} back={p.decideBack} timeZone={timeZone} now={p.now} />}
         <span className="flex-1" />

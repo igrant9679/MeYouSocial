@@ -96,14 +96,39 @@ export function buildQueue(inbox: Lists, who: { admin: boolean; editor: boolean 
   return out.sort((a, b) => LANE_ORDER[a.lane] - LANE_ORDER[b.lane] || a.since - b.since || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
+/** How many articles' questions the list holds before the rest are "behind these". */
+export const QUESTION_ARTICLES = 12;
+
 /**
- * What the lists left out, by kind: the counts are true totals and the lists
- * the first few (SHL-05). Articles are never cut, so they are never here.
+ * Which articles' questions the Inbox loads (2026-12-06, seen on production:
+ * the list was cut after eight QUESTIONS, so one article's questions could fall
+ * either side of the cut, and what was left out was counted in questions while
+ * the list counts articles — a tab that said 7 over a list of 3).
+ *
+ * The cut is by ARTICLE: every held article brings all its questions, and of
+ * the rest, the `limit` asked longest ago. `loose` is the true number of those
+ * others — the questions kind's count, in the list's own unit.
  */
-export function behindLists(inbox: Pick<InboxData, "counts" | "socialPosts" | "questions" | "citations" | "images" | "invitations">): [InboxGroup, number][] {
+export function pickQuestionArticles(rows: ReadonlyArray<{ postId: string; oldest: number }>, held: ReadonlySet<string>, limit: number = QUESTION_ARTICLES): { load: string[]; loose: number } {
+  const loose = rows.filter((r) => !held.has(r.postId)).sort((a, b) => a.oldest - b.oldest || (a.postId < b.postId ? -1 : a.postId > b.postId ? 1 : 0));
+  return {
+    load: [...rows.filter((r) => held.has(r.postId)).map((r) => r.postId), ...loose.slice(0, limit).map((r) => r.postId)],
+    loose: loose.length,
+  };
+}
+
+/**
+ * What the lists left out, by kind, in ITEMS: the counts are true totals and
+ * the lists the first few (SHL-05). Articles are never cut, so they are never
+ * here; a held article's questions ride on its own item, so the questions row
+ * counts only the articles that are not held.
+ */
+export function behindLists(inbox: Pick<InboxData, "counts" | "socialPosts" | "articles" | "questions" | "citations" | "images" | "invitations">): [InboxGroup, number][] {
+  const held = new Set(inbox.articles.map((a) => a.id));
+  const listed = new Set(inbox.questions.filter((q) => !held.has(q.postId)).map((q) => q.postId));
   const rows: [InboxGroup, number][] = [
     ["posts", inbox.counts.socialPosts - inbox.socialPosts.length],
-    ["questions", inbox.counts.questions - inbox.questions.length],
+    ["questions", inbox.counts.questionArticles - listed.size],
     ["claims", inbox.counts.citations - inbox.citations.length],
     ["images", inbox.counts.images - inbox.images.length],
     ["invitations", inbox.counts.invitations - inbox.invitations.length],
@@ -111,11 +136,19 @@ export function behindLists(inbox: Pick<InboxData, "counts" | "socialPosts" | "q
   return rows.filter(([, n]) => n > 0);
 }
 
+/** One more of a kind, as the list's foot says it. An item of the questions kind is an article. */
+const BEHIND_NOUN: Record<InboxGroup, [string, string]> = {
+  posts: ["post", "posts"], questions: ["article with questions", "articles with questions"], claims: ["claim", "claims"],
+  images: ["image", "images"], articles: ["article", "articles"], invitations: ["invitation", "invitations"],
+};
+export const behindWords = (g: InboxGroup, n: number): string => `${n} more ${BEHIND_NOUN[g][n === 1 ? 0 : 1]}`;
+
 /**
  * The page's one number: the items waiting on this person — their stretch of
  * the queue, plus what the lists left out of the kinds they decide. An article
- * is one item however many questions it carries, so this is the number the
- * list and its chips add up to (lib/inbox.ts `total` counts every question).
+ * is one item however many questions it carries, and `behind` is in items too,
+ * so this is the list plus the foot under it (lib/inbox.ts `total` counts
+ * every question).
  */
 export function waitingOnYou(queue: QueueItem[], behind: [InboxGroup, number][], who: { admin: boolean; editor: boolean }): number {
   const mine = (g: InboxGroup) => (g === "posts" || g === "invitations" ? who.admin : who.editor);

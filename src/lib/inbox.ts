@@ -5,6 +5,7 @@ import { loadAssetGate } from "@/lib/blog-images";
 import { loadEditorialContext } from "@/lib/blog-slop";
 import { isFullyAutonomous } from "@/lib/autonomy";
 import { getHomeData, type HomeData, type HomeDecision } from "@/lib/home";
+import { pickQuestionArticles } from "@/lib/inbox-queue";
 import type { FindingQuestion } from "@/lib/blog-findings";
 
 /**
@@ -94,8 +95,12 @@ export type InboxData = {
   invitations: InboxInvitation[];
   /** Category-level conditions the item cards don't replace (connections, slots, analytics…). */
   conditions: HomeDecision[];
-  /** True counts per group — the lists hold the first few (SHL-05). */
-  counts: { socialPosts: number; articles: number; questions: number; images: number; citations: number; invitations: number };
+  /**
+   * True counts per group — the lists hold the first few (SHL-05). `questions`
+   * counts every open question; `questionArticles` the articles that carry them
+   * and are not held — the Inbox's items of that kind (lib/inbox-queue.ts).
+   */
+  counts: { socialPosts: number; articles: number; questions: number; questionArticles: number; images: number; citations: number; invitations: number };
   /** Items a person can act on right now, across every group. */
   total: number;
   /** Full autonomy is on: articles that pass every check move on by themselves. */
@@ -190,13 +195,43 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
     articles.push({ id: post.id, title: post.title, status: post.status, failing, checks: [], openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
   }
 
+  // ── Snoozed and taken (E-SHL-03) ─────────────────────────────────────────
+  // A person can set an item aside until later — their own Inbox only — and
+  // take one, which everyone sees. A snoozed item leaves the lists AND the
+  // counts (so "N things need you" stops nagging), and is listed at the bottom.
+  // Read here, before the questions: they are cut by article, and an article
+  // set aside must not take a place in that cut.
+  const [snoozeRows, assignRows] = await Promise.all([
+    opts.userId
+      ? db.inboxSnooze.findMany({ where: { workspaceId, userId: opts.userId, until: { gt: new Date() } }, orderBy: { until: "asc" }, select: { itemKey: true, until: true } })
+      : Promise.resolve([] as { itemKey: string; until: Date }[]),
+    db.inboxAssignment.findMany({ where: { workspaceId }, select: { itemKey: true, userId: true } }),
+  ]);
+  const asleep = new Set(snoozeRows.map((r) => r.itemKey));
+  const idsOf = (prefix: string) => [...asleep].filter((k) => k.startsWith(`${prefix}:`)).map((k) => k.slice(prefix.length + 1));
+
   // ── Questions only the author can answer (knowledge findings) ───────────
-  const openFindings = await db.blogFinding.findMany({
-    where: { workspaceId, kind: "knowledge", status: "open", post: { status: { in: ["draft_review", "final_approval", "drafting"] } } },
-    orderBy: { createdAt: "asc" },
-    take: 8,
-    include: { post: { select: { id: true, title: true } } },
+  // ⚠ Cut by ARTICLE, never by question (2026-12-06, seen on production): the
+  // queue's item is the article, so its questions arrive whole and what the
+  // list leaves out is counted in articles (lib/inbox-queue.ts
+  // `pickQuestionArticles`). A held article always brings its questions.
+  const openQuestions = { workspaceId, kind: "knowledge", status: "open", post: { status: { in: ["draft_review", "final_approval", "drafting"] } } };
+  const asked = await db.blogFinding.groupBy({
+    by: ["postId"],
+    where: { ...openQuestions, postId: { notIn: idsOf("article") } },
+    _min: { createdAt: true },
   });
+  const picked = pickQuestionArticles(
+    asked.map((r) => ({ postId: r.postId, oldest: r._min.createdAt?.getTime() ?? 0 })),
+    new Set(articles.map((a) => a.id)),
+  );
+  const openFindings = picked.load.length
+    ? await db.blogFinding.findMany({
+        where: { ...openQuestions, postId: { in: picked.load } },
+        orderBy: { createdAt: "asc" },
+        include: { post: { select: { id: true, title: true } } },
+      })
+    : [];
   const questions: InboxQuestion[] = openFindings.map((f) => {
     let qs: FindingQuestion[] = [];
     try { qs = JSON.parse(f.questions) as FindingQuestion[]; } catch { qs = []; }
@@ -263,19 +298,15 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
       })).map((i) => ({ id: i.id, email: i.email, role: i.role, token: i.token, expiresAt: i.expiresAt, createdAt: i.createdAt }))
     : [];
 
-  // ── Snoozed and taken (E-SHL-03) ─────────────────────────────────────────
-  // A person can set an item aside until later — their own Inbox only — and
-  // take one, which everyone sees. A snoozed item leaves the lists AND the
-  // counts (so "N things need you" stops nagging), and is listed at the bottom.
-  const [snoozeRows, assignRows] = await Promise.all([
-    opts.userId
-      ? db.inboxSnooze.findMany({ where: { workspaceId, userId: opts.userId, until: { gt: new Date() } }, orderBy: { until: "asc" }, select: { itemKey: true, until: true } })
-      : Promise.resolve([] as { itemKey: string; until: Date }[]),
-    db.inboxAssignment.findMany({ where: { workspaceId }, select: { itemKey: true, userId: true } }),
-  ]);
-  const asleep = new Set(snoozeRows.map((r) => r.itemKey));
-  const idsOf = (prefix: string) => [...asleep].filter((k) => k.startsWith(`${prefix}:`)).map((k) => k.slice(prefix.length + 1));
+  // ── What was set aside, by name (the rows were read above) ───────────────
+  // An article set aside is left out of the questions that are loaded, so its
+  // title is read here for the Set aside list.
+  const asleepArticles = idsOf("article");
+  const sleepers = asleepArticles.length
+    ? await db.blogPost.findMany({ where: { workspaceId, id: { in: asleepArticles } }, select: { id: true, title: true } })
+    : [];
   const labels = new Map<string, string>();
+  for (const x of sleepers) labels.set(inboxKey.article(x.id), `Article: ${x.title}`);
   for (const x of socialPosts) labels.set(inboxKey.post(x.id), `Post: ${x.text.replace(/\s+/g, " ").slice(0, 70)}`);
   for (const x of articles) labels.set(inboxKey.article(x.id), `Article: ${x.title}`);
   for (const x of questions) labels.set(inboxKey.article(x.postId), `Article: ${x.postTitle}`);
@@ -313,6 +344,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
     socialPosts: postCount,
     articles: awakeArticles.length,
     questions: questionCount,
+    questionArticles: picked.loose,
     images: awakeImages.length,
     citations: awakeCitations.length,
     invitations: inviteCount,
