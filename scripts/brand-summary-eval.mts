@@ -12,7 +12,7 @@ const S = await import("../src/lib/brand-summary");
 const C = await import("../src/lib/brand-context-text");
 const {
   BRAND_GROUPS, groupForHash, savedDraft, brandChanges, saveLine, draftProblems, savePayload, saveGroups, parseBrandSave, refusedFor,
-  groupCards, readiness, promptFacts, promptDocs, writerBrief, pictureLine, frameSampleHref, keptRows, quoted, newDocName,
+  groupCards, readiness, promptFacts, promptDocs, writerBrief, pictureLine, endWithName, frameSampleHref, keptRows, quoted, newDocName,
   COLOUR_PROBLEM, EMPTY_FACT_PROBLEM, LONG_LIST_PROBLEM, FACT_LIMITS,
 } = S;
 const { renderBrandContext, articleCompanyLine, BRAND_DOC_CONTEXT_BUDGET } = C;
@@ -394,6 +394,8 @@ check("all in place", readiness(groupCards(saved, saved, facts)).line === "7 of 
 
 // ── The picture ───────────────────────────────────────────────────────────────
 check("picture line", pictureLine(saved) === "Editorial, footer");
+check("a name ending a sentence gets its full stop", endWithName("Draw on in ", "LSI Media") === "Draw on in LSI Media.");
+check("a name that ends in one gets no second", endWithName("Draw on in ", "CommunityForce Inc. ") === "Draw on in CommunityForce Inc.");
 {
   const d = clone(saved); d.frame = "off"; d.style = "illustration";
   check("picture line with no frame", pictureLine(d) === "Illustration, no frame");

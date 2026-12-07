@@ -587,6 +587,12 @@ export function writerBrief(draft: BrandDraft, tone: string | null): { text: str
 
 // ── How a post picture looks ──────────────────────────────────────────────────
 
+/** A name at the end of a sentence, with the sentence's full stop unless the name already ends one ("… Inc."). */
+export function endWithName(sentence: string, name: string): string {
+  const n = t(name);
+  return `${sentence}${n}${/[.!?…]$/.test(n) ? "" : "."}`;
+}
+
 export function pictureLine(draft: BrandDraft): string {
   return `${imageStyleLabel(parseImageStyle(draft.style))}, ${frameLabel(parseFrameLayout(draft.frame)).toLowerCase()}`;
 }

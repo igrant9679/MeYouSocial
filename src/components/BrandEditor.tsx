@@ -15,6 +15,7 @@ import {
   FACT_LIMITS,
   brandChanges,
   draftProblems,
+  endWithName,
   frameSampleHref,
   groupCards,
   groupForHash,
@@ -225,7 +226,7 @@ export function BrandEditor({
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-page-head>
         <h1 className="font-mono text-2xl font-bold m-0">Brand</h1>
-        <p className="m-0 text-sm text-[var(--mute)]">What the writing and the pictures draw on in {workspaceName}.</p>
+        <p className="m-0 text-sm text-[var(--mute)]">{endWithName("What the writing and the pictures draw on in ", workspaceName)}</p>
         <span className={CHIP} style={ready.complete ? TONES.ok : TONES.gap} data-brand-ready>{ready.line}</span>
       </div>
 
