@@ -9,6 +9,8 @@ import { AUDIENCE_BASELINE } from "@/lib/audience-baseline";
 import { BASELINE_VOICE } from "@/lib/voice-brief";
 import { endAtSentence } from "@/lib/sentence-cut";
 import { cleanTitle, stripListMarker } from "@/lib/list-marker";
+import { failedRetrainData, retrainTarget, retrainedData } from "@/lib/voice-retrain";
+import { saveVersion, voiceSnapshot } from "@/lib/profile-versions";
 
 // Onboarding background jobs.
 //   • voice    — trains a VoiceProfile from the channel's top videos.
@@ -20,7 +22,8 @@ import { cleanTitle, stripListMarker } from "@/lib/list-marker";
 // up later, the same handlers will run for ~minutes (per spec target).
 
 // onDemand: a person pressed Generate — a failure is reported, not swallowed (tracker #27).
-type Payload = { channelId: string; onDemand?: boolean };
+// by: who started it (Link and retrain), so the voice version it keeps says who.
+type Payload = { channelId: string; onDemand?: boolean; by?: string };
 
 /** The most one section of an audience profile keeps — about 140 words; longer answers end at their last whole sentence inside it. */
 export const AUDIENCE_SECTION_MAX = 900;
@@ -31,13 +34,23 @@ export function registerOnboardingJobs() {
   if (registered) return;
   registered = true;
 
-  jobs.register<Payload>("onboarding.voice", async ({ channelId }, ctx) => {
+  jobs.register<Payload>("onboarding.voice", async ({ channelId, by }, ctx) => {
     await ctx.progress(0.1);
     const channel = await db.channel.findUnique({ where: { id: channelId } });
     if (!channel) return;
 
-    // ALWAYS write a baseline first so the UI completes even if the LLM call
-    // fails later. `source` says plainly that nothing has trained it yet — a
+    // ⚠ Which profile, and whether it is written at all (lib/voice-retrain.ts, 2026-12-07). Link and retrain runs this
+    // job too: it retrains the channel's DEFAULT profile, never makes a second default, and a profile that exists is
+    // written only by a trained answer — kept as a version — so a retrain that fails leaves the voice as it was (the
+    // audience job's rule). Before, it wrote the starting settings over a trained voice first, with no version.
+    const target = retrainTarget(channelId, await db.voiceProfile.findMany({
+      where: { channelId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, isDefault: true, data: true },
+    }));
+
+    // A NEW profile gets a baseline first so the UI completes even if the LLM call
+    // fails later (an existing one is left alone until a trained answer, above). `source` says plainly that nothing has trained it yet — a
     // generic baseline rendered with no marker reads as a trained profile, and
     // baselineVoice() is entirely invented ("30s", "warm-curious", "Here's the
     // thing —"). Overwritten below the moment real material is found.
@@ -45,20 +58,34 @@ export function registerOnboardingJobs() {
       ...baselineVoice(channel.nicheDescription ?? ""),
       source: { trained: false, reason: "No channel material read yet." },
     };
-    const writeVoice = async () => {
+    const writeVoice = async (trained = false) => {
+      if (target.existing) {
+        if (!trained) {
+          const why = (voiceData.source as { reason?: string } | undefined)?.reason ?? "not trained";
+          // Never trained before: it takes the new reason, so the page says why now. Trained: left as it was.
+          const reasoned = failedRetrainData(target.existing.data, voiceData.source as Record<string, unknown>);
+          if (reasoned) await db.voiceProfile.update({ where: { id: target.id }, data: { data: writeJson(reasoned) } });
+          ctx.log(`voice: kept the profile as it was${reasoned ? " (still untrained; its reason updated)" : ""} — ${why}`);
+          return;
+        }
+        const next = retrainedData(target.existing.data, voiceData);
+        await db.voiceProfile.update({
+          where: { id: target.id },
+          data: { data: writeJson(next), ...(target.makeDefault ? { isDefault: true } : {}) },
+        });
+        await saveVersion({
+          kind: "voice", profileId: target.id, channelId, snapshot: voiceSnapshot(JSON.stringify(next)),
+          label: "Retrained from the linked YouTube channel", userId: by ?? null, before: voiceSnapshot(target.existing.data),
+        });
+        return;
+      }
       await db.voiceProfile.upsert({
-        where: { id: `voice-${channelId}-default` },
+        where: { id: target.id },
         update: { data: writeJson(voiceData), isDefault: true },
-        create: {
-          id: `voice-${channelId}-default`,
-          channelId,
-          label: "Default voice",
-          isDefault: true,
-          data: writeJson(voiceData),
-        },
+        create: { id: target.id, channelId, label: "Default voice", isDefault: true, data: writeJson(voiceData) },
       });
     };
-    await writeVoice();
+    if (!target.existing) await writeVoice();
     await ctx.progress(0.3);
 
     if (channel.linkedYoutubeId) {
@@ -163,7 +190,7 @@ export function registerOnboardingJobs() {
                 summary: completion.content,
                 source: { trained: true, basis, videos: corpus.length, transcripts: transcripts.length, model: completion.model, provider: completion.provider },
               };
-          await writeVoice();
+          await writeVoice((voiceData.source as { trained?: boolean }).trained === true);
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           ctx.log(`voice: LLM enrichment failed, keeping baseline. ${message}`);

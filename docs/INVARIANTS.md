@@ -4815,8 +4815,34 @@ to `#memory` and `#settings`.
   (`api/scripts/[id]/generate`) and the section builder load `memory` and pass it to `systemForOutline` /
   `systemForScript` — before 2026-12-07 only the Outline button did, so a fact on the Memory tab never reached a run.
 - **Relink** stays its own button in About the channel (`relinkYoutubeAction`, **Link and retrain**), disabled while
-  the page has unsaved changes; it returns to `#about` with what happened. ⚠ The retrain upserts the default voice
-  profile in place with no version (the audience keeps one) — say so, never "kept as a version".
+  the page has unsaved changes; it returns to `#about` with what happened.
+- ⚠ **The retrain writes the channel's DEFAULT voice profile, and only a trained answer replaces it**
+  (`lib/voice-retrain.ts`, pure, checked by `npm run eval:voice-brief`; the job is `onboarding.voice`; 2026-12-07, the
+  owner's "continue" on the two older Channels problems). `retrainTarget`: the channel's default profile, whatever its
+  id; only a channel with NO default gets the job's own row (`voice-<channel>-default`, `firstProfileId`), made the
+  default — never a second default. A profile that exists is written only by a trained answer (`retrainedData`: the
+  trained content, the profile's `_` working notes kept), with two versions kept — "As it was" and "Retrained from the
+  linked YouTube channel", by the person who pressed it (`by` in the job's payload) — restorable on the voice page. A
+  retrain that can't train (no AI provider answered, the mock answered, fewer than three videos with text, the channel
+  unreadable, the call failed) leaves a trained profile, or one with no `source`, exactly as it was; a profile that was
+  never trained takes only the new reason (`failedRetrainData`: its `source`, so the page says why now). Only a NEW
+  channel gets the starting settings (`BASELINE_VOICE`) written before training, so its page completes. ⚠ Before
+  this, the job wrote the starting settings over its own row first, then marked that row the default without
+  unmarking the profile a person had made the default: a relinked channel could end with two defaults, and a failed
+  retrain left the starting settings with no version to go back to. Checked: the real job on a throwaway database
+  with a stand-in model and the mock YouTube, 20 checks (a chosen default retrained in place, its notes kept, two
+  versions with who; a refusing model leaving it untouched; a new channel, trained and not; an untrained profile's
+  reason updated, a hand edit kept; a channel whose default was deleted) — 11 of them fail on the old job; 23
+  deliberate breaks of the rules, all caught.
+- ⚠ **The channel in use is never an unfinished one** (`pickActiveChannel`, `lib/channel-summary.ts`, checked by
+  `eval:channel-summary`; `getActiveChannel` and Research both call it): the picked channel (the cookie) when it is
+  finished, else the oldest finished channel, else none. Before 2026-12-07, with no cookie (or a cookie naming a
+  draft) the oldest channel was used even while it was a draft, so a half-set-up channel became the one Scripts,
+  Thumbnails, Video, Brand and Elsie worked on. With channels but none finished, `/scripts` and `/thumbnails` say
+  "Your channel isn't finished yet" and link `/channels#unfinished`, and the Channels list opens its Unfinished
+  channels fold by itself when nothing is finished ("No finished channels yet."). Checked on a local copy: an older
+  draft and a newer finished channel → `/scripts` opens the finished one; a workspace with only a draft → both pages
+  say so, the link opens the fold with Resume; Research loads.
 - **The voice and audience tools stay on their pages** (train, refine, borrow; redraft from YouTube, photo, versions):
   they write at once and keep versions, so the page links to them rather than staging their drafts behind Save.
   Templates and the suggestions queue stay pages too, counted under **Made for this channel, kept elsewhere**.

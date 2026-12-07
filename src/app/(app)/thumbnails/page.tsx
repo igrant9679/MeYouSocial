@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/EmptyState";
 
 export default async function ThumbnailsPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
   const { mode = "brainstorm" } = await searchParams;
-  const { active, workspace, membership } = await getActiveChannel();
+  const { active, workspace, membership, channels } = await getActiveChannel();
   // Viewers see the concepts already made; making new ones is an editor's (E-VID-12).
   const editor = canEdit(membership.role);
 
@@ -26,9 +26,12 @@ export default async function ThumbnailsPage({ searchParams }: { searchParams: P
         <span className="w-12 h-12 rounded-2xl grid place-items-center mx-auto mb-3" style={{ background: "var(--pink-soft)", color: "var(--pink-on)" }}>
           <ImageIcon className="w-6 h-6" />
         </span>
-        <h1 className="font-mono font-bold text-lg mb-2">Pick a channel first</h1>
+        {/* Channels exist but none is finished: an unfinished one is never the channel in use (pickActiveChannel). */}
+        <h1 className="font-mono font-bold text-lg mb-2">{channels.length > 0 ? "Your channel isn’t finished yet" : "Pick a channel first"}</h1>
         <p className="text-sm text-[var(--mute)] mb-4">Thumbnails are channel-scoped — voice, style, and audience condition every concept.</p>
-        <Link href="/onboarding/channel/new" className="btn primary">Create a channel</Link>
+        {channels.length > 0
+          ? <Link href="/channels#unfinished" className="btn primary" data-unfinished-only>Open unfinished channels</Link>
+          : <Link href="/onboarding/channel/new" className="btn primary">Create a channel</Link>}
       </div>
     );
   }

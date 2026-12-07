@@ -318,5 +318,18 @@ const facts = {
   check("the list's line: neither", channelLine({ linkedYoutubeHandle: "  ", presentationStyle: null, defaultLanguage: "" }) === "Not linked to YouTube · English");
 }
 
+// ── The channel in use (2026-12-07) ─────────────────────────────────────────
+{
+  const draft = { id: "d", differentiation: null };
+  const a = { id: "a", differentiation: "Short, practical answers." };
+  const b = { id: "b", differentiation: "" };
+  check("in use: the one picked", S.pickActiveChannel([draft, a, b], "b")?.id === "b");
+  check("in use: nobody picked → the oldest finished, never an unfinished one before it", S.pickActiveChannel([draft, a, b], null)?.id === "a" && S.pickActiveChannel([draft, a, b], undefined)?.id === "a");
+  check("in use: an unfinished one picked → the oldest finished instead", S.pickActiveChannel([draft, a], "d")?.id === "a");
+  check("in use: a channel that's gone → the oldest finished", S.pickActiveChannel([a, b], "gone")?.id === "a");
+  check("in use: only unfinished channels → none", S.pickActiveChannel([draft], null) === null && S.pickActiveChannel([draft], "d") === null);
+  check("in use: no channels → none", S.pickActiveChannel([], "a") === null);
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

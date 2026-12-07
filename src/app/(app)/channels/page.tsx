@@ -59,7 +59,7 @@ export default async function ChannelsPage() {
 
       {channels.length === 0 ? (
         <div className="card text-sm" data-channels-empty>
-          <p className="m-0 font-semibold">No channels yet.</p>
+          <p className="m-0 font-semibold">{drafts.length > 0 ? "No finished channels yet." : "No channels yet."}</p>
           <p className="m-0 mt-1 text-[var(--mute)]">
             {mayCreate
               ? "New channel starts one: it asks what the channel is about, links its YouTube channel if it has one, and trains its voice and audience from it."
@@ -122,8 +122,9 @@ export default async function ChannelsPage() {
         </ul>
       )}
 
+      {/* Open by itself when nothing is finished: it is then the only thing here (Scripts and Thumbnails link to it). */}
       {drafts.length > 0 && (
-        <details id="unfinished" className="card !py-0 scroll-mt-4" data-draft-channels>
+        <details id="unfinished" open={channels.length === 0} className="card !py-0 scroll-mt-4" data-draft-channels>
           <summary className="flex flex-wrap items-center gap-2 min-h-[52px] py-2 cursor-pointer list-none select-none">
             <span className="font-mono text-base font-bold">Unfinished channels ({drafts.length})</span>
             <span className="flex-1 basis-48 text-xs text-[var(--mute)]">Started in the wizard and not finished. Resume one where it stopped, or let it go.</span>

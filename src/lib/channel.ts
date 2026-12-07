@@ -2,10 +2,11 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { requireMembership } from "@/lib/acl";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
+import { pickActiveChannel } from "@/lib/channel-summary";
 
 export const CHANNEL_COOKIE = "meyousocial_channel";
 
-/** Resolve the active channel for the current request, defaulting to the cookie-selected one. */
+/** The channel in use: the one picked (the cookie), else the oldest finished one — never an unfinished draft (pickActiveChannel). */
 export async function getActiveChannel() {
   const { workspace, membership, user } = await requireMembership();
   const channels = await db.channel.findMany({
@@ -17,7 +18,7 @@ export async function getActiveChannel() {
 
   const jar = await cookies();
   const fromCookie = jar.get(CHANNEL_COOKIE)?.value;
-  const active = channels.find((c) => c.id === fromCookie) ?? channels[0];
+  const active = pickActiveChannel(channels, fromCookie);
   return { workspace, membership, user, channels, active };
 }
 

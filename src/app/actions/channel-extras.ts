@@ -18,7 +18,7 @@ export async function relinkYoutubeAction(formData: FormData) {
   const channelId = String(formData.get("channelId"));
   const handle = String(formData.get("handle") ?? "").trim();
   if (!handle) aboutBack(channelId, `err=${encodeURIComponent("Type the YouTube channel's @handle first.")}`);
-  const { workspace } = await requireRole("EDITOR");
+  const { workspace, user } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
   if (!channel) return;
 
@@ -42,11 +42,12 @@ export async function relinkYoutubeAction(formData: FormData) {
       defaultLanguage: found!.language ?? channel.defaultLanguage,
     },
   });
-  // Kick off re-training jobs in the background.
-  await jobs.enqueue("onboarding.voice", { channelId }, { refId: channelId, workspaceId: channel.workspaceId });
+  // Kick off re-training jobs in the background. The voice job retrains the channel's default voice and keeps the one
+  // it replaces as a version (lib/voice-retrain.ts); a retrain that fails leaves the voice as it was.
+  await jobs.enqueue("onboarding.voice", { channelId, by: user.id }, { refId: channelId, workspaceId: channel.workspaceId });
   await jobs.enqueue("onboarding.audience", { channelId }, { refId: channelId, workspaceId: channel.workspaceId });
   revalidatePath(`/channels/${channelId}`, "layout");
   revalidatePath("/channels");
-  aboutBack(channelId, `ok=${encodeURIComponent(`Linked to ${found!.handle ?? handle}. The voice and the audience are being retrained from its videos, which takes a minute or two.`)}`);
+  aboutBack(channelId, `ok=${encodeURIComponent(`Linked to ${found!.handle ?? handle}. The voice and the audience are being retrained from its videos, which takes a minute or two; what they replace is kept as a version.`)}`);
 }
 // The business/brand toggle (setBusinessChannelAction) became the Style choice in "About the channel" on 2026-12-07.

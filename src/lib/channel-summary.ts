@@ -276,6 +276,17 @@ export type ChannelFacts = {
  * question viewers ask (the only part of the avatar the script writer is given) and one section that is not the
  * generic placeholder. Memory: at least one fact.
  */
+/**
+ * The channel in use (2026-12-07, one of the two older problems the live Channels showed): the one the person picked
+ * (the cookie), else the oldest FINISHED channel — never an unfinished one (no "what sets it apart" yet, the list's own
+ * test), which the app used to fall back on when nobody had picked. Null when no channel is finished. `getActiveChannel`
+ * (lib/channel.ts) and Research read it.
+ */
+export function pickActiveChannel<C extends { id: string; differentiation: string | null }>(channels: C[], picked: string | null | undefined): C | null {
+  const finished = channels.filter((c) => c.differentiation !== null);
+  return finished.find((c) => c.id === picked) ?? finished[0] ?? null;
+}
+
 export function partsInPlace(x: { niche: string; voice: VoiceStatus | null; sections: { text: string; placeholder: boolean }[]; questions: number; facts: number }): Record<PartKey, boolean> {
   return {
     about: x.niche.trim().length > 0,

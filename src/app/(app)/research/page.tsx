@@ -5,6 +5,7 @@ import { ExternalLink, Plus, Search } from "lucide-react";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { CHANNEL_COOKIE } from "@/lib/channel";
+import { pickActiveChannel } from "@/lib/channel-summary";
 import { OUTLIER_MIN_VIEWS, intelThumbUrl, formatNum, formatVph } from "@/lib/intel";
 import { MIN_VIDEOS, researchTopicSuggestions } from "@/lib/research-topics";
 import { matchTopic, prepareTopics } from "@/lib/topic-match";
@@ -137,7 +138,7 @@ export default async function ResearchSearch({ searchParams }: { searchParams: P
         intelChannel: { select: { id: true, name: true, youtubeId: true, subscribers: true } },
       },
     }),
-    db.channel.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
+    db.channel.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, differentiation: true } }),
     studioState(workspace.id),
     db.topic.findMany({ where: { workspaceId: workspace.id, status: "active" }, orderBy: [{ priority: "desc" }, { name: "asc" }], select: { id: true, name: true, keywords: true } }),
     // A channel is "tracked" when it is on a Competitors list of one of this workspace's channels.
@@ -222,7 +223,7 @@ export default async function ResearchSearch({ searchParams }: { searchParams: P
   const work = editor && sel ? await openWorkIndex(workspace.id) : [];
   const already = sel && editor ? alreadyAnIdea(work, { id: sel.kind === "video" ? sel.id : sel.key, title: sel.title }) : null;
   const videoChannels = studio.show ? ownChannels : [];
-  const activeChannel = ownChannels.find((c) => c.id === jar.get(CHANNEL_COOKIE)?.value) ?? ownChannels[0] ?? null;
+  const activeChannel = pickActiveChannel(ownChannels, jar.get(CHANNEL_COOKIE)?.value);
   const topicOptions = topics.map((t) => ({ id: t.id, name: t.name }));
 
   // E-IDE-22: themes among the outliers no Topic matches, suggested as Topics on Ideas → Topics.

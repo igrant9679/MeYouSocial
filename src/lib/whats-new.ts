@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-relink-keeps-the-voice",
+    date: "2026-12-07",
+    title: "Link and retrain keeps the voice it replaces",
+    body: "Link and retrain now retrains the channel's default voice and keeps the earlier one as a version you can bring back; if it can't train, the voice stays as it was. And a channel that isn't finished is never the channel in use: Scripts and Thumbnails point you to it under Unfinished channels instead.",
+    href: "/channels",
+    cta: "Open Channels",
+  },
+  {
     id: "2026-12-07-help-one-search",
     date: "2026-12-07",
     title: "Help: one search, the answer beside it, and the owner's guide a part at a time",

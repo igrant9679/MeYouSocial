@@ -142,7 +142,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "How do I switch between channels?",
-        a: "On **Channels**, press **Use this channel** on its row; the channel in use is marked **In use**. Inside a channel's pages, the channel picker at the top right switches too, and keeps you on the same kind of page. Ideas, Scripts and Video then open on that channel, and Elsie carries its niche, audience, voice and memory into every reply.",
+        a: "On **Channels**, press **Use this channel** on its row; the channel in use is marked **In use**. Inside a channel's pages, the channel picker at the top right switches too, and keeps you on the same kind of page. Ideas, Scripts and Video then open on that channel, and Elsie carries its niche, audience, voice and memory into every reply. With none picked, the oldest finished channel is in use. A channel that isn't finished (it waits under **Unfinished channels**) is never the one in use: press **Resume** to finish it.",
         links: [{ label: "All channels →", href: "/channels" }],
         tags: ["switch", "active channel", "use this channel"],
       },
@@ -153,7 +153,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "How do I re-link a YouTube channel after I switch handles?",
-        a: "Open **Channels**, press the channel, and open **About the channel**. Under **YouTube channel**, type the new @handle and press **Link and retrain**. It looks the channel up, links it, and retrains the voice and the audience from its videos in the background, which takes a minute or two. The audience keeps its earlier version; the voice is retrained in place. Save any other changes first: the button waits while the page has unsaved ones.",
+        a: "Open **Channels**, press the channel, and open **About the channel**. Under **YouTube channel**, type the new @handle and press **Link and retrain**. It looks the channel up, links it, and retrains the channel's default voice and its audience from its videos in the background, which takes a minute or two. Both keep their earlier version, which you can compare and bring back on the voice and audience pages. If it can't train (no AI key answered, or fewer than three videos with text), the voice stays as it was. Save any other changes first: the button waits while the page has unsaved ones.",
         tags: ["relink", "youtube", "retrain"],
       },
     ],

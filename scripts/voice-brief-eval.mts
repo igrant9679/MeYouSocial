@@ -12,6 +12,8 @@
 // VOICE_BRIEF_MODULE points the checks at another copy (a mutation test); nothing else sets it.
 const V: typeof import("../src/lib/voice-brief") = await import(process.env.VOICE_BRIEF_MODULE ?? "../src/lib/voice-brief");
 const P = await import("../src/lib/canvas/prompts");
+// VOICE_RETRAIN_MODULE: the same, for lib/voice-retrain.ts (which profile Link and retrain writes).
+const R: typeof import("../src/lib/voice-retrain") = await import(process.env.VOICE_RETRAIN_MODULE ?? "../src/lib/voice-retrain");
 const { voiceForWriter, pickWriterVoice, BASELINE_VOICE, NO_VOICE, VOICE_CHARS } = V;
 
 let pass = 0;
@@ -110,6 +112,31 @@ check("no choice: the channel's default", pickWriterVoice(ps, null)?.id === "b" 
 check("a choice since deleted: the default, not nothing", pickWriterVoice(ps, "gone")?.id === "b");
 check("no default: the first", pickWriterVoice([{ id: "x", isDefault: false }, { id: "y", isDefault: false }])?.id === "x");
 check("no profiles: none", pickWriterVoice([], "a") === undefined);
+
+// ── Which profile the voice job writes (Link and retrain, 2026-12-07) ────────
+{
+  const ch = "c1";
+  const own = { id: R.firstProfileId(ch), isDefault: false, data: '{"summary":"Old trained voice."}' };
+  const chosen = { id: "p-formal", isDefault: true, data: '{"summary":"Formal.","_lastInstruction":"shorter"}' };
+  const t1 = R.retrainTarget(ch, [own, chosen]);
+  check("retrain: the default a person chose, not the job's own row", t1.id === "p-formal" && t1.existing?.id === "p-formal");
+  check("retrain: never a second default", t1.makeDefault === false);
+  const t2 = R.retrainTarget(ch, []);
+  check("retrain: a new channel gets the job's row, made the default, nothing kept", t2.id === "voice-c1-default" && t2.existing === null && t2.makeDefault);
+  const t3 = R.retrainTarget(ch, [own]);
+  check("retrain: no default → the job's row, kept until trained, then the default", t3.id === "voice-c1-default" && t3.existing?.id === own.id && t3.makeDefault);
+  const t4 = R.retrainTarget(ch, [{ id: "p-x", isDefault: false, data: null }]);
+  check("retrain: another profile but no default → the job's own new row", t4.id === "voice-c1-default" && t4.existing === null && t4.makeDefault);
+  const next = R.retrainedData(chosen.data, { summary: "New voice.", source: { trained: true }, _junk: 1 });
+  check("retrained: the trained content, the person's working notes kept", next.summary === "New voice." && (next.source as { trained: boolean }).trained === true && next._lastInstruction === "shorter" && !("_junk" in next), next);
+  check("retrained: nothing of the old content survives", R.retrainedData('{"summary":"Old","diction":{"x":1}}', { summary: "New" }).diction === undefined);
+  check("retrained: unreadable old data → just the trained content", JSON.stringify(R.retrainedData("not json", { summary: "New" })) === '{"summary":"New"}' && JSON.stringify(R.retrainedData("[1]", { summary: "New" })) === '{"summary":"New"}');
+  const why = { trained: false, reason: "Only 2 video(s)." };
+  const f1 = R.failedRetrainData('{"tone":"warm","_refine":"x","source":{"trained":false,"reason":"No channel material read yet."}}', why);
+  check("failed retrain: a never-trained profile takes the new reason, its content kept", JSON.stringify(f1) === JSON.stringify({ tone: "warm", _refine: "x", source: why }), f1);
+  check("failed retrain: a trained profile is left as it was", R.failedRetrainData('{"summary":"Learned.","source":{"trained":true}}', why) === null);
+  check("failed retrain: a profile with no record of what built it is left as it was", R.failedRetrainData('{"summary":"Hand-made."}', why) === null && R.failedRetrainData('{"source":"text"}', why) === null && R.failedRetrainData('{"source":null}', why) === null && R.failedRetrainData("not json", why) === null);
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
