@@ -3,7 +3,7 @@ import { RAIL } from "@/lib/nav";
 import { STAGES, STAGE_HREFS, stageEntries } from "@/lib/stages";
 import { NAV_TIPS } from "@/lib/help-tips";
 import { HELP_CATEGORIES } from "@/lib/help";
-import { answerHref, answersOf } from "@/lib/help-search";
+import { answerHref, answersOf, notesLast } from "@/lib/help-search";
 import { canFollow } from "@/lib/role-links";
 import type { Role } from "@prisma/client";
 
@@ -103,7 +103,7 @@ export async function globalSearch(input: { workspaceId: string; role: Role; q: 
   const help: SearchHit[] = HELP_ANSWERS
     .map((x) => ({ x, s: score(q, x.q, x.a) }))
     .filter((h) => h.s > 0)
-    .sort((a, b) => b.s - a.s)
+    .sort((a, b) => notesLast(a.x, b.x) || b.s - a.s)
     .slice(0, 4)
     .map(({ x }) => ({ kind: "help" as const, title: x.q, detail: `Help · ${label.get(x.topic) ?? ""}`, href: answerHref(x.id) }));
 

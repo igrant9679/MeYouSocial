@@ -141,6 +141,28 @@ check("ask: the open answer first", S.askElsieText({ q: "dark", cat: null, a: nu
 check("ask: else the search, trimmed", S.askElsieText({ q: "  approve a post ", cat: null, a: null }, null) === "approve a post");
 check("ask: else nothing (she just opens)", S.askElsieText({ q: "  ", cat: "start", a: null }, null) === null);
 
+// What's new last
+const noted = [
+  { id: "look", label: "Appearance", color: "x", entries: [{ q: "Where is the theme?", a: "Profile → Appearance: dark mode or light." }] },
+  { id: "whats-new", label: "What's new", color: "x", entries: [{ q: "Dark mode is here (1 Dec)", a: "Profile → Appearance." }] },
+];
+const notedView = S.helpView({ q: "dark mode", cat: null, a: null }, noted, S.answersOf(noted));
+check("notes: a change note fits better, yet comes after every answer", notedView.groups.map((g) => g.id).join() === "look,whats-new" && S.fit(S.answersOf(noted)[1], ["dark", "mode"]) > S.fit(S.answersOf(noted)[0], ["dark", "mode"]), notedView.groups.map((g) => g.id));
+check("notes: notesLast puts a note after an answer, and keeps two answers as they were", S.notesLast({ topic: "whats-new" }, { topic: "look" }) > 0 && S.notesLast({ topic: "look" }, { topic: "whats-new" }) < 0 && S.notesLast({ topic: "a" }, { topic: "b" }) === 0);
+check("notes: the What's new tab still lists its notes", S.helpView({ q: "", cat: "whats-new", a: null }, noted, S.answersOf(noted)).count === 1);
+
+// An answer that moved topic
+const movedTopics = [{ id: "social", label: "Social", color: "x", entries: [
+  { q: "How does approval work?", a: "An admin approves.", movedFrom: ["videos"] },
+  { q: "Stayed put?", a: "Yes." },
+] }];
+const movedAnswers = S.answersOf(movedTopics);
+const readMoved = (raw: Parameters<typeof S.readHelpParams>[0]) => S.readHelpParams(raw, movedTopics, movedAnswers).a;
+check("moved: its id is its new topic's, its old one remembered", movedAnswers[0].id === "faq-social-how-does-approval-work" && movedAnswers[0].formerIds.join() === "faq-videos-how-does-approval-work" && movedAnswers[1].formerIds.length === 0, movedAnswers[0]);
+check("moved: ?a= with the old id opens it under its new id", readMoved({ a: "faq-videos-how-does-approval-work" }) === "faq-social-how-does-approval-work");
+check("moved: the old #faq- link opens it too", readMoved({ hash: "#faq-videos-how-does-approval-work" }) === "faq-social-how-does-approval-work");
+check("moved: an old place it never had opens nothing", readMoved({ a: "faq-reports-how-does-approval-work" }) === null && readMoved({ a: "faq-videos-stayed-put" }) === null);
+
 // ── The real answers ─────────────────────────────────────────────────────────
 const real = S.answersOf(HELP_CATEGORIES);
 const entries = HELP_CATEGORIES.reduce((n, c) => n + c.entries.length, 0);
@@ -154,6 +176,17 @@ check("real: “dark mode” finds the dark-mode answer", dark.groups.some((g) =
 const appr = S.helpView({ q: "approve a post", cat: null, a: null }, HELP_CATEGORIES, real);
 check("real: “approve a post” finds answers (it found none as one phrase)", appr.count > 0, appr.count);
 check("real: “approve a post” lists first a question about approving posts", /approv/i.test(appr.groups[0].answers[0].q) && /post/i.test(appr.groups[0].answers[0].q), appr.groups[0].answers[0].q);
+check("real: in a search, no change note comes before an answer", appr.groups.findIndex((g) => g.id === S.WHATS_NEW_TOPIC) === -1 || appr.groups.findIndex((g) => g.id === S.WHATS_NEW_TOPIC) === appr.groups.length - 1, appr.groups.map((g) => g.id));
+check("real: the two approval answers are under Social, their old links still open them",
+  ["faq-videos-how-does-the-social-approval-workflow-work", "faq-reports-can-a-client-approve-a-post-without-an-account"].every((old) => {
+    const a = S.readHelpParams({ a: old }, HELP_CATEGORIES, real).a;
+    return a !== null && real.find((x) => x.id === a)?.topic === "social";
+  }));
+check("real: every old id belongs to one answer and is nobody's id now", (() => {
+  const former = real.flatMap((x) => x.formerIds);
+  const ids = new Set(real.map((x) => x.id));
+  return new Set(former).size === former.length && former.every((f) => !ids.has(f));
+})());
 check("real: an answer's own link opens it", S.readHelpParams({ a: real[10].id }, HELP_CATEGORIES, real).a === real[10].id);
 
 // ── The owner's guide ────────────────────────────────────────────────────────

@@ -13,6 +13,11 @@ export type FaqEntry = {
   a: string;
   links?: Array<{ label: string; href: string }>;
   tags?: string[];
+  /**
+   * The topics (ids) it was filed under before. Its id comes from its topic, so a move would break every link to it;
+   * listing the old topic keeps those links opening it (lib/help-search.ts readHelpParams).
+   */
+  movedFrom?: string[];
 };
 
 export type FaqCategory = {
@@ -445,12 +450,6 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["share", "link", "client", "read-only", "white label", "pdf", "logo", "brand"],
       },
       {
-        q: "Can a client approve a post without an account?",
-        a: "Yes — while this workspace reviews posts, open **Social posts → Approvals** and use **Ask a client to approve** (admins): pick a post that's waiting, say who it's for and how long the link stays open (3, 7 or 14 days), then copy the link and send it. Your client sees that one post — its text, pictures, the accounts it goes to and when — in your colours and logo, and answers **Approve** or **Ask for changes** with a note. Their answer goes through the same path as your own buttons (an approved post is scheduled or queued as usual; changes go back to the author with the note), it's recorded as theirs, and your team is told. Each link takes one answer, then closes; it also closes on its date or when you turn it off.",
-        links: [{ label: "Approvals →", href: "/social/approvals" }],
-        tags: ["client", "approval", "approve", "link", "no account", "share", "review"],
-      },
-      {
         q: "How do I build my own report?",
         a: "Reports → **New custom report** → name it. It starts with a KPI row; open **Customize** to add any blocks from the library in any order. It then appears in the hub alongside the stock ten.",
         tags: ["custom report", "builder"],
@@ -582,12 +581,6 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         a: "An evergreen post is one you're happy to re-share on a cycle. Once it has actually been posted, and its cooldown (default 30 days) has passed, the scheduler can **clone it into a free queue slot** — the clone appears in the queue like any scheduled post and can be edited or cancelled before it goes. Recycling only happens when **evergreen auto-fill** is switched on under Settings → Automation (it's off by default — automatic posting should never be a surprise), only fills slots in the next 7 days, and skips accounts that are no longer connected.",
         links: [{ label: "Social posts →", href: "/distribute" }],
         tags: ["evergreen", "recycle", "queue", "auto-fill", "social"],
-      },
-      {
-        q: "How does the social approval workflow work?",
-        a: "Turn on **Require approval** under Settings → People and posts by non-admins are **held as drafts** until an admin approves them — held posts cannot be sent, scheduled, queued or dragged onto the calendar, and the server enforces that, not just the buttons. Admins see an **Awaiting approval** section under **Social posts → Approvals**, with Approve and Request-changes (with a note); approving honors the time the author asked for if it's still in the future. Authors are notified of decisions, and editing a sent-back post resubmits it automatically.",
-        links: [{ label: "Social posts →", href: "/distribute" }, { label: "Notifications →", href: "/notifications" }],
-        tags: ["approval", "review", "workflow", "permissions", "social"],
       },
       {
         q: "Where do the images on my social posts come from?",
@@ -929,6 +922,20 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         a: "No. A post a person parks is **held**: Move to drafts, Cancel, Save as draft in the composer, or **Hold** on Drafts. Under full autonomy the engine gives drafts without a time the next free slot within about half an hour — but never a held one, and **Queue all** leaves held drafts too. Held drafts wear a **Held** chip on Drafts. Queueing or scheduling one yourself lets go of the hold, and so does **Let go**. Drafts the engine wrote itself (auto-generated, RSS, captions) aren't held — under full autonomy they're meant to go out.\n\nIn the composer, **Make this my default** remembers which accounts you post to, so new posts start with them ticked — just for you.",
         links: [{ label: "Social posts → Drafts →", href: "/social/drafts" }],
         tags: ["drafts", "hold", "held", "autonomy", "move to drafts", "default accounts"],
+      },
+      {
+        q: "How does the social approval workflow work?",
+        a: "Turn on **Require approval** under Settings → People and posts by non-admins are **held as drafts** until an admin approves them — held posts cannot be sent, scheduled, queued or dragged onto the calendar, and the server enforces that, not just the buttons. Admins see an **Awaiting approval** section under **Social posts → Approvals**, with Approve and Request-changes (with a note); approving honors the time the author asked for if it's still in the future. Authors are notified of decisions, and editing a sent-back post resubmits it automatically.",
+        links: [{ label: "Social posts →", href: "/distribute" }, { label: "Notifications →", href: "/notifications" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-07; its old link still opens it
+        tags: ["approval", "review", "workflow", "permissions", "social"],
+      },
+      {
+        q: "Can a client approve a post without an account?",
+        a: "Yes — while this workspace reviews posts, open **Social posts → Approvals** and use **Ask a client to approve** (admins): pick a post that's waiting, say who it's for and how long the link stays open (3, 7 or 14 days), then copy the link and send it. Your client sees that one post — its text, pictures, the accounts it goes to and when — in your colours and logo, and answers **Approve** or **Ask for changes** with a note. Their answer goes through the same path as your own buttons (an approved post is scheduled or queued as usual; changes go back to the author with the note), it's recorded as theirs, and your team is told. Each link takes one answer, then closes; it also closes on its date or when you turn it off.",
+        links: [{ label: "Approvals →", href: "/social/approvals" }],
+        movedFrom: ["reports"], // under Reports until 2026-12-07; its old link still opens it
+        tags: ["client", "approval", "approve", "link", "no account", "share", "review"],
       },
       {
         q: "How do RSS feeds work?",

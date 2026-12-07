@@ -1,6 +1,7 @@
 import { requireMembership, isPlatformOperator } from "@/lib/acl";
 import { HELP_CATEGORIES } from "@/lib/help";
-import { answersOf, readHelpParams } from "@/lib/help-search";
+import { redirect } from "next/navigation";
+import { answersOf, helpHref, readHelpParams } from "@/lib/help-search";
 import { offeredTours } from "@/lib/guide/steps";
 import { railFor } from "@/lib/nav";
 import { studioState } from "@/lib/studio";
@@ -26,6 +27,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     isOperator: isPlatformOperator(user.email),
   }).map((t) => ({ id: t.id, label: t.label, blurb: t.blurb }));
   const initial = readHelpParams(sp, HELP_CATEGORIES, answersOf(HELP_CATEGORIES));
+  // A link to an answer's old place (it moved topic) opens it at its new address, so the address names it.
+  if (typeof sp.a === "string" && initial.a && initial.a !== sp.a) redirect(helpHref(initial));
   return (
     // Keyed on the address the server read: a link to /help?a=… from Ctrl+K while already on Help opens that answer.
     <HelpClient

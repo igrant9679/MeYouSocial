@@ -4847,7 +4847,7 @@ ONE part on screen. Both pages are headed by the same three tabs: Help · Owner'
 four cards, the theme switch and the shortcut table, and the guide's one long page of nine cards. `faqAnchor`
 (HelpClient) became `answerId` (`lib/help-search.ts`).
 
-- ⚠ **The view is the address** (`lib/help-search.ts`, pure; `npm run eval:help`, 97 checks): `?q=` the search as
+- ⚠ **The view is the address** (`lib/help-search.ts`, pure; `npm run eval:help`, 107 checks): `?q=` the search as
   typed (cut to 100), `?cat=` a topic, `?a=` the open answer. `readHelpParams` drops a topic or an answer that
   doesn't exist; `helpHref` writes only what differs from plain `/help`, always in the order q, cat, a. Typing
   REPLACES the address (no history entry per letter); opening an answer, a topic or a tab PUSHES one, so Back undoes
@@ -4857,12 +4857,18 @@ four cards, the theme switch and the shortcut table, and the guide's one long pa
 - ⚠ **An answer's id is the old page's anchor** (`answerId`: `faq-<topic>-<the question slugged, cut at 48>`), so a
   saved `/help#faq-…` link opens its answer and is rewritten to `?a=`; two questions that start the same get -2, -3
   (`answersOf`). ⚠ Rewording a question changes its id and breaks every link to it: change the answer, not the
-  question, unless the question itself was wrong.
+  question, unless the question itself was wrong. ⚠ So does moving an answer to another topic. Moving one is allowed,
+  but its entry must list the topic it left in `movedFrom`: `formerIds` keeps the old id opening it, and the page
+  redirects an old `?a=` to the new address. In 2026-12-07's look at production, two approval answers were filed under
+  topics that didn't fit (the social approval workflow under Videos, the client approval link under Reports). Both
+  were moved to Social & scheduling that way.
 - **The search**: every word must appear in the question, the answer or the tags (`matches`, each word looked for
   on its own, so `**` and backticks can't hide one), in any order and with any ending (`stemOf`: "approve" finds "approval"; the ending comes off only when
   four letters or more remain). The order is `fit`: the whole search as a phrase in the question first (100), then
   each of its words in the question (10), then in the tags (1); one-letter words count for nothing except inside
-  the phrase ("a post" prefers "approve a post"), and equal fits keep `lib/help.ts`'s order. Topics follow their best answer. The heading's "N answers about Publisher" leaves out What's new's change notes. Before this, "approve a post" found nothing, because
+  the phrase ("a post" prefers "approve a post"), and equal fits keep `lib/help.ts`'s order. Topics follow their best answer, and ⚠ What's new's change notes come after every answer (`notesLast`; Ctrl+K sorts
+  with it too). A note's title names the feature it changed ("Approvals is a Social posts tab"), so it fits a search
+  as well as the answer that explains the feature. On production, notes were listed second. The heading's "N answers about Publisher" leaves out What's new's change notes. Before this, "approve a post" found nothing, because
   the old page matched the search as one string.
 - **What's new is a tab, not a topic** (`WHATS_NEW_TOPIC`): it isn't among the topics to browse, and its tab opens
   `?cat=whats-new` under its own heading. Topics with no answers aren't listed.
@@ -4874,8 +4880,8 @@ four cards, the theme switch and the shortcut table, and the guide's one long pa
   box and the cursor at their end. The words (`askElsieText`) are the open answer's question
   ("About the help answer “…”: "), else the search as typed, else none. `assistant:ask` sends a message, and Help never
   uses it. `components/AskElsieButton.tsx` fires the same event from server pages (the guide).
-- **Ctrl+K** lists Help hits from the same answers (`answersOf(HELP_CATEGORIES)` in `lib/global-search.ts`), each
-  linking to `answerHref`. Before this it linked to the old `#anchor`s.
+- **Ctrl+K** lists Help hits from the same answers (`answersOf(HELP_CATEGORIES)` in `lib/global-search.ts`), notes
+  last, each linking to `answerHref`. Before this it linked to the old `#anchor`s.
 - ⚠ **Tours Elsie can give** (a fold) come from `offeredTours` (`lib/guide/steps.ts`). A tour is offered when at least
   one of its tour steps, the greeting aside, is visible to this person (`stepVisible` against the rail they get
   from `railFor`, `lib/nav.ts`, the same rule the layout uses). The install tour is for the operator only. **Take it**

@@ -9,7 +9,7 @@ export type HelpTopic = {
   id: string;
   label: string;
   color: string;
-  entries: Array<{ q: string; a: string; tags?: string[]; links?: Array<{ label: string; href: string }> }>;
+  entries: Array<{ q: string; a: string; tags?: string[]; links?: Array<{ label: string; href: string }>; movedFrom?: string[] }>;
 };
 
 export type HelpAnswer = {
@@ -20,6 +20,8 @@ export type HelpAnswer = {
   a: string;
   tags: string[];
   links: Array<{ label: string; href: string }>;
+  /** The ids it had under the topics it was filed under before (an entry's `movedFrom`), so links to its old place open it. */
+  formerIds: string[];
 };
 
 /** What the address says. `cat` and `a` are null unless they name a real topic / answer. */
@@ -43,14 +45,23 @@ export function answersOf(topics: HelpTopic[]): HelpAnswer[] {
       const base = answerId(t.id, e.q);
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
-      return { id: n === 1 ? base : `${base}-${n}`, topic: t.id, q: e.q, a: e.a, tags: e.tags ?? [], links: e.links ?? [] };
+      return {
+        id: n === 1 ? base : `${base}-${n}`,
+        topic: t.id,
+        q: e.q,
+        a: e.a,
+        tags: e.tags ?? [],
+        links: e.links ?? [],
+        formerIds: (e.movedFrom ?? []).map((from) => answerId(from, e.q)),
+      };
     }),
   );
 }
 
 /**
  * Reads /help's address. `hash` is the old page's #faq-… link: it opens its answer when the address names none (an id
- * is letters, digits and hyphens, so a hash never needs decoding).
+ * is letters, digits and hyphens, so a hash never needs decoding). An answer's id from before it moved topic opens it
+ * too, as its id now — the page redirects such an address to the new one.
  * The search is kept as typed (cut to MAX_QUERY), so the box shows what the person typed.
  */
 export function readHelpParams(
@@ -61,8 +72,9 @@ export function readHelpParams(
   const q = typeof raw.q === "string" ? raw.q.slice(0, MAX_QUERY) : "";
   const cat = typeof raw.cat === "string" && topics.some((t) => t.id === raw.cat) ? raw.cat : null;
   const ids = new Set(answers.map((x) => x.id));
-  const fromHash = typeof raw.hash === "string" ? raw.hash.replace(/^#/, "") : "";
-  const a = typeof raw.a === "string" && ids.has(raw.a) ? raw.a : ids.has(fromHash) ? fromHash : null;
+  const moved = new Map(answers.flatMap((x) => x.formerIds.map((f) => [f, x.id] as const)));
+  const known = (id: string | null | undefined) => (typeof id !== "string" ? null : ids.has(id) ? id : moved.get(id) ?? null);
+  const a = known(raw.a) ?? known(typeof raw.hash === "string" ? raw.hash.replace(/^#/, "") : null);
   return { q, cat, a };
 }
 
@@ -123,6 +135,15 @@ export function fit(x: HelpAnswer, words: string[]): number {
   return phrase + real.filter((w) => q.includes(stemOf(w))).length * 10 + real.filter((w) => tags.includes(stemOf(w))).length;
 }
 
+/**
+ * What's new's change notes go after every answer: a note's title names the feature it changed ("Approvals is a
+ * Social posts tab"), so it fits a search as well as the answer that explains the feature, and would come first.
+ * Help's search and Ctrl+K both sort with it.
+ */
+export function notesLast(a: { topic: string }, b: { topic: string }): number {
+  return Number(a.topic === WHATS_NEW_TOPIC) - Number(b.topic === WHATS_NEW_TOPIC);
+}
+
 export type HelpView = {
   /** Every answer but What's new's change notes, for "N answers about Publisher". */
   total: number;
@@ -130,7 +151,7 @@ export type HelpView = {
   browsing: boolean;
   /** The topics to browse (What's new has its own tab), each with how many answers it holds. */
   topics: Array<{ id: string; label: string; color: string; n: number }>;
-  /** The answers found, by topic: the best fit first (fit), inside each topic and across them. Empty while browsing. */
+  /** The answers found, by topic: the best fit first (fit), inside each topic and across them, What's new last. Empty while browsing. */
   groups: Array<{ id: string; label: string; color: string; answers: HelpAnswer[] }>;
   count: number;
   /** "1 answer" / "12 answers" — shown while searching. */
@@ -146,13 +167,14 @@ export function helpView(p: HelpParams, topics: HelpTopic[], answers: HelpAnswer
   const words = wordsOf(p.q);
   const browsing = words.length === 0 && !p.cat;
   const found = browsing ? [] : answers.filter((x) => (!p.cat || x.topic === p.cat) && matches(x, words));
-  // Best fit first, inside each topic and across them; equal fits keep lib/help.ts's order (sort is stable).
+  // Best fit first, inside each topic and across them, What's new's notes after every answer (notesLast); equal fits
+  // keep lib/help.ts's order (sort is stable).
   const score = new Map(found.map((x) => [x.id, fit(x, words)]));
   const by = (a: HelpAnswer, b: HelpAnswer) => (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0);
   const groups = topics
     .map((t) => ({ id: t.id, label: t.label, color: t.color, answers: found.filter((x) => x.topic === t.id).sort(by) }))
     .filter((g) => g.answers.length > 0)
-    .sort((a, b) => by(a.answers[0], b.answers[0]));
+    .sort((a, b) => notesLast(a.answers[0], b.answers[0]) || by(a.answers[0], b.answers[0]));
   const label = (id: string) => topics.find((t) => t.id === id)?.label ?? id;
   return {
     total: answers.filter((x) => x.topic !== WHATS_NEW_TOPIC).length,
