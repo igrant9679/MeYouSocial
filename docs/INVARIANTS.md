@@ -4587,9 +4587,12 @@ gone; every tab and page under Measure is unchanged.
   under the title says what is shown: "28 days to Sun 6 Dec, against the 28 days before. A dash means not measured,
   never zero." (`rangeLine`).
 - **Figures and chips** (`changeChip`, `ratioChip`): "▲ 14%" / "▼ 6%" against the period before, grey under 5 %
-  (`SMALL_CHANGE_PCT`); "No change"; "▲ from 0"; unmeasured now is "Not measured" with its reason, unmeasured before is
-  "No earlier figure" — never a percentage against a dash. A post or a video, whose numbers have no "before", is
-  against the median of the period ("2.1× median"; coloured at ≥ 1.5× and ≤ 0.5×).
+  (`SMALL_CHANGE_PCT`); ten times the figure before or more is a multiple, "▲ 210×" (`MULTIPLE_FROM`; production's
+  3 → 631 impressions read "▲ 20,933%"); "No change"; "▲ from 0"; unmeasured now is "Not measured" with its reason,
+  unmeasured before is "No earlier figure" — never a percentage against a dash. A post or a video, whose numbers have no
+  "before", is against the median of the period ("2.1× median"; coloured at ≥ 1.5× and ≤ 0.5×). ⚠ **A median of 0 is
+  said, "Median post: 0" / "Median video: 0"** — on production most of LSI Media's posts earned nothing and every row
+  showed a bare dash.
 - **The chart** (`chartPlan`, `barsFor`): weekly bars up to 120 days, four-week bars beyond (a 12-month period is 13
   equal bars), never fewer than 12 bars nor more than 26, so a short period still shows what came before it. Each
   series ends where its data does (`seriesEnd`: search at the day after its latest reading). An **unmeasured bar is
@@ -4621,7 +4624,8 @@ gone; every tab and page under Measure is unchanged.
   form saves through `saveGoalsAction` with `back`. The title follows the periods ("Goals for December", "Goals this
   week", "Goals").
 - **By channel** (`channelRows`): Website first, then each network by engagement (connected networks with nothing
-  measured say so), "YouTube channel" last; every dash has its reason. Under it the production line ("Made in this
+  measured say so), "YouTube channel" last; every dash has its reason. The YouTube account posts go out through (a
+  network, slug `youtube`) is named **"YouTube posts"**, so it never reads as the channel listed twice. Under it the production line ("Made in this
   period: …").
 - **Notes on the chart** (`#chart-notes`): the notes from the chart's first bar to now, read directly — a note on a day
   the series hasn't reached yet (search trails by two days) is listed and says "Not on the chart yet". Editors add one

@@ -62,16 +62,20 @@ export const amount = (n: number, one: string, many: string) => `${fmt(n)} ${Mat
 export type Tone = "up" | "down" | "flat";
 /** A change smaller than this many percent is shown in grey, not green or red. */
 export const SMALL_CHANGE_PCT = 5;
+/** From this many times the figure before, a rise is said as a multiple. */
+export const MULTIPLE_FROM = 10;
 export type Chip = { text: string; tone: Tone };
 
 /**
  * A figure against the period before: "▲ 14%", "▼ 6%", "No change". Unmeasured now is "Not
- * measured"; unmeasured before is "No earlier figure" — never a percentage against a dash.
+ * measured"; unmeasured before is "No earlier figure" — never a percentage against a dash. Ten times
+ * the figure before or more is said as a multiple ("▲ 210×", not "▲ 20,933%"): true, and readable.
  */
 export function changeChip(value: number | null, previous: number | null): Chip {
   if (value === null) return { text: "Not measured", tone: "flat" };
   if (previous === null) return { text: "No earlier figure", tone: "flat" };
   if (previous === 0) return value === 0 ? { text: "No change", tone: "flat" } : { text: "▲ from 0", tone: "up" };
+  if (value / previous >= MULTIPLE_FROM) return { text: `▲ ${fmt(value / previous)}×`, tone: "up" };
   const pct = Math.round(((value - previous) / previous) * 100);
   if (pct === 0) return { text: "No change", tone: "flat" };
   // Under 5% either way is said but not coloured: it is not news.
@@ -82,11 +86,13 @@ export function changeChip(value: number | null, previous: number | null): Chip 
 /**
  * One item against the median item of its format in the same period: "2.1× median". For social
  * posts and videos, whose numbers have no "before" (a post's engagement is a lifetime count;
- * YouTube gives each video's views for the window only).
+ * YouTube gives each video's views for the window only). When the median one earned nothing there
+ * is no ratio to give, and the chip says so ("Median post: 0") — never a bare dash.
  */
-export function ratioChip(value: number | null, median: number | null): Chip {
+export function ratioChip(value: number | null, median: number | null, noun = "item"): Chip {
   if (value === null) return { text: "Not measured", tone: "flat" };
-  if (median === null || median <= 0) return { text: "—", tone: "flat" };
+  if (median === null) return { text: "—", tone: "flat" };
+  if (median <= 0) return { text: `Median ${noun}: 0`, tone: "flat" };
   const r = value / median;
   const text = r >= 10 ? `${fmt(r)}× median` : `${(Math.round(r * 10) / 10).toFixed(1)}× median`;
   return { text, tone: r >= 1.5 ? "up" : r <= 0.5 ? "down" : "flat" };
@@ -354,12 +360,12 @@ export function buildRows(
     ...social.map((s): ResultRow => ({
       key: `social:${s.id}`, format: "social", id: s.id, title: postLine(s.text), href: `/social/${s.id}`, external: false, topic: s.topic,
       value: s.engagement, result: s.engagement === null ? "—" : amount(s.engagement, "engagement", "engagements"), resultNote: null,
-      against: ratioChip(s.engagement, socialMedian), slipping: false, next: more,
+      against: ratioChip(s.engagement, socialMedian, "post"), slipping: false, next: more,
     })),
     ...videos.map((v): ResultRow => ({
       key: `video:${v.id}`, format: "video", id: v.id, title: v.title, href: v.url, external: true, topic: null,
       value: v.views, result: v.views === null ? "—" : amount(v.views, "view", "views"), resultNote: null,
-      against: ratioChip(v.views, videoMedian), slipping: false,
+      against: ratioChip(v.views, videoMedian, "video"), slipping: false,
       next: opts.videoHref ? { kind: "link", href: opts.videoHref, text: "Open the YouTube audit" } : { kind: "none" },
     })),
     ...input.slipping.map((s): ResultRow => ({
@@ -416,7 +422,9 @@ export function moreLikeAngle(
   let s: string;
   if (item.format === "article") {
     const ch = changeChip(item.value, item.previous ?? null);
-    const vs = ch.tone === "up" || ch.tone === "down" ? `, ${ch.text.replace("▲ ", "up ").replace("▼ ", "down ")} on ${words.before}` : "";
+    const vs = ch.text.endsWith("×")
+      ? `, ${ch.text.slice(2, -1)} times as many as in ${words.before}`
+      : ch.tone === "up" || ch.tone === "down" ? `, ${ch.text.replace("▲ ", "up ").replace("▼ ", "down ")} on ${words.before}` : "";
     s = `“${t}” earned ${amount(item.value, "click", "clicks")} from search in the ${words.span}${vs}. More on the same subject could do as well.`;
   } else {
     const r = item.median && item.median > 0 ? ` (${(Math.round((item.value / item.median) * 10) / 10).toFixed(1)}× the median post)` : "";
@@ -516,7 +524,9 @@ export function channelRows(input: {
   for (const n of nets) {
     rows.push({
       key: `net:${n.slug}`,
-      name: n.name,
+      // The YouTube account posts go out through is not the channel the audit reads (the last row):
+      // named apart, so By channel never seems to list one thing twice.
+      name: n.slug === "youtube" ? "YouTube posts" : n.name,
       value: n.engagement === null ? "—" : amount(n.engagement, "engagement", "engagements"),
       chip: n.engagement !== null
         ? changeChip(n.engagement, n.previous)

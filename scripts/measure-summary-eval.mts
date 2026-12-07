@@ -36,11 +36,14 @@ check("unmeasured now is Not measured, never a percentage", changeChip(null, 100
 check("unmeasured before is No earlier figure", changeChip(50, null).text === "No earlier figure");
 check("a measured zero before: up from 0, or no change", changeChip(5, 0).text === "▲ from 0" && changeChip(0, 0).text === "No change");
 check("a measured zero now against a figure is a real drop", changeChip(0, 40).text === "▼ 100%");
-check("big numbers are grouped", changeChip(2500, 100).text === "▲ 2,400%");
+check("ten times or more is a multiple, not a huge percentage", changeChip(631, 3).text === "▲ 210×" && changeChip(631, 3).tone === "up" && changeChip(1000, 100).text === "▲ 10×", changeChip(631, 3));
+check("just under ten times is still a percentage", changeChip(999, 100).text === "▲ 899%", changeChip(999, 100));
+check("big numbers are grouped", changeChip(5_000_000, 1_000_000).text === "▲ 400%" && changeChip(25_000, 2).text === "▲ 12,500×");
 check("ratio against the median", ratioChip(42, 20).text === "2.1× median" && ratioChip(42, 20).tone === "up");
 check("ratio low is down, middling is flat", ratioChip(5, 20).tone === "down" && ratioChip(20, 20).tone === "flat");
 check("ratio edges: 1.5× and 0.5× colour, 1.2× and 0.6× stay grey", ratioChip(30, 20).tone === "up" && ratioChip(24, 20).tone === "flat" && ratioChip(10, 20).tone === "down" && ratioChip(12, 20).tone === "flat");
-check("no median is a dash, unmeasured is Not measured", ratioChip(5, null).text === "—" && ratioChip(5, 0).text === "—" && ratioChip(null, 4).text === "Not measured");
+check("no median is a dash, unmeasured is Not measured", ratioChip(5, null).text === "—" && ratioChip(null, 4).text === "Not measured");
+check("a median of 0 says so, never a bare dash", ratioChip(5, 0, "post").text === "Median post: 0" && ratioChip(0, 0, "video").text === "Median video: 0" && ratioChip(2, 0).tone === "flat");
 check("median skips unmeasured", median([3, null, 1, 2]) === 2 && median([1, 2, 3, 4]) === 2.5 && median([null]) === null);
 
 // ── Figures ────────────────────────────────────────────────────────────────────
@@ -171,12 +174,15 @@ check("chip counts", counts.all === editorRows.length && counts.article === 12 &
 check("filters", filterRows(editorRows, "slipping").length === 4 && filterRows(editorRows, "social").every((r) => r.format === "social") && filterRows(editorRows, "all").length === editorRows.length);
 check("an empty chip says what it means", emptyRowsLine("slipping", "last 28 days").startsWith("Nothing is slipping") && emptyRowsLine("all", "last 28 days").includes("last 28 days"));
 check("post lines are cut and never empty", postLine("x".repeat(200)).length === 90 && postLine("   ") === "(a post with no text)");
+const zeroMedian = buildRows({ articles: [], social: [{ id: "z1", text: "One that worked", topic: null, engagement: 3 }, { id: "z2", text: "Quiet", topic: null, engagement: 0 }, { id: "z3", text: "Quieter", topic: null, engagement: 0 }], videos: [], slipping: [] }, { editor: true, tz: TZ });
+check("posts whose median earned nothing say so in Against", zeroMedian.every((r) => r.against.text === "Median post: 0"), zeroMedian.map((r) => r.against.text));
 
 // ── The reason an idea carries ─────────────────────────────────────────────────
 const words = { span: "28 days to Sun 6 Dec", before: "the 28 days before" };
 const angleA = moreLikeAngle({ format: "article", title: "A content calendar", value: 412, previous: 314 }, words);
 check("an article idea's reason is its measured numbers", angleA === "“A content calendar” earned 412 clicks from search in the 28 days to Sun 6 Dec, up 31% on the 28 days before. More on the same subject could do as well.", angleA);
 check("no earlier figure: no comparison invented", !moreLikeAngle({ format: "article", title: "T", value: 5, previous: null }, words).includes("before"));
+check("a ten-fold rise is said in times, not as a huge percentage", moreLikeAngle({ format: "article", title: "T", value: 631, previous: 3 }, words).includes("earned 631 clicks from search in the 28 days to Sun 6 Dec, 210 times as many as in the 28 days before."), moreLikeAngle({ format: "article", title: "T", value: 631, previous: 3 }, words));
 const angleS = moreLikeAngle({ format: "social", title: "What we stopped automating", value: 418, median: 100 }, words);
 check("a social idea's reason names the median", angleS.includes("418 engagements") && angleS.includes("4.2× the median post"), angleS);
 check("a reason fits a social idea's 300 characters", moreLikeAngle({ format: "social", title: "w".repeat(400), value: 1, median: 1 }, { span: "s".repeat(200), before: "b" }).length <= 300);
@@ -214,6 +220,7 @@ check("website clicks and change", ch[0].value === "1,930 clicks" && ch[0].chip.
 check("a network's change", ch[2].chip.text === "▼ 21%" && ch[2].chip.tone === "down");
 check("each dash has its reason", ch.find((c) => c.name === "Instagram")!.chip.text === "Nothing measured this period" && ch.find((c) => c.name === "X")!.chip.text === "Not reported by the network" && ch.find((c) => c.name === "TikTok")!.chip.text === "Not connected" && ch[ch.length - 1].chip.text === "No channel connected");
 check("no search readings is said", channelRows({ search: { value: null, previous: 5 }, networks: [], youtube: { value: 4, previous: 2, reason: null } })[0].chip.text === "No Search Console readings");
+check("the YouTube account posts go through is named apart from the channel", channelRows({ search: { value: null, previous: null }, networks: [{ slug: "youtube", name: "YouTube", engagement: 3, previous: null, connected: true, measured: true }], youtube: { value: null, previous: null, reason: "Not read yet" } }).map((c) => c.name).join() === "Website,YouTube posts,YouTube channel");
 check("production line", productionLine({ articles: 1, social: 12, videos: 0 }) === "Made in this period: 1 article published, 12 social posts made and 0 video boards finished.");
 
 // ── The address ────────────────────────────────────────────────────────────────
