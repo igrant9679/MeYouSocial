@@ -12,6 +12,7 @@ import { passStamp } from "@/lib/provenance";
 import { STUDIO_TIMEOUT_MS, placeholderProblem, templateBlock } from "@/lib/studio-ai";
 import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
 import { systemForOutline, systemForScript, systemForImprove, HUMANIZE_SYSTEM } from "@/lib/canvas/prompts";
+import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 import { outlineForRestore, snapshotScript } from "@/lib/script-versions";
 import { bodyHash } from "@/lib/blog-gates";
 
@@ -29,13 +30,9 @@ async function load(scriptId: string) {
   return { script, workspace, user };
 }
 
-/** Resolve the active voice profile for a script: explicit override → channel default. */
+/** The script's own voice, else the channel's default, in plain words, as every script path tells it (lib/voice-brief.ts). */
 function voiceText(script: { voiceProfileId: string | null; channel: { voiceProfiles: { id: string; isDefault: boolean; data: string }[] } }): string {
-  const chosen = script.voiceProfileId
-    ? script.channel.voiceProfiles.find((v) => v.id === script.voiceProfileId)
-    : script.channel.voiceProfiles.find((v) => v.isDefault) ?? script.channel.voiceProfiles[0];
-  if (!chosen) return "Default warm-curious voice; spoken-style YouTube long-form.";
-  try { return JSON.stringify(JSON.parse(chosen.data)); } catch { return chosen.data; }
+  return voiceForWriter(pickWriterVoice(script.channel.voiceProfiles, script.voiceProfileId)?.data);
 }
 
 /** The template as the writer sees it: name and structure (VID-13). */

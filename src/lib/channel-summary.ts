@@ -17,6 +17,7 @@ import { systemForOutline } from "@/lib/canvas/prompts";
 import { slugProblem } from "@/lib/submit-slug";
 import { looksLikeVoiceId } from "@/lib/voice-id";
 import { areBaselineQuestions, isAudienceBaseline } from "@/lib/audience-baseline";
+import { NO_VOICE, VOICE_CHARS, voiceForWriter } from "@/lib/voice-brief";
 
 // ── Vocabulary ────────────────────────────────────────────────────────────────
 
@@ -124,7 +125,7 @@ export type ProfileFact = {
   line: string;
   /** The profile's own description of the voice, shown as written. */
   summary: string;
-  /** The profile exactly as the script writer is given it (its stored JSON). */
+  /** The voice as every script path tells it, before a step's cut: lib/voice-brief.ts `voiceForWriter`. */
   text: string;
   samples: number;
 };
@@ -135,7 +136,7 @@ export function profileFact(p: { id: string; label: string; isDefault: boolean; 
   return {
     id: p.id, label: p.label, isDefault: p.isDefault, status, line,
     summary: typeof d.summary === "string" ? d.summary.trim() : "",
-    text: p.data ?? "",
+    text: voiceForWriter(p.data),
     samples: parse<unknown[]>(p.samples, []).length,
   };
 }
@@ -686,7 +687,7 @@ export function writerBrief(d: ChannelDraft, facts: Pick<ChannelFacts, "profiles
     niche: d.niche.trim(),
     differentiation: d.apart.trim(),
     audienceKQ: questions,
-    voice: profile?.text ?? "",
+    voice: profile ? profile.text : NO_VOICE,
     template: templateName(d, facts),
     memory,
   });
@@ -701,7 +702,7 @@ export function writerBrief(d: ChannelDraft, facts: Pick<ChannelFacts, "profiles
   if (!memory.length) notTold.push("Anything to remember");
   const cutShort: string[] = [];
   if (questions.length > 5) cutShort.push(`Only the first five questions are told; ${questions.length} are listed.`);
-  if (profile && profile.text.length > 600) cutShort.push(`Only the first 600 characters of the voice profile are told; it is ${profile.text.length.toLocaleString("en-GB")} long.`);
+  if (profile && profile.text.length > VOICE_CHARS.outline) cutShort.push(`The voice is told up to the last sentence that ends within ${VOICE_CHARS.outline} characters; it is ${profile.text.length.toLocaleString("en-GB")} long.`);
   return { text, words, sizeLine: `About ${words.toLocaleString("en-GB")} words, given before every script for this channel is outlined.`, notTold, cutShort };
 }
 

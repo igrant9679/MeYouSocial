@@ -4795,7 +4795,22 @@ to `#memory` and `#settings`.
   redirects to `/channels/[id]?ok=…#<first group saved>` and the editor remounts on the saved state.
 - ⚠ **What the script writer is told is the prompt, word for word**: `writerBrief` calls `systemForOutline` (the
   function the script run and the Outline button call) with the draft as it would be saved; "Not told yet" names what
-  is missing, "Cut short" when there are more than five questions or the voice profile is over 600 characters.
+  is missing, "Cut short" when there are more than five questions or the voice is over 600 characters.
+- ⚠ **The voice is told in plain words, the same on every path** (`lib/voice-brief.ts`, `npm run eval:voice-brief`,
+  2026-12-07, the owner's "Both, full stop first" after the look at production): `voiceForWriter` turns a stored
+  profile into the description first (`summary`, markdown marks gone; a description the model wrote as JSON read as
+  settings), the person's latest refine instruction (`_lastInstruction`), whose voice it borrows, then the settings
+  as "Delivery: cadence: measured; pacing: varied." — the setup's starting settings (`BASELINE_VOICE`, which
+  onboarding writes) left out once there is a description, other `_` scratch, `source`, `note` and the niche never
+  told. `pickWriterVoice` picks the script's own voice, else the channel's default — the full run (`agent.ts`), the
+  stream route, the builder and the canvas all call both, and the Channels panel shows `voiceForWriter` too. Each step
+  is told at most `VOICE_CHARS` (outline 600, script 1,000), ending at a sentence (`endAtSentence`). ⚠ Before this,
+  every path pasted the stored JSON: a trained profile stores the starting settings FIRST and the description last,
+  so every outline on a trained channel was told the same invented settings and never its description (production,
+  CommunityForce: 7,213 characters, the settings exactly the starting ones); the full run, the stream and the builder
+  also ignored a script's own voice. Educian still carries the first refine's `_lastInstruction` and `_refined`
+  (until 2026-11-03 a refine stored the model's answer without applying it): the instruction is told, `_refined`,
+  a cut-off answer, is not. Checked: 31 checks on the shapes live rows have, 22 deliberate breaks all caught.
 - ⚠ **Memory reaches every script path**: the full run (`lib/jobs/agent.ts`), the stream route
   (`api/scripts/[id]/generate`) and the section builder load `memory` and pass it to `systemForOutline` /
   `systemForScript` — before 2026-12-07 only the Outline button did, so a fact on the Memory tab never reached a run.

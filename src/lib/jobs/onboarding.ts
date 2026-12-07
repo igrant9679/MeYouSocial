@@ -6,6 +6,7 @@ import { youtubeFor } from "@/lib/youtube";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { writeJson } from "@/lib/db/json";
 import { AUDIENCE_BASELINE } from "@/lib/audience-baseline";
+import { BASELINE_VOICE } from "@/lib/voice-brief";
 import { endAtSentence } from "@/lib/sentence-cut";
 import { cleanTitle, stripListMarker } from "@/lib/list-marker";
 
@@ -446,12 +447,7 @@ export function registerOnboardingJobs() {
 /** Marks the five generic starter ideas, so real ones can replace them. */
 const PLACEHOLDER_STRATEGY = "Placeholder — generic hook, not derived from this channel or its competitors.";
 
+/** The setup's starting voice (one definition, lib/voice-brief.ts, which leaves it out once the voice is trained). */
 function baselineVoice(niche: string): Record<string, unknown> {
-  return {
-    archetype: { ageVibe: "30s", profession: "subject-matter expert", temperament: "warm-curious", authority: "peer-expert" },
-    delivery: { cadence: "measured", energy: "warm-medium", pacing: "varied" },
-    rhetoric: { hooks: ["counter-intuitive", "story-led"], transitions: ["bridge", "callback"], cta: "soft" },
-    diction: { vocabulary: "everyday-precise", sentenceShape: "mixed", avoid: ["literally", "very", "just"] },
-    extras: { phraseKit: ["Here's the thing —", "Most people miss this:"], niche },
-  };
+  return { ...BASELINE_VOICE, extras: { ...BASELINE_VOICE.extras, niche } };
 }

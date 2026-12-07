@@ -48,8 +48,9 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
   check("a trained flag must be true, not truthy", voiceStatus(JSON.stringify({ source: { trained: "yes" } })).status === "untrained");
 
   const f = profileFact({ id: "v1", label: "Default voice", isDefault: true, data: JSON.stringify({ summary: "  Quick.  ", source: { trained: true, basis: "b" }, _preview: "x" }), samples: JSON.stringify([{ id: 1 }, { id: 2 }]) });
-  check("a profile's facts", f.summary === "Quick." && f.samples === 2 && f.status === "trained" && f.text.includes("_preview"), f);
-  check("the text is the stored JSON as it is (what the writer is given)", f.text === JSON.stringify({ summary: "  Quick.  ", source: { trained: true, basis: "b" }, _preview: "x" }));
+  check("a profile's facts", f.summary === "Quick." && f.samples === 2 && f.status === "trained", f);
+  // Since 2026-12-07 the writer is told the voice in plain words (lib/voice-brief.ts, its own eval), not the JSON.
+  check("the text is what every script path tells: the description, without scratch or bookkeeping", f.text === "Quick.", f.text);
   check("bad samples JSON counts none", profileFact({ id: "v", label: "x", isDefault: false, data: "{}", samples: "nope" }).samples === 0);
 }
 
@@ -292,7 +293,11 @@ const facts = {
   check("no memory: no memory block", !empty.text.includes("Channel Memory"));
   const many = writerBrief({ ...clone(saved), questions: ["a", "b", "c", "d", "e", "f", "g"], voiceProfileId: "v2" }, { ...facts, profiles: [facts.profiles[0], { ...facts.profiles[1], text: "x".repeat(700) }] });
   check("only five questions are told, and it says so", many.cutShort.includes("Only the first five questions are told; 7 are listed.") && many.text.includes("a · b · c · d · e") && !many.text.includes("· f"), many.cutShort);
-  check("a long voice is cut at 600, and it says so", many.cutShort.some((c) => c.includes("first 600 characters") && c.includes("700")) && many.text.includes("x".repeat(600)) && !many.text.includes("x".repeat(601)), many.cutShort);
+  check("a long voice with no sentence end is cut at a word, marked, and it says so", many.cutShort.some((c) => c.includes("within 600 characters") && c.includes("700 long")) && many.text.includes(`${"x".repeat(599)}…`) && !many.text.includes("x".repeat(600)), many.cutShort);
+  const sentences = Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} is here.`).join(" ");
+  const long = writerBrief({ ...clone(saved), voiceProfileId: "v2" }, { ...facts, profiles: [facts.profiles[0], { ...facts.profiles[1], text: sentences }] });
+  const told = long.text.split("Voice profile (truncated): ")[1]?.split("\nTemplate / structure:")[0] ?? "";
+  check("a long voice ends at the last whole sentence within 600", told.length <= 600 && told.length > 500 && told.endsWith(" is here.") && sentences.startsWith(told) && long.cutShort.some((c) => c.includes(`${sentences.length} long`)), { len: told.length, end: told.slice(-30) });
   check("a trained voice isn't listed as missing", !many.notTold.some((n) => n.includes("voice")), many.notTold);
   const sq = writerBrief({ ...clone(saved), questions: ["What's the most efficient way to do this?", "Whose advice should I actually trust?"] }, facts);
   check("starter questions are named as not the channel's own", sq.notTold.some((n) => n.startsWith("This channel's own viewer questions")) && !sq.notTold.includes("Any question viewers ask"), sq.notTold);

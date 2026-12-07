@@ -5,6 +5,7 @@ import { llm } from "@/lib/llm";
 import { readJson, writeJson } from "@/lib/db/json";
 import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
 import { systemForOutline, systemForScript } from "@/lib/canvas/prompts";
+import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 
 // streaming script (or outline) generation via Server-Sent Events.
 // GET /api/scripts/[id]/generate?stage=outline|script
@@ -15,14 +16,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const script = await db.script.findFirst({
     where: { id, channel: { workspaceId: workspace.id } },
     include: {
-      channel: { include: { voiceProfiles: { where: { isDefault: true } }, audience: true, memory: { orderBy: { createdAt: "asc" } } } },
+      channel: { include: { voiceProfiles: { select: { id: true, isDefault: true, data: true } }, audience: true, memory: { orderBy: { createdAt: "asc" } } } },
       template: true,
     },
   });
   if (!script) return new Response("not found", { status: 404 });
 
   const stage = req.nextUrl.searchParams.get("stage") === "outline" ? "outline" : "script";
-  const voice = script.channel.voiceProfiles[0]?.data ?? "";
+  // The script's own voice, else the channel's default, in plain words, as every script path tells it (lib/voice-brief.ts).
+  const voice = voiceForWriter(pickWriterVoice(script.channel.voiceProfiles, script.voiceProfileId)?.data);
   const audienceKQ = readJson<string[]>(script.channel.audience?.keyQuestions ?? null, []);
   const templateName = script.template?.name ?? "Flexible";
   // The channel's Memory, told as the canvas and the full run tell it (2026-12-07).

@@ -474,7 +474,7 @@ function Voice({ draft, set, can, facts }: { draft: ChannelDraft; set: SetField;
           <div className="flex flex-col gap-1">
             <span className="text-xs font-bold">How the profile describes the voice</span>
             <p className="m-0 text-sm whitespace-pre-wrap break-words max-h-48 overflow-auto rounded-lg p-2.5" style={{ background: "var(--panel)" }} tabIndex={0}>
-              {profile.summary ? profile.summary : <span className="text-[var(--mute)]">It has no written summary: the writer is given its settings as they are stored.</span>}
+              {profile.summary ? profile.summary : <span className="text-[var(--mute)]">It has no written summary: the writer is given its settings in plain words.</span>}
             </p>
             <span className="text-2xs text-[var(--mute)]">{profile.samples ? `${profile.samples} writing sample${profile.samples === 1 ? "" : "s"} on file.` : "No writing samples on file."}</span>
           </div>

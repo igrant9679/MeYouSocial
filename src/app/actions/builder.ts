@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { readJson, writeJson } from "@/lib/db/json";
 import { systemForScript } from "@/lib/canvas/prompts";
+import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
 import { RESEARCH_DEPTHS } from "@/lib/canvas/builder-const";
 import { cleanTitle } from "@/lib/list-marker";
@@ -55,7 +56,7 @@ async function load(scriptId: string) {
   const { workspace, user } = await requireRole("EDITOR");
   const script = await db.script.findFirst({
     where: { id: scriptId, channel: { workspaceId: workspace.id } },
-    include: { channel: { include: { voiceProfiles: { where: { isDefault: true } }, memory: { orderBy: { createdAt: "asc" } } } }, template: true },
+    include: { channel: { include: { voiceProfiles: { select: { id: true, isDefault: true, data: true } }, memory: { orderBy: { createdAt: "asc" } } } }, template: true },
   });
   if (!script) throw new Error("not found");
   const state: BuilderState = { ...EMPTY, ...readJson<Partial<BuilderState>>(script.builderSteps ?? null, EMPTY) };
@@ -67,10 +68,9 @@ async function save(scriptId: string, state: BuilderState) {
   revalidatePath(`/scripts/${scriptId}/builder`);
 }
 
-function voiceText(script: { channel: { voiceProfiles: { data: string }[] } }): string {
-  const v = script.channel.voiceProfiles[0];
-  if (!v) return "Default warm-curious voice; spoken-style YouTube long-form.";
-  try { return JSON.stringify(JSON.parse(v.data)); } catch { return v.data; }
+/** The script's own voice, else the channel's default, in plain words, as every script path tells it (lib/voice-brief.ts). */
+function voiceText(script: { voiceProfileId: string | null; channel: { voiceProfiles: { id: string; isDefault: boolean; data: string }[] } }): string {
+  return voiceForWriter(pickWriterVoice(script.channel.voiceProfiles, script.voiceProfileId)?.data);
 }
 
 // ── Step navigation ─────────────────────────────────────────────────────

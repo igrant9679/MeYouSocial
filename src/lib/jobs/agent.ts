@@ -7,6 +7,7 @@ import { emailFor } from "@/lib/email";
 import { readJson, writeJson } from "@/lib/db/json";
 import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
 import { systemForOutline, systemForScript, HUMANIZE_SYSTEM } from "@/lib/canvas/prompts";
+import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 import { getPublicUrl } from "@/lib/public-url";
 
 //..04, 06 — automated pipeline:
@@ -73,7 +74,7 @@ export function registerAgentJobs() {
       const script = await db.script.findUnique({
         where: { id: scriptId },
         include: {
-          channel: { include: { voiceProfiles: { where: { isDefault: true } }, audience: true, memory: { orderBy: { createdAt: "asc" } } } },
+          channel: { include: { voiceProfiles: { select: { id: true, isDefault: true, data: true } }, audience: true, memory: { orderBy: { createdAt: "asc" } } } },
           template: true,
           research: { orderBy: { createdAt: "desc" }, take: 10 },
         },
@@ -85,7 +86,9 @@ export function registerAgentJobs() {
       // half-agent-written script as "before agent run".
       await ctx.once("agent:snapshot", async () => { await snapshotScript(script, "before agent run"); return true; });
 
-      const voice = script.channel.voiceProfiles[0]?.data ?? "";
+      // The script's own voice, else the channel's default, told in plain words (lib/voice-brief.ts, 2026-12-07):
+      // this pasted the default profile's stored JSON, whose first 600 characters were the setup's starting settings.
+      const voice = voiceForWriter(pickWriterVoice(script.channel.voiceProfiles, script.voiceProfileId)?.data);
       const audienceKQ = readJson<string[]>(script.channel.audience?.keyQuestions ?? null, []);
       const templateName = script.template?.name ?? "Flexible";
       // The channel's Memory (durable facts) is told at every writing step, as the script canvas tells it — the

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-scripts-told-the-trained-voice",
+    date: "2026-12-07",
+    title: "Scripts are told the channel's trained voice",
+    body: "When a script was outlined, the writer was given the same general settings for every channel, not the description of the voice trained from that channel's videos. Now it is given the description first, in plain words, and the voice picked for a script is the one every step uses. Each channel's page shows exactly what the writer is told.",
+    href: "/channels",
+    cta: "Open Channels",
+  },
+  {
     id: "2026-12-07-channels-one-page",
     date: "2026-12-07",
     title: "Channels: one list, and each channel on one page with one Save",

@@ -1,5 +1,9 @@
 // Centralized system prompts for the Canvas operations. Keeping them
 // in one place makes it easy to tune the voice without hunting through actions.
+// `voice` is what lib/voice-brief.ts `voiceForWriter` made of the profile; each step is told at most VOICE_CHARS
+// of it, ending at a sentence (it was cut mid-word at the same lengths until 2026-12-07).
+import { VOICE_CHARS } from "@/lib/voice-brief";
+import { endAtSentence } from "@/lib/sentence-cut";
 
 function memoryBlock(memory?: string[]): string {
   if (!memory || memory.length === 0) return "";
@@ -11,7 +15,7 @@ export function systemForOutline(args: { channelName: string; niche: string; dif
 Niche: ${args.niche}
 Differentiation: ${args.differentiation || "—"}
 Audience key questions: ${args.audienceKQ.slice(0, 5).join(" · ")}
-Voice profile (truncated): ${args.voice.slice(0, 600)}
+Voice profile (truncated): ${endAtSentence(args.voice, VOICE_CHARS.outline)}
 Template / structure: ${args.template || "Flexible"}${memoryBlock(args.memory)}
 
 You will produce a tight, hook-bearing OUTLINE for a video script:
@@ -24,7 +28,7 @@ Return Markdown.`;
 export function systemForScript(args: { channelName: string; niche: string; voice: string; template: string; lengthGuide: string; memory?: string[] }) {
   return `You are the head writer for the YouTube channel "${args.channelName}".
 Niche: ${args.niche}
-Voice profile (truncated): ${args.voice.slice(0, 1000)}
+Voice profile (truncated): ${endAtSentence(args.voice, VOICE_CHARS.script)}
 Template / structure: ${args.template || "Flexible"}
 Target length: ${args.lengthGuide}${memoryBlock(args.memory)}
 
