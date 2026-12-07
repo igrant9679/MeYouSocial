@@ -1,12 +1,7 @@
 import Link from "next/link";
 import { DeleteButton } from "@/components/DeleteButton";
-import { SubmitButton } from "@/components/SubmitButton";
-import { addChartNoteAction } from "@/app/actions/chart-notes";
 import { MARK_COLOR, MARK_KINDS, MARK_LABEL, type ChartEvent, type MarkKind, type PlacedMark } from "@/lib/chart-marks";
-import { NOTE_MAX } from "@/lib/chart-annotations";
-import { zonedParts } from "@/lib/social/slots";
 import { formatShortDay } from "@/lib/zoned-dates";
-import { requestNow } from "@/lib/request-time";
 
 /** The glyph a kind has on the chart, as a legend swatch. */
 function Glyph({ kind }: { kind: MarkKind }) {
@@ -66,25 +61,6 @@ export function ChartMarkList({ marks, timeZone, canDelete, returnTo }: { marks:
         ))}
       </ul>
     </details>
-  );
-}
-
-/** Editors add a note for a day; it shows on every chart that spans it. */
-export function ChartNoteForm({ timeZone }: { timeZone: string }) {
-  const t = zonedParts(new Date(requestNow()), timeZone);
-  const today = `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
-  return (
-    <form action={addChartNoteAction} className="flex flex-wrap items-end gap-2 mt-3 pt-3 border-t border-[var(--line)]" id="chart-notes" data-chart-note-form>
-      <label className="flex flex-col gap-0.5 text-2xs text-[var(--mute)]">
-        Day
-        <input type="date" name="day" defaultValue={today} max={today} required className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs bg-[var(--bg)] text-[var(--ink)]" />
-      </label>
-      <label className="flex flex-col gap-0.5 text-2xs text-[var(--mute)] flex-1 min-w-48">
-        Note — what happened that day
-        <input type="text" name="text" maxLength={NOTE_MAX} required placeholder="Google core update · site redesign · press mention" className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs bg-[var(--bg)] text-[var(--ink)]" />
-      </label>
-      <SubmitButton className="btn text-xs" pendingText="Adding…">Add note</SubmitButton>
-    </form>
   );
 }
 

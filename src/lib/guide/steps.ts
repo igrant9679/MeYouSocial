@@ -438,6 +438,18 @@ export const STEPS: GuideStep[] = [
 
   // ── Track: measuring ─────────────────────────────────────────────────────
   {
+    id: "measure-summary",
+    kind: "tour",
+    track: "measure",
+    title: "What worked, and what is slipping",
+    body:
+      "Measure opens on one period: four figures against the period before, a chart of the one you press, and a table of " +
+      "your best articles, posts and videos with every slipping article after them. More like this turns a winner into " +
+      "a new idea; a slipping article gets a refresh idea.",
+    anchor: "nav/measure",
+    cta: { label: "Open Measure", href: "/measure" },
+  },
+  {
     id: "measure-insights",
     kind: "tour",
     track: "measure",

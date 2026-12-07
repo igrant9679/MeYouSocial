@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06-measure-summary",
+    date: "2026-12-06",
+    title: "Measure: what worked, and what is slipping, on one page",
+    body: "Measure opens on a summary of the period you pick: four figures against the period before, one chart of the figure you press, and a table of your best articles, posts and videos with every slipping article after them. An editor can turn a row into a new idea with More like this, or a slipping article into a refresh idea, without leaving the page.",
+    href: "/measure",
+    cta: "Open Measure",
+  },
+  {
     id: "2026-12-06-settings-one-list",
     date: "2026-12-06",
     title: "Settings: one list, each setting with what it is set to now",

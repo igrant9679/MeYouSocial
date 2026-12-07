@@ -10,7 +10,7 @@ import { toCsv } from "@/lib/csv";
  * leaves the cell blank rather than writing "—" or 0. Formula-looking cells are
  * neutralised by `toCsv`.
  */
-export function CsvButton({ table, filename }: { table: string; filename: string }) {
+export function CsvButton({ table, filename, label }: { table: string; filename: string; label?: string }) {
   function download() {
     const el = document.querySelector<HTMLTableElement>(`table[data-csv="${table}"]`);
     if (!el) return;
@@ -44,7 +44,7 @@ export function CsvButton({ table, filename }: { table: string; filename: string
   }
   return (
     <button type="button" onClick={download} className="btn sm !py-0.5 !px-2 !text-micro inline-flex items-center gap-1 print:hidden" title="Download this table as CSV" data-csv-button={table}>
-      <Download className="w-3 h-3" /> CSV
+      <Download className="w-3 h-3" /> {label ?? "CSV"}
     </button>
   );
 }

@@ -125,17 +125,3 @@ export async function channelOverview(workspaceId: string, range: MetricsRange &
   });
   return cards;
 }
-
-/** "+12%" / "−3" style change, or null when either side is unmeasured or the base is zero. */
-export function change(value: number | null, previous: number | null, unit: "count" | "percent" = "count"): { text: string; up: boolean } | null {
-  if (value === null || previous === null) return null;
-  if (unit === "percent") {
-    const d = Math.round((value - previous) * 10) / 10;
-    if (d === 0) return { text: "no change", up: true };
-    return { text: `${d >= 0 ? "+" : "−"}${Math.abs(d)} pts`, up: d >= 0 };
-  }
-  if (previous === 0) return value === 0 ? { text: "no change", up: true } : null;
-  const pct = Math.round(((value - previous) / previous) * 100);
-  if (pct === 0) return { text: "no change", up: true };
-  return { text: `${pct >= 0 ? "+" : "−"}${Math.abs(pct)}%`, up: pct >= 0 };
-}

@@ -79,7 +79,7 @@ export default async function ReportsHubPage() {
         ))}
 
         {editor && (
-          <form action={createCustomReportAction} className="card border-dashed flex flex-col gap-2 justify-center" style={{ borderStyle: "dashed" }}>
+          <form action={createCustomReportAction} id="new-report" className="card border-dashed flex flex-col gap-2 justify-center" style={{ borderStyle: "dashed" }}>
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--mute)]">
               <Plus className="w-4 h-4" /> New custom report
             </div>

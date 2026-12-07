@@ -36,7 +36,8 @@
     "eval:settings-list": "tsx scripts/settings-list-eval.mts",
     "eval:research-search": "tsx scripts/research-search-eval.mts",
     "eval:competitors": "tsx scripts/competitors-eval.mts",
-    "eval:deep-research": "tsx scripts/deep-research-eval.mts"
+    "eval:deep-research": "tsx scripts/deep-research-eval.mts",
+    "eval:measure-summary": "tsx scripts/measure-summary-eval.mts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

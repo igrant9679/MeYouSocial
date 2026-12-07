@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { GOAL_LABEL, GOAL_METRICS, isGoalPeriod } from "@/lib/goals";
+import { measureReturn } from "@/lib/measure-summary";
 
 const MAX_TARGET = 1_000_000_000;
 
@@ -16,7 +17,9 @@ const MAX_TARGET = 1_000_000_000;
  */
 export async function saveGoalsAction(formData: FormData) {
   const { user, workspace } = await requireRole("ADMIN");
-  const back = (k: "ok" | "err", m: string): never => redirect(`/measure?${k}=${encodeURIComponent(m)}#goals`);
+  // Back to the Summary view it came from (its range, figure and chip), else the plain page.
+  const back = (k: "ok" | "err", m: string): never =>
+    redirect(measureReturn(formData.get("back"), { [k]: m }, "#goals") ?? `/measure?${k}=${encodeURIComponent(m)}#goals`);
   const existing = new Map((await db.goal.findMany({ where: { workspaceId: workspace.id } })).map((g) => [g.metric, g]));
 
   const wanted: Array<{ metric: (typeof GOAL_METRICS)[number]; target: number | null; period: "week" | "month" }> = [];

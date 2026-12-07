@@ -621,7 +621,9 @@ before changing code in that area.
   then 90 days. On Measure, Insights (each ranged figure gets its previous-period line; cadence and WIP say they read
   now), Topics, Social performance and the YouTube audit (nearest of its windows, said). `MetricsRange` has an
   optional `until`, and every collector filters through `within(range)` — a new collector must too, or a custom range
-  and the previous period silently run to now. Reports keep their own per-report ranges.
+  and the previous period silently run to now. Reports keep their own per-report ranges. Since 2026-12-06 Measure's
+  Summary draws the picker as four preset buttons and Other dates (`MeasurePeriod`, the same action and cookie) and
+  always compares with the period before.
 - **One shell poll** (E-SHL-01): `/api/shell` (and `/api/ticker`, its old name) returns the engine pill's events and
   state, the unread count and the strip's badges for the ACTIVE workspace; `components/ShellPoll.tsx` publishes the
   layout's values, then polls every minute while visible, into `lib/shell-live.ts` (import-free) — EngineStatus,
@@ -1190,9 +1192,10 @@ before changing code in that area.
   ranking loop (position > 10) and the decay loop both use it, three a cycle between them, only with ideation unattended
   and only for refreshable posts (live via WordPress or a recorded link, not protected from rewrites). The angle is the
   two windows' numbers (`decayAngle`).
-- **Measure → Losing clicks**: the list with clicks, drop and position; editors get "Make a refresh idea"
+- **Measure → Slipping** (since 2026-12-06 the Slipping chip of the Summary's table; was the Losing clicks list): each
+  slipping article with its clicks and the two windows' numbers; editors get "Make a refresh idea"
   (`makeDecayRefreshIdeaAction`), which **measures again** rather than trusting the form; protected and unlinked
-  articles say why there's no button; one with an idea links to it on the board. Its windows are fixed, not the picker's.
+  articles say why there's no button; one with an idea links to it. Its windows are fixed, not the picker's.
 
 ## ⚠ A teleprompter driven by words per minute and the keyboard (2026-11-01, audit Phase 5, growth part aa)
 - **E-VID-02 — what it shows** (`lib/teleprompter.ts` `prompterBlocks`, run on the server): the script with markdown
@@ -1482,10 +1485,11 @@ before changing code in that area.
   readers), folded when there are more than six. On Measure, the Blog report (one list for both panels), Reports'
   impressions/clicks blocks and an article's Performance tab (its own publish, the posts that pointed at it, the
   workspace's automation changes and notes).
-- **Notes**: editors add one on Measure (a day in the posting timezone, stored at its midnight there; not after today;
-  140 characters); delete through the DeleteButton registry (`chartNote`, EDITOR). Workspace-wide: a note shows on
-  every chart that spans its day. Search charts end at the latest reading, so a note for the last day or two waits for
-  that day's readings — the flash says so.
+- **Notes**: editors add one on Measure (Notes on the chart; a day in the posting timezone, stored at its midnight
+  there; not after today; 140 characters); delete through the DeleteButton registry (`chartNote`, EDITOR).
+  Workspace-wide: a note shows on every chart that spans its day. Search charts end at the latest reading, so a note
+  for the last day or two waits for that day's readings — the flash says so, and Measure's list marks it "Not on the
+  chart yet".
 
 ## ⚠ Research suggests Topics for the outliers no Topic covers (2026-11-02, audit Phase 5, growth part av)
 - **Themes, not a model** (E-IDE-22, `lib/research-topics.ts`): Research's strong outliers (2×+, past the views floor —
@@ -1569,7 +1573,8 @@ before changing code in that area.
   limit BEFORE reading it into memory (a too-big narration is dropped, the cut kept).
 
 ## ⚠ Measure opens on every channel at once, and goals say whether the period is on pace (2026-11-03, audit Phase 5, growth part az)
-- **Across channels** (E-MEA-18, `lib/channel-overview.ts`, `components/MeasureOverview.tsx` `ChannelCards`): Search,
+- **Across channels** (E-MEA-18, `lib/channel-overview.ts`; since 2026-12-06 its numbers feed the Summary's four
+  figures and By channel — the cards, `components/MeasureOverview.tsx`, are gone, see "Measure is one summary"): Search,
   Social, YouTube and Production over the picker's range against the period before. Every figure comes from the
   collectors the tabs use (`collectPerformance`, `collectSocialPerformance`, counts of sent posts, published articles,
   made posts, finished boards), so the overview can't disagree with the tab under it; unmeasured is a dash with the
@@ -1584,7 +1589,7 @@ before changing code in that area.
   behind below; under a tenth of the period measured is too early to call (on pace). ⚠ **Search clicks are paced
   to the last day Search Console has reported**, not to now — it runs ~2 days behind, and pacing to now called every
   week "behind" on Wednesday. Counts the app records itself pace to now. No reading in the period is "not measured
-  yet", never zero. Each channel card carries its goal's pace chip.
+  yet", never zero. Each goal in Measure's Goals box carries its pace chip.
 
 ## ⚠ Personal settings: say what happened, a zone to read in, an email change that's proven, and deleting yourself (2026-11-03, audit Phase 5, growth part ba)
 - **Every personal form says what happened** (E-SHL-09, `actions/profile.ts` → `/settings?ok=|error=…#section`,
@@ -4559,3 +4564,78 @@ question cards and the Video studio card are gone; the tabs and every page under
   "Nothing matches"); the editor and viewer views read-only, the columns lined up with no button on a row; no console
   errors. `settings-list-eval` 87 of 87; 19 mutations, none survived. Not exercised: Video studio changed (not
   pressed); a token budget past 100 %; a held workspace.
+
+## ⚠ Measure is one summary: four figures, one chart, what worked and what is slipping, and the page owns no data (2026-12-06, the "Measure" mock-up; the owner's "Build Measure")
+
+`/measure` (`app/(app)/measure/page.tsx`, the Summary tab of Measure's Overview group) is ONE page: the period and its
+words, four figures (search impressions, search clicks, social engagement, video views — each against the period
+before), one chart of the figure picked, a table of **what worked and what is slipping**, and beside it the goals, the
+channels and the notes. The channel cards, the Losing clicks list, the weekly chart and the page's own range picker are
+gone; every tab and page under Measure is unchanged.
+
+- ⚠ **The page owns no data.** No table, no column, no migration. The model is `lib/measure-summary.ts` (pure:
+  figures, chips, the chart plan and bars, the rows, goal words, channel rows, the address; `npm run eval:measure-summary`,
+  123 checks); the reads are `lib/measure-data.ts`, each the way a Measure tab already reads it — search snapshots summed
+  over a window (`within(range)`), a post's engagement as each leg's LATEST pullback (never summed across snapshots),
+  YouTube from the stored audit only (`cachedYoutubeAudit`, never live). The figures come from `channelOverview`, so
+  the Summary can't disagree with the tabs under it.
+- **The view is the address** (`parseView` / `measureHref`): `show` (the figure the chart draws; default clicks),
+  `only` (the table's chip), `more` (a row's open title box), `goals=change`, `made` (the notice), plus the range's
+  own params. `measureHref` drops defaults, keeps the range, and **leaves `made` behind** — the notice is said once.
+- **One period for all of Measure** (unchanged rule, `lib/measure-range.ts`): four preset buttons (7 days, 28 days,
+  90 days, 12 months) and **Other dates** (from/to, "Show these days"), all posting to `setMeasureRangeAction`. The line
+  under the title says what is shown: "28 days to Sun 6 Dec, against the 28 days before. A dash means not measured,
+  never zero." (`rangeLine`).
+- **Figures and chips** (`changeChip`, `ratioChip`): "▲ 14%" / "▼ 6%" against the period before, grey under 5 %
+  (`SMALL_CHANGE_PCT`); "No change"; "▲ from 0"; unmeasured now is "Not measured" with its reason, unmeasured before is
+  "No earlier figure" — never a percentage against a dash. A post or a video, whose numbers have no "before", is
+  against the median of the period ("2.1× median"; coloured at ≥ 1.5× and ≤ 0.5×).
+- **The chart** (`chartPlan`, `barsFor`): weekly bars up to 120 days, four-week bars beyond (a 12-month period is 13
+  equal bars), never fewer than 12 bars nor more than 26, so a short period still shows what came before it. Each
+  series ends where its data does (`seriesEnd`: search at the day after its latest reading). An **unmeasured bar is
+  empty with a dash over it, a measured zero a 2 px line**, and the chart says how many bars measured nothing. The
+  period's bars are darker, the latest is the accent. A letter over a bar marks what happened in it — **P** published,
+  **S** social sends, **A** automation changed, **N** a note (`lettersFor`, from `marksFor` — the same placement as
+  every chart, "Charts mark what happened"), and `ChartMarkList` repeats them as text under it.
+- **What worked, and what is slipping** (`buildRows`, `#what-worked`): the best 8 articles by clicks, posts by
+  engagement and videos by views in the period (nothing measured, nothing listed), then every slipping article, ONCE,
+  with the numbers that make it slipping ("28 days to 4 Dec, against 243 in the 28 before"). Chips All · Articles ·
+  Social · Video · Slipping with counts; the table downloads as a spreadsheet (`data-csv="measure-results"`) and
+  becomes cards on a phone. Slipping is `decayingPosts` unchanged (fixed 28-day windows, 30 %, the footnote says so).
+- **The next step on a row** (editors; a viewer sees none): **More like this** on an article or a post opens a title
+  box under the row (`more=<row>`); **Make the idea** posts `makeMoreLikeThisAction` — it reads the row, **measures
+  again** for the range in `back` (or the saved one), refuses an empty title or one an idea already has (case
+  ignored) with the box kept open, and makes a Discovered article idea (title, angle, keyword, Topic) or social idea
+  (hook, angle, Topic), source manual, audited `ideas.more_like_this` ("Made from Measure → More like this" in its
+  history). Its angle is the numbers it measured (`moreLikeAngle`, at most 300 characters). A slipping article gets
+  **Make a refresh idea** (`makeDecayRefreshIdeaAction`, unchanged and measuring again), then links to its idea;
+  protected and unlinked articles say why there is no button. Videos link to the YouTube audit.
+- ⚠ **Actions take `back` only for this page** (`measureReturn`): exactly `/measure` or `/measure?…`; it strips
+  ok / err / made / more / goals, sets `made` only as `article:|social:|refresh:<id>`, `more` only as a row key, a hash
+  only `#[a-z-]`. Goals, notes, refresh and More like this all use it; without `back` each goes where it always went.
+  The notice ("An idea like "…" is in Ideas, under Discovered. It carries these numbers as its reason.") has **Open
+  Ideas** (the idea's page) and **Dismiss**.
+- **Goals** (`lib/goals.ts` unchanged; `goalLine`): a count says "1 of 4 so far this month, with 25 days left.", a
+  flow says where the rate leads — "370 so far this month. At this rate about 1,900 by the 31st." — or that it is too
+  early; met says "Met"; nothing yet is "Nothing measured since 1 Dec yet." Admins press Change (`goals=change`), the
+  form saves through `saveGoalsAction` with `back`. The title follows the periods ("Goals for December", "Goals this
+  week", "Goals").
+- **By channel** (`channelRows`): Website first, then each network by engagement (connected networks with nothing
+  measured say so), "YouTube channel" last; every dash has its reason. Under it the production line ("Made in this
+  period: …").
+- **Notes on the chart** (`#chart-notes`): the notes from the chart's first bar to now, read directly — a note on a day
+  the series hasn't reached yet (search trails by two days) is listed and says "Not on the chart yet". Editors add one
+  (text and a day, `addChartNoteAction` with `back`).
+- ⚠ **ONE primary button**: Create a report (editors, → `/reports#new-report`) or Open Reports (viewers). Make the
+  idea, Save goals and Add are plain buttons.
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, a fixture of six articles with five months of
+  daily readings and a nine-day gap, two slipping and one of them protected, six posts on two networks, three connected
+  networks, two goals and a note; an admin who is the operator, an editor and a viewer) at 1440 and 375 wide, light and
+  dark: Search clicks, Social engagement and Video views on the chart (views empty with its reason); chips 10 · 6 · 4 ·
+  0 · 2; More like this for an article (as the admin) and for a post (as the editor), the notice and both ideas' angles
+  and histories; Make a refresh idea and the row turning into its link; goals changed (8 social posts a week); a note
+  for today listed as not on the chart yet; 12 months (13 four-week bars, 7 unmeasured) and Other dates (1–31 Oct); the
+  viewer with no row buttons, no Change and no note form, even with `more=` and `goals=change` typed into the address;
+  nothing wider than a 375 phone, the table as cards; every text pair ≥ 4.5:1 in dark; no console or server errors.
+  `measure-summary-eval` 123 of 123; 31 mutations, none survived. Not exercised: a connected YouTube channel's views
+  (no audit stored locally); a workspace with no search connection (the empty chart's Connect analytics button).

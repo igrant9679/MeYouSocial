@@ -7,8 +7,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { NOTE_MAX } from "@/lib/chart-annotations";
 import { getPostingTimeZone, zonedParts, zonedTimeToUtc } from "@/lib/social/slots";
-
-const back = (kind: "ok" | "err", text: string) => redirect(`/measure?${kind}=${encodeURIComponent(text)}#chart-notes`);
+import { measureReturn } from "@/lib/measure-summary";
 
 /**
  * An editor's note on a day (E-MEA-04) — drawn on every chart of the workspace
@@ -16,6 +15,9 @@ const back = (kind: "ok" | "err", text: string) => redirect(`/measure?${kind}=${
  * midnight there, so a note made in London for "3 Nov" lands on New York's 3 Nov.
  */
 export async function addChartNoteAction(formData: FormData) {
+  // Back to the Summary view it came from (its range, figure and chip), else the plain page.
+  const back = (kind: "ok" | "err", text: string): never =>
+    redirect(measureReturn(formData.get("back"), { [kind]: text }, "#chart-notes") ?? `/measure?${kind}=${encodeURIComponent(text)}#chart-notes`);
   const { user, workspace } = await requireRole("EDITOR");
   const text = String(formData.get("text") ?? "").replace(/\s+/g, " ").trim();
   const day = String(formData.get("day") ?? "").trim();
