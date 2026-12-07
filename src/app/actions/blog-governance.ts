@@ -7,6 +7,13 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { FUNCTION_LABELS, GOVERNED_FUNCTIONS, MODES, writeAudit } from "@/lib/governance";
 import { runAutopilotCycle } from "@/lib/blog-autopilot";
+import { settingsDoneUrl } from "@/lib/settings-list";
+
+/** A form from the Settings list (`back=/setup`) goes back to it; any other keeps its page. */
+function toSettings(formData: FormData | undefined, msg: string, kind: "ok" | "err" = "ok"): void {
+  const url = formData ? settingsDoneUrl(formData, msg, kind) : null;
+  if (url) redirect(url);
+}
 
 /** Admin: run this workspace's autopilot cycle immediately (testing / catch-up). */
 export async function runAutopilotNowAction() {
@@ -50,8 +57,11 @@ export async function setFunctionModeAction(formData: FormData) {
     meta: { function: fn, mode },
   });
   revalidatePath("/setup/automation");
+  revalidatePath("/setup");
   // Every change on this page says it happened (SET-13).
-  redirect(`/setup/automation?ok=${encodeURIComponent(`${FUNCTION_LABELS[fn as keyof typeof FUNCTION_LABELS] ?? fn} is now ${mode}.`)}`);
+  const said = `${FUNCTION_LABELS[fn as keyof typeof FUNCTION_LABELS] ?? fn} is now ${mode}.`;
+  toSettings(formData, said);
+  redirect(`/setup/automation?ok=${encodeURIComponent(said)}`);
 }
 
 /** Admin: cap how many articles the autopilot drafts per rolling 7 days
@@ -59,13 +69,17 @@ export async function setFunctionModeAction(formData: FormData) {
  *  the day auto-publishing fires (empty = any day). One form saves both. */
 export async function saveWeeklyArticleTargetAction(formData: FormData) {
   const { user, workspace } = await requireRole("ADMIN");
-  const raw = parseInt(String(formData.get("weeklyArticles") ?? ""), 10);
+  const { getSetting, setWorkspaceSetting } = await import("@/lib/settings");
+  // A field the form didn't send keeps its value: the Settings list sends one row at a time
+  // (2026-12-06), and a missing publishDay used to mean "any day".
+  const sentWeekly = formData.has("weeklyArticles");
+  const sentDay = formData.has("publishDay");
+  const raw = parseInt(String(sentWeekly ? formData.get("weeklyArticles") : await getSetting("autopilot:weekly_articles", workspace.id).catch(() => "")), 10);
   const value = Number.isFinite(raw) && raw > 0 ? String(Math.min(50, raw)) : "";
-  const rawDay = String(formData.get("publishDay") ?? "").trim();
+  const rawDay = String(sentDay ? formData.get("publishDay") ?? "" : await getSetting("autopilot:publish_day", workspace.id).catch(() => "")).trim();
   const publishDay = /^[0-6]$/.test(rawDay) ? rawDay : "";
-  const { setWorkspaceSetting } = await import("@/lib/settings");
-  await setWorkspaceSetting(workspace.id, "autopilot:weekly_articles", value);
-  await setWorkspaceSetting(workspace.id, "autopilot:publish_day", publishDay);
+  if (sentWeekly) await setWorkspaceSetting(workspace.id, "autopilot:weekly_articles", value);
+  if (sentDay) await setWorkspaceSetting(workspace.id, "autopilot:publish_day", publishDay);
   await writeAudit({
     workspaceId: workspace.id,
     actorId: user.id,
@@ -74,7 +88,10 @@ export async function saveWeeklyArticleTargetAction(formData: FormData) {
     meta: { weeklyArticles: value || "unlimited", publishDay: publishDay || "any day" },
   });
   revalidatePath("/setup/automation");
-  redirect(`/setup/automation?ok=${encodeURIComponent(`Saved: ${value ? `${value} article${value === "1" ? "" : "s"} a week` : "no weekly article cap"}, publishing ${publishDay ? ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][Number(publishDay)] : "on any day"}.`)}`);
+  revalidatePath("/setup");
+  const said = `Saved: ${value ? `${value} article${value === "1" ? "" : "s"} a week` : "no weekly article cap"}, publishing ${publishDay ? ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][Number(publishDay)] : "on any day"}.`;
+  toSettings(formData, said);
+  redirect(`/setup/automation?ok=${encodeURIComponent(said)}`);
 }
 
 /**
@@ -118,7 +135,9 @@ export async function toggleFullAutonomyAction(formData: FormData) {
   // already in changes nothing.
   const want = String(formData.get("intent") ?? "");
   if ((want === "on" && on) || (want === "off" && !on)) {
-    redirect(`/setup/automation?ok=${encodeURIComponent(on ? "Full autonomy was already ON — nothing changed." : "Full autonomy was already off — nothing changed.")}`);
+    const said = on ? "Full autonomy was already ON — nothing changed." : "Full autonomy was already off — nothing changed.";
+    toSettings(formData, said);
+    redirect(`/setup/automation?ok=${encodeURIComponent(said)}`);
   }
 
   if (!on) {
@@ -126,7 +145,9 @@ export async function toggleFullAutonomyAction(formData: FormData) {
     // switching it off is always safe and must never be obstructed.
     const typed = String(formData.get("confirm") ?? "").trim().toUpperCase();
     if (typed !== "AUTONOMOUS") {
-      redirect(`/setup/automation?err=${encodeURIComponent('Type AUTONOMOUS to confirm — with this on, posts and articles go out with nobody reviewing them.')}`);
+      const said = "Type AUTONOMOUS to confirm — with this on, posts and articles go out with nobody reviewing them.";
+      toSettings(formData, said, "err");
+      redirect(`/setup/automation?err=${encodeURIComponent(said)}`);
     }
     await enableFullAutonomy(workspace.id, user.id);
   } else {
@@ -134,10 +155,13 @@ export async function toggleFullAutonomyAction(formData: FormData) {
   }
 
   revalidatePath("/setup/automation");
+  revalidatePath("/setup");
   revalidatePath("/social", "layout");
-  redirect(`/setup/automation?ok=${encodeURIComponent(on
+  const said = on
     ? "Full autonomy is OFF. Your previous automation settings are back."
-    : "Full autonomy is ON. Ideas, drafts, images, SEO, queueing and publishing now run unattended — the truthfulness gates still hold.")}`);
+    : "Full autonomy is ON. Ideas, drafts, images, SEO, queueing and publishing now run unattended — the truthfulness gates still hold.";
+  toSettings(formData, said);
+  redirect(`/setup/automation?ok=${encodeURIComponent(said)}`);
 }
 
 /**
@@ -179,7 +203,9 @@ export async function toggleGlobalPauseAction(formData?: FormData) {
   const next = want === "pause" ? true : want === "resume" ? false : !now;
   if (next === now) {
     revalidatePath("/setup/automation");
-  redirect(`/setup/automation?ok=${encodeURIComponent(now ? "Already paused — nothing changed." : "Already running — nothing changed.")}`);
+    const said = now ? "Already paused — nothing changed." : "Already running — nothing changed.";
+    toSettings(formData, said);
+    redirect(`/setup/automation?ok=${encodeURIComponent(said)}`);
   }
   await db.automationState.upsert({
     where: { workspaceId: workspace.id },
@@ -193,6 +219,9 @@ export async function toggleGlobalPauseAction(formData?: FormData) {
     entityType: "workspace",
   });
   revalidatePath("/setup/automation");
+  revalidatePath("/setup");
   revalidatePath("/blog");
-  redirect(`/setup/automation?ok=${encodeURIComponent(next ? "Paused — nothing generates, queues or publishes until you resume." : "Resumed.")}`);
+  const said = next ? "Paused — nothing generates, queues or publishes until you resume." : "Resumed.";
+  toSettings(formData, said);
+  redirect(`/setup/automation?ok=${encodeURIComponent(said)}`);
 }

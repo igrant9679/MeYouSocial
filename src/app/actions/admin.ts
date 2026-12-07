@@ -8,6 +8,8 @@ import { db } from "@/lib/db";
 import { modelChoiceProblem } from "@/lib/llm";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { CHANNEL_CREATORS_SETTING } from "@/lib/channel-drafts";
+import { writeAudit } from "@/lib/governance";
+import { settingsDoneUrl } from "@/lib/settings-list";
 
 // Workspace settings: name, default channel, default model/language.
 const settingsSchema = z.object({
@@ -42,6 +44,25 @@ export async function updateWorkspaceSettingsAction(formData: FormData) {
   await setWorkspaceSetting(workspace.id, CHANNEL_CREATORS_SETTING, formData.get("channelCreators") === "admins" ? "admins" : "");
   revalidatePath("/admin/settings");
   redirect(`/admin/settings?flash=${encodeURIComponent("Workspace settings saved.")}`);
+}
+
+/**
+ * The workspace's name alone — the Settings list's Workspace name row (2026-12-06). The form
+ * above saves the default channel, model, language and who starts channels with it, and a
+ * missing field there means "reset", so the list can't post to it with one field.
+ */
+export async function renameWorkspaceAction(formData: FormData) {
+  const { workspace, user } = await requireRole("ADMIN");
+  const back = (q: "ok" | "err", m: string): never =>
+    redirect(settingsDoneUrl(formData, m, q) ?? `/admin/settings?${q === "ok" ? "flash" : "flashErr"}=${encodeURIComponent(m)}`);
+  const name = String(formData.get("name") ?? "").replace(/\s+/g, " ").trim();
+  if (!name || name.length > 120) back("err", "A workspace name is 1 to 120 characters.");
+  if (name === workspace.name) back("ok", "The name was already that — nothing changed.");
+  await db.workspace.update({ where: { id: workspace.id }, data: { name } });
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "workspace.renamed", entityType: "workspace", entityId: workspace.id, meta: { from: workspace.name, to: name } });
+  // The name is in the shell (the switcher) and in every page's title line.
+  revalidatePath("/", "layout");
+  back("ok", `The workspace is now called ${name}.`);
 }
 
 // Optional soft usage limits (operational guards, never paid).

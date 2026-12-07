@@ -4502,3 +4502,60 @@ Start something, Your channels). `components/NeedsYou.tsx` (the cards) is gone; 
   aside and brought back with the count following and the Set aside list naming the article; the row pinned at
   1134 and 768 wide in light and dark with the Not now menu opening over the text, and not pinned at 375.
   `inbox-queue-eval` 86 of 86; 17 more mutations, none survived. `assistant-eval` 33 of 33 (`next_steps` changed).
+
+## ⚠ Settings is one list: each setting with its value, small ones changed in place, and the list owns no data (2026-12-06, the "Settings" mock-up; the owner's "Build Settings")
+
+`/setup` (`app/(app)/setup/page.tsx`, the Settings Overview tab) is ONE list of 24 settings in five groups — Who can do
+what · What runs by itself · When things go out · Keys and connections · This workspace — each row saying what it is
+set to now, with a box that finds a setting by any word on its row (name, note, value, extra words, group). The four
+question cards and the Video studio card are gone; the tabs and every page under them are unchanged.
+
+- ⚠ **The list owns no data and no action of its own.** No table, no column, no migration. The rows are data
+  (`lib/settings-list.ts`, pure: `SETTINGS`, `SETTING_GROUPS`, `valueLabel`, `resolveOptions`, `matchesSetting`,
+  `attentionItems`; `npm run eval:settings-list`, 87 checks); the page reads each stored value with the same reader
+  its own page uses, and every Save posts to the action that already owns that key. A new row is a `SettingDef` and,
+  if it changes in place, a `form` naming an action in the page's `ACTIONS` — never a new setting key or a new writer.
+- **In place** (Change → the row opens under itself → Save): Social post approval (`setRequireApprovalAction`), Full
+  autonomy (`toggleFullAutonomyAction`; turning it on still asks for the word AUTONOMOUS and shows the step preview,
+  `autonomyPreview`), New ideas / Drafts of approved ideas / Social posts (`setFunctionModeAction`), Publishing
+  articles (the same, Off / At the time set / By itself), Articles a week and Publish day for articles
+  (`saveWeeklyArticleTargetAction`), Social posts a week (`setSocialPerWeekAction`, new: 0 turns `social:autogen` off,
+  1–50 turns it on with `social:autogen_weekly`), Time zone (`savePostingTimeZoneAction`, with `reanchor=on` as its own
+  page sends), Video budget (`saveVideoBudgetAction`), Workspace name (`renameWorkspaceAction`, new: admin, 1–120
+  characters, audited as `workspace.renamed`), Video studio (`setStudioEnabledAction`). The rest are pages opened from
+  their row (`kind: "page"`); a row a person can't open says who can ("An admin opens this page.").
+- ⚠ **Off / On for New ideas, Drafts and Social posts is the truth, not a simplification.** For ideation, drafting and
+  social the engine treats `assisted` and `auto` alike (`unattended()` in `lib/blog-autopilot.ts`), so the list offers
+  two choices. On writes back the stored value when it is already assisted or auto (`ON_MODE`, `resolveOptions`), so
+  saving On never quietly changes a mode nobody touched. Publishing keeps three: they differ.
+- ⚠ **Saving returns to the list only on the list's own word.** The forms send `back=/setup`, `row` and `was`;
+  `settingsDoneUrl` takes `back` only when it is exactly `/setup` (`settingsReturn`), `row` only when it is a known
+  id, `was` cut to 200 characters. Done → `/setup?ok=…&changed=<row>&was=<previous>`; refused →
+  `/setup?err=…&open=<row>`, the row reopened with the refusal inside it and scrolled into view. Without `back` every
+  action goes where it always went (its own page, its own banner). `saveWeeklyArticleTargetAction` now leaves a field
+  the form didn't send unchanged (`formData.has`): the list sends the target or the day, never both.
+- **The notice and Undo.** After a change the top of the list says "<Setting> is now: <value>." (`changedNotice`, the
+  value read back from storage, not from the address), the action's own sentence under it unless it only repeats the
+  value (`noticeDetail`), the row marked "Changed just now", and **Undo**: the same action, posted with `was`. No Undo
+  when there is nothing to put back (the same value, a time zone that was blank) or after full autonomy was turned
+  OFF — turning it back on needs the typed word, so the notice says so instead.
+- **Needs attention** (above the list, hidden while searching; `attentionItems`): your own sign-in with a password
+  alone, the connections the daily work needs that aren't working, background jobs that gave up in the last 7 days
+  (admins), a token budget at or past 100 % (admins), no video price for the video model while the studio is shown
+  (the platform operator — the price is theirs, a workspace sets only its budget). Each has the button that fixes it,
+  shown only when this person can open its page.
+- **One Pause everything button** (admins; `toggleGlobalPauseAction` with `back=/setup`): it turns into Resume
+  everything. The list draws no paused banner of its own — the shell's line under the header says it on every page.
+- **Roles.** An editor or a viewer sees the same list with no Change buttons and no Pause; `actions` is `{}` for them
+  and every action keeps its own role check.
+- ⚠ **Every Settings page stays at the foot** (`data-settings-index`, built from `stageEntries` like the strip) — it is
+  one of the four ways to find a page named in "The strip groups its tabs"; don't drop it from a redesign again.
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, a fixture job that gave up and an API token; an
+  admin who is the operator, an editor and a viewer) at the pane's width (1024) and 375 wide, light and dark: approval changed and
+  undone; publish day changed with the article target untouched; articles a week 3 with the day kept; full autonomy on
+  (the word, the preview) and Undo restoring the steps; a bad time zone refused inside its reopened row, Europe/London
+  saved; social posts a week 4; the workspace name changed (the header switcher with it) and undone; a video budget of
+  600 seconds and Undo back to none; Pause everything and Resume; search ("video" → 2 rows, a word matching nothing →
+  "Nothing matches"); the editor and viewer views read-only, the columns lined up with no button on a row; no console
+  errors. `settings-list-eval` 87 of 87; 19 mutations, none survived. Not exercised: Video studio changed (not
+  pressed); a token budget past 100 %; a held workspace.

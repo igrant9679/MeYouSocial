@@ -1,144 +1,324 @@
 import Link from "next/link";
-import { Users, Bot, CalendarClock, Plug, Palette, ArrowRight, OctagonPause, Clapperboard } from "lucide-react";
+import { Fragment } from "react";
+import { OctagonPause, Play } from "lucide-react";
 import { requireMembership, canAdmin, isPlatformOperator } from "@/lib/acl";
+import { db } from "@/lib/db";
+import { canFollow, roleNeededFor } from "@/lib/role-links";
 import { STAGES, stageEntries } from "@/lib/stages";
-import { canFollow, whoCanFix } from "@/lib/role-links";
 import { setupOverview } from "@/lib/setup-status";
 import { studioState } from "@/lib/studio";
+import { getModes, isPauseSwitchOn, type GovernedFunction } from "@/lib/governance";
+import { autonomyPreview } from "@/lib/autonomy";
+import { getSetting } from "@/lib/settings";
+import { notificationSender } from "@/lib/unipile/accounts";
+import { BUDGET_KEY, parseBudget } from "@/lib/ai-spend";
+import { monthStartUtc } from "@/lib/soft-limits";
+import { monthSpend, videoPrices, perSecondUsd } from "@/lib/video-spend";
+import { VIDEO_MODEL } from "@/lib/video";
+import { formatShortDay } from "@/lib/zoned-dates";
+import { requestNow } from "@/lib/request-time";
+import {
+  SETTINGS, SETTING_GROUPS, attentionItems, changedNotice, noticeDetail, readSettingsAddress, resolveOptions, settingDef, settingsSummary, valueLabel,
+  type SettingAction, type SettingDef,
+} from "@/lib/settings-list";
+import { SettingsList, type SettingEdit, type SettingRow } from "@/components/SettingsList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Banner } from "@/components/SocialPostCard";
+import { setRequireApprovalAction, setSocialPerWeekAction } from "@/app/actions/social-workflow";
+import { saveWeeklyArticleTargetAction, setFunctionModeAction, toggleFullAutonomyAction, toggleGlobalPauseAction } from "@/app/actions/blog-governance";
+import { savePostingTimeZoneAction } from "@/app/actions/social-slots";
+import { saveVideoBudgetAction } from "@/app/actions/ai-spend";
+import { renameWorkspaceAction } from "@/app/actions/admin";
 import { setStudioEnabledAction } from "@/app/actions/setup";
 
-// One Settings (One-Loop step 5), organised by question. Each card answers its
-// question in a sentence from the live dials and opens the tab that holds
-// them. Brand and voice keeps its own strip (Setup → Brand) and is linked.
-// The Video studio switch (step 6) sits beneath: it is a workspace option,
-// not a question.
-//
-// Under the cards, every Settings page under the group the strip shows it in
-// (2026-11-17, the owner's "Yes, regroup tabs"): the strip went from sixteen
-// tabs to five groups, and the help still says "Settings → Keys" — this is
-// where that page is found without opening each group. Built from
-// lib/stages.ts, filtered to what this person can open, so it cannot drift.
+// Settings is one list (2026-12-06, the "Settings" mock-up, the owner's "Build Settings"): every
+// setting in five groups, each row with its value now. A small one changes in place through the
+// action that owns it; a larger one stays a page, opened from its row. lib/settings-list.ts holds
+// the rows and the rules; this page reads the values and who may do what. The stage strip above
+// still reaches every Settings page by its group.
 
-export default async function SetupOverview({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+/** Each in-place row's action — a Record, so a row whose action is missing doesn't compile. */
+const ACTIONS: Record<SettingAction, (formData: FormData) => Promise<void>> = {
+  approval: setRequireApprovalAction,
+  autonomy: toggleFullAutonomyAction,
+  mode: setFunctionModeAction,
+  weekly: saveWeeklyArticleTargetAction,
+  socialWeekly: setSocialPerWeekAction,
+  timezone: savePostingTimeZoneAction,
+  videoBudget: saveVideoBudgetAction,
+  rename: renameWorkspaceAction,
+  studio: setStudioEnabledAction,
+};
+
+const PROVIDER_NAMES: Record<string, string> = { anthropic: "Claude", google: "Gemini", openrouter: "OpenRouter", deepseek: "DeepSeek", openai: "OpenAI", xai: "Grok" };
+// The autonomy preview speaks in the engine's names; the list's rows have their own.
+const STEP_NAMES: Record<string, string> = { "Idea discovery": "New ideas", "Blog drafting": "Drafts of approved ideas", "Social distribution": "Social posts", Publishing: "Publishing articles" };
+const modeWord = (what: string, mode: string) =>
+  !(what in STEP_NAMES) ? mode : mode === "manual" ? "Off" : what === "Publishing" ? (mode === "auto" ? "By itself" : "At the time set") : mode === "auto" || mode === "assisted" ? "On" : mode;
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
+const sentence = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+export default async function SettingsHome({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; changed?: string; was?: string; open?: string }> }) {
   const { workspace, membership, user } = await requireMembership();
-  const { ok, err } = await searchParams;
-  const admin = canAdmin(membership.role);
+  const sp = await searchParams;
+  const address = readSettingsAddress(sp);
+  const role = membership.role;
+  const admin = canAdmin(role);
+  const operator = isPlatformOperator(user.email);
+  const ws = workspace.id;
+  const now = new Date(requestNow());
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+
+  const [o, modes, pauseOn, studio, me, tokens, jobsGaveUp, budgetRaw, tokensUsed, video, prices, sender, weeklyRaw, publishDayRaw, autogenRaw] = await Promise.all([
+    setupOverview(ws),
+    getModes(ws),
+    isPauseSwitchOn(ws),
+    studioState(ws),
+    db.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, totpEnabledAt: true } }),
+    db.apiToken.findMany({ where: { workspaceId: ws, revokedAt: null }, select: { lastUsedAt: true } }),
+    db.job.count({ where: { workspaceId: ws, state: "failed", updatedAt: { gte: weekAgo } } }),
+    getSetting(BUDGET_KEY, ws).catch(() => ""),
+    db.usageLog.aggregate({ where: { workspaceId: ws, action: "ai.text", createdAt: { gte: monthStartUtc(now) } }, _sum: { tokens: true } }),
+    monthSpend(ws).catch(() => null),
+    videoPrices().catch(() => ({}) as Record<string, number>),
+    notificationSender(ws).catch(() => null),
+    getSetting("autopilot:weekly_articles", ws).catch(() => ""),
+    getSetting("autopilot:publish_day", ws).catch(() => ""),
+    getSetting("social:autogen", ws).catch(() => ""),
+  ]);
+  const preview = admin ? await autonomyPreview(ws).catch(() => null) : null;
+  const a = o.autonomy;
+  const tz = o.schedule.timeZone;
+
+  // ── What needs someone ─────────────────────────────────────────────────────
+  const passwordOnly = !!me?.passwordHash && !me.totpEnabledAt;
+  const broken = o.connections.filter((c) => c.required && c.state !== "ok");
+  const budget = parseBudget(budgetRaw);
+  const used = tokensUsed._sum.tokens ?? 0;
+  const budgetPct = budget ? (used / budget) * 100 : null;
+  const videoPrice = (prices as Record<string, number>)[VIDEO_MODEL];
+  const attention = attentionItems(
+    { passwordOnly, connections: broken.map((c) => ({ label: c.label, detail: c.detail })), jobsGaveUp, tokenBudgetPct: budgetPct, videoPriceMissing: studio.show && videoPrice == null },
+    { admin, operator },
+  );
+  const flagged = new Set(attention.map((x) => x.row));
+
+  // ── Each row's stored value and the words it shows ─────────────────────────
+  const modeOf = (fn: GovernedFunction) => modes[fn] ?? "manual";
+  const stored: Record<string, string> = {
+    approval: a.requireApproval ? "true" : "false",
+    autonomy: a.on ? "on" : "off",
+    ideas: modeOf("ideation"),
+    drafts: modeOf("blog_drafting"),
+    social: modeOf("social"),
+    publishing: modeOf("publishing"),
+    perWeekArticles: /^\d+$/.test(weeklyRaw) && Number(weeklyRaw) > 0 ? weeklyRaw : "",
+    perWeekSocial: autogenRaw === "true" ? a.weeklySocial : "0",
+    publishDay: /^[0-6]$/.test(publishDayRaw) ? publishDayRaw : "",
+    tz: o.schedule.timeZoneConfigured ? tz : "",
+    videoBudget: video?.budget ? String(video.budget) : "",
+    name: workspace.name,
+    studio: studio.on ? "true" : "false",
+  };
+
+  const lastToken = tokens.reduce<Date | null>((m, t) => (t.lastUsedAt && (!m || t.lastUsedAt > m) ? t.lastUsedAt : m), null);
+  const llm = o.connections.find((c) => c.key === "llm");
+  const analytics = o.connections.find((c) => c.key === "analytics");
+  const requiredRows = o.connections.filter((c) => c.required);
+  const pageWords: Record<string, { label: string; detail?: string }> = {
+    people: {
+      label: `${plural(o.members.admins, "admin")}, ${plural(o.members.editors, "editor")}, ${plural(o.members.viewers, "viewer")}`,
+      detail: o.invitations ? `${plural(o.invitations, "invitation")} not accepted yet` : undefined,
+    },
+    signin: {
+      label: me?.totpEnabledAt ? "Password and a code" : me?.passwordHash ? "Password only" : "Google sign-in, no password",
+      detail: me?.totpEnabledAt ? `A code from your phone since ${formatShortDay(me.totpEnabledAt, tz)}` : undefined,
+    },
+    roles: { label: `You are ${role === "ADMIN" ? "an admin" : role === "EDITOR" ? "an editor" : "a viewer"}`, detail: "Three roles: admin, editor and viewer" },
+    tokens: { label: tokens.length ? `${plural(tokens.length, "token")}, ${lastToken ? `last used ${formatShortDay(lastToken, tz)}` : "never used"}` : "No tokens" },
+    slots: { label: `${plural(o.schedule.slotsPerWeek, "slot")} a week`, detail: o.schedule.nextFree ? `Next free ${o.schedule.nextFree}` : "No free slot ahead" },
+    connections: {
+      label: `${requiredRows.filter((c) => c.state === "ok").length} of ${requiredRows.length} the daily work needs are working`,
+      detail: `${o.connections.filter((c) => c.state === "ok").length} of ${o.connections.length} connected in all${broken.length ? `. Not working: ${broken.map((c) => c.label).join(", ")}` : ""}`,
+    },
+    aikeys: {
+      label: !llm || llm.state === "missing"
+        ? "No writing key"
+        : `${llm.detail.split(" — ")[0].split(" · ").map((p) => PROVIDER_NAMES[p] ?? p).join(" and ")}${llm.source ? `, on ${llm.source}` : ""}`,
+      detail: llm && llm.state !== "ok" ? sentence(llm.state === "missing" ? "Work falls to a placeholder, and nothing runs unattended." : llm.detail) : undefined,
+    },
+    usage: {
+      label: budgetPct != null ? `${Math.floor(budgetPct)}% of this month's token budget used` : "No monthly token budget",
+      detail: `${used.toLocaleString("en-GB")} tokens used this month`,
+    },
+    email: { label: sender ? `Sent from ${sender.name ?? "a connected mailbox"}${sender.platform ? ", the platform's mailbox" : ""}` : "Not sent: no mailbox is connected" },
+    analytics: { label: analytics ? sentence(analytics.detail) : "Not connected" },
+    jobs: { label: jobsGaveUp ? `${plural(jobsGaveUp, "job")} gave up in the last 7 days` : "None gave up in the last 7 days" },
+  };
+
+  // ── Rows ───────────────────────────────────────────────────────────────────
+  const hintFor = (id: string): string | undefined => {
+    if (id === "perWeekSocial" && modeOf("social") === "manual") return "Social posts is Off above, so the engine writes none until it is On.";
+    if (id === "publishDay" && modeOf("publishing") !== "auto") return "Publishing articles is not By itself, so the day has no effect until it is.";
+    if (["ideas", "drafts", "social", "publishing"].includes(id) && a.on) return "Full autonomy is On. When it is turned off, this step goes back to what it was before.";
+    if (id === "autonomy" && !a.on && a.requireApproval) return "Social post approval still holds: posts wait for an admin while it says so.";
+    return undefined;
+  };
+
+  const editFor = (def: SettingDef): SettingEdit | null => {
+    if (!def.form || (def.who === "admin" && !admin)) return null;
+    if (def.id === "studio" && studio.channels === 0) return null;
+    const value = stored[def.id] ?? "";
+    return {
+      action: def.form.action,
+      field: def.form.field,
+      hidden: def.form.hidden ?? {},
+      options: def.kind === "choice" ? resolveOptions(def, value) : undefined,
+      effect: def.effect,
+      unit: def.unit?.many,
+      min: def.min,
+      max: def.max,
+      maxLength: def.maxLength,
+      blank: def.blank,
+      placeholder: def.id === "tz" ? "For example Europe/London" : undefined,
+      confirm: def.id === "autonomy" ? { when: "on", name: "confirm", word: "AUTONOMOUS" } : undefined,
+      preview: def.id === "autonomy" && preview ? { title: preview.on ? "Switching it off puts back:" : "Turning it on changes:", lines: preview.changes.map((c) => `${STEP_NAMES[c.what] ?? c.what}: ${modeWord(c.what, c.from)} → ${modeWord(c.what, c.to)}`) } : undefined,
+      hint: hintFor(def.id),
+    };
+  };
+
+  const rows: SettingRow[] = SETTINGS.map((def) => {
+    const words = pageWords[def.id];
+    const value = stored[def.id] ?? "";
+    const open = canFollow(def.href, role);
+    let label = words?.label ?? valueLabel(def, value);
+    let detail = words?.detail;
+    if (def.id === "tz" && !o.schedule.timeZoneConfigured) label = "UTC, because no time zone is set";
+    if (def.id === "videoBudget") {
+      detail = `${plural(video?.seconds ?? 0, "second")} used this month. ${videoPrice != null ? `${perSecondUsd(videoPrice)} a second, the operator's price` : "No price a second yet; the operator sets it"}.`;
+    }
+    if (def.id === "studio" && studio.channels === 0) label = "Hidden: no YouTube channel yet";
+    const edit = editFor(def);
+    return {
+      id: def.id,
+      group: def.group,
+      kind: def.kind,
+      name: def.name,
+      note: def.note,
+      words: def.words ?? "",
+      value,
+      label,
+      detail,
+      flag: flagged.has(def.id),
+      changed: address.changed === def.id,
+      href: def.kind === "page" && open ? def.href : null,
+      more: def.more && open ? { text: def.more, href: def.href } : null,
+      closed: def.kind === "page" && !open ? (roleNeededFor(def.href) === "ADMIN" ? "An admin opens this page." : "An editor or admin opens this page.")
+        : def.id === "studio" && studio.channels === 0 && admin ? "Add a YouTube channel under Channels first."
+        : undefined,
+      edit,
+    };
+  });
+
+  // ── The notice after a change, with its Undo ───────────────────────────────
+  const changedDef = address.changed ? settingDef(address.changed) : undefined;
+  const changedRow = changedDef ? rows.find((r) => r.id === changedDef.id) : undefined;
+  const was = address.was;
+  const undoable = !!(admin && changedDef?.form && changedRow && was != null && was !== changedRow.value
+    && !(changedDef.id === "autonomy" && was === "on") && !(changedDef.id === "tz" && was === ""));
+  const notice = changedDef && changedRow && sp.ok ? (
+    <div role="status" className="rounded-xl border px-4 py-2.5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ background: "var(--green-soft)", color: "var(--green-on)", borderColor: "var(--green-on)" }} data-settings-notice>
+      <span className="flex-1 basis-60 min-w-0">
+        <b className="block text-sm">{changedNotice(changedDef.name, changedRow.label)}</b>
+        {noticeDetail(sp.ok, changedRow.label) && <span className="block text-xs">{sp.ok}</span>}
+        {changedDef.id === "autonomy" && was === "on" && <span className="block text-xs">Turning it back on asks for the word AUTONOMOUS, under Change.</span>}
+      </span>
+      {undoable && changedDef.form && (
+        <form action={ACTIONS[changedDef.form.action]}>
+          <input type="hidden" name="back" value="/setup" />
+          <input type="hidden" name="row" value={changedDef.id} />
+          <input type="hidden" name="was" value={changedRow.value} />
+          {Object.entries(changedDef.form.hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+          <input type="hidden" name={changedDef.form.field} value={was ?? ""} />
+          <SubmitButton className="btn sm" pendingText="Undoing…">Undo</SubmitButton>
+        </form>
+      )}
+    </div>
+  ) : null;
+
+  const banners = (
+    <Fragment key="banners">
+      {/* The pause and a hold have their own line under the header on every page (layout.tsx). */}
+      {notice}
+      {sp.ok && !notice && <Banner kind="ok" text={sp.ok} />}
+      {sp.err && <Banner kind="err" text={sp.err} />}
+    </Fragment>
+  );
+
+  const pause = admin ? (
+    <form key="pause" action={toggleGlobalPauseAction}>
+      <input type="hidden" name="intent" value={pauseOn ? "resume" : "pause"} />
+      <input type="hidden" name="back" value="/setup" />
+      {pauseOn ? (
+        <SubmitButton className="btn primary min-h-11 inline-flex items-center gap-1.5" pendingText="Resuming…"><Play className="w-4 h-4" aria-hidden /> Resume everything</SubmitButton>
+      ) : (
+        <SubmitButton className="btn min-h-11 inline-flex items-center gap-1.5 !border-[var(--rose-on)] !text-[var(--rose-on)]" pendingText="Pausing…"><OctagonPause className="w-4 h-4" aria-hidden /> Pause everything</SubmitButton>
+      )}
+    </form>
+  ) : null;
+
+  const attentionBlock = attention.length ? (
+    <section key="attention" aria-label="Needs attention" className="rounded-xl border p-4 mb-3 flex flex-col gap-1.5" style={{ background: "var(--amber-soft)", borderColor: "var(--amber-on)" }} data-settings-attention>
+      <h2 className="font-mono text-base font-bold m-0 mb-0.5" style={{ color: "var(--amber-on)" }}>Needs attention</h2>
+      {attention.map((x) => (
+        <div key={x.row} className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[var(--line)]" data-attention={x.row}>
+          <span className="flex-1 basis-80 min-w-0 flex flex-col">
+            <span className="text-sm font-bold">{x.title}</span>
+            <span className="text-xs">{x.why}</span>
+          </span>
+          {canFollow(x.href, role) && <Link href={x.href} className="btn sm">{x.label}</Link>}
+        </div>
+      ))}
+    </section>
+  ) : null;
+
+  // Every page of the strip, grouped as on it — what finds a page besides the strip and Ctrl+K (INVARIANTS, "grouped strips").
   const pages = stageEntries(
-    STAGES["/setup"].tabs({ channelId: null, studio: false, admin, operator: isPlatformOperator(user.email) }).filter((t) => canFollow(t.href, membership.role)),
+    STAGES["/setup"].tabs({ channelId: null, studio: false, admin, operator }).filter((t) => canFollow(t.href, role)),
     "/setup",
   );
-  const [o, studio] = await Promise.all([setupOverview(workspace.id), studioState(workspace.id)]);
-  const a = o.autonomy;
-  const modeLine = a.modes.map((m) => `${m.fn} ${m.mode}`).join(" · ");
 
   return (
-    <div>
-      <div className="flex items-baseline gap-3 flex-wrap mb-1">
-        <h1 className="font-mono text-2xl font-bold m-0">Settings</h1>
-        <p className="text-sm text-[var(--mute)] m-0">Every dial for {workspace.name}, under the question it answers.</p>
-      </div>
-      {!admin && <p className="text-xs text-[var(--mute)] mb-4">You can read these; an admin changes them.</p>}
-      {ok && <Banner kind="ok" text={ok} />}
-      {err && <Banner kind="err" text={err} />}
-      {o.paused && (
-        <div className="card mb-4 flex items-center gap-2 text-sm" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
-          <OctagonPause className="w-4 h-4" /> Global pause is ON — every AI action is halted. <Link href="/setup/automation" className="underline">Resume under Automation</Link>.
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-        <Q icon={<Users className="w-5 h-5" />} hue="teal" title="Who can do what" href="/setup/people" cta="People" open={canFollow("/setup/people", membership.role)}>
-          <b>{o.members.admins}</b> admin{o.members.admins === 1 ? "" : "s"}, <b>{o.members.editors}</b> editor{o.members.editors === 1 ? "" : "s"}, <b>{o.members.viewers}</b> viewer{o.members.viewers === 1 ? "" : "s"}
-          {o.invitations > 0 && <> · <b>{o.invitations}</b> invitation{o.invitations === 1 ? "" : "s"} not yet accepted</>}.
-          {" "}Social posts {a.requireApproval ? <>need an <b>admin&apos;s approval</b></> : <>go out <b>without approval</b></>}; publishing an article is always an admin&apos;s act.
-        </Q>
-
-        <Q icon={<Bot className="w-5 h-5" />} hue="violet" title="What runs by itself" href="/setup/automation" cta="Automation">
-          Full autonomy is <b>{a.on ? "ON" : "off"}</b>
-          {a.on ? <> — ideas, drafts, images, SEO, social posts and publishing run with nobody clicking.</> : <>. {modeLine}.</>}
-          {" "}Articles: <b>{a.weeklyArticles === "unset" ? "no weekly cap" : `${a.weeklyArticles} a week`}</b>, publishing <b>{o.publishDayLabel ? `on ${o.publishDayLabel}s` : "any day"}</b>.
-          {" "}Social: <b>{a.weeklySocial} a week</b>, auto-queue <b>{a.autoqueue ? "on" : "off"}</b>.
-        </Q>
-
-        <Q icon={<CalendarClock className="w-5 h-5" />} hue="blue" title="When things go out" href="/setup/schedule" cta="Schedule">
-          <b>{o.schedule.slotsPerWeek}</b> posting slot{o.schedule.slotsPerWeek === 1 ? "" : "s"} a week in <b>{o.schedule.timeZone}</b>
-          {!o.schedule.timeZoneConfigured && <span style={{ color: "var(--amber-on)" }}> (no timezone set — that is UTC)</span>}
-          {o.schedule.nextFree ? <>, next free {o.schedule.nextFree}</> : <>, no free slot ahead</>}.
-          {" "}{o.schedule.campaigns > 0 ? <><b>{o.schedule.campaigns}</b> active campaign{o.schedule.campaigns === 1 ? "" : "s"}.</> : "No campaigns."}
-          {" "}Articles publish {o.publishDayLabel ? `on ${o.publishDayLabel}s` : "any day"}.
-        </Q>
-
-        <Q icon={<Plug className="w-5 h-5" />} hue="green" title="Keys and connections" href="/setup/connections" cta="Connections">
-          {o.missing.length === 0
-            ? <>Everything the loop needs is connected.</>
-            : <><b>{o.missing.length}</b> missing: {o.missing.map((m) => m.label).join(", ")}.</>}
-          {" "}{o.connections.filter((c) => c.state === "ok").length} of {o.connections.length} connected{o.extrasOff > 0 ? `; ${o.extrasOff} optional extra${o.extrasOff === 1 ? "" : "s"} not set up` : ""}.
-        </Q>
-
-        <Q icon={<Palette className="w-5 h-5" />} hue="rose" title="Brand and voice" href="/brand" cta="Brand">
-          Company info, the seven Motifs, the brand kit and image specs, and the <Link href="/blog/experts" className="underline">experts</Link> the writing quotes. Brand has its own pages.
-        </Q>
-
-        {/* Workspace option, not a question: the studio is optional (decision 1). */}
-        <section className="card flex flex-col gap-2" style={studio.show ? { borderColor: "var(--green-on)" } : undefined}>
-          <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-lg grid place-items-center shrink-0" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}><Clapperboard className="w-5 h-5" /></span>
-            <h2 className="font-mono text-sm font-bold m-0">Video studio</h2>
-            <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: studio.show ? "var(--green-soft)" : "var(--zebra)", color: studio.show ? "var(--green-on)" : "var(--mute)" }}>{studio.show ? "shown" : "hidden"}</span>
+    <>
+    <SettingsList
+      key={`${address.changed ?? ""}|${sp.ok ?? ""}|${sp.err ?? ""}`}
+      groups={SETTING_GROUPS}
+      rows={rows}
+      actions={admin ? ACTIONS : {}}
+      summary={settingsSummary(rows.length, attention.length, workspace.name)}
+      initialOpen={admin ? address.open : null}
+      openError={admin && address.open ? sp.err ?? null : null}
+      pause={pause}
+      banners={banners}
+      attention={attentionBlock}
+      footnote={`${admin ? "An editor or a viewer sees the same list with no Change buttons." : "You can read these; an admin changes them."}${operator ? " Operator pages are on their own tab." : ""}`}
+    />
+    <section className="card mt-3" data-settings-index>
+      <h2 className="font-mono text-sm font-bold mb-0.5">Every Settings page</h2>
+      <p className="text-2xs text-[var(--mute)] mb-3">Grouped as on the strip above. Ctrl+K finds any of them by name.</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+        {pages.map((g) => (
+          <div key={g.key} data-settings-group={g.tabs[0].group ?? g.label}>
+            <div className="font-mono text-micro font-bold uppercase tracking-wider text-[var(--mute)] mb-1">{g.tabs[0].group ?? g.label}</div>
+            <ul className="m-0 p-0 list-none flex flex-wrap gap-x-3 gap-y-1 text-sm">
+              {g.tabs.map((t) => (
+                <li key={t.href}><Link href={t.href} className="underline">{t.label}</Link></li>
+              ))}
+            </ul>
           </div>
-          <p className="text-sm m-0 leading-relaxed">
-            Scripts, thumbnails, video renders and the production board.{" "}
-            {studio.channels === 0
-              ? <>Hidden because no YouTube channel exists yet{admin ? <> — <Link href="/channels" className="underline">add one under Channels</Link></> : ""}.</>
-              : studio.on
-                ? <>Video shows on the rail because {studio.channels === 1 ? "a YouTube channel exists" : `${studio.channels} YouTube channels exist`}. Turning a short or a render out of an article stays available either way.</>
-                : <>Switched off — the tabs and controls are hidden; nothing was deleted.</>}
-          </p>
-          {admin && studio.channels > 0 && (
-            <form action={setStudioEnabledAction}>
-              <input type="hidden" name="enabled" value={studio.on ? "false" : "true"} />
-              <SubmitButton className={studio.on ? "btn sm" : "btn sm primary"} pendingText="Saving…">{studio.on ? "Hide the studio" : "Show the studio"}</SubmitButton>
-            </form>
-          )}
-        </section>
-      </div>
-
-      <section className="card mt-3" data-settings-index>
-        <h2 className="font-mono text-sm font-bold mb-0.5">Every Settings page</h2>
-        <p className="text-2xs text-[var(--mute)] mb-3">Grouped as on the strip above. Ctrl+K finds any of them by name.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
-          {pages.map((g) => (
-            <div key={g.key} data-settings-group={g.tabs[0].group ?? g.label}>
-              <div className="font-mono text-micro font-bold uppercase tracking-wider text-[var(--mute)] mb-1">{g.tabs[0].group ?? g.label}</div>
-              <ul className="m-0 p-0 list-none flex flex-wrap gap-x-3 gap-y-1 text-sm">
-                {g.tabs.map((t) => (
-                  <li key={t.href}><Link href={t.href} className="underline">{t.label}</Link></li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function Q({ icon, hue, title, href, cta, children, open = true }: { icon: React.ReactNode; hue: string; title: string; href: string; cta: string; children: React.ReactNode; open?: boolean }) {
-  return (
-    <section className="card flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="w-8 h-8 rounded-lg grid place-items-center shrink-0" style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }}>{icon}</span>
-        <h2 className="font-mono text-sm font-bold m-0">{title}</h2>
-      </div>
-      <p className="text-sm m-0 leading-relaxed">{children}</p>
-      <div>
-        {/* People is admin-only; a non-admin's button bounced to /forbidden (SHL-07). */}
-        {open
-          ? <Link href={href} className="btn sm inline-flex items-center gap-1">{cta} <ArrowRight className="w-3.5 h-3.5" /></Link>
-          : <span className="text-2xs text-[var(--mute)]">{whoCanFix(href)}</span>}
+        ))}
       </div>
     </section>
+    </>
   );
 }

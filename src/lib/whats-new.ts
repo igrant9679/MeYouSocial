@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06-settings-one-list",
+    date: "2026-12-06",
+    title: "Settings: one list, each setting with what it is set to now",
+    body: "Settings opens on one list of every setting in five groups, each row saying what it is set to now, with a box that finds a setting by any word. A small setting changes where it is: Change shows what the new value will do, Save says what it is now, and Undo puts it back. Needs attention gathers what is wrong now, and Pause everything stops what runs by itself until you resume.",
+    href: "/setup",
+    cta: "Open Settings",
+  },
+  {
     id: "2026-12-06-inbox-one-queue",
     date: "2026-12-06",
     title: "Inbox: one list, one item open, one main button",

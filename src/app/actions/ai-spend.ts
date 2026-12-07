@@ -9,6 +9,7 @@ import { BUDGET_KEY, PRICES_KEY, parseBudget, parsePrices, type ModelPrice } fro
 import { setWorkspaceSetting, invalidateSettingsCache } from "@/lib/settings";
 import { MODELS } from "@/lib/llm/models";
 import { VIDEO_BUDGET_KEY, VIDEO_PRICES_KEY, parseSecondsBudget, parseVideoPrices } from "@/lib/video-spend";
+import { settingsDoneUrl } from "@/lib/settings-list";
 
 const BACK = "/admin/usage";
 const done = (q: "ok" | "err", m: string): never => redirect(`${BACK}?${q}=${encodeURIComponent(m)}#ai-budget`);
@@ -66,12 +67,19 @@ const videoDone = (q: "ok" | "err", m: string, anchor: string): never => redirec
  */
 export async function saveVideoBudgetAction(formData: FormData) {
   const { workspace } = await requireRole("ADMIN");
+  // From the Settings list (`back=/setup`, 2026-12-06) it goes back there; otherwise to Usage.
+  const done = (q: "ok" | "err", m: string): never => {
+    const url = settingsDoneUrl(formData, m, q);
+    return url ? redirect(url) : videoDone(q, m, "video-budget");
+  };
   const raw = String(formData.get("budget") ?? "").replace(/[\s,_]/g, "");
-  const budget = raw ? parseSecondsBudget(raw) : null;
-  if (raw && !budget) videoDone("err", "A video budget is a whole number of seconds, more than zero — or leave it blank for none.", "video-budget");
+  // 0 is "none", as on the list's number box; anything else must parse.
+  const budget = raw && raw !== "0" ? parseSecondsBudget(raw) : null;
+  if (raw && raw !== "0" && !budget) done("err", "A video budget is a whole number of seconds, more than zero — or leave it blank for none.");
   await setWorkspaceSetting(workspace.id, VIDEO_BUDGET_KEY, budget ? String(budget) : "");
   revalidatePath(BACK);
-  videoDone("ok", budget ? `Video budget set: ${budget.toLocaleString("en-GB")} seconds a month. Past it the engine waits; Render now asks first.` : "Video budget cleared.", "video-budget");
+  revalidatePath("/setup");
+  done("ok", budget ? `Video budget set: ${budget.toLocaleString("en-GB")} seconds a month. Past it the engine waits; Render now asks first.` : "Video budget cleared.");
 }
 
 /**

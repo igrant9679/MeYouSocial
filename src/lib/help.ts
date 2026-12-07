@@ -760,6 +760,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     soft: "var(--indigo-soft)",
     entries: [
       {
+        q: "How do I find and change a setting?",
+        a: "**Settings** opens on one list of every setting, in five groups — **Who can do what**, **What runs by itself**, **When things go out**, **Keys and connections** and **This workspace** — and each row says what it is set to now. Type any word into **Find a setting** to narrow the list.\n\nA small setting changes where it is: **Change** opens it under its row, with a sentence saying what the new value will do. **Save**, and the top of the list says what it is now, with **Undo** to put it back as it was. Turning on **Full autonomy** asks you to type AUTONOMOUS and shows what each step will do first. The larger settings — People, Posting slots, Connections, AI keys and the like — are pages: **Open** on their row.\n\n**Needs attention**, above the list, gathers what is wrong now, each with the button that fixes it. **Pause everything** stops everything the engine does by itself until you press **Resume everything**; nothing is deleted. Editors and viewers see the same list without the Change buttons. Every Settings page is listed at the foot, grouped as on the strip.",
+        tags: ["settings", "find a setting", "change", "undo", "needs attention", "pause everything", "workspace name", "time zone", "video budget"],
+        links: [{ label: "Settings →", href: "/setup" }],
+      },
+      {
         q: "How do I invite a teammate?",
         a: "Settings → **People** → enter email + role (Admin / Editor / Viewer) → **Send invitation**. They get an email link; on accept, they join your workspace.",
         tags: ["invite", "team"],
@@ -1216,7 +1222,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "What is the video studio switch?",
-        a: "The **Video** stage — Scripts, Thumbnails, Renders and Production, the scripting studio — shows on the rail only when a YouTube channel exists and the **Video studio** switch on the Settings overview is on. Turning it off hides Video and the video-idea controls on the Ideas board; nothing is deleted, existing video cards stay, and direct links still work. Packaging an article into a short or an AI video render is not the studio and is never gated.",
+        a: "The **Video** stage — Scripts, Thumbnails, Renders and Production, the scripting studio — shows on the rail only when a YouTube channel exists and the **Video studio** row on Settings says **Shown** (an admin changes it there with **Change**). Turning it off hides Video and the video-idea controls on the Ideas board; nothing is deleted, existing video cards stay, and direct links still work. Packaging an article into a short or an AI video render is not the studio and is never gated.",
         tags: ["studio", "scripts", "thumbnails", "videos", "production", "hide", "youtube channel"],
       },
       {

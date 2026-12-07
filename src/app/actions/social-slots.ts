@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
+import { settingsDoneUrl } from "@/lib/settings-list";
 import {
   claimNextFreeSlot,
   WEEKDAY_LABELS,
@@ -50,6 +51,12 @@ function flashTo(to: string, msg: string, kind: "err" | "ok"): never {
 type Flash = (msg: string, kind?: "err" | "ok") => never;
 
 const tabFlash = (to: string): Flash => (msg, kind = "err") => flashTo(to, msg, kind);
+
+/** A form from the Settings list (`back=/setup`) goes back to it; any other lands on `to`. */
+const settingsOr = (formData: FormData, to: string): Flash => (msg, kind = "err") => {
+  const url = settingsDoneUrl(formData, msg, kind);
+  return url ? redirect(url) : flashTo(to, msg, kind);
+};
 
 // ---- Schedule editing ----------------------------------------------------------
 
@@ -229,7 +236,7 @@ export async function clearWeekdaySlotsAction(formData: FormData) {
  * it: the server runs in UTC, so "09:00" has to be anchored somewhere.
  */
 export async function savePostingTimeZoneAction(formData: FormData) {
-  const backTo: Flash = tabFlash("/setup/schedule");
+  const backTo: Flash = settingsOr(formData, "/setup/schedule");
   const { workspace } = await requireRole("ADMIN");
   const tz = String(formData.get("timezone") ?? "").trim();
   if (!isValidTimeZone(tz)) backTo("That isn't a recognised timezone.");
@@ -243,6 +250,7 @@ export async function savePostingTimeZoneAction(formData: FormData) {
     ? await reanchorQueuedPosts(workspace.id, before.timeZone, tz)
     : null;
   revalidatePath("/social", "layout");
+  revalidatePath("/setup", "layout");
   backTo(
     `Posting times are now read in ${tz}.` +
       (moved ? ` ${moved.moved} queued post${moved.moved === 1 ? "" : "s"} moved to the same local time${moved.released ? `; ${moved.released} whose new time had already passed went back to drafts` : ""}.` : ""),

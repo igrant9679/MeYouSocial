@@ -10,6 +10,7 @@ import { notify } from "@/lib/notify";
 import { CSV_MAX_BYTES, parseCsv, planImport } from "@/lib/social/csv-import";
 import { approvePost, requestChanges } from "@/lib/social/review";
 import { inboxReturn } from "@/lib/inbox-queue";
+import { settingsDoneUrl } from "@/lib/settings-list";
 
 /**
  * Campaigns, the approval workflow, and bulk CSV import.
@@ -41,6 +42,12 @@ function flashTo(to: string, msg: string, kind: "err" | "ok"): never {
 type Flash = (msg: string, kind?: "err" | "ok") => never;
 
 const tabFlash = (to: string): Flash => (msg, kind = "err") => flashTo(to, msg, kind);
+
+/** A form from the Settings list (`back=/setup`) goes back to it; any other lands on `to`. */
+const settingsOr = (formData: FormData, to: string): Flash => (msg, kind = "err") => {
+  const url = settingsDoneUrl(formData, msg, kind);
+  return url ? redirect(url) : flashTo(to, msg, kind);
+};
 
 /**
  * Approve and Request changes pressed in the Inbox's queue come back to the
@@ -415,7 +422,7 @@ export async function importSocialCsvAction(_prev: CsvImportResult | null, formD
  * Automation can be saved without touching it.
  */
 export async function setRequireApprovalAction(formData: FormData) {
-  const backTo: Flash = tabFlash("/setup/people");
+  const backTo: Flash = settingsOr(formData, "/setup/people");
   const { workspace } = await requireRole("ADMIN");
   const on = String(formData.get("enabled") ?? "") === "true";
   await setWorkspaceSetting(workspace.id, "social:require_approval", on ? "true" : "false");
@@ -423,4 +430,22 @@ export async function setRequireApprovalAction(formData: FormData) {
   revalidatePath("/setup", "layout");
   revalidatePath("/inbox");
   backTo(on ? "Social posts now need an admin's approval before they go out." : "Social posts no longer need approval — approved and auto-generated posts take the next free slot.", "ok");
+}
+
+/**
+ * How many posts of its own the engine writes in a week — one number for the Settings list
+ * (2026-12-06): 0 turns the engine's own posts off (`social:autogen`), 1–50 turns them on at that
+ * many (`social:autogen_weekly`). The Automation form keeps its checkbox and number; this writes
+ * only these two, so the rest of that form is left alone.
+ */
+export async function setSocialPerWeekAction(formData: FormData) {
+  const backTo: Flash = settingsOr(formData, "/setup/automation");
+  const { workspace } = await requireRole("ADMIN");
+  const raw = String(formData.get("perWeek") ?? "").trim();
+  const n = /^\d{1,3}$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isInteger(n) || n < 0 || n > 50) backTo("Social posts a week is a whole number from 0 to 50.");
+  await setWorkspaceSetting(workspace.id, "social:autogen", n > 0 ? "true" : "false");
+  if (n > 0) await setWorkspaceSetting(workspace.id, "social:autogen_weekly", String(n));
+  revalidatePath("/setup", "layout");
+  backTo(n > 0 ? `The engine writes up to ${n} post${n === 1 ? "" : "s"} of its own a week.` : "The engine writes no posts of its own.", "ok");
 }
