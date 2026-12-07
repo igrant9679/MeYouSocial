@@ -54,7 +54,7 @@ export default async function ChannelsPage() {
 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="font-mono text-2xl font-bold m-0">Channels</h1>
-        <p className="m-0 text-sm text-[var(--mute)]">Every video channel in {workspace.name.replace(/[.\s]+$/, "")}, and what each one&apos;s scripts are still missing.</p>
+        <p className="m-0 text-sm text-[var(--mute)]">Every video channel in {workspace.name.trim()}, and what each one&apos;s scripts are still missing.</p>
       </div>
 
       {channels.length === 0 ? (
