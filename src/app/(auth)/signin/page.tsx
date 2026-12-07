@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ValidatedInput } from "@/components/ValidatedInput";
 import { PRODUCT } from "@/lib/product";
+import { trialPolicy, TRIAL_DEFAULTS } from "@/lib/trial-policy";
 
 /**
  * Only ever bounce to a path INSIDE this app. `next` is attacker-writable (it
@@ -100,6 +101,13 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     );
   }
   const inviteToken = next?.match(/^\/invitations\/([A-Za-z0-9_-]{10,80})$/)?.[1] ?? null;
+  // Signing up happens on the membership website (meyousocial.com), as on LevelUp and Producer
+  // Studio: everyone without an invitation is offered "Join through MeYouSocial" (Settings →
+  // Sign-ups → membership address). "Create one" stays for invitees, and while the free trial or
+  // ALLOW_OPEN_SIGNUP opens Publisher's own form. A settings read that fails falls back to defaults.
+  const policy = inviteToken ? null : await trialPolicy().catch(() => null);
+  const joinUrl = policy?.membershipUrl ?? TRIAL_DEFAULTS.membershipUrl;
+  const ownSignupOpen = env.ALLOW_OPEN_SIGNUP || (policy?.days ?? 0) > 0;
   return (
     <div className="flex-1 grid place-items-center p-6">
       <div className="card w-full max-w-md">
@@ -124,14 +132,19 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <p className="text-xs text-[var(--mute)] mt-4 text-center flex items-center justify-between">
           <Link href="/forgot" className="text-[var(--mute)] hover:text-[var(--accent-on)]">Forgot password?</Link>
           {/* An invitee bounced here from /invitations/<token> keeps the token:
-              sign-up is invitation-only unless ALLOW_OPEN_SIGNUP, and the token
-              is what lets them in. Nobody else is offered a sign-up link. */}
+              the token is what lets them in, so they get "Create one". Everyone
+              else is sent to the membership website to join. */}
           {inviteToken ? (
             <span>No account? <Link href={`/signup?invite=${encodeURIComponent(inviteToken)}`} className="text-[var(--accent-on)] font-semibold">Create one</Link></span>
-          ) : env.ALLOW_OPEN_SIGNUP ? (
+          ) : ownSignupOpen ? (
             <span>No account? <Link href="/signup" className="text-[var(--accent-on)] font-semibold">Create one</Link></span>
-          ) : null}
+          ) : (
+            <span>No account? <a href={joinUrl} className="text-[var(--accent-on)] font-semibold" data-testid="join-meyousocial">Join through MeYouSocial</a></span>
+          )}
         </p>
+        {!inviteToken && ownSignupOpen && (
+          <p className="text-xs text-[var(--mute)] mt-2 text-right">or <a href={joinUrl} className="text-[var(--accent-on)] font-semibold" data-testid="join-meyousocial">join through MeYouSocial</a></p>
+        )}
       </div>
     </div>
   );
