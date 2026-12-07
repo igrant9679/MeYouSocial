@@ -2,82 +2,45 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/acl";
+import { canAdmin, requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeJson } from "@/lib/db/json";
+import { applyBrandSave } from "@/lib/brand-save";
+import { parseBrandSave, type GroupKey } from "@/lib/brand-summary";
 
 // Actions for the workspace Brand hub (/brand). Everything here is
 // workspace-scoped — each company's identity is its own.
 
-// Declared (not a const arrow) so TS narrows on its `never` return.
-function back(msg: string, kind: "ok" | "err" = "ok"): never {
-  redirect(`/brand?${kind}=${encodeURIComponent(msg)}`);
-}
+/** What Brand's Save says when it refuses: the sentence, the group it opens, and when (so the same refusal twice still shows). */
+export type BrandSaveState = { error: string | null; group: GroupKey | null; at: number };
 
 /**
- * Brand identity: colors, fonts, logo URL, footer credit.
+ * Brand's ONE "Save changes" (2026-12-06, the owner's "Build Brand"): the page posts what changed as `payload`
+ * (lib/brand-summary.ts savePayload) and a new document's file as `docFile`. Read back through the same rules the
+ * page applies (parseBrandSave), written by lib/brand-save.ts. A refusal comes back as state, so the person's
+ * typing stays on the page; a save goes back to /brand with the notice, opened at the first group it changed.
  *
- * Deliberately a FOCUSED update rather than reusing saveBrandKitAction — that
- * one reads the entire brand form (image dimensions, render profile, and the
- * FR-8 asset-policy booleans) and would reset every field this page doesn't
- * render, silently turning off requireImagesToPublish.
+ * It replaced three Saves — brand identity, post images and company info (saveOrgProfileAction) — and the brand
+ * context card's per-row forms. EDITOR to call: an editor may change the company; every other group needs an
+ * admin, checked per group before anything is written.
  */
-export async function saveBrandIdentityAction(formData: FormData) {
-  const { workspace } = await requireRole("ADMIN");
-  const str = (k: string, max = 200) => {
-    const v = String(formData.get(k) ?? "").trim();
-    return v ? v.slice(0, max) : null;
-  };
-  const hex = (k: string) => {
-    const v = str(k, 32);
-    if (v && !/^#[0-9a-fA-F]{6}$/.test(v)) back(`${k} must be a 6-digit hex colour like #2563EB.`, "err");
-    return v;
-  };
-  const data = {
-    primaryColor: hex("primaryColor"),
-    secondaryColor: hex("secondaryColor"),
-    accentColor: hex("accentColor"),
-    headingFont: str("headingFont", 80),
-    bodyFont: str("bodyFont", 80),
-    logoUrl: str("logoUrl", 500),
-    footerCredit: str("footerCredit", 300),
-  };
-  await db.brandKit.upsert({
-    where: { workspaceId: workspace.id },
-    update: data,
-    create: { workspaceId: workspace.id, ...data },
+export async function saveBrandAction(_prev: BrandSaveState, formData: FormData): Promise<BrandSaveState> {
+  const { user, workspace, membership } = await requireRole("EDITOR");
+  const parsed = parseBrandSave(String(formData.get("payload") ?? ""));
+  if (!parsed.ok) return { error: parsed.error, group: parsed.group, at: Date.now() };
+  const file = formData.get("docFile");
+  const res = await applyBrandSave({
+    workspaceId: workspace.id,
+    userId: user.id,
+    isAdmin: canAdmin(membership.role),
+    save: parsed.save,
+    file: file instanceof File && file.size > 0 ? file : null,
   });
+  if ("error" in res) return { error: res.error, group: res.group, at: Date.now() };
   revalidatePath("/brand");
-  back("Brand identity saved.");
-}
-
-/**
- * Post images (2026-11-23): the style every post picture is made in, and the branded frame typeset over it
- * (lib/social/post-image.ts). Settings, not brand-kit columns: they're read where the other social dials are.
- * A handle or website that isn't one is refused rather than stored, so the frame never prints a typo it was given.
- */
-export async function savePostImageSettingsAction(formData: FormData) {
-  const { workspace } = await requireRole("ADMIN");
-  const { setWorkspaceSetting } = await import("@/lib/settings");
-  const { IMAGE_STYLE_KEY, parseImageStyle, imageStyleLabel } = await import("@/lib/social/image-styles");
-  const { FRAME_KEY, FRAME_HANDLE_KEY, FRAME_WEBSITE_KEY, FRAME_ICONS_KEY, parseFrameLayout, frameLabel, cleanHandle, websiteLabel } = await import("@/lib/social/frame");
-  const style = parseImageStyle(String(formData.get("imageStyle") ?? ""));
-  const frame = parseFrameLayout(String(formData.get("frame") ?? ""));
-  const handleRaw = String(formData.get("frameHandle") ?? "").trim();
-  const websiteRaw = String(formData.get("frameWebsite") ?? "").trim();
-  const handle = handleRaw ? cleanHandle(handleRaw) : "";
-  if (handle === null) back(`"${handleRaw.slice(0, 40)}" isn't a handle — type it as it appears on the networks, like @LSIMedia (no spaces).`, "err");
-  const website = websiteRaw ? websiteLabel(websiteRaw) : "";
-  if (website === null) back(`"${websiteRaw.slice(0, 60)}" isn't a web address — type it like www.example.com.`, "err");
-  const icons = String(formData.get("frameIcons") ?? "") === "on";
-  await setWorkspaceSetting(workspace.id, IMAGE_STYLE_KEY, style);
-  await setWorkspaceSetting(workspace.id, FRAME_KEY, frame);
-  await setWorkspaceSetting(workspace.id, FRAME_HANDLE_KEY, handle ?? "");
-  await setWorkspaceSetting(workspace.id, FRAME_WEBSITE_KEY, website ?? "");
-  // ⚠ Default-on: absent means shown, so "off" is written explicitly.
-  await setWorkspaceSetting(workspace.id, FRAME_ICONS_KEY, icons ? "true" : "false");
-  revalidatePath("/brand");
-  back(`Post images: ${imageStyleLabel(style)} style, ${frameLabel(frame).toLowerCase()}. New images use it; images already made keep theirs.`);
+  revalidatePath("/blog/brand");
+  revalidatePath("/blog");
+  redirect(`/brand?${res.warn ? "warn" : "ok"}=${encodeURIComponent(res.ok)}${res.anchor ? `#${res.anchor}` : ""}`);
 }
 
 // ── Topics ───────────────────────────────────────────────────────────────────

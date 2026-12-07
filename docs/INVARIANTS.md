@@ -1914,11 +1914,11 @@ before changing code in that area.
   retried). The worker's `registerAllJobs()` only runs when AUTOPILOT isn't off.
 
 ## ⚠ Brand is one page for who the company is — each field has one editor (2026-11-03, audit Phase 5, growth part bu)
-- **One page** (E-ART-20): Brand → Overview (`/brand`) holds the identity — logo, colours, fonts, footer credit
-  (`#identity`, `saveBrandIdentityAction`) — the company info (`#company`, `saveOrgProfileAction`), the brand context
-  (`#context`: differentiators, products, documents — `BrandContextSection`, its actions now land on `/brand`), and
-  the links to personas, keywords and accounts. Tone & motifs (`/blog/brand`) keeps how the company SOUNDS and what it
-  generates: tone guardrails, image sizes, rendering, asset and review policy, the heading spec, the Motifs.
+- **One page** (E-ART-20): Brand (`/brand`) holds the identity — logo, colours, fonts, footer credit — the company
+  info, the differentiators, products and documents, and the links to personas, keywords and accounts; since
+  2026-12-06 in seven groups with ONE Save (see "Brand is one page with one Save" below: the separate forms and their
+  actions are gone). Tone & motifs (`/blog/brand`) keeps how the company SOUNDS and what it generates: tone
+  guardrails, image sizes, rendering, asset and review policy, the heading spec, the Motifs.
 - ⚠ **One editor per field**: the company description, industry and audience were edited on Brand AND on
   `/blog/organization`, whose plain textarea updated `description` without `descriptionHtml`, so the two could drift.
   That page now redirects to `/brand#company`, and its tab is gone. Logo, colours, fonts and the footer were editable on
@@ -3445,9 +3445,10 @@ posts LSI, CommunityForce and EDG make by hand.
 - **A failed frame never loses the picture**: the plain render is attached, `frameNote` says why in Compose, and the
   audit row carries `frameFailed`. Fonts: Liberation Sans (installed on Railway, Arial's metrics, so the width table
   wraps correctly); the brand kit's heading font isn't installed and isn't used.
-- **Settings UI**: Brand → Post images (`/brand#post-images`), admin-only, with a sample of each layout drawn by
-  `/api/social/frame-sample` on a stand-in picture with the workspace's own logo, colours and handle (members only,
-  nothing rendered by a model, nothing stored). Automation's auto-image line points there.
+- **Settings UI**: Brand → Post images (`/brand#post-images`), admin-only, saved with Brand's one Save; the picture
+  beside the groups is the chosen layout drawn by `/api/social/frame-sample` on a stand-in picture with the page's own
+  logo, colours, handle and website, unsaved values included (members only, nothing rendered by a model, nothing
+  stored). Automation's auto-image line points there.
 - **Your own photos** (2026-11-24, the owner's "build the Add frame for my own photos"): Compose's **Add frame** on an
   attached photo (`frameUploadedPhotoAction`: stored as it came, owned by the workspace, ≤25 MB, JPEG/PNG/WebP/HEIF/
   AVIF/TIFF by its bytes — a GIF or a video is refused, never flattened) or on a picture Compose holds — a Media
@@ -4643,3 +4644,92 @@ gone; every tab and page under Measure is unchanged.
   nothing wider than a 375 phone, the table as cards; every text pair ≥ 4.5:1 in dark; no console or server errors.
   `measure-summary-eval` 123 of 123; 31 mutations, none survived. Not exercised: a connected YouTube channel's views
   (no audit stored locally); a workspace with no search connection (the empty chart's Connect analytics button).
+
+## ⚠ Brand is one page with one Save: seven groups, two previews, and the page writes only what changed (2026-12-06, the "Brand" mock-up; the owner's "Build Brand")
+
+`/brand` (`app/(app)/brand/page.tsx` reads the rows; `components/BrandEditor.tsx` keeps the draft) is ONE page: seven
+groups, each a header with a one-line summary and **In place** / **Missing**, opened one at a time; ONE **Save
+changes** for the whole page; beside them the post picture and **What the writer is told**; under them **Kept
+elsewhere, used here** and the customer brief fold. The identity form, the post-images form and the brand-context
+card with their own buttons are gone (`saveBrandIdentityAction`, `savePostImageSettingsAction`, `saveOrgProfileAction`,
+`BrandContextSection` and `actions/brand-context.ts` deleted).
+
+- **The groups** (`BRAND_GROUPS` in `lib/brand-summary.ts`, the one list — key, title, anchor, "Still missing" words,
+  admin-only): Colours and type `#identity` · Logo and footer `#logo` · Post images `#post-images` · Company `#company` ·
+  What makes us different `#different` · Products and services `#products` · Documents the writing draws on
+  `#documents`. `groupForHash` maps each anchor, each key and the old `#context` (→ differences); the page opens the
+  group and scrolls to it, also on `hashchange`; `#customers` opens the brief fold. The open group is written to the
+  address (`replaceState`). "N of 7 in place" and **Still missing** come from `groupCards` / `readiness`: colours in
+  place with a primary colour (a half-typed one is named, "“#12” is not a colour yet", never called missing), logo with
+  a logo the frame can use on file, post images always, company with a description, the two lists with an entry,
+  documents with one ready and in use.
+- ⚠ **The page owns no data.** No table, no column, no migration: kit, org profile, facts, documents and the five
+  post-image settings are the rows they were. Every rule is in the pure `lib/brand-summary.ts` (`npm run
+  eval:brand-summary`, 145 checks); the server's one writer is `lib/brand-save.ts` `applyBrandSave`, called by
+  `saveBrandAction` (`actions/brand-hub.ts`, EDITOR and up).
+- ⚠ **Save posts only what changed** (`brandChanges` → the count beside Save, `saveLine`; `savePayload` → the JSON
+  posted): a field is sent only when it differs (colours compared case-blind, the description's HTML with spaces
+  folded), a list only when an entry was added, edited, removed or moved — then whole, in order, with the removed
+  ids — and documents as operations (use / stop using / remove / read again) plus at most one new document. So a page
+  left open never puts back what someone else changed since; an entry someone else added meanwhile stays, after the
+  list. `parseBrandSave` re-checks everything on the server (colour, handle and website rules, lengths cut to
+  `BRAND_FIELDS` / `FACT_LIMITS`, at most 60 entries, no empty title, no duplicate id, a list's removed ids never also
+  listed, a removed document carries no other operation, a new document has a file or text) and keys each entry
+  `{id, subject, title, detail}` (a difference has no subject).
+- ⚠ **Who**: an admin changes every group; an editor changes Company only; a viewer reads it all ("Admins and editors
+  change Brand. You can read it all.", no Save, no inputs). `refusedFor` reads the groups from what the payload
+  CARRIES (`saveGroups`), never from a list the browser sends, and an editor's save that touches an admin's group is
+  **refused whole** — "Only an admin can change …. Your other changes were not saved either." — nothing written.
+- **Checked before anything is written** (`applyBrandSave`): every fact id still exists for its kind and every
+  document named still exists (otherwise "Someone changed Brand while you were editing. Reload…", the typing kept on
+  screen; a document already gone counts as removed), Try again only for an uploaded file, a new file present, within
+  `BRAND_DOC_MAX_BYTES` and of a readable format. Then ONE transaction (kit upsert, org upsert, facts deleted / updated /
+  created with positions 1..n, documents updated / deleted, the new document created), then the settings, then the
+  `brand.extractdoc` jobs (a PDF, and every Try again), then the audit rows `brand.saved` (groups, fields, list sizes,
+  document operations) and `brand.document_added`. ⚠ The description is sanitised and its plain text derived on the
+  server (`sanitizeRichHtml` → `richTextToPlainText`), never taken from the browser; colours are stored lower case; a
+  handle and a website go through `cleanHandle` / `websiteLabel` as before; icons are written only when changed
+  ("false" explicitly — absent means shown).
+- **Problems are said in their group, after Save**: `draftProblems` (only for values that changed, so an old bad value
+  never blocks an unrelated save) — a colour that isn't # and six, a handle or website the frame can't use, an entry
+  with no words, more than 60, a file over the limit — opens the group and posts nothing. A server refusal opens its
+  group too (`state.group`, set while rendering). The next edit clears what was said.
+- ⚠ **React resets a form after its action returns**, which would drop a chosen file, so Save builds the `FormData`
+  itself and dispatches `formAction` inside `startTransition`; the form's own submit is prevented. The file input is
+  `name="docFile"`; it is removed from the post when no file is staged. Leaving with unsaved changes asks first
+  (`beforeunload`). A save redirects to `/brand?ok=…#<first group saved>` (`warn=` when a stored file had no readable
+  text); the page is keyed on a hash of what was saved, so the editor remounts on the new state; Dismiss drops the
+  notice from the address.
+- ⚠ **What the writer is told is the prompt, byte for byte.** `brandContextBlock` (`lib/motifs.ts`) now only reads the
+  rows and returns `renderBrandContext` (`lib/brand-context-text.ts`, pure: tone cut to 1500, the "What makes this
+  company different" and "Products and services" sections, documents evenly budgeted from 6000 with "(excerpt)"), and
+  the drafter's company line is `articleCompanyLine` there too (`blog-autopilot.ts`). The page renders the same two
+  functions over the draft (`writerBrief`, `promptFacts` interleaved by position and capped at 60, `promptDocs` in use,
+  ready and capped at 10 — a pasted new document counts, an uploaded one only once saved and read), so what the page
+  shows can't drift from what is sent; the eval keeps a frozen copy of the old function's output to prove the move
+  changed no words. "Not told yet" names what is missing (no description: the industry and audience aren't sent
+  either). Verified on a local copy: 4133 characters, the same sha256 as the real prompt text.
+- **The post picture is the real frame** (`frameSampleHref` → `/api/social/frame-sample`): the page's unsaved primary,
+  second and accent colours, handle, website and icons ride the query and replace the stored values BEFORE the frame's
+  own fallbacks (`frameDetails(workspaceId, overrides)` in `lib/social/post-image.ts`), so a blank one shows what the
+  frame falls back to; a half-typed colour, handle or website sends the saved one, so the sample never flickers; "No
+  frame" asks for `bare=1` (the stand-in alone). `private, no-store`, members only, nothing generated, spent or stored;
+  debounced 450 ms. The heading font isn't on it (the frame sets Liberation Sans) and the page says so.
+- **Kept elsewhere, used here** (`keptRows`): Tone and motifs (`/blog/brand`, "Open Tone & motifs"), Topics (`#topics`,
+  Ideas → Topics), Experts and personas, Keywords (phrases in groups), Social accounts (Settings → Connections), the
+  app's colour and logo (Settings → Workspace) — each counted, linked only when this person can open it (`canFollow`,
+  else "An admin changes this"). One editor per field holds: the app's logo upload and accent stay in Settings →
+  Workspace; tone, Motifs and image sizes stay in Tone & motifs.
+- ⚠ **ONE primary button**: Save changes (`data-brand-primary`). Every other button on the page is plain.
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, a fixture with a kit, an org profile, three
+  differences and a product, three documents — in use, not used, failed — tone guardrails, an expert and a persona, a
+  footer frame; admin, editor and viewer) at 1440 and 375 wide, light and dark: the summaries and "6 of 7 in place";
+  saves checked in the database — a colour, list entries and their positions, a document toggled, removed, re-read and
+  pasted, a .txt uploaded and read on save, the rich description sanitised with its plain text, the frame settings,
+  untouched icons not written, the audit row; a bad colour and handle stopped before posting; the editor saving
+  Company with the other six groups read-only and the two admin rows unlinked; the viewer with no Save and no input;
+  `#company`, `#post-images`, `#context` and `#customers`; nothing wider than a 375 phone (the Add a document box needed
+  `min-w-0`); every text pair ≥ 4.5:1 in light and dark. `brand-summary-eval` 145 of 145; 50 mutations — the one that survived (an unsaved file counted as a document the
+  writer has, which hid "Anything from its documents") is caught by a check added for it. Not exercised: a
+  PDF read by the job (handlers aren't registered with `AUTOPILOT=off` locally; production registers them at boot, the
+  same path as before), and a real logo on the frame (none in the fixture).

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-brand-one-page",
+    date: "2026-12-07",
+    title: "Brand: seven groups, one Save, and what the writer is told",
+    body: "Brand is one page of seven groups, each saying what it holds and whether it is in place, with one Save changes button for the whole page. Beside them you see the post picture's frame with your colours and logo, and the exact words an article's writer is given about the company, as you change them.",
+    href: "/brand",
+    cta: "Open Brand",
+  },
+  {
     id: "2026-12-06-measure-summary",
     date: "2026-12-06",
     title: "Measure: what worked, and what is slipping, on one page",

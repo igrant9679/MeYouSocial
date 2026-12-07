@@ -9,7 +9,7 @@ import { advanceIfReadyCore, bodyHash, CLEAR_APPROVAL, clearGateOverrideCore, ga
 import { writeAudit } from "@/lib/governance";
 import { linkMarkerForClaim, removeMarkerForClaim, webUrl } from "@/lib/blog-autoreview";
 import { generateDraftCore } from "@/lib/blog-autopilot";
-import { richTextToPlainText, sanitizeRichHtml, unwrapBlockParagraphs } from "@/lib/richtext";
+import { unwrapBlockParagraphs } from "@/lib/richtext";
 import { stripExecutableHtml } from "@/lib/html-safety";
 import { jobs } from "@/lib/jobs";
 import { readMotifWeights, serializeMotifs } from "@/lib/motifs";
@@ -639,37 +639,4 @@ export async function deleteCitationAction(formData: FormData) {
     ? "Claim dropped: its marker and its record are gone. The sentence itself still stands in the article."
     : "The claim's record is gone. No marker for it was found in the article's text.");
   if (back) redirect(back);
-}
-
-// ---- Org profile -------------------------------------------------------------
-
-export async function saveOrgProfileAction(formData: FormData) {
-  const { workspace } = await requireRole("EDITOR");
-  const str = (k: string) => String(formData.get(k) ?? "").trim() || null;
-
-  // The editor submits rich HTML. ⚠ IT IS SANITIZED AND THE PLAIN TEXT IS
-  // RE-DERIVED HERE, never trusted from the client: `description` is what every
-  // prompt in the app is grounded in, and this HTML is rendered back into a
-  // page. A stale or hand-crafted hidden field would otherwise teach the model
-  // something the author never wrote — or store a script tag.
-  // No HTML (JS off, or an older form) means the textarea is the truth, so the
-  // field degrades instead of blanking.
-  const rawHtml = String(formData.get("descriptionHtml") ?? "").trim();
-  const descriptionHtml = rawHtml ? sanitizeRichHtml(rawHtml) : "";
-  const description = descriptionHtml ? richTextToPlainText(descriptionHtml) || null : str("description");
-
-  const data = {
-    description,
-    industry: str("industry"),
-    audience: str("audience"),
-    ...(rawHtml ? { descriptionHtml: descriptionHtml || null } : {}),
-  };
-  await db.orgProfile.upsert({
-    where: { workspaceId: workspace.id },
-    update: data,
-    create: { workspaceId: workspace.id, ...data },
-  });
-  revalidatePath("/brand");
-  revalidatePath("/brand");
-  revalidatePath("/blog");
 }

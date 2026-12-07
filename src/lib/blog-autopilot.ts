@@ -50,6 +50,7 @@ import {
   resolveMotifs,
   serializeMotifs,
 } from "@/lib/motifs";
+import { articleCompanyLine } from "@/lib/brand-context-text";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { isFullyAutonomous } from "@/lib/autonomy";
 import { claimsFromMarkers } from "@/lib/citations-extract";
@@ -416,9 +417,8 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
   const system = [
     "You are a senior content writer producing an SEO blog post draft as clean HTML (h2/h3, p, ul/li — no <html>/<body> wrapper).",
     "Truthfulness rules (hard requirements): never invent statistics, quotes, prices, or named studies. Where a factual claim would need verification, write [NEEDS SOURCE] immediately after it. Do not fabricate customer stories.",
-    org?.description
-      ? `About the organization this blog belongs to (ground every claim in this): ${org.description}${org.industry ? ` Industry: ${org.industry}.` : ""}${org.audience ? ` Primary audience: ${org.audience}.` : ""}`
-      : null,
+    // Brand's "What the writer is told" shows this same line (lib/brand-context-text.ts).
+    articleCompanyLine(org),
     voice ? `Write in the brand voice "${voice.label}". Voice profile (JSON): ${clip(voice.data) ?? "n/a"}` : null,
     sme,
     motifs,

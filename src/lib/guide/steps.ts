@@ -219,11 +219,11 @@ export const STEPS: GuideStep[] = [
     needed: (s) => s.topics === 0,
     title: "Tell us what you publish about",
     body:
-      "Topics are the themes this company writes about. They steer idea discovery, tag everything you make, and let the " +
-      "Insights page compare what's working. Add two or three to start.",
-    anchor: "nav/brand",
-    route: "/brand",
-    cta: { label: "Open Brand", href: "/brand" },
+      "Topics are the themes this company writes about. They steer idea discovery, tag everything you make, and let " +
+      "Measure compare what's working. Add two or three to start, under Ideas → Topics.",
+    anchor: "nav/ideas",
+    route: "/ideas/topics",
+    cta: { label: "Open Topics", href: "/ideas/topics" },
   },
   {
     id: "setup-slots",
@@ -325,8 +325,9 @@ export const STEPS: GuideStep[] = [
     track: "content",
     title: "Brand comes first",
     body:
-      "Topics, tone motifs, personas and keywords live here, and everything downstream reads them. Changing your tone here " +
-      "changes how every future draft sounds — it isn't a settings page you fill in once and forget.",
+      "What the company does, what makes it different, its products, documents, colours and logo live here, and every " +
+      "draft and post picture reads them. Change what you like, then Save changes once; beside the groups you see the " +
+      "exact words the writer is given. Tone & motifs, Topics and Experts are a link away.",
     anchor: "nav/brand",
     cta: { label: "Open Brand", href: "/brand" },
   },

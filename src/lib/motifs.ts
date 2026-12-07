@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { BRAND_DOCS_IN_PROMPT, BRAND_FACTS_IN_PROMPT, renderBrandContext } from "@/lib/brand-context-text";
 
 /**
  * FR-2 — the 7 Motifs tone engine + brand kit.
@@ -555,56 +556,15 @@ export async function brandContextBlock(workspaceId: string): Promise<string | n
     db.brandFact.findMany({
       where: { workspaceId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      take: 60,
+      take: BRAND_FACTS_IN_PROMPT,
     }),
     db.brandDocument.findMany({
       where: { workspaceId, includeInContext: true, text: { not: null } },
       orderBy: { createdAt: "asc" },
       select: { name: true, text: true },
-      take: 10,
+      take: BRAND_DOCS_IN_PROMPT,
     }),
   ]);
-
-  const parts: string[] = [];
-
-  const tone = kit?.toneGuardrails?.trim();
-  if (tone) {
-    parts.push(`Brand tone guardrails (hard rules, they override style preferences):\n${tone.slice(0, 1500)}`);
-  }
-
-  const line = (f: { title: string; detail: string | null; subject: string | null }) =>
-    `- ${f.subject ? `${f.subject}: ` : ""}${f.title}${f.detail ? ` — ${f.detail}` : ""}`;
-
-  const diffs = facts.filter((f) => f.kind === "differentiator");
-  if (diffs.length) {
-    parts.push(
-      `What makes this company different (use these as the substance of any claim about it; do not invent others):\n${diffs.map(line).join("\n")}`,
-    );
-  }
-
-  const features = facts.filter((f) => f.kind === "feature");
-  if (features.length) {
-    parts.push(
-      `Products and services, with what each actually does (describe only these capabilities; never promise one that isn't listed):\n${features.map(line).join("\n")}`,
-    );
-  }
-
-  if (docs.length) {
-    // A hard total budget, spent evenly. One 20k-char brand guide must not
-    // crowd out the four shorter documents behind it.
-    const perDoc = Math.max(600, Math.floor(BRAND_DOC_CONTEXT_BUDGET / docs.length));
-    const rendered = docs.map((d) => {
-      const text = (d.text ?? "").trim();
-      const cut = text.length > perDoc;
-      return `--- ${d.name}${cut ? " (excerpt)" : ""} ---\n${cut ? text.slice(0, perDoc) : text}`;
-    });
-    parts.push(
-      `Reference material from this company's own brand documents. It is background, not copy to reuse verbatim, and it does not override the guardrails above:\n${rendered.join("\n\n")}`,
-    );
-  }
-
-  return parts.length ? parts.join("\n\n") : null;
+  // The words themselves are lib/brand-context-text.ts's, so Brand's "What the writer is told" shows this exactly.
+  return renderBrandContext({ tone: kit?.toneGuardrails, facts, docs });
 }
-
-/** Total characters of document text any one prompt may carry. */
-const BRAND_DOC_CONTEXT_BUDGET = 6_000;

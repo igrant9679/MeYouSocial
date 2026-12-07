@@ -42,8 +42,19 @@ export type FrameDetails = {
   palette: string[];
 };
 
+/**
+ * Values Brand hasn't saved yet, for its frame sample: each one present stands in for the stored setting or colour
+ * BEFORE the fallbacks, so a blank handle still falls back to the accounts' and a blank primary to the app's accent.
+ */
+export type FrameOverrides = {
+  handle?: string;
+  website?: string;
+  icons?: boolean;
+  colors?: { primary?: string; secondary?: string; accent?: string };
+};
+
 /** Everything the frame draws, read from the workspace: Brand → Post images, the brand kit, the accounts. */
-export async function frameDetails(workspaceId: string): Promise<FrameDetails> {
+export async function frameDetails(workspaceId: string, over?: FrameOverrides): Promise<FrameDetails> {
   const [layoutRaw, handleRaw, websiteRaw, iconsRaw, gscSite, kit, ws, accounts, wp, logo] = await Promise.all([
     getSetting(FRAME_KEY, workspaceId).catch(() => ""),
     getSetting(FRAME_HANDLE_KEY, workspaceId).catch(() => ""),
@@ -57,18 +68,23 @@ export async function frameDetails(workspaceId: string): Promise<FrameDetails> {
     loadBrandLogo(workspaceId, LOGO_MIN_PX_FOR_FRAME).catch(() => null),
   ]);
   const hex = (v: string | null | undefined) => (v && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : null);
+  const oc = over?.colors;
   const colors = {
-    primary: hex(kit?.primaryColor) ?? hex(ws?.accentColor),
-    secondary: hex(kit?.secondaryColor),
-    accent: hex(kit?.accentColor),
+    primary: hex(oc?.primary !== undefined ? oc.primary : kit?.primaryColor) ?? hex(ws?.accentColor),
+    secondary: hex(oc?.secondary !== undefined ? oc.secondary : kit?.secondaryColor),
+    accent: hex(oc?.accent !== undefined ? oc.accent : kit?.accentColor),
   };
+  const iconsOn = over?.icons !== undefined ? over.icons : iconsRaw !== "false";
   return {
     layout: parseFrameLayout(layoutRaw),
     brandName: ws?.name ?? "",
     logo,
-    handle: cleanHandle(handleRaw) ?? handleFromAccounts(accounts),
-    website: websiteLabel(websiteRaw) ?? websiteLabel(wp?.baseUrl) ?? websiteLabel(gscSite.replace(/^sc-domain:/, "")),
-    networks: iconsRaw === "false" ? [] : accounts.map((a) => a.platform),
+    handle: cleanHandle(over?.handle !== undefined ? over.handle : handleRaw) ?? handleFromAccounts(accounts),
+    website:
+      websiteLabel(over?.website !== undefined ? over.website : websiteRaw) ??
+      websiteLabel(wp?.baseUrl) ??
+      websiteLabel(gscSite.replace(/^sc-domain:/, "")),
+    networks: iconsOn ? accounts.map((a) => a.platform) : [],
     colors,
     palette: [colors.primary, colors.secondary, colors.accent].filter((c): c is string => Boolean(c)),
   };

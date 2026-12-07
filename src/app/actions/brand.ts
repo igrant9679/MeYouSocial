@@ -42,7 +42,7 @@ function intField(fd: FormData, k: string, fallback: number, min: number, max: n
 export async function saveBrandKitAction(formData: FormData) {
   const { user, workspace } = await requireRole("ADMIN");
   // ⚠ No logo, colours, fonts or footer here (E-ART-20): Brand → Overview is
-  // their one editor (saveBrandIdentityAction). This form doesn't render them,
+  // their one editor (saveBrandAction). This form doesn't render them,
   // and writing them from here would blank them.
   const data = {
     toneGuardrails: str(formData, "toneGuardrails", 2000),
