@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const script = await db.script.findFirst({
     where: { id, channel: { workspaceId: workspace.id } },
     include: {
-      channel: { include: { voiceProfiles: { where: { isDefault: true } }, audience: true } },
+      channel: { include: { voiceProfiles: { where: { isDefault: true } }, audience: true, memory: { orderBy: { createdAt: "asc" } } } },
       template: true,
     },
   });
@@ -25,6 +25,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const voice = script.channel.voiceProfiles[0]?.data ?? "";
   const audienceKQ = readJson<string[]>(script.channel.audience?.keyQuestions ?? null, []);
   const templateName = script.template?.name ?? "Flexible";
+  // The channel's Memory, told as the canvas and the full run tell it (2026-12-07).
+  const memory = script.channel.memory.map((m) => m.body);
   const outline = readJson<{ markdown?: string; questions?: Record<string, string> }>(script.outline ?? null, {});
 
   const system = stage === "outline"
@@ -35,6 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         audienceKQ,
         voice,
         template: templateName,
+        memory,
       })
     : systemForScript({
         channelName: script.channel.name,
@@ -42,6 +45,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         voice,
         template: templateName,
         lengthGuide: "8-12 minutes (~1500-2400 words)",
+        memory,
       });
 
   const userContent = stage === "outline"

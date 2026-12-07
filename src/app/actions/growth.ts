@@ -230,27 +230,5 @@ function chaptersFromScript(body: string): string[] {
   return out.map((c) => `${clock(c.at)} ${c.title}`);
 }
 
-/**
- * The public form's controls (E-SET-08): open or closed, and its address.
- * ADMIN — it is a door to the internet. A slug must be free across the install.
- */
-export async function saveSubmitFormAction(formData: FormData) {
-  const channelId = String(formData.get("channelId"));
-  const { workspace } = await requireRole("ADMIN");
-  const { redirect } = await import("next/navigation");
-  const back = (q: string): never => redirect(`/channels/${channelId}/submissions?${q}`);
-  const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id }, select: { id: true } });
-  if (!channel) back("flashErr=" + encodeURIComponent("Channel not found."));
-  const open = String(formData.get("open") ?? "") === "1";
-  const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
-  const { slugProblem } = await import("@/lib/submit-form");
-  const problem = slug ? slugProblem(slug) : null;
-  if (problem) back("flashErr=" + encodeURIComponent(problem));
-  if (slug && await db.channel.findFirst({ where: { submitSlug: slug, id: { not: channelId } }, select: { id: true } })) {
-    back("flashErr=" + encodeURIComponent(`/submit/${slug} is taken — pick another.`));
-  }
-  const saved = await db.channel.update({ where: { id: channelId }, data: { submissionsOpen: open, submitSlug: slug || null } }).catch(() => null);
-  if (!saved) back("flashErr=" + encodeURIComponent(`/submit/${slug} is taken — pick another.`));
-  revalidatePath(`/channels/${channelId}/submissions`);
-  back("flash=" + encodeURIComponent(open ? `The form is open at /submit/${slug || channelId}.` : "The form is closed — it says so to anyone who opens it."));
-}
+// The public form's controls (E-SET-08) are the channel page's "Suggestions from viewers" group since 2026-12-07,
+// saved by lib/channel-save.ts (an admin's; a slug must be free across the install).

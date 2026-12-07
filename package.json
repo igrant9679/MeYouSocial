@@ -38,7 +38,8 @@
     "eval:competitors": "tsx scripts/competitors-eval.mts",
     "eval:deep-research": "tsx scripts/deep-research-eval.mts",
     "eval:measure-summary": "tsx scripts/measure-summary-eval.mts",
-    "eval:brand-summary": "tsx scripts/brand-summary-eval.mts"
+    "eval:brand-summary": "tsx scripts/brand-summary-eval.mts",
+    "eval:channel-summary": "tsx scripts/channel-summary-eval.mts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

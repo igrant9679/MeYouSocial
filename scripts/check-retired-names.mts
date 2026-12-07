@@ -33,6 +33,8 @@ const RETIRED: Retired[] = [
   { re: /\bMedia (?:&|&amp;|and) feeds\b/g, write: "Media (Social posts → Media), or RSS (Social posts → More → RSS)", since: "2026-12-05, Social posts is one row of tabs" },
   { re: /\bSocial posts\s*(?:→|›)\s*Posts\s*(?:→|›)/g, write: "\"Social posts → Queue\", \"→ Sent\", \"→ Drafts\" (the Posts group is gone)", since: "2026-12-05, Social posts is one row of tabs" },
   { re: /\bMeYouSocial Publish\b(?!er)/g, write: "MeYouSocial Publisher (the names live in lib/product.ts)", since: "2026-09-22, the product renamed" },
+  { re: /\bMemory\*{0,2} tab\b/g, write: "the channel page's Memory group (Channels → the channel → Memory)", since: "2026-12-07, a channel is one page with one Save" },
+  { re: /\bRelink YouTube channel\b/g, write: "Link and retrain (Channels → the channel → About the channel)", since: "2026-12-07, a channel is one page with one Save" },
   { re: /\bAdvance anyway\b/g, write: "\"Override and move it on\" (the Inbox's held article; \"Override the checks\" at final approval)", since: "2026-12-06, the Inbox is one queue" },
 ];
 

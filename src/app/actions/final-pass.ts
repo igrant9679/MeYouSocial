@@ -60,31 +60,8 @@ The video's title: ${thumb.title ?? "(none)"}`, workspace.id);
   revalidatePath(back);
 }
 
-// ── — Brand-asset settings per channel ──────────────────────
-
-export async function updateThumbnailConfigAction(formData: FormData) {
-  const channelId = String(formData.get("channelId"));
-  const { workspace } = await requireRole("EDITOR");
-  const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
-  if (!channel) return;
-  const cfg = {
-    palette: String(formData.get("palette") ?? "").trim(),
-    typography: String(formData.get("typography") ?? "").trim(),
-    facePosition: String(formData.get("facePosition") ?? "").trim(),
-    styleNotes: String(formData.get("styleNotes") ?? "").trim().slice(0, 1500),
-    logoUrl: String(formData.get("logoUrl") ?? "").trim(),
-  };
-  const limit = Number(formData.get("limitThumbnailsPerMonth") ?? 0);
-  await db.channel.update({
-    where: { id: channelId },
-    data: {
-      thumbnailConfig: writeJson(cfg),
-      limitThumbnailsPerMonth: Number.isFinite(limit) && limit > 0 ? limit : null,
-    },
-  });
-  revalidatePath(`/channels/${channelId}/templates`); // thumbnail config lives near templates UX
-  revalidatePath(`/thumbnails`);
-}
+// The channel's thumbnail style and monthly limit are the channel page's "Thumbnails" group since 2026-12-07,
+// saved by lib/channel-save.ts (updateThumbnailConfigAction went with the channel's Settings tab).
 
 // ── — Import shot list / markers from external tools ────────
 

@@ -197,9 +197,11 @@ export default async function GuidePage() {
             image dimensions, and whether AI may generate imagery (it lands as <i>pending</i> for review either way).
           </li>
           <li>
-            <b>Tell it what you actually do.</b> Same page, <i>Brand context for the AI</i>: differentiators, products
-            and what each does, brand documents. Every AI feature reads this before it writes. Nothing here is
-            AI-generated on purpose: an invented differentiator would be repeated as fact everywhere afterwards.
+            <b>Tell it what you actually do.</b> <Link href="/brand" className="underline">Brand</Link>: <i>What makes us
+            different</i>, <i>Products and services</i> and <i>Documents the writing draws on</i>, kept with one <b>Save
+            changes</b>. Every AI feature reads this before it writes, and <i>What the writer is told</i> beside the groups
+            shows it word for word. Nothing here is AI-generated on purpose: an invented differentiator would be repeated
+            as fact everywhere afterwards.
           </li>
           <li>
             <b>Set the clock.</b> <Link href="/setup/schedule" className="underline">Settings → Schedule</Link>:

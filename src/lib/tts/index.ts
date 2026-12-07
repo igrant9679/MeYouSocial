@@ -1,6 +1,7 @@
 import { storage } from "@/lib/storage";
 import { getApiKey } from "@/lib/llm/keys";
 import { wordsFromAlignment, type CharAlignment, type TimedWord } from "@/lib/captions";
+import { looksLikeVoiceId } from "@/lib/voice-id";
 
 /**
  * Text-to-speech seam (voiceovers for video packages). House pattern: provider
@@ -43,10 +44,8 @@ const mockTts = (workspaceId?: string): TtsProvider => ({
 
 const ELEVEN_VOICE = "21m00Tcm4TlvDq8ikWAM"; // "Rachel" — ElevenLabs' default public voice
 
-/** An ElevenLabs voice id: letters and digits (20 today). Checked so a pasted name or URL fails with a reason. */
-export function looksLikeVoiceId(v: string): boolean {
-  return /^[A-Za-z0-9]{12,40}$/.test(v.trim());
-}
+// The voice id's shape is pure (the channel page checks it as it is typed): lib/voice-id.ts.
+export { looksLikeVoiceId };
 
 /**
  * ElevenLabs, asked for the audio WITH its character timing (`/with-timestamps`),

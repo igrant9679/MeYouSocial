@@ -3,7 +3,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Inbox, Sparkles, X, CheckCircle2 } from "lucide-react";
 import { requireChannel } from "@/lib/channel";
 import { db } from "@/lib/db";
-import { reviewSubmissionAction, promoteSubmissionAction, saveSubmitFormAction } from "@/app/actions/growth";
+import { reviewSubmissionAction, promoteSubmissionAction } from "@/app/actions/growth";
 import { canAdmin } from "@/lib/acl";
 import { submitPath } from "@/lib/submit-form";
 import { formatDay } from "@/lib/zoned-dates";
@@ -53,21 +53,12 @@ export default async function SubmissionsPage({ params, searchParams }: { params
         <CopyButton text={publicUrl} label="Copy URL" />
       </div>
 
-      {/* The form's controls (E-SET-08): an admin's, because it is a door to the internet. */}
-      {admin && (
-        <form action={saveSubmitFormAction} className="card mb-4 flex flex-wrap items-end gap-3" data-form-controls>
-          <input type="hidden" name="channelId" value={id} />
-          <label className="flex items-center gap-1.5 text-xs">
-            <input type="checkbox" name="open" value="1" defaultChecked={channel.submissionsOpen} /> Taking suggestions
-          </label>
-          <label className="flex flex-col gap-1 flex-1 min-w-[12rem]">
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Address (optional)</span>
-            <span className="flex items-center gap-1 text-xs font-mono">/submit/<input name="slug" defaultValue={channel.submitSlug ?? ""} placeholder={id} maxLength={40} pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" className="flex-1 min-w-0 border border-[var(--line-2)] rounded px-1.5 py-0.5" /></span>
-          </label>
-          <SubmitButton className="btn sm">Save</SubmitButton>
-          <p className="basis-full text-2xs text-[var(--mute)] m-0">Each address can send five suggestions every ten minutes; a hidden field turns away bots. New suggestions show in the bell, one notice per channel a day.</p>
-        </form>
-      )}
+      {/* The form's controls (E-SET-08, an admin's: it is a door to the internet) are the channel page's
+          "Suggestions from viewers" group since 2026-12-07, saved with its one Save. */}
+      <p className="text-xs text-[var(--mute)] mb-4 -mt-2">
+        {admin ? "Turn the form on or off, or change its address, " : "An admin turns the form on or off, or changes its address, "}
+        on the channel&apos;s page under <Link href={`/channels/${id}#suggestions`} className="font-semibold">Suggestions from viewers</Link>.
+      </p>
 
       {/* Status tabs */}
       <div className="flex flex-wrap gap-1 mb-4">

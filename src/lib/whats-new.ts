@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-channels-one-page",
+    date: "2026-12-07",
+    title: "Channels: one list, and each channel on one page with one Save",
+    body: "Channels lists every video channel with how many of the four things its scripts draw on are in place (what it is about, its voice, its audience, its memory) and a button for each one missing. A channel opens as one page of seven groups with one Save changes, beside the exact words the script writer is given, and facts in its memory now reach every script run, not only the outline.",
+    href: "/channels",
+    cta: "Open Channels",
+  },
+  {
     id: "2026-12-07-brand-one-page",
     date: "2026-12-07",
     title: "Brand: seven groups, one Save, and what the writer is told",

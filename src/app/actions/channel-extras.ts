@@ -10,17 +10,20 @@ import { registerOnboardingJobs } from "@/lib/jobs/onboarding";
 
 registerOnboardingJobs();
 
-// Relink / change the linked YouTube channel; re-trains voice + audience.
+// Relink / change the linked YouTube channel; re-trains voice + audience. Since 2026-12-07 it sits in the channel
+// page's "About the channel" group and goes back there with what happened.
+const aboutBack = (channelId: string, q: string): never => redirect(`/channels/${channelId}?${q}#about`);
+
 export async function relinkYoutubeAction(formData: FormData) {
   const channelId = String(formData.get("channelId"));
   const handle = String(formData.get("handle") ?? "").trim();
-  if (!handle) return;
+  if (!handle) aboutBack(channelId, `err=${encodeURIComponent("Type the YouTube channel's @handle first.")}`);
   const { workspace } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
   if (!channel) return;
 
   const found = await youtubeFor(workspace.id).findChannel(handle);
-  if (!found) redirect(`/channels/${channelId}/settings?error=notfound`);
+  if (!found) aboutBack(channelId, `err=${encodeURIComponent(`YouTube has no channel for ${handle}. Nothing changed.`)}`);
 
   await db.channel.update({
     where: { id: channelId },
@@ -42,21 +45,8 @@ export async function relinkYoutubeAction(formData: FormData) {
   // Kick off re-training jobs in the background.
   await jobs.enqueue("onboarding.voice", { channelId }, { refId: channelId, workspaceId: channel.workspaceId });
   await jobs.enqueue("onboarding.audience", { channelId }, { refId: channelId, workspaceId: channel.workspaceId });
-  revalidatePath(`/channels/${channelId}/settings`);
-  revalidatePath(`/channels/${channelId}/voice`);
-  revalidatePath(`/channels/${channelId}/audience`);
+  revalidatePath(`/channels/${channelId}`, "layout");
+  revalidatePath("/channels");
+  aboutBack(channelId, `ok=${encodeURIComponent(`Linked to ${found!.handle ?? handle}. The voice and the audience are being retrained from its videos, which takes a minute or two.`)}`);
 }
-
-// Mark channel as a business/brand channel.
-export async function setBusinessChannelAction(formData: FormData) {
-  const channelId = String(formData.get("channelId"));
-  const business = String(formData.get("business") ?? "") === "1";
-  const { workspace } = await requireRole("EDITOR");
-  const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
-  if (!channel) return;
-  await db.channel.update({
-    where: { id: channelId },
-    data: { presentationStyle: business ? "business" : (channel.presentationStyle === "business" ? "personality" : channel.presentationStyle) },
-  });
-  revalidatePath(`/channels/${channelId}/settings`);
-}
+// The business/brand toggle (setBusinessChannelAction) became the Style choice in "About the channel" on 2026-12-07.

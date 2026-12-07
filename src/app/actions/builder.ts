@@ -55,7 +55,7 @@ async function load(scriptId: string) {
   const { workspace, user } = await requireRole("EDITOR");
   const script = await db.script.findFirst({
     where: { id: scriptId, channel: { workspaceId: workspace.id } },
-    include: { channel: { include: { voiceProfiles: { where: { isDefault: true } } } }, template: true },
+    include: { channel: { include: { voiceProfiles: { where: { isDefault: true } }, memory: { orderBy: { createdAt: "asc" } } } }, template: true },
   });
   if (!script) throw new Error("not found");
   const state: BuilderState = { ...EMPTY, ...readJson<Partial<BuilderState>>(script.builderSteps ?? null, EMPTY) };
@@ -213,6 +213,7 @@ export async function generateBuilderDraftAction(formData: FormData) {
         voice: voiceText(script),
         template: templateName,
         lengthGuide: heading === "Hook" || heading.startsWith("Conclusion") ? "60-90 seconds" : "2-3 minutes",
+        memory: script.channel.memory.map((m) => m.body),
       }),
       messages: [
         { role: "user", content: `Generate ONLY the section titled "${heading}". \nTitle: ${state.title || script.title}\nHook (already chosen): ${state.hook}\nPayoffs: ${state.payoffs.join("; ")}` },
@@ -268,6 +269,7 @@ export async function regenerateBuilderSectionAction(formData: FormData) {
       voice: voiceText(script),
       template: templateBlock(script.template),
       lengthGuide: "2-3 minutes",
+      memory: script.channel.memory.map((m) => m.body),
     }),
     messages: [{ role: "user", content: `Rewrite ONLY the section titled "${section.title}" of the video "${state.title || script.title}". Keep its point and its place in the script. Return only the new section text, without the heading.\n\nThe section as it stands:\n\n${text || "(empty)"}` }],
     workspaceId: script.channel.workspaceId,

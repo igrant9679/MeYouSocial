@@ -1,11 +1,9 @@
+import Link from "next/link";
 import { requireChannel } from "@/lib/channel";
 import { SubmitButton } from "@/components/SubmitButton";
 import { db } from "@/lib/db";
 import { DeleteButton } from "@/components/DeleteButton";
-import { AiAssist } from "@/components/AiAssist";
-import { readJson } from "@/lib/db/json";
 import {
-  updateAudienceSectionAction,
   refreshAudienceAction,
   generateAudiencePhotoAction,
 } from "@/app/actions/audience";
@@ -14,14 +12,8 @@ import { audienceSnapshot, listVersions } from "@/lib/profile-versions";
 import { displayTimeZone } from "@/lib/display-zone";
 import { ProfileVersions } from "@/components/ProfileVersions";
 
-// MU-13 — Audience Avatar./03/04/05.
-
-const SECTIONS = [
-  { key: "demographics", label: "Demographics" },
-  { key: "psychographics", label: "Psychographics" },
-  { key: "onlineBehavior", label: "Online behavior" },
-  { key: "offlineBehavior", label: "Offline behavior" },
-] as const;
+// MU-13 — Audience Avatar. Since 2026-12-07 the avatar's words are edited on the channel's page (its Audience
+// group); this page keeps the photo, the redraft from YouTube data, deleting it, and its versions.
 
 export default async function ChannelAudiencePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { id } = await params;
@@ -42,7 +34,6 @@ export default async function ChannelAudiencePage({ params, searchParams }: { pa
     );
   }
 
-  const keyQuestions = readJson<string[]>(audience.keyQuestions, []);
   // E-SET-07: every edit and refresh of the avatar, to compare and restore.
   const [versions, readTz] = await Promise.all([listVersions("audience", audience.id, audienceSnapshot(audience)), displayTimeZone(workspace.id)]);
 
@@ -62,7 +53,7 @@ export default async function ChannelAudiencePage({ params, searchParams }: { pa
         </form>
         <form action={refreshAudienceAction} className="mt-3">
           <input type="hidden" name="channelId" value={id} />
-          <SubmitButton className="btn w-full" pendingText="Refreshing…" title="Re-generate the avatar from the latest YouTube data — what it is now is kept as a version you can restore">Refresh avatar from YT data</SubmitButton>
+          <SubmitButton className="btn w-full" pendingText="Refreshing…" title="Re-generate the avatar from the latest YouTube data — what it is now is kept as a version you can restore">Redraft from YouTube data</SubmitButton>
         </form>
         {/* Deleting is not the same as refreshing: refresh overwrites from
             YouTube data, this clears the profile so the page returns to its
@@ -77,52 +68,16 @@ export default async function ChannelAudiencePage({ params, searchParams }: { pa
         {(ok || err) && (
           <div className="card text-sm" style={{ background: ok ? "var(--green-soft)" : "var(--rose-soft)", color: ok ? "var(--green-on)" : "var(--rose-on)" }}>{ok ?? err}</div>
         )}
-        {SECTIONS.map((s) => {
-          const value = readJson<{ summary?: string; placeholder?: boolean }>(audience[s.key] as string, {});
-          return (
-            <section key={s.key} className="card">
-              <h2 className="font-mono text-sm mb-3">{s.label}</h2>
-              {/* The onboarding baseline is generic text, not research about this
-                  audience — say so until a generation or a person replaces it. */}
-              {value.placeholder && (
-                <p className="text-2xs mb-2" style={{ color: "var(--amber-on)" }}>
-                  Placeholder — generic text, not drawn from this channel. Refresh the avatar or write your own.
-                </p>
-              )}
-              <form action={updateAudienceSectionAction} className="flex flex-col gap-2">
-                <input type="hidden" name="channelId" value={id} />
-                <input type="hidden" name="section" value={s.key} />
-                <textarea
-                  name="value"
-                  rows={3}
-                  defaultValue={value.summary ?? ""}
-                  className="border border-[var(--line-2)] rounded-lg p-2 text-sm"
-                />
-                <AiAssist field="audience.description" target="value" channelId={id} siblings={{ section: "Which part of the avatar this is" }} />
-                <div className="flex justify-end">
-                  <button type="submit" className="btn sm">Save</button>
-                </div>
-              </form>
-            </section>
-          );
-        })}
-
-        <section className="card">
-          <h2 className="font-mono text-sm mb-3">Key questions they ask</h2>
-          <form action={updateAudienceSectionAction} className="flex flex-col gap-2">
-            <input type="hidden" name="channelId" value={id} />
-            <input type="hidden" name="section" value="keyQuestions" />
-            <textarea
-              name="value"
-              rows={6}
-              defaultValue={keyQuestions.join("\n")}
-              placeholder="One question per line"
-              className="border border-[var(--line-2)] rounded-lg p-2 text-sm"
-            />
-            <div className="flex justify-end">
-              <button type="submit" className="btn sm">Save</button>
-            </div>
-          </form>
+        {/* The four parts and the questions are edited on the channel's page since 2026-12-07 (the owner's "Build
+            Channels"), saved with its one Save; this page keeps what writes at once — the redraft from YouTube and
+            the photo — and the versions every edit leaves. */}
+        <section className="card flex flex-col gap-2" data-audience-moved>
+          <h1 className="font-mono text-lg font-bold m-0">Audience photo and versions</h1>
+          <p className="m-0 text-sm">
+            Who watches, what they want, how they spend their time and the questions they ask are written on the channel&apos;s page, in the
+            Audience group, and saved with its one Save. Each save there keeps a version here.
+          </p>
+          <div><Link href={`/channels/${id}#audience`} className="btn sm min-h-11 sm:min-h-9 inline-flex items-center no-underline">Edit the audience</Link></div>
         </section>
 
         <ProfileVersions versions={versions} editor={editor} timeZone={readTz} noun="audience avatar" />

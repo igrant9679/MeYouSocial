@@ -125,23 +125,24 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     entries: [
       {
         q: "How do I add another YouTube channel?",
-        a: "Three ways: (1) the **+ Channel** button in the topbar, (2) the **Channels** entry in the left rail, or (3) the **Manage channels** button. All three open the same onboarding wizard. Each new channel gets its own voice, audience, ideas, scripts, and templates.",
-        links: [{ label: "New channel wizard →", href: "/onboarding/channel/new" }, { label: "Manage all channels →", href: "/channels" }],
+        a: "Open **Channels** (the workspace's name in the header, or **Channels** on the rail for admins) and press **New channel**, the page's one main button; on a wide screen the header's **+ Channel** does the same. It starts the channel wizard: what the channel is about, its style, its YouTube link if it has one, competitors, and what sets it apart. When it finishes, its voice and audience are trained and starter ideas made in the background. A channel left before the last step waits under **Unfinished channels** at the foot of the list, to resume or let go. Editors can start channels unless an admin set **Who can start channels** to admins only (Settings → Workspace). Each channel has its own voice, audience, memory, ideas, scripts and templates.",
+        links: [{ label: "New channel wizard →", href: "/onboarding/channel/new" }, { label: "All channels →", href: "/channels" }],
         tags: ["channel", "add", "switch", "multiple"],
       },
       {
         q: "How do I switch between channels?",
-        a: "Use the **Active channel** pill in the topbar — pick from the dropdown and click **Switch**. The whole app then scopes to that channel: Ideas, Scripts, Thumbnails, etc. show only that channel's content, and the assistant carries that channel's niche, audience, voice and memory into every reply.",
-        tags: ["switch", "active channel"],
+        a: "On **Channels**, press **Use this channel** on its row; the channel in use is marked **In use**. Inside a channel's pages, the channel picker at the top right switches too, and keeps you on the same kind of page. Ideas, Scripts and Video then open on that channel, and Elsie carries its niche, audience, voice and memory into every reply.",
+        links: [{ label: "All channels →", href: "/channels" }],
+        tags: ["switch", "active channel", "use this channel"],
       },
       {
         q: "What's Channel Memory?",
-        a: "Durable facts the AI applies to **every** script in a channel without you re-explaining. Example entries: \"Always cite original papers, not blog summaries.\" \"Avoid the word 'literally'.\" \"My audience already knows what compounding is.\" Open Channels → pick a channel → **Memory** tab.",
+        a: "Facts the writer keeps to in **every** script on a channel, so you never explain them twice. For example: \"Always cite original papers, not blog summaries.\" \"Avoid the word 'literally'.\" \"My audience already knows what compounding is.\" Open **Channels**, press the channel, and open **Memory**: type a fact and press **Remember this**, or **Forget** one, then **Save changes**. The panel **What the script writer is told**, beside the groups, shows them in the words the writer is given.",
         tags: ["memory", "durable facts"],
       },
       {
         q: "How do I re-link a YouTube channel after I switch handles?",
-        a: "Channels → pick channel → **Settings** tab → scroll to **Relink YouTube channel**. Pasting the new handle triggers a fresh voice + audience training run.",
+        a: "Open **Channels**, press the channel, and open **About the channel**. Under **YouTube channel**, type the new @handle and press **Link and retrain**. It looks the channel up, links it, and retrains the voice and the audience from its videos in the background, which takes a minute or two. The audience keeps its earlier version; the voice is retrained in place. Save any other changes first: the button waits while the page has unsaved ones.",
         tags: ["relink", "youtube", "retrain"],
       },
     ],
@@ -666,7 +667,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "How do captions and the voice work on a video?",
-        a: "On a video's page:\n\n· **Voice** — **Generate voiceover** reads either the **script** (just its spoken words — headings, [B-roll] notes and (pause) directions are left out) or the scene lines, in the **channel's own voice**: set it under the channel's Settings → **Narration voice** (an ElevenLabs voice ID; blank uses the default voice). It needs ElevenLabs switched on under Settings → Keys; otherwise the narration is saved as text and says so.\n· **Captions** — with a real voiceover, **Time captions to the narration** makes captions that follow the voice word by word, a few words at a time. Without one they're timed from the scenes. Download them as **.srt** or **.vtt** for YouTube or any editor.\n· **Burned-in captions** — tick **Burn captions in** when you assemble (or re-assemble) the full video and they're drawn into the picture. If that ever fails, the cut is kept without them and the page says why.",
+        a: "On a video's page:\n\n· **Voice** — **Generate voiceover** reads either the **script** (just its spoken words — headings, [B-roll] notes and (pause) directions are left out) or the scene lines, in the **channel's own voice**: set it on the channel's page under **Scripts start from** → **Narration voice** (an ElevenLabs voice ID; blank uses the default voice). It needs ElevenLabs switched on under Settings → Keys; otherwise the narration is saved as text and says so.\n· **Captions** — with a real voiceover, **Time captions to the narration** makes captions that follow the voice word by word, a few words at a time. Without one they're timed from the scenes. Download them as **.srt** or **.vtt** for YouTube or any editor.\n· **Burned-in captions** — tick **Burn captions in** when you assemble (or re-assemble) the full video and they're drawn into the picture. If that ever fails, the cut is kept without them and the page says why.",
         links: [{ label: "Videos →", href: "/videos" }],
         tags: ["captions", "subtitles", "srt", "vtt", "burn in", "voice", "voiceover", "narration", "elevenlabs", "video"],
       },

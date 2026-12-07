@@ -73,7 +73,7 @@ export function registerAgentJobs() {
       const script = await db.script.findUnique({
         where: { id: scriptId },
         include: {
-          channel: { include: { voiceProfiles: { where: { isDefault: true } }, audience: true } },
+          channel: { include: { voiceProfiles: { where: { isDefault: true } }, audience: true, memory: { orderBy: { createdAt: "asc" } } } },
           template: true,
           research: { orderBy: { createdAt: "desc" }, take: 10 },
         },
@@ -88,6 +88,9 @@ export function registerAgentJobs() {
       const voice = script.channel.voiceProfiles[0]?.data ?? "";
       const audienceKQ = readJson<string[]>(script.channel.audience?.keyQuestions ?? null, []);
       const templateName = script.template?.name ?? "Flexible";
+      // The channel's Memory (durable facts) is told at every writing step, as the script canvas tells it — the
+      // full run never passed it until 2026-12-07, while the Memory page promised every script kept to it.
+      const memory = script.channel.memory.map((m) => m.body);
       // One model the workspace can actually reach, for every step (ENG-06).
       // Each step asked for script.model ?? "claude-sonnet", and a step that hit
       // the router's mock (no key, or the 45 s timeout on a long script)
@@ -125,6 +128,7 @@ export function registerAgentJobs() {
           audienceKQ,
           voice,
           template: templateName,
+          memory,
         }),
         messages: [{ role: "user", content: `Title: ${script.title}\n\nResearch:\n${researchText}` }],
       }));
@@ -151,6 +155,7 @@ export function registerAgentJobs() {
           voice,
           template: templateName,
           lengthGuide: "8-12 minutes (~1500-2400 words)",
+          memory,
         }),
         messages: [{ role: "user", content: `Outline:\n\n${outline}\n\nExpand into a full spoken-style script.` }],
       }));

@@ -77,22 +77,6 @@ export const IDEA_TIPS = {
     "The channels an idea's outliers are measured against, in one table with each one's figures as last read. Getting these right is what makes the numbers meaningful.",
 };
 
-/** The channel sub-nav. Most of these names mean nothing until you've opened
- *  them once, which is exactly the case hover help is for. */
-export const CHANNEL_TAB_TIPS: Record<string, string> = {
-  "": "This channel at a glance — recent ideas, scripts and stats.",
-  "/ideas": "Video ideas for this channel, each carrying the measured outlier of the competitor video that inspired it.",
-  "/scripts": "Every script for this channel. Open one to write with the AI or run the agent over it.",
-  "/audience": "Who this channel is talking to, inferred from its own videos. Generations use it for level and framing.",
-  "/competitors": "The channels your outliers are measured against, in one table. Track a channel searches YouTube by name, or takes an exact @handle.",
-  "/voice": "How this channel sounds, trained from its own titles and descriptions. It says so plainly when it hasn't been trained.",
-  "/templates": "Reusable script structures — the built-in ones, plus any you clone from a video you like.",
-  "/memory": "Durable facts the AI applies to every script here, so you never re-explain them.",
-  "/research": "Deep research: ask a question, and the report is the page, with the sources it was given beside it and the ideas it suggests under it. Saved links and files are here too. Star an item to keep it for every script.",
-  "/submissions": "A public form anyone can use to suggest topics. Review what comes in and promote the good ones to Ideas.",
-  "/settings": "This channel's name, model, YouTube link and accent colour.",
-};
-
 /** Channel setup. */
 export const CHANNEL_TIPS = {
   voice:

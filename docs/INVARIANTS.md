@@ -1089,7 +1089,9 @@ before changing code in that area.
   checked first and doesn't count) → `error=slow` with a sentence.
 - **Notice**: each stored suggestion → `notify` kind `submission` (admins and editors, in-app; email off by default),
   deduped per channel per day with the repeat count on the one item.
-- **Controls** on the channel's Submissions page are ADMIN (`saveSubmitFormAction`: open/closed, slug). `slugProblem`
+- **Controls** are ADMIN: open/closed and the address, since 2026-12-07 in the channel page's **Suggestions from
+  viewers** group (`#suggestions`), written by the page's one Save (`lib/channel-save.ts`; `saveSubmitFormAction` is
+  gone, the Submissions page keeps the queue and links there). `slugProblem` (`lib/submit-slug.ts`)
   refuses anything but 3–40 lowercase letters/digits/dashes and anything shaped like a record id (it could shadow
   another channel's `/submit/<id>`); a taken slug is refused by name.
 
@@ -4733,3 +4735,90 @@ card with their own buttons are gone (`saveBrandIdentityAction`, `savePostImageS
   writer has, which hid "Anything from its documents") is caught by a check added for it. Not exercised: a
   PDF read by the job (handlers aren't registered with `AUTOPILOT=off` locally; production registers them at boot, the
   same path as before), and a real logo on the frame (none in the fixture).
+
+## ⚠ Channels: one list, and a channel is one page with one Save (2026-12-07, the "Channels" and "One channel" mock-ups; the owner's "Build Channels")
+
+`/channels` is ONE list of the workspace's finished channels; `/channels/[id]` is ONE page for what a channel's
+scripts draw on, in seven groups with ONE **Save changes**, and beside them, word for word, what the script writer is
+told. The grid of cards with six coloured shortcuts, the channel's eleven-tab sub-nav (`ChannelSubNav`, deleted), the
+Home, Memory and Settings tabs, the audience page's section forms and the Submissions page's form are gone
+(`actions/channel-settings.ts`, `actions/memory.ts`, `updateAudienceSectionAction`, `saveSubmitFormAction`,
+`updateThumbnailConfigAction`, `setBusinessChannelAction` deleted). `/channels/[id]/memory` and `/settings` redirect
+to `#memory` and `#settings`.
+
+- **The list** (`app/(app)/channels/page.tsx`): a channel with `differentiation` set, oldest first — initials, name,
+  **In use** on the active one, `channelLine` (the @handle, else the style, then the language), **"N of 4 in place"**
+  and a **Missing** button per part that isn't (`partHref` → the group), its ideas and scripts, **Use this channel**
+  (`setActiveChannelAction` → `/channels?flash=…`; the app-wide FlashBanner says it) and **Open**. ONE primary button:
+  **New channel** (`data-channels-primary`), only for who may start one (`mayCreateChannels`). Unfinished channels
+  (`draftChannels`) fold at the foot, `<details id="unfinished">`: Resume (`resumeHref`), **Let it go** for an empty
+  one (`LetDraftGo`, asks once in place; `discardDraftChannelAction` checks again), and an admin's "Clear N older than
+  7 days"; both take `back=/channels` (`draftsBack` follows it only for exactly that).
+- **The four parts** (`PARTS`, `partsInPlace` in `lib/channel-summary.ts` — the list and the page read the same
+  function): what it is about (a niche), voice (the default profile trained, or saved before 27 Jul with no record of
+  how — `voiceStatus` "unrecorded" can't be judged, so it isn't called missing; untrained, placeholder text or no
+  profile is missing), audience (at least one question of the channel's own AND one section that is written and not
+  the generic placeholder), memory (at least one fact). Four, not the mock-up's five: style is a choice, not a gap.
+  ⚠ The setup's generic sentences are a placeholder with or without the flag (older rows lack it), and its five
+  starter questions count as none (`sectionOf(raw, key)`, `ownQuestions`, both from `lib/audience-baseline.ts`).
+  ⚠ Older rows hold fields instead of `{summary}` (the demo seed, early channels): `sectionOf` shows them as plain
+  words, and they are written back as `{summary}` only when someone edits that section.
+- **The groups** (`CHANNEL_GROUPS`, the one list): About the channel `#about` · Voice `#voice` · Audience `#audience` ·
+  Memory `#memory` · Scripts start from `#defaults` · Thumbnails `#thumbnails` · Suggestions from viewers `#suggestions`
+  (admin). `groupForHash` maps each anchor, each key and the old tabs' names (`#settings`/`#details` → about,
+  `#submissions` → suggestions, `#templates` → defaults); one group open at a time, written to the address.
+- ⚠ **The page owns no data.** No table, no column, no migration. Every rule is in the pure `lib/channel-summary.ts`
+  (`npm run eval:channel-summary`, 158 checks); the server's one writer is `lib/channel-save.ts` `applyChannelSave`,
+  called by `saveChannelAction` (`actions/channel-page.ts`, EDITOR and up).
+- ⚠ **Save posts only what changed** (`channelChanges` → the count beside Save; `savePayload` → the JSON posted): a
+  field only when it differs (trimmed; the form address case-blind; a monthly limit of 0 and blank are the same), the
+  questions whole when they changed (order counts: the writer is given the first five), memory as facts to add and
+  ids to remove. `parseChannelSave` re-checks the shape and every limit on the server.
+- ⚠ **"What sets it apart" can't be emptied** (`APART_PROBLEM`, on the page and again on the server): a channel
+  without it is an unfinished draft, and the old Settings form turned a finished channel into one when the box was
+  cleared.
+- ⚠ **Who**: an editor changes six groups; Suggestions from viewers is an admin's. `refusedFor` reads the groups from
+  what the payload CARRIES, and an editor's save that touches the admin's group is refused whole. A viewer reads the
+  page with no Save and no inputs.
+- **Checked before anything is written** (`applyChannelSave`): the channel is in the workspace, the voice profile is
+  this channel's, the template is this channel's or shared, the model can write here (`modelChoiceProblem`), the new
+  address is free. Then ONE transaction (the channel's fields — `thumbnailConfig` merged, so keys written elsewhere
+  stay —, the default voice, the audience, memory), so a save that fails part-way leaves the channel as it was; then a
+  version of the audience ("Edited on the channel page", restorable on the audience page) and, when the suggestions
+  form changed, the audit row `channel.suggestions_form`. An edited audience section is stored as the person's words,
+  so it stops being the placeholder.
+- **Problems are said in their group, after Save** (`draftProblems`, only for values that changed — an old bad form
+  address never blocks an unrelated save): a name under two letters, an empty "sets it apart", a narration voice that
+  is a name not an ElevenLabs ID (`looksLikeVoiceId`, `lib/voice-id.ts`), a logo that isn't an https address, a limit
+  that isn't whole, a bad address (`slugProblem`, `lib/submit-slug.ts`), any text over its limit (`LIMITS`). Save is
+  dispatched in `startTransition` (React resets a `<form action>`); leaving with unsaved changes asks first; a save
+  redirects to `/channels/[id]?ok=…#<first group saved>` and the editor remounts on the saved state.
+- ⚠ **What the script writer is told is the prompt, word for word**: `writerBrief` calls `systemForOutline` (the
+  function the script run and the Outline button call) with the draft as it would be saved; "Not told yet" names what
+  is missing, "Cut short" when there are more than five questions or the voice profile is over 600 characters.
+- ⚠ **Memory reaches every script path**: the full run (`lib/jobs/agent.ts`), the stream route
+  (`api/scripts/[id]/generate`) and the section builder load `memory` and pass it to `systemForOutline` /
+  `systemForScript` — before 2026-12-07 only the Outline button did, so a fact on the Memory tab never reached a run.
+- **Relink** stays its own button in About the channel (`relinkYoutubeAction`, **Link and retrain**), disabled while
+  the page has unsaved changes; it returns to `#about` with what happened. ⚠ The retrain upserts the default voice
+  profile in place with no version (the audience keeps one) — say so, never "kept as a version".
+- **The voice and audience tools stay on their pages** (train, refine, borrow; redraft from YouTube, photo, versions):
+  they write at once and keep versions, so the page links to them rather than staging their drafts behind Save.
+  Templates and the suggestions queue stay pages too, counted under **Made for this channel, kept elsewhere**.
+- **Header** (`ChannelChrome`): "All channels" and the channel's name, with the channel picker on the right; the picker
+  lists finished channels (and the current one). On stage-owned pages (competitors, research, scripts, an idea) the
+  stage strip owns the page and the old compact header shows instead.
+- ⚠ **ONE primary button** on each page: New channel on the list, Save changes on a channel (`data-channel-primary`).
+- **Delete** is an admin's fold at the foot of a channel's page (`data-channel-delete`, `DeleteButton`, typed name,
+  `returnTo="/channels"`).
+- **Checked** (2026-12-07, a local copy with a fixture: one channel with everything in place, one with an untrained
+  voice and the setup's placeholder audience, an unfinished draft, and the demo seed's older audience shape; as admin,
+  editor and viewer): the list's "N of 4" and Missing buttons, Use this channel, Let it go → Discard it; the old
+  `/memory` link opening `#memory`; Forget and Put it back; the writer panel following the draft; a save of 3 changes
+  and one of 6 read back from the database (only those fields, `thumbnailConfig` merged, the new address, the default
+  voice, the questions, two audience versions, the audit row); an empty "sets it apart" and a voice name refused in
+  their groups with nothing posted; an editor (no delete, Suggestions read-only) and a viewer (no Save, no inputs);
+  the placeholder hints going as a section is edited, and the audience turning In place on a question of its own; the
+  older shape shown as plain words; every group 375 px wide with nothing wider; dark mode. `eval:channel-summary` 158
+  of 158; 24 mutations of the rules, the one survivor (a long "sets it apart") caught by checks added since. Not
+  exercised: Link and retrain against real YouTube, and the AI tools with a real model.
