@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-help-one-search",
+    date: "2026-12-07",
+    title: "Help: one search, the answer beside it, and the owner's guide a part at a time",
+    body: "Help opens on one search over every answer: the best fits come first, and the answer you press opens beside the list, with a link you can copy. Ask Elsie puts your question in her box for you to send, and Elsie's tours can be started from Help. The owner's guide shows one part at a time, each step with a button to its page.",
+    href: "/help",
+    cta: "Open Help",
+  },
+  {
     id: "2026-12-07-scripts-told-the-trained-voice",
     date: "2026-12-07",
     title: "Scripts are told the channel's trained voice",

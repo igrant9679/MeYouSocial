@@ -544,7 +544,7 @@ export const STEPS: GuideStep[] = [
  * studio steps wait for the studio. A step that fails any of these is skipped,
  * not shown pointing at nothing.
  */
-export function stepVisible(step: GuideStep, state: SetupState): boolean {
+export function stepVisible(step: GuideStep, state: Pick<SetupState, "studio" | "role" | "rail">): boolean {
   if (step.studio && !state.studio) return false;
   if (step.kind === "setup" && state.role !== "ADMIN") return false;
   if (step.anchor?.startsWith("nav/") && !state.rail.includes(step.anchor)) return false;
@@ -586,6 +586,20 @@ export function outstandingSetup(state: SetupState, done: string[] = []): number
 }
 
 /** Tracks offered on the welcome card, with their steps already resolved. */
+/**
+ * The tours Help offers (2026-12-07, Help → Tours Elsie can give): every tour this person could take from its
+ * start — taken before or not, since Take it starts it again (app/actions/guide.ts startTourAction). Only who is
+ * looking matters here, so Help needn't count the workspace's setup the way the layout does.
+ */
+export function offeredTours(view: Pick<SetupState, "studio" | "role" | "rail" | "isOperator">): TrackMeta[] {
+  return TRACKS.filter((t) => (!t.operatorOnly || view.isOperator) && STEPS.some((s) => s.track === t.id && s.kind === "tour" && s.id !== "welcome" && stepVisible(s, view)));
+}
+
+/** A tour's own steps (welcome aside), for Take it to forget, so the tour starts from the top. */
+export function tourStepIds(track: string): string[] {
+  return STEPS.filter((s) => s.track === track && s.kind === "tour" && s.id !== "welcome").map((s) => s.id);
+}
+
 export function availableTracks(state: SetupState, done: string[] = []) {
   return TRACKS.filter((t) => !t.operatorOnly || state.isOperator)
     .map((t) => ({ ...t, steps: trackSteps(t.id, state, done) }))

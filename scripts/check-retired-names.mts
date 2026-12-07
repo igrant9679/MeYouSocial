@@ -40,7 +40,7 @@ const RETIRED: Retired[] = [
 
 /** Mentions that are about a rename, not directions to an old place. `phrase` must contain the match. */
 const ALLOWED: { file: string; phrase: string; why: string }[] = [
-  { file: "src/app/(app)/help/guide/page.tsx", phrase: "there is no separate Review stage", why: "says the stage is gone" },
+  { file: "src/lib/help-guide.ts", phrase: "there is no separate Review stage", why: "the owner's guide says the stage is gone" },
   { file: "src/lib/assistant/knowledge.ts", phrase: "there is no separate Review stage", why: "tells Elsie the stage is gone" },
   { file: "src/lib/assistant/knowledge.ts", phrase: "the Drafts stage is gone", why: "tells Elsie where an old link goes" },
   { file: "src/lib/assistant/knowledge.ts", phrase: "The Research → Chat tab was folded into me", why: "Elsie explains where the old chat went" },

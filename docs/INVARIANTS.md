@@ -4837,3 +4837,88 @@ to `#memory` and `#settings`.
   older shape shown as plain words; every group 375 px wide with nothing wider; dark mode. `eval:channel-summary` 158
   of 158; 24 mutations of the rules, the one survivor (a long "sets it apart") caught by checks added since. Not
   exercised: Link and retrain against real YouTube, and the AI tools with a real model.
+
+## ⚠ Help is one search with the answer beside it; the owner's guide is one part at a time (2026-12-07, the "Help" and "The owner's guide" mock-ups; the owner's "Build Help")
+
+`/help` is ONE search over every answer in `lib/help.ts`, the answers found listed by topic, ONE answer open beside
+the list, and **Ask Elsie** the one main button. `/help/guide` is the owner's guide: its nine parts listed on the left,
+ONE part on screen. Both pages are headed by the same three tabs: Help · Owner's guide · What's new
+(`/help?cat=whats-new`). Gone: the page that listed every answer as cards under tag filters, the role quick starts as
+four cards, the theme switch and the shortcut table, and the guide's one long page of nine cards. `faqAnchor`
+(HelpClient) became `answerId` (`lib/help-search.ts`).
+
+- ⚠ **The view is the address** (`lib/help-search.ts`, pure; `npm run eval:help`, 97 checks): `?q=` the search as
+  typed (cut to 100), `?cat=` a topic, `?a=` the open answer. `readHelpParams` drops a topic or an answer that
+  doesn't exist; `helpHref` writes only what differs from plain `/help`, always in the order q, cat, a. Typing
+  REPLACES the address (no history entry per letter); opening an answer, a topic or a tab PUSHES one, so Back undoes
+  a step, and `popstate` reads the address again. The client keeps its own state and is keyed by the params the
+  server read, so a real navigation (a link, Ctrl+K) remounts it on the new address. Next 16 integrates
+  `window.history.pushState` / `replaceState` with its router; never `router.push` per keystroke.
+- ⚠ **An answer's id is the old page's anchor** (`answerId`: `faq-<topic>-<the question slugged, cut at 48>`), so a
+  saved `/help#faq-…` link opens its answer and is rewritten to `?a=`; two questions that start the same get -2, -3
+  (`answersOf`). ⚠ Rewording a question changes its id and breaks every link to it: change the answer, not the
+  question, unless the question itself was wrong.
+- **The search**: every word must appear in the question, the answer or the tags (`matches`, each word looked for
+  on its own, so `**` and backticks can't hide one), in any order and with any ending (`stemOf`: "approve" finds "approval"; the ending comes off only when
+  four letters or more remain). The order is `fit`: the whole search as a phrase in the question first (100), then
+  each of its words in the question (10), then in the tags (1); one-letter words count for nothing except inside
+  the phrase ("a post" prefers "approve a post"), and equal fits keep `lib/help.ts`'s order. Topics follow their best answer. The heading's "N answers about Publisher" leaves out What's new's change notes. Before this, "approve a post" found nothing, because
+  the old page matched the search as one string.
+- **What's new is a tab, not a topic** (`WHATS_NEW_TOPIC`): it isn't among the topics to browse, and its tab opens
+  `?cat=whats-new` under its own heading. Topics with no answers aren't listed.
+- **The open answer** stays open whatever the list shows. **Copy a link to it** copies `answerHref(id)` and says when
+  the clipboard refused. Its links follow the role (`canFollow`; else "Label: an editor or admin can do this",
+  `whoCanFix`). **Not quite it? Ask Elsie about this** sits under it. With nothing open, **Start here** shows: six
+  steps, a quick start per role (chips, local state), two tips and a link to the owner's guide.
+- ⚠ **Ask Elsie never sends** (`assistant:draft`, `components/AssistantDock.tsx`): it opens her pane with words in her
+  box and the cursor at their end. The words (`askElsieText`) are the open answer's question
+  ("About the help answer “…”: "), else the search as typed, else none. `assistant:ask` sends a message, and Help never
+  uses it. `components/AskElsieButton.tsx` fires the same event from server pages (the guide).
+- **Ctrl+K** lists Help hits from the same answers (`answersOf(HELP_CATEGORIES)` in `lib/global-search.ts`), each
+  linking to `answerHref`. Before this it linked to the old `#anchor`s.
+- ⚠ **Tours Elsie can give** (a fold) come from `offeredTours` (`lib/guide/steps.ts`). A tour is offered when at least
+  one of its tour steps, the greeting aside, is visible to this person (`stepVisible` against the rail they get
+  from `railFor`, `lib/nav.ts`, the same rule the layout uses). The install tour is for the operator only. **Take it**
+  awaits `startTourAction` FIRST: it forgets that tour's steps from the done cookie (never the greeting) and clears
+  the snooze. Only then does it dispatch `elsie:tour`. Elsie then waits up to 8 s for the refreshed server props to
+  carry the tour before starting it (`wanted` in `components/Elsie.tsx`). ⚠ Dispatching first raced the refresh: the
+  tour started on stale state and skipped its steps. While the guided tour is off, the fold says that no tour can
+  start and offers **Turn the tour on** (`setGuideEnabledAction`).
+- **The foot**: "Light or dark, and the size of everything on screen, are in your profile" links to
+  `/settings#appearance`; the profile's Appearance and Content size sections got the ids `appearance` and `size`.
+- **The owner's guide**: the words are in `lib/help-guide.ts`, and the page only draws them. Nine parts by slug
+  (`/help/guide?part=daily`); an unknown part shows the first, and the first part is plain `/help/guide`
+  (`guideHref`). Each routine part says how long it takes ("Part 5 of 9 · about 5 minutes"). A step carries a button
+  to its page, or Ask Elsie with words; the processes and "When something looks wrong" are folds.
+  ⚠ A step whose page this person can't open says whose page it is ("Settings → Keys: an admin's page") instead of
+  showing a button that bounces (`canFollow` / `roleNeededFor`). ⚠ The guide describes the app as it is: when
+  behaviour changes, change `lib/help-guide.ts` together with `lib/assistant/knowledge.ts`. `scripts/check-routes.mts`
+  checks every step's address (`guideLinks`).
+- **On a phone** the guide's parts list folds ("All 9 parts"), so the part comes first on screen. Help's two panes
+  stack, and an answer that opens below the fold scrolls into view.
+- ⚠ **ONE primary button** on each page: Ask Elsie (`data-help-primary`; on the guide, `data-ask-elsie="primary"`).
+- ⚠ **The pages own no data.** No table, no column, no migration. The one new server action, `startTourAction`,
+  writes only the guide's cookies.
+- **Checked** (2026-12-07, on a local copy as admin and viewer, at 1024 px and 375 px, light and dark):
+  - typing writes `?q=`, and a reload keeps it;
+  - an answer opens on `?a=`; Back closes it and Forward reopens it;
+  - the old `#faq-appearance-how-do-i-switch-to-dark-mode` link opens its answer and becomes `?a=`;
+  - "approve a post" lists approval answers first;
+  - a topic (`?cat=brand`, 18 answers) and All topics;
+  - the no-match line and Clear the search;
+  - "/" focuses the search;
+  - the What's new tab;
+  - Ask Elsie with an answer open fills her box with nothing posted;
+  - Ctrl+K's Help hits open the answer, from Help too;
+  - Take it starts the chosen tour, which reached step 3 of 4 on Settings → Schedule;
+  - on the guide: part 5's buttons, Ask Elsie's words, the folds, Next to the last part and Back to Help;
+  - as a viewer: answer links say who can do them, four tours are offered (not the operator's), and the guide's
+    admin-only steps say "an admin's page";
+  - at 375 px nothing is wider than the screen.
+
+  `eval:help` passed 97 of 97. Mutation test: 57 deliberate breaks of `lib/help-search.ts`, `lib/help-guide.ts`,
+  `railFor` and `offeredTours`; 52 were caught. Of the five survivors, two were code that could not change a result (a
+  hash decode, mark-stripping before word matching) and were removed, one was a guard that wrongly kept "a post" from
+  being a phrase, also removed, and two were gaps in the checks (a word only in the tags; question words outweighing
+  tags), now filled. Every break was caught on the rerun, as were three more for the changed code. Not watched: a tour step by step, because the pane was hidden and Elsie's
+  2.5 s wait for an anchor ran out under the throttled timers. The tour's own behaviour has not changed.

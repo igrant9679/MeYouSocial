@@ -182,8 +182,8 @@ export default async function UserSettingsPage({ searchParams }: { searchParams:
         </p>
       </section>
 
-      {/* Theme — click to apply instantly (one form per option, auto-submitting). */}
-      <section className="card mb-4">
+      {/* Theme — click to apply instantly (one form per option, auto-submitting). Help links here (#appearance). */}
+      <section className="card mb-4 scroll-mt-4" id="appearance">
         <h2 className="font-mono font-bold text-sm mb-3 flex items-center gap-2"><Palette className="w-4 h-4" style={{ color: "var(--violet-on)" }} /> Appearance</h2>
         <p className="text-xs text-[var(--mute)] mb-3">Click a mode to apply it instantly.</p>
         <div className="flex gap-2">
@@ -208,7 +208,7 @@ export default async function UserSettingsPage({ searchParams }: { searchParams:
       </section>
 
       {/* Content size — whole-UI scale, three levels, instant apply. */}
-      <section className="card mb-4">
+      <section className="card mb-4 scroll-mt-4" id="size">
         <h2 className="font-mono font-bold text-sm mb-3 flex items-center gap-2"><Palette className="w-4 h-4" style={{ color: "var(--teal-on)" }} /> Content size</h2>
         <p className="text-xs text-[var(--mute)] mb-3">Scales everything on screen — text, buttons, charts. Applies instantly.</p>
         <div className="flex gap-2">

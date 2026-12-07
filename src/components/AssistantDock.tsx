@@ -106,6 +106,7 @@ export function AssistantDock({ activeChannelId = null, workspaceId, userId, rea
   const [stopping, setStopping] = useState(false);
   const runningThread = useRef<string | null>(null);
   const [text, setText] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Remember the thread across pages, so the dock is one conversation rather
@@ -264,6 +265,19 @@ export function AssistantDock({ activeChannelId = null, workspaceId, userId, rea
       if (!readOnly) void loadSug();
     }
   }, [busy, threadId, pathname, loadSug, readOnly]);
+
+  // Help's Ask Elsie (2026-12-07): open with words in the box — the search, or a question about the answer being
+  // read — and NOT sent: the person finishes or sends it. No words: she just opens.
+  useEffect(() => {
+    const onDraft = (e: Event) => {
+      const words = (e as CustomEvent<string | null>).detail;
+      show(true);
+      if (typeof words === "string" && words.trim()) setText(words);
+      window.setTimeout(() => { const el = box.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 60);
+    };
+    window.addEventListener("assistant:draft", onDraft);
+    return () => window.removeEventListener("assistant:draft", onDraft);
+  }, [show]);
 
   // Ctrl+K's "Ask the assistant: …" (E-SHL-06): open the dock and send it.
   useEffect(() => {
@@ -491,6 +505,7 @@ export function AssistantDock({ activeChannelId = null, workspaceId, userId, rea
             onSubmit={(e) => { e.preventDefault(); void send(text); }}
           >
             <textarea
+              ref={box}
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={2}

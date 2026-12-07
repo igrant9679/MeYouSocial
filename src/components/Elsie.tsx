@@ -314,6 +314,37 @@ export function Elsie({
     return () => window.removeEventListener("elsie:open", resume);
   }, [resume]);
 
+  // Help → Tours Elsie can give → Take it (2026-12-07): that tour from its first step. Help also calls
+  // startTourAction, which forgets the tour's steps, so a tour taken before comes back in the next lists: she
+  // steps aside (closed, she takes the server's newest lists) and opens once the tour is in them. Given up
+  // after a few seconds, so a stray request can't open her later by surprise.
+  const wanted = useRef<{ track: string; until: number } | null>(null);
+  const [wantTick, setWantTick] = useState(0);
+  useEffect(() => {
+    const onTour = (e: Event) => {
+      const track = (e as CustomEvent<string>).detail;
+      if (typeof track !== "string" || !track) return;
+      wanted.current = { track, until: Date.now() + 8000 };
+      setDismissed(true);
+      setWantTick((n) => n + 1);
+    };
+    window.addEventListener("elsie:tour", onTour);
+    return () => window.removeEventListener("elsie:tour", onTour);
+  }, []);
+  useEffect(() => {
+    const want = wanted.current;
+    if (!want || !enabled) return;
+    if (Date.now() > want.until) { wanted.current = null; return; }
+    const t = held.tracks.find((x) => x.id === want.track);
+    if (!t || !t.steps.some((x) => x.id !== "welcome")) return; // not in these lists yet
+    wanted.current = null;
+    userDriven.current = true;
+    setChosen(want.track);
+    setIndex(0);
+    setDismissed(false);
+    void resumeGuideAction();
+  }, [held, enabled, wantTick]);
+
   const next = useCallback(() => {
     userDriven.current = true;
     if (index + 1 >= steps.length) {

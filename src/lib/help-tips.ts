@@ -23,7 +23,7 @@ export const NAV_TIPS: Record<string, string> = {
   "/measure": "Every format's numbers over one period, what worked and what is slipping, goals and notes — measured numbers only, never invented curves.",
   "/brand": "What the writing and the pictures draw on: colours, logo, post images, the company, what makes it different, its products and documents. One Save for the page.",
   "/setup": "Every dial, under the question it answers: who can do what, what runs by itself, when things go out, what is connected. Admins also get the operator pages, in groups: People & access, AI & keys and Workspace.",
-  "/help": "Guides, FAQs and search. Start here if you're new.",
+  "/help": "Search every answer, read the owner's guide, see what's new, or take one of Elsie's tours.",
 };
 
 /** Social composer + scheduler. */

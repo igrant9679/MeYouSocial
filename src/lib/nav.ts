@@ -48,3 +48,12 @@ export const RAIL: (LeftRailItem & { adminOnly?: boolean; editorOnly?: boolean; 
   // Settings tabs now, at the same /admin/* URLs.
   { href: "/help",        label: "Help",        icon: "HelpCircle",    color: "var(--cyan)", soft: "var(--cyan-soft)" },
 ];
+
+/**
+ * The rail one person sees: by role, and Video only while the studio is shown. The layout draws it, and Help's
+ * tours (lib/guide/steps.ts offeredTours) read it, so a tour that points at the rail points at THIS rail.
+ */
+export function railFor(role: "ADMIN" | "EDITOR" | "VIEWER", studioShown: boolean) {
+  const editorUp = role === "ADMIN" || role === "EDITOR";
+  return RAIL.filter((n) => (!n.adminOnly || role === "ADMIN") && (!n.editorOnly || editorUp) && (!n.studioOnly || studioShown));
+}

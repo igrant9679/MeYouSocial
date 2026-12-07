@@ -78,6 +78,9 @@ for (const s of STEPS) {
   if (s.route) links.push({ href: s.route, from: `Elsie ${s.id}` });
   if (s.cta?.href) links.push({ href: s.cta.href, from: `Elsie ${s.id}` });
 }
+// The owner's guide: every step's button (lib/help-guide.ts, 2026-12-07).
+const { guideLinks } = await import("../src/lib/help-guide");
+for (const href of guideLinks()) links.push({ href, from: "Owner's guide" });
 for (const [file, from] of [[join(SRC, "lib", "help.ts"), "Help"], [join(SRC, "lib", "home.ts"), "Inbox"]] as const) {
   for (const m of readFileSync(file, "utf8").matchAll(/href: "(\/[^"]*)"/g)) links.push({ href: m[1], from });
 }
@@ -100,7 +103,7 @@ for (const { href, from } of links) {
 }
 
 const checked = new Set(links.map((l) => l.href.split(/[?#]/)[0])).size;
-console.log(`${checked} distinct links from the rail, ${Object.keys(STAGES).length} stages' tabs, Help, Elsie and the Inbox · ${routes.length} pages`);
+console.log(`${checked} distinct links from the rail, ${Object.keys(STAGES).length} stages' tabs, Help, the owner's guide, Elsie and the Inbox · ${routes.length} pages`);
 if (problems.length) {
   console.log([...new Set(problems)].map((p) => `  ✗ ${p}`).join("\n"));
   process.exit(1);

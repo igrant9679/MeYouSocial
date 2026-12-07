@@ -3,8 +3,11 @@ import { RAIL } from "@/lib/nav";
 import { STAGES, STAGE_HREFS, stageEntries } from "@/lib/stages";
 import { NAV_TIPS } from "@/lib/help-tips";
 import { HELP_CATEGORIES } from "@/lib/help";
+import { answerHref, answersOf } from "@/lib/help-search";
 import { canFollow } from "@/lib/role-links";
 import type { Role } from "@prisma/client";
+
+const HELP_ANSWERS = answersOf(HELP_CATEGORIES);
 
 /**
  * One box for everything (E-SHL-06, Ctrl+K): the pages this person can open,
@@ -95,12 +98,14 @@ export async function globalSearch(input: { workspaceId: string; role: Role; q: 
   ]);
   const snippet = (s: string) => (s.length > 90 ? `${s.slice(0, 88)}…` : s);
 
-  const help: SearchHit[] = HELP_CATEGORIES.flatMap((c) => c.entries.map((f) => ({ c, f })))
-    .map(({ c, f }) => ({ c, f, s: score(q, f.q, f.a) }))
-    .filter((x) => x.s > 0)
+  // Each hit opens its answer on Help (2026-12-07, lib/help-search.ts), not a search for its question.
+  const label = new Map(HELP_CATEGORIES.map((c) => [c.id, c.label]));
+  const help: SearchHit[] = HELP_ANSWERS
+    .map((x) => ({ x, s: score(q, x.q, x.a) }))
+    .filter((h) => h.s > 0)
     .sort((a, b) => b.s - a.s)
     .slice(0, 4)
-    .map(({ c, f }) => ({ kind: "help" as const, title: f.q, detail: `Help · ${c.label}`, href: `/help?q=${encodeURIComponent(f.q.slice(0, 80))}` }));
+    .map(({ x }) => ({ kind: "help" as const, title: x.q, detail: `Help · ${label.get(x.topic) ?? ""}`, href: answerHref(x.id) }));
 
   return [
     ...pages,

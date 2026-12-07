@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { TRACKS, tourStepIds } from "@/lib/guide/steps";
 
 /**
  * Elsie's on/off state and progress.
@@ -104,4 +105,20 @@ export async function markGuideStepsDoneAction(ids: string[]) {
   const existing = (jar.get(DONE_COOKIE)?.value ?? "").split(",").filter(Boolean);
   const merged = [...new Set([...existing, ...ids.filter(Boolean)])].slice(0, 60);
   jar.set(DONE_COOKIE, merged.join(","), opts());
+}
+
+/**
+ * Help → Tours Elsie can give → Take it (2026-12-07): forget that tour's steps, so it starts from its first step
+ * even if it was taken before, and lift today's "not now". Elsie (components/Elsie.tsx, the elsie:tour event)
+ * then opens on it. The greeting stays done: Take it is not "start over". Turning the tour on stays the Tour
+ * switch's job; Help shows that switch instead while the tour is off.
+ */
+export async function startTourAction(track: string) {
+  if (!TRACKS.some((t) => t.id === track)) return;
+  const forget = new Set(tourStepIds(track));
+  const jar = await cookies();
+  const kept = (jar.get(DONE_COOKIE)?.value ?? "").split(",").filter((id) => id && !forget.has(id)).slice(0, 60);
+  jar.set(DONE_COOKIE, kept.join(","), opts());
+  jar.set(SNOOZE_COOKIE, "", { httpOnly: false, sameSite: "lax", path: "/", maxAge: 0 });
+  revalidatePath("/", "layout");
 }

@@ -93,6 +93,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         a: "Yes. Anything with a small **?** next to it has a one-line explanation on hover — and some controls (the left-rail modules, the per-network *Customize* button, character counts) explain themselves when you hover the control directly.\n\nThey work on keyboard focus too, so tabbing through a form surfaces the same text. If you want the longer version, search for the same words here.",
         tags: ["hover", "tooltip", "popup", "help", "keyboard"],
       },
+      {
+        q: "How do I find an answer in Help?",
+        a: "Type what you want to do in the search at the top of **Help** (**/** puts the cursor there). Every word counts, in any order and with any ending — *approved posts* finds *approve a post* — and the answers whose question says it come first, grouped by topic. Press one and it opens beside the list. The address names it, so **Copy a link to it** gives a link that opens the same answer, and Back closes it. **In** keeps the search to one topic; with nothing typed, the topics are listed to browse. Not quite it? **Ask Elsie** puts a question in her box for you to send: the open answer's, else what you typed. Ctrl/⌘+K finds Help answers from any page too. The **Owner's guide** tab is how the app works and what looking after it takes, in nine parts, and **What's new** lists every change.",
+        links: [{ label: "Help →", href: "/help" }, { label: "The owner's guide →", href: "/help/guide" }],
+        tags: ["help", "search", "find", "answer", "faq", "link", "copy", "guide", "owner's guide", "topics"],
+      },
     ],
   },
   {
@@ -105,7 +111,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     entries: [
       {
         q: "Where do I see what changed in the app?",
-        a: `At the top of the **Inbox**: a **What's new** line says how many changes you haven't seen and names the newest. Press it and it lists the changes of the last ${SHOW_DAYS} days you haven't seen yet, each with a link to where it is. **Got it** hides them for you, in every workspace you belong to; the next change shows up there by itself. It only lists changes made after you joined the workspace, leaves out what your role can't open, and stays away when there is nothing new. Every change, older ones included, is listed here, and Elsie answers "what's new?" from the same list.`,
+        a: `At the top of the **Inbox**: a **What's new** line says how many changes you haven't seen and names the newest. Press it and it lists the changes of the last ${SHOW_DAYS} days you haven't seen yet, each with a link to where it is. **Got it** hides them for you, in every workspace you belong to; the next change shows up there by itself. It only lists changes made after you joined the workspace, leaves out what your role can't open, and stays away when there is nothing new. Every change, older ones included, is listed under Help's **What's new** tab, newest first, and Elsie answers "what's new?" from the same list.`,
         links: [{ label: "Inbox →", href: "/inbox" }],
         tags: ["what's new", "whats new", "new", "changed", "changes", "update", "updates", "release notes", "recent"],
       },
@@ -1149,8 +1155,8 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Are there other tours?",
-        a: "Yes — the welcome card offers several, each deliberately short: the overview, making content, publishing, measuring, and running the install. Take the one you need rather than sitting through all of them.",
-        tags: ["elsie", "tours", "tracks", "tour"],
+        a: "Yes — the welcome card offers several, each deliberately short: the overview, making content, publishing, measuring, and running the install. Take the one you need rather than sitting through all of them. **Help → Tours Elsie can give** lists the ones with something for you to see; **Take it** starts one from its first step, even one you finished before. Running the install is the platform operator's tour only. While the guided tour is turned off none can start: the list says so, with **Turn the tour on**.",
+        tags: ["elsie", "tours", "tracks", "tour", "take it", "start", "again"],
       },
       {
         q: "The badges on the Elsie and Tour buttons — what are the numbers?",
@@ -1187,7 +1193,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "What keyboard shortcuts exist?",
-        a: "**Ctrl/⌘+K** — Search pages, content and Help from anywhere.\n**Ctrl/⌘+/** — Open the Ask dock (the assistant) on any page.\n**Ctrl/⌘+Shift+/** — Open the Prompt Library in the assistant or a canvas chat.\n**Esc** — Close any modal (Prompt Library, Improve dialog, the Topic picker).\nOn the **Ideas board**: **j** / **k** move between cards, **x** ticks one, **a** / **r** approve or reject it, **?** lists them.\nOn the Ideas **Review** tab: **a** approves the idea shown, **d** drafts it now, **n** is Not yet, **r** rejects it, **u** undoes the last one, **j** / **k** go to the next and the previous idea.\nIn the **article editor**: **Ctrl/⌘+K** inserts a link (search stays shut while you write), **Ctrl/⌘+Alt+2 / 3 / 4** make a heading and **Ctrl/⌘+Alt+0** a paragraph, **Ctrl/⌘+Shift+7 / 8** a numbered or bulleted list, and Ctrl/⌘+B / I / U as everywhere.\nForm fields support Tab and Shift+Tab as expected.",
+        a: "**Ctrl/⌘+K** — Search pages, content and Help from anywhere.\n**Ctrl/⌘+/** — Open the Ask dock (the assistant) on any page.\n**Ctrl/⌘+Shift+/** — Open the Prompt Library in the assistant or a canvas chat.\n**Esc** — Close any modal (Prompt Library, Improve dialog, the Topic picker).\nOn the **Ideas board**: **j** / **k** move between cards, **x** ticks one, **a** / **r** approve or reject it, **?** lists them.\nOn the Ideas **Review** tab: **a** approves the idea shown, **d** drafts it now, **n** is Not yet, **r** rejects it, **u** undoes the last one, **j** / **k** go to the next and the previous idea.\nIn the **article editor**: **Ctrl/⌘+K** inserts a link (search stays shut while you write), **Ctrl/⌘+Alt+2 / 3 / 4** make a heading and **Ctrl/⌘+Alt+0** a paragraph, **Ctrl/⌘+Shift+7 / 8** a numbered or bulleted list, and Ctrl/⌘+B / I / U as everywhere.\nOn **Help**: **/** puts the cursor in the search.\nForm fields support Tab and Shift+Tab as expected.",
         tags: ["shortcuts", "keyboard"],
       },
     ],
