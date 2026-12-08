@@ -10,6 +10,7 @@ import { notify } from "@/lib/notify";
 import { CSV_MAX_BYTES, parseCsv, planImport } from "@/lib/social/csv-import";
 import { approvePost, requestChanges } from "@/lib/social/review";
 import { inboxReturn } from "@/lib/inbox-queue";
+import { approvalsHref, approvalsReturn } from "@/lib/social/approvals-view";
 import { settingsDoneUrl } from "@/lib/settings-list";
 
 /**
@@ -53,10 +54,12 @@ const settingsOr = (formData: FormData, to: string): Flash => (msg, kind = "err"
  * Approve and Request changes pressed in the Inbox's queue come back to the
  * queue (2026-12-06): the form's `back` is the Inbox's own address
  * (lib/inbox-queue.ts `inboxReturn` — that path or nothing), and the sentence
- * rides the app's banner. Anything else lands on Approvals, as before.
+ * rides the app's banner. Pressed on Approvals (2026-12-08), they come back to
+ * it with the next post open (`approvalsReturn`: that path or nothing).
+ * Anything else lands on Approvals, as before.
  */
 const reviewFlash = (formData: FormData): Flash => (msg, kind = "err") => {
-  const back = inboxReturn(formData.get("back"), kind, msg);
+  const back = inboxReturn(formData.get("back"), kind, msg) ?? approvalsReturn(formData.get("back"), kind, msg);
   if (back) redirect(back);
   return flashTo("/social/approvals", msg, kind);
 };
@@ -192,7 +195,11 @@ export async function bulkReviewSocialAction(formData: FormData) {
 export async function addSocialPostCommentAction(formData: FormData) {
   const raw = String(formData.get("back") ?? "");
   const to = raw.startsWith("/social") && !raw.startsWith("//") ? raw.split(/[?#]/)[0] : "/social/approvals";
-  const backTo: Flash = tabFlash(to);
+  // On Approvals the post commented on stays open (its `open`, 2026-12-08); elsewhere the path alone, as before.
+  const backTo: Flash = (msg, kind = "err") => {
+    const back = approvalsReturn(raw, kind, msg);
+    return back ? redirect(back) : flashTo(to, msg, kind);
+  };
   const { workspace, user } = await requireRole("EDITOR");
   const id = String(formData.get("id") ?? "");
   const body = String(formData.get("body") ?? "").trim().slice(0, 1000);
@@ -214,7 +221,7 @@ export async function addSocialPostCommentAction(formData: FormData) {
       kind: "comment",
       title: "A comment on a social post",
       body: body.slice(0, 140),
-      path: post!.approval === "pending" || post!.approval === "changes" ? "/social/approvals" : `/social/${post!.id}/edit`,
+      path: post!.approval === "pending" || post!.approval === "changes" ? approvalsHref(post!.id) : `/social/${post!.id}/edit`,
       entityType: "social_post",
       entityId: post!.id,
       userIds: recipients,

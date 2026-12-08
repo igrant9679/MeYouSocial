@@ -42,6 +42,7 @@
     "eval:brand-summary": "tsx scripts/brand-summary-eval.mts",
     "eval:channel-summary": "tsx scripts/channel-summary-eval.mts",
     "eval:voice-brief": "tsx scripts/voice-brief-eval.mts",
+    "eval:approvals": "tsx scripts/approvals-eval.mts",
     "eval:post-list": "tsx scripts/post-list-eval.mts"
   },
   "prisma": {

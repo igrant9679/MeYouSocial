@@ -1,7 +1,7 @@
 /**
  * Where a Social posts action may send someone back to: one of the list tabs
- * (Queue, Sent, Drafts, Calendar, Evergreen) with its own filters, or one
- * post's page (a cuid). Anything else is refused, so a forged `back` can't
+ * (Queue, Sent, Drafts, Calendar, Evergreen) with its own filters, Approvals
+ * with its open post (2026-12-08), or one post's page (a cuid). Anything else is refused, so a forged `back` can't
  * send anyone off the app.
  *
  * One rule for the per-post buttons on the lists (`listBack` in
@@ -9,7 +9,7 @@
  * list it was opened from instead of always landing on the Calendar — the
  * owner's "I lose my selected posts when I switch between the tabs".
  */
-const LIST_BACK = /^\/social\/(queue|sent|drafts|calendar|evergreen|c[a-z0-9]{20,32})(\?[\w=&%.+-]*)?$/;
+const LIST_BACK = /^\/social\/(queue|sent|drafts|calendar|evergreen|approvals|c[a-z0-9]{20,32})(\?[\w=&%.+-]*)?$/;
 
 /** The path if it is one of the places above, else null. */
 export function safeListBack(raw: unknown): string | null {
@@ -22,6 +22,7 @@ const LABELS: Record<string, string> = {
   drafts: "Drafts",
   calendar: "Calendar",
   evergreen: "Evergreen",
+  approvals: "Approvals",
 };
 
 /** What a "back" link to that place says: the tab's name, or "Post". */

@@ -18,6 +18,7 @@ import { addCategory } from "@/lib/social/categories";
 import { claimNextFreeSlot, formatInZone, getPostingTimeZone, parseZonedInput, queueFailureMessage } from "@/lib/social/slots";
 import { holdBy, RELEASED } from "@/lib/social/hold";
 import { safeListBack } from "@/lib/social/list-back";
+import { approvalsHref } from "@/lib/social/approvals-view";
 
 // Social scheduler actions. A post fans out to one or more connected social
 // accounts (Zernio), either now or at a scheduled time. Media is optional and
@@ -819,7 +820,8 @@ export async function updateSocialPostAction(formData: FormData) {
       kind: "approval_needed",
       title: post!.approval === "approved" ? "An approved post was changed and needs approval again" : "A social post is waiting for approval",
       body: text.slice(0, 140),
-      path: "/social/approvals",
+      // Opens this post on Approvals (2026-12-08: one post open at a time there).
+      path: approvalsHref(post!.id),
       entityType: "social_post",
       entityId: post!.id,
       excludeUserId: user.id,

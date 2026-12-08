@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { getReport } from "@/lib/report-defs";
 import { APPROVAL_DAYS, SHARE_DAYS } from "@/lib/share-links";
+import { approvalsReturn } from "@/lib/social/approvals-view";
 
 /**
  * E-MEA-14: read-only report links for people without an account. ADMIN —
@@ -41,7 +42,7 @@ export async function revokeShareLinkAction(formData: FormData) {
   if (link.kind === "post-approval") {
     await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "social.approval_link_revoked", entityType: "social_post", entityId: link.targetKey, meta: { linkId: id } });
     revalidatePath("/social/approvals");
-    redirect(`/social/approvals?ok=${encodeURIComponent("Link turned off — it no longer opens.")}`);
+    redirect(approvalsReturn(formData.get("back"), "ok", "Link turned off — it no longer opens.") ?? `/social/approvals?ok=${encodeURIComponent("Link turned off — it no longer opens.")}`);
   }
   await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "report.share_link_revoked", entityType: "share_link", entityId: id, meta: { report: link.targetKey } });
   revalidatePath(`/reports/${link.targetKey}`);
@@ -56,7 +57,9 @@ export async function revokeShareLinkAction(formData: FormData) {
 export async function createPostApprovalLinkAction(formData: FormData) {
   const postId = String(formData.get("postId") ?? "");
   const { workspace, user } = await requireRole("ADMIN");
-  const backTo = (msg: string, ok: boolean): never => redirect(`/social/approvals?${ok ? "ok" : "err"}=${encodeURIComponent(msg)}`);
+  // Made on the open post (2026-12-08): back to it, where the link now shows; else Approvals as before.
+  const backTo = (msg: string, ok: boolean): never =>
+    redirect(approvalsReturn(formData.get("back"), ok ? "ok" : "err", msg) ?? `/social/approvals?${ok ? "ok" : "err"}=${encodeURIComponent(msg)}`);
   const post = await db.socialPost.findFirst({ where: { id: postId, workspaceId: workspace.id }, select: { id: true, approval: true } });
   if (!post || post.approval !== "pending") backTo("Only a post waiting for approval can be sent to a client.", false);
   const days = Number(formData.get("days"));
@@ -66,5 +69,5 @@ export async function createPostApprovalLinkAction(formData: FormData) {
   const link = await db.shareLink.create({ data: { workspaceId: workspace.id, kind: "post-approval", targetKey: postId, label, expiresAt: new Date(Date.now() + days * 86_400_000), createdById: user.id } });
   await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "social.approval_link_created", entityType: "social_post", entityId: postId, meta: { days, label, linkId: link.id } });
   revalidatePath("/social/approvals");
-  backTo(`Link made${label ? ` for ${label}` : ""} — copy it from "Ask a client to approve" and send it.`, true);
+  backTo(`Link made${label ? ` for ${label}` : ""}. Copy it from the post and send it.`, true);
 }

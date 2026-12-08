@@ -830,14 +830,14 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "How does the social approval workflow work?",
-        a: "Turn on **Require approval** under Settings → People and posts by non-admins are **held as drafts** until an admin approves them — held posts cannot be sent, scheduled, queued or dragged onto the calendar, and the server enforces that, not just the buttons. Admins see an **Awaiting approval** section under **Social posts → Approvals**, with Approve and Request-changes (with a note); approving honors the time the author asked for if it's still in the future. Authors are notified of decisions, and editing a sent-back post resubmits it automatically.",
+        a: "Turn on **Require approval** under Settings → People and posts by non-admins are **held as drafts** until an admin approves them — held posts cannot be sent, scheduled, queued or dragged onto the calendar, and the server enforces that, not just the buttons. Admins review them on **Social posts → Approvals**, one post open at a time, with Approve, For a time…, Request changes (with a note) and Ask a client; approving honors the time the author asked for if it's still in the future. Authors are notified of decisions, and editing a sent-back post resubmits it automatically.",
         links: [{ label: "Social posts →", href: "/distribute" }, { label: "Notifications →", href: "/notifications" }],
         movedFrom: ["videos"], // under Videos until 2026-12-07; its old link still opens it
         tags: ["approval", "review", "workflow", "permissions", "social"],
       },
       {
         q: "Can a client approve a post without an account?",
-        a: "Yes — while this workspace reviews posts, open **Social posts → Approvals** and use **Ask a client to approve** (admins): pick a post that's waiting, say who it's for and how long the link stays open (3, 7 or 14 days), then copy the link and send it. Your client sees that one post — its text, pictures, the accounts it goes to and when — in your colours and logo, and answers **Approve** or **Ask for changes** with a note. Their answer goes through the same path as your own buttons (an approved post is scheduled or queued as usual; changes go back to the author with the note), it's recorded as theirs, and your team is told. Each link takes one answer, then closes; it also closes on its date or when you turn it off.",
+        a: "Yes — while this workspace reviews posts, open the post on **Social posts → Approvals** and press **Ask a client** (admins): say who it's for and how long the link stays open (3, 7 or 14 days), then copy the link that appears on the post and send it. Every link sent, open or closed, is listed under **Links sent to clients** at the foot of the list. Your client sees that one post — its text, pictures, the accounts it goes to and when — in your colours and logo, and answers **Approve** or **Ask for changes** with a note. Their answer goes through the same path as your own buttons (an approved post is scheduled or queued as usual; changes go back to the author with the note), it's recorded as theirs, and your team is told. Each link takes one answer, then closes; it also closes on its date or when you turn it off.",
         links: [{ label: "Approvals →", href: "/social/approvals" }],
         movedFrom: ["reports"], // under Reports until 2026-12-07; its old link still opens it
         tags: ["client", "approval", "approve", "link", "no account", "share", "review"],
@@ -923,6 +923,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         links: [{ label: "Open the Queue →", href: "/social/queue" }],
         movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
         tags: ["queue", "sent", "drafts", "list", "filter", "filters", "search", "order", "week", "menu", "bulk", "pager", "results", "problem", "refuse"],
+      },
+      {
+        q: "How does the Approvals screen work?",
+        a: "It lists the posts held for review and opens one beside them.\n\n· **The list** has two parts: **Waiting for approval**, then **Sent back for changes**. Each runs soonest asked-for time first; posts with no time ahead follow, oldest first. A row says who wrote the post, the time asked for and its networks.\n· **The open post** says who wrote it, when, the time asked for and its category, then the decisions (admins): **Approve** keeps the time asked for (or takes the next free slot when Queue on approval is on); **For a time…** approves it for a time you pick; **Request changes** sends it back with a note; **Ask a client** makes a link for someone without an account. Deciding a post opens the next one.\n· **Under them** the post is drawn as each network will show it, a tab per network, and then its comments, where the author and the reviewers talk.\n· **⋯** holds Edit and resubmit, Duplicate to drafts and Delete.\n· **Several at once**: tick them, or Select all, and a bar appears at the foot of the window, under the list, with Approve and Request changes.\n\nA post sent back shows its note with **Edit and resubmit**; saving it asks for approval again. Editors see every held post and its comments, and decide nothing.",
+        links: [{ label: "Open Approvals →", href: "/social/approvals" }],
+        tags: ["approvals", "approve", "review", "held", "request changes", "for a time", "client", "bulk", "preview", "comments", "sent back"],
       },
       {
         q: "Do ticked posts stay ticked when I switch tabs?",

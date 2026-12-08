@@ -5067,3 +5067,45 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   Insights' "What does Insights actually measure?" and "What is the Insights page measuring?", "Why is a number blank
   instead of zero?" and "Why does Insights show a dash instead of 0?", Social's "Are my links tracked?" and "What is link
   tagging (UTM)…?".
+
+## ⚠ Approvals is one review screen: the held posts listed, ONE open with its decisions, drawn as each network shows it (2026-12-08, the "Approvals" mock-up; the owner's "Build Approvals")
+
+- **The screen.** `/social/approvals` lists the held posts (`approval` pending or changes) in two groups, **Waiting for
+  approval** then **Sent back for changes**, each the soonest asked-for time first and then the posts with no time ahead,
+  oldest added first (`orderHeld` in `lib/social/approvals-view.ts`, pure; `npm run eval:approvals`). ONE post is open
+  beside them: the address's `open` while that post is still held, else the first waiting, else the first sent back
+  (`pickOpen`). The view is the address, so a reload, a shared link or a notification opens the same post — a comment on
+  a held post and the "needs approval again" notice now link `approvalsHref(id)`. On a phone the open post comes first
+  and the list after it (as Ideas review); from `lg` the list stays in view and scrolls by itself (`lg:sticky lg:top-8`,
+  20 px under the strip, with a max height).
+- **Decisions.** On a waiting post an admin sees Approve (the one primary button), For a time…, Request changes and Ask a
+  client (`components/ApprovalActions.tsx`, one panel open at a time). Each posts to the action that already decides it —
+  `approveSocialPostAction` / `requestChangesSocialPostAction` (→ `lib/social/review.ts`), `createPostApprovalLinkAction`
+  — with `back`. Approve and Send back come back with the NEXT post open (`nextAfter`: the one below; at the foot, the
+  one above; a post sent back when it was the last stays open, now under Sent back). `approvalsReturn` accepts only
+  `/social/approvals` and its query, drops an older `ok`/`err`, and is tried AFTER the Inbox's `inboxReturn` in
+  `reviewFlash`; without a `back` every action lands where it always did.
+- **No function added or removed.** `openActions` is the old post card's set on a held post under its conditions,
+  checked in all 16 combinations of review state × admin × workflow on/off × slots (`scripts/approvals-eval.mts`). Every
+  path that holds a post writes status `draft`, which is why the card's Queue, Post now, Retry, Cancel and result-page
+  buttons never applied to one. The ⋯ menu (`RowMenu`) holds Edit and resubmit, Duplicate to drafts, Delete. A post sent
+  back shows its note with Edit and resubmit and has no decisions, as before.
+- **Several at once.** The bar for ticked posts (`ApprovalBar`) is drawn only once something is ticked, floating at
+  the foot of the window under the list (a card after the two columns, `sticky bottom-3`, `lg:w-[20rem]`, as the Ideas
+  board's) — drawn above the rows it pushed every row down on the first tick, so a second tick landed on the wrong line,
+  and inside the list's own scroll its foot starts below the window; its form is always in the page (`display:
+  contents`) so the row boxes have a form to join. Select all sits in the Waiting head — the bar's listener handles any
+  `data-select-all` box. Ticks are an admin's, on waiting posts, when more than one waits (`canTick`, as before). The
+  bar's Send back note is `required` in the browser now; the server always refused it empty.
+- **Client links.** Ask a client is on the open post; the post shows its live link with Turn off. The old card's record
+  — every link, open or closed, including posts no longer waiting — is the **Links sent to clients** fold at the foot of
+  the list (`ApprovalLinks`). Making a link, turning one off and commenting all come back to the post (`back`).
+- **The preview.** `PostPreviewPane` (split out of `PostPreviewDialog`, which now wraps it with its header, width switch
+  and Escape) is drawn inline, built by `previewPostsFor` — the same text, link tagging and first comment the send
+  builds. A post with no account shows its text and says there is no network to draw it for.
+- **Coming back from elsewhere.** The editor and Duplicate return to Approvals with the post open: `approvals` joined
+  `LIST_BACK` in `lib/social/list-back.ts` (the back link reads "Approvals"). Delete lands on `/social/approvals`.
+- **Differences from the mock-up, told to the owner:** the order (soonest asked-for time first, not the order added);
+  a passed asked-for time says so in the row; topic, campaign and evergreen join the open post's line; the bulk bar's
+  Select all lives in the Waiting head and the bar sits at the foot of the list; every client link stays listed at the foot of the list (the mock-up dropped the
+  record); a post with no account says so instead of a preview. It owns no data.

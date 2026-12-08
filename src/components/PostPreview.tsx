@@ -70,11 +70,8 @@ export function PostPreviewDialog({
   sent?: boolean;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState(0);
   const [wide, setWide] = useState(false);
-  const [cards, setCards] = useState<Record<string, CardState>>({});
   const closeRef = useRef<HTMLButtonElement>(null);
-  const post = posts[Math.min(tab, posts.length - 1)];
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -85,6 +82,56 @@ export function PostPreviewDialog({
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); before?.focus?.(); };
   }, [onClose]);
+
+  if (!posts.length) return null;
+
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Preview as posted" data-post-preview>
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative card !p-0 w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--line)]">
+          <Eye className="w-4 h-4 text-[var(--mute)]" />
+          <h2 className="font-mono font-bold text-sm">Preview as posted</h2>
+          <span className="flex-1" />
+          <div className="inline-flex rounded-lg border border-[var(--line-2)] overflow-hidden" role="group" aria-label="Width">
+            <button type="button" onClick={() => setWide(false)} className="px-2 py-1 text-2xs inline-flex items-center gap-1" style={!wide ? { background: "var(--accent-soft)", color: "var(--accent-on)" } : undefined} aria-pressed={!wide}>
+              <Smartphone className="w-3.5 h-3.5" /> Phone
+            </button>
+            <button type="button" onClick={() => setWide(true)} className="px-2 py-1 text-2xs inline-flex items-center gap-1 border-l border-[var(--line-2)]" style={wide ? { background: "var(--accent-soft)", color: "var(--accent-on)" } : undefined} aria-pressed={wide}>
+              <Monitor className="w-3.5 h-3.5" /> Wide
+            </button>
+          </div>
+          <button ref={closeRef} type="button" onClick={onClose} className="btn sm !px-1.5" aria-label="Close the preview"><Close className="w-4 h-4" /></button>
+        </div>
+        <PostPreviewPane posts={posts} avatarUrl={avatarUrl} brandName={brandName} sent={sent} wide={wide} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The preview itself — a tab per network, the post drawn as that network draws it, and the footnote — without a
+ * window around it. The dialog above puts it in a window; Approvals (2026-12-08) draws it inline under the open post,
+ * so a reviewer sees what each network will show before deciding. `inline` drops the window's scrolling body.
+ */
+export function PostPreviewPane({
+  posts,
+  avatarUrl,
+  brandName,
+  sent = false,
+  wide = false,
+  inline = false,
+}: {
+  posts: PreviewPost[];
+  avatarUrl: string | null;
+  brandName: string;
+  sent?: boolean;
+  wide?: boolean;
+  inline?: boolean;
+}) {
+  const [tab, setTab] = useState(0);
+  const [cards, setCards] = useState<Record<string, CardState>>({});
+  const post = posts[Math.min(tab, posts.length - 1)];
 
   // The link card for this tab, read once per link (the page as it reads now).
   const wantsCard = post && post.media.length === 0 && skinForFormat(post.provider, post.subFormat).linkCard !== "no";
@@ -110,56 +157,39 @@ export function PostPreviewDialog({
   const weightedNote = lengthNote(post.provider);
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Preview as posted" data-post-preview>
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative card !p-0 w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
-        <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--line)]">
-          <Eye className="w-4 h-4 text-[var(--mute)]" />
-          <h2 className="font-mono font-bold text-sm">Preview as posted</h2>
-          <span className="flex-1" />
-          <div className="inline-flex rounded-lg border border-[var(--line-2)] overflow-hidden" role="group" aria-label="Width">
-            <button type="button" onClick={() => setWide(false)} className="px-2 py-1 text-2xs inline-flex items-center gap-1" style={!wide ? { background: "var(--accent-soft)", color: "var(--accent-on)" } : undefined} aria-pressed={!wide}>
-              <Smartphone className="w-3.5 h-3.5" /> Phone
+    <>
+      <div className={`flex gap-1 overflow-x-auto ${inline ? "pb-2" : "px-3 py-2 border-b border-[var(--line)]"}`} role="tablist" aria-label="Networks">
+        {posts.map((p, i) => {
+          const net = networkFor(p.provider);
+          const on = i === tab;
+          return (
+            <button key={`${p.provider}-${i}`} type="button" role="tab" aria-selected={on} onClick={() => setTab(i)} data-preview-tab={p.provider.toLowerCase()}
+              className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold"
+              style={on ? { borderColor: net?.color ?? "var(--accent)", background: "var(--accent-soft)", color: "var(--accent-on)" } : { borderColor: "var(--line-2)" }}>
+              <span className="w-2 h-2 rounded-full" style={{ background: net?.color ?? "var(--mute)" }} />
+              {skinForFormat(p.provider, p.subFormat).label}{p.subFormat ? ` ${p.subFormat === "story" ? "Story" : "Reel"}` : ""}
+              {p.unselected && <span className="font-normal text-[var(--mute)]">· not ticked</span>}
             </button>
-            <button type="button" onClick={() => setWide(true)} className="px-2 py-1 text-2xs inline-flex items-center gap-1 border-l border-[var(--line-2)]" style={wide ? { background: "var(--accent-soft)", color: "var(--accent-on)" } : undefined} aria-pressed={wide}>
-              <Monitor className="w-3.5 h-3.5" /> Wide
-            </button>
-          </div>
-          <button ref={closeRef} type="button" onClick={onClose} className="btn sm !px-1.5" aria-label="Close the preview"><Close className="w-4 h-4" /></button>
-        </div>
-        <div className="flex gap-1 px-3 py-2 border-b border-[var(--line)] overflow-x-auto" role="tablist" aria-label="Networks">
-          {posts.map((p, i) => {
-            const net = networkFor(p.provider);
-            const on = i === tab;
-            return (
-              <button key={`${p.provider}-${i}`} type="button" role="tab" aria-selected={on} onClick={() => setTab(i)} data-preview-tab={p.provider.toLowerCase()}
-                className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold"
-                style={on ? { borderColor: net?.color ?? "var(--accent)", background: "var(--accent-soft)", color: "var(--accent-on)" } : { borderColor: "var(--line-2)" }}>
-                <span className="w-2 h-2 rounded-full" style={{ background: net?.color ?? "var(--mute)" }} />
-                {skinForFormat(p.provider, p.subFormat).label}{p.subFormat ? ` ${p.subFormat === "story" ? "Story" : "Reel"}` : ""}
-                {p.unselected && <span className="font-normal text-[var(--mute)]">· not ticked</span>}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex-1 overflow-auto p-3 sm:p-5" style={{ background: "var(--zebra)" }}>
-          {over > 0 && (
-            <p className="mx-auto mb-2 text-xs rounded-lg px-3 py-2" style={{ maxWidth: vertical ? 360 : wide ? 600 : 400, background: "var(--rose-soft)", color: "var(--rose-on)" }} role="alert" data-preview-over>
-              {skin.label} takes {limit} characters{weightedNote ? ` (${weightedNote})` : ""}; this is {limit + over}. It won&apos;t send there until it&apos;s {over} shorter. Customize it for {skin.label} or trim the base post.
-            </p>
-          )}
-          <div className="mx-auto" style={{ width: vertical ? 360 : wide ? 600 : 400, maxWidth: "100%" }} data-preview-network={post.provider.toLowerCase()}>
-            <NetworkPost key={`${post.provider}-${tab}`} post={post} skin={skin} avatarUrl={avatarUrl} brandName={brandName} card={card} />
-          </div>
-        </div>
-        <p className="px-3 py-2 border-t border-[var(--line)] text-micro text-[var(--mute)]">
-          {sent
-            ? <>Drawn the way {skin.label} lays out a post, from what was sent to it — links tagged with today&apos;s link settings, the first comment where it went. {skin.label} drew the real post in its own fonts{card ? ", with the card it read from the page then" : ""}.</>
-            : <>Drawn the way {skin.label} lays out a post, from exactly what will be sent — links as tagged, the first comment where it goes. {skin.label} draws the final pixels in its own fonts{card ? ", and builds the link card from the page when the post goes out (it may keep an older copy of the page for a while)" : ""}.</>}
-          {post.unselected ? " No account on this network is ticked, so this post won't go here unless you tick one." : ""}
-        </p>
+          );
+        })}
       </div>
-    </div>
+      <div className={inline ? "rounded-lg p-3 sm:p-4" : "flex-1 overflow-auto p-3 sm:p-5"} style={{ background: "var(--zebra)" }}>
+        {over > 0 && (
+          <p className="mx-auto mb-2 text-xs rounded-lg px-3 py-2" style={{ maxWidth: vertical ? 360 : wide ? 600 : 400, background: "var(--rose-soft)", color: "var(--rose-on)" }} role="alert" data-preview-over>
+            {skin.label} takes {limit} characters{weightedNote ? ` (${weightedNote})` : ""}; this is {limit + over}. It won&apos;t send there until it&apos;s {over} shorter. Customize it for {skin.label} or trim the base post.
+          </p>
+        )}
+        <div className="mx-auto" style={{ width: vertical ? 360 : wide ? 600 : 400, maxWidth: "100%" }} data-preview-network={post.provider.toLowerCase()}>
+          <NetworkPost key={`${post.provider}-${tab}`} post={post} skin={skin} avatarUrl={avatarUrl} brandName={brandName} card={card} />
+        </div>
+      </div>
+      <p className={`text-micro text-[var(--mute)] ${inline ? "mt-2 m-0" : "px-3 py-2 border-t border-[var(--line)]"}`}>
+        {sent
+          ? <>Drawn the way {skin.label} lays out a post, from what was sent to it — links tagged with today&apos;s link settings, the first comment where it went. {skin.label} drew the real post in its own fonts{card ? ", with the card it read from the page then" : ""}.</>
+          : <>Drawn the way {skin.label} lays out a post, from exactly what will be sent — links as tagged, the first comment where it goes. {skin.label} draws the final pixels in its own fonts{card ? ", and builds the link card from the page when the post goes out (it may keep an older copy of the page for a while)" : ""}.</>}
+        {post.unselected ? " No account on this network is ticked, so this post won't go here unless you tick one." : ""}
+      </p>
+    </>
   );
 }
 

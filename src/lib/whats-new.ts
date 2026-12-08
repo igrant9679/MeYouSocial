@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-approvals-one-screen",
+    date: "2026-12-08",
+    title: "Approvals: one post open at a time",
+    body: "The posts held for review are listed on the left, and one opens beside them, drawn as each network will show it, with Approve, For a time…, Request changes and Ask a client, and its comments under it. Deciding a post opens the next one.",
+    href: "/social/approvals",
+    cta: "Open Approvals",
+  },
+  {
     id: "2026-12-08-queue-sent-drafts-one-list",
     date: "2026-12-08",
     title: "Queue, Sent and Drafts: one tidy list",
