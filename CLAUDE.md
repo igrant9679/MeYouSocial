@@ -44,7 +44,10 @@ would do; `--no-watch` returns after the pushes; `--no-wait` skips the wait for 
 `origin` = `igrant9679/MeYouSocial` (canonical). `deploy` = `sgrant5724/spark`, which is what
 Railway actually builds from. Push only to `origin` and nothing deploys. The usernames are
 embedded in the remote URLs on purpose — Git Credential Manager juggles two accounts and drops
-403s without them.
+403s without them. On WINAI5 (since 2026-12-07) both remotes push as **igrant9679**, which is a
+collaborator with write access on `sgrant5724/spark`: `origin` = `https://igrant9679@github.com/igrant9679/MeYouSocial.git`,
+`deploy` = `https://igrant9679@github.com/sgrant5724/spark.git`. A new machine needs the `deploy`
+remote added (`git remote add deploy <that URL>`); it is not in a fresh clone.
 
 ## How to work here
 - Read `AGENTS.md` (above): this is Next.js 16 — check `node_modules/next/dist/docs/` before
