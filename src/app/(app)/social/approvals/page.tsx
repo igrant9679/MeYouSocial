@@ -158,6 +158,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
       )}
 
       {!cur ? (
+        <>
         <EmptyState
           tone="clear"
           icon={<Check className="w-5 h-5" style={{ color: "var(--green-on)" }} />}
@@ -165,6 +166,9 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
           note="Posts land here only while the approval workflow is on and something is pending."
           action={{ label: "Compose a post", href: "/social/compose" }}
         />
+        {/* The record of links sent to clients stays reachable with nothing held, as the old card's was. */}
+        {isAdmin && <ApprovalLinks workspaceId={workspace.id} back={APPROVALS_PATH} alone />}
+        </>
       ) : (
         <>
         <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] gap-3 items-start">

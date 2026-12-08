@@ -5099,7 +5099,8 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   bar's Send back note is `required` in the browser now; the server always refused it empty.
 - **Client links.** Ask a client is on the open post; the post shows its live link with Turn off. The old card's record
   — every link, open or closed, including posts no longer waiting — is the **Links sent to clients** fold at the foot of
-  the list (`ApprovalLinks`). Making a link, turning one off and commenting all come back to the post (`back`).
+  the list (`ApprovalLinks`); with nothing held it is its own card under the empty state (`alone`), as the old card showed
+  the record to admins whether or not anything waited (missed in the first build, f1ecbce; found before the look). Making a link, turning one off and commenting all come back to the post (`back`).
 - **The preview.** `PostPreviewPane` (split out of `PostPreviewDialog`, which now wraps it with its header, width switch
   and Escape) is drawn inline, built by `previewPostsFor` — the same text, link tagging and first comment the send
   builds. A post with no account shows its text and says there is no network to draw it for.

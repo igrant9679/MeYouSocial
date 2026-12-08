@@ -13,9 +13,11 @@ import { revokeShareLinkAction } from "@/app/actions/share-links";
  *
  * Since 2026-12-08 (the owner's "Build Approvals") a link is MADE on the open post (Ask a client), and the open post
  * shows its own live link. This fold, at the foot of the list, keeps the whole record the old card listed: every link,
- * open or closed, including those for posts no longer waiting. A live one can be turned off here too.
+ * open or closed, including those for posts no longer waiting. A live one can be turned off here too. With nothing held
+ * there is no list, so the page draws it `alone`, as its own card under the empty state — the old card showed the record
+ * to admins whether or not anything waited.
  */
-export async function ApprovalLinks({ workspaceId, back }: { workspaceId: string; back: string }) {
+export async function ApprovalLinks({ workspaceId, back, alone = false }: { workspaceId: string; back: string; alone?: boolean }) {
   const [links, origin, tz] = await Promise.all([
     db.shareLink.findMany({ where: { workspaceId, kind: "post-approval" }, orderBy: { createdAt: "desc" }, take: 20 }),
     getPublicUrl(),
@@ -30,7 +32,7 @@ export async function ApprovalLinks({ workspaceId, back }: { workspaceId: string
   const open = links.filter((l) => linkLine(l, now, fmt).live);
 
   return (
-    <details className="border-t border-[var(--line)] px-3 py-2.5" id="client-approval" data-approval-links="" open={open.length > 0}>
+    <details className={alone ? "card mt-3 !py-2.5" : "border-t border-[var(--line)] px-3 py-2.5"} id="client-approval" data-approval-links="" open={open.length > 0}>
       <summary className="cursor-pointer select-none text-xs font-semibold flex items-center gap-2 flex-wrap">
         <UserCheck className="w-3.5 h-3.5" /> Links sent to clients
         <span className="font-mono text-micro font-normal text-[var(--mute)]">{open.length ? `${open.length} waiting on a client` : "none out"}</span>
