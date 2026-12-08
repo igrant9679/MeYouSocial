@@ -7,8 +7,8 @@ import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
 import { listCategories } from "@/lib/social/categories";
 import { loadPostList, listCounts, listIds, SOURCES } from "@/lib/social/post-lists";
 import {
-  GROUPED, MENU_TEXT, WHEN_HEAD, filtersOn, isFiltered, isReversed, listHref, orderChoices, pagerWords, problemLine,
-  rowMenu, rowType, splitTitle, typeChips, weekGroup, type ListFilter, type ListTab, type MenuKey,
+  GROUPED, LIST_HEAD, MENU_TEXT, WHEN_HEAD, emptyList, filtersOn, isFiltered, isReversed, listHref, orderChoices, pagerWords,
+  previewText, problemLine, rowMenu, rowType, splitTitle, typeChips, weekGroup, type ListFilter, type ListTab, type MenuKey,
 } from "@/lib/social/post-list-view";
 import { problemsForPosts } from "@/lib/social/validate";
 import { bulkPostsAction, swapQueuedPostsAction } from "@/app/actions/social-lists";
@@ -35,12 +35,6 @@ import { RowMenu, RowMenuDone } from "@/components/RowMenu";
  * no form is ever nested inside another — the nesting trap that once made the Inbox's Dismiss submit the wrong
  * action); each menu entry is its own small form.
  */
-
-const TITLES: Record<ListTab, { title: string; sentence: (n: number) => string }> = {
-  queue: { title: "Queue", sentence: (n) => (n ? `${n} post${n === 1 ? "" : "s"} waiting to go out. When the time comes, each publishes on its own.` : "Nothing is waiting to go out.") },
-  sent: { title: "Sent", sentence: (n) => (n ? `${n} post${n === 1 ? "" : "s"} published, partly published or failed: the record of what went out.` : "Nothing has been sent yet.") },
-  drafts: { title: "Drafts", sentence: (n) => (n ? `${n} draft${n === 1 ? "" : "s"}. Nothing here goes anywhere until someone queues, schedules or approves it.` : "No drafts.") },
-};
 
 /**
  * The columns, as whole class names so Tailwind finds them: a tick on Queue and Drafts for editors, Results on Sent,
@@ -117,8 +111,8 @@ export async function PostList({
   const sentence = tab === "drafts" && counts.drafts && fullAuto
     ? `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}. ⚠ Full autonomy is on: the engine gives a draft without a time the next free slot within about half an hour, unless it’s held or a network would refuse it. Held drafts${heldCount ? ` (${heldCount})` : ""} stay here until someone queues them.`
     : tab === "drafts" && counts.drafts && heldCount
-      ? `${TITLES.drafts.sentence(counts.drafts)} ${heldCount} held: Queue all leaves ${heldCount === 1 ? "it" : "them"}.`
-      : TITLES[tab].sentence(tab === "queue" ? counts.queue : tab === "sent" ? counts.sent : counts.drafts);
+      ? `${LIST_HEAD.drafts.sentence(counts.drafts)} ${heldCount} held: Queue all leaves ${heldCount === 1 ? "it" : "them"}.`
+      : LIST_HEAD[tab].sentence(tab === "queue" ? counts.queue : tab === "sent" ? counts.sent : counts.drafts);
   const ids = rows.map((r) => r.row.id);
   // Sent: each post's results (E-SOC-14). Drafts: why each can't go out, by the network rules.
   const [results, problems] = await Promise.all([
@@ -141,10 +135,9 @@ export async function PostList({
 
   return (
     <div className="p-4 md:p-6 w-full" data-page-gutter>
-      {/* pt-1: the stage strip above is sticky and sits 4 px over the top of the page's first line. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3 pt-1" data-page-head>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
         <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
-          <h1 className="font-mono text-xl font-bold leading-tight m-0">{TITLES[tab].title}</h1>
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">{LIST_HEAD[tab].title}</h1>
           <p className="text-xs text-[var(--mute)] m-0" data-list-sentence>{sentence}</p>
         </div>
         {editor && (
@@ -170,16 +163,15 @@ export async function PostList({
       />
 
       {rows.length === 0 ? (
-        <EmptyState
-          line={filtered ? "Nothing matches these filters." : TITLES[tab].sentence(0)}
-          action={filtered ? { label: "Clear the filters", href: `/social/${tab}` } : editor ? { label: "Compose a post", href: "/social/compose" } : null}
-        />
+        // Why it is empty, never the head line again, and no button: New post is on the head line, Clear beside the filters.
+        <EmptyState {...emptyList(tab, filtered)} action={null} />
       ) : (
-        <section aria-label={TITLES[tab].title} className="card !p-0" data-post-list>
+        <section aria-label={LIST_HEAD[tab].title} className="card !p-0" data-post-list>
           {/* The bar for ticked posts — its own form, drawn once something is ticked; the row boxes join it via form="bulk".
-              The form is `display: contents` so the sticky bar's box is the whole list, not the form; top-9 is the stage
-              strip's 36 px (measured 2026-12-08), so the bar rests just under it while the list scrolls — from md up: on a phone
-              it wraps to three rows and stays at the top of the list. */}
+              The form is `display: contents` so the sticky bar's box is the whole list, not the form. top-3 + <main>'s 24 px
+              padding = the stage strip's 36 px (measured 2026-12-08; the strip sticks at -top-6, flush with <main>'s top), so
+              the bar rests just under it while the list scrolls — from md up: on a phone it wraps to three rows and stays at
+              the top of the list. */}
           {ticks && (
             <form id="bulk" action={bulkPostsAction} className="contents">
               <input type="hidden" name="back" value={here} />
@@ -191,7 +183,7 @@ export async function PostList({
                 inList={tickable}
                 onPage={ids}
                 bar={{
-                  className: "md:sticky md:top-9 z-20 flex flex-wrap items-center gap-2 m-2 mb-0 px-3 py-2 rounded-lg text-xs border border-[var(--line-2)] bg-[var(--panel)] shadow-md",
+                  className: "md:sticky md:top-3 z-20 flex flex-wrap items-center gap-2 m-2 mb-0 px-3 py-2 rounded-lg text-xs border border-[var(--line-2)] bg-[var(--panel)] shadow-md",
                   children: (
                     <>
                       {tab === "queue" && (
@@ -248,6 +240,7 @@ export async function PostList({
             const type = rowType(tab, p, onSlot);
             const unsent = p.status === "draft" || p.status === "scheduled";
             const { title, body } = splitTitle(p.text);
+            const preview = previewText(body);
             const short = (title ?? body).replace(/\s+/g, " ").trim().slice(0, 60) || "(image only)";
             const mainHref = editor && unsent ? editHref(p.id) : `/social/${p.id}`;
             const unsure = [...new Set(p.targets.filter((t) => t.status === "failed" && mayHavePosted(t.error)).map((t) => networkFor(t.provider)?.label ?? t.provider))];
@@ -273,9 +266,9 @@ export async function PostList({
                     <div className="min-w-0 flex flex-col gap-0.5">
                       {title && <Link href={mainHref} className="text-sm font-semibold leading-snug hover:underline">{title}</Link>}
                       {title ? (
-                        <p className="m-0 line-clamp-2 leading-snug whitespace-pre-wrap">{body}</p>
+                        <p className="m-0 line-clamp-2 leading-snug">{preview}</p>
                       ) : (
-                        <Link href={mainHref} className="line-clamp-2 leading-snug whitespace-pre-wrap hover:underline">{body || <span className="text-[var(--mute)]">(no text)</span>}</Link>
+                        <Link href={mainHref} className="line-clamp-2 leading-snug hover:underline">{preview || <span className="text-[var(--mute)]">(no text)</span>}</Link>
                       )}
                       <p className="m-0 text-micro text-[var(--mute)]">
                         Added {formatInZone(p.createdAt, tz)}{addedBy ? ` · by ${addedBy}` : ""} · {SOURCES.find((s) => s.value === source)?.label}

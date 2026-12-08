@@ -77,8 +77,7 @@ export function IdeasHead({ lead, ways, review, recompute, downloads, priorityId
 
   return (
     <CloseCtx.Provider value={close}>
-      {/* pt-1: the stage strip above is sticky and sits 4 px over the top of the page's first line. */}
-      <div className="mb-3 pt-1" data-ideas-head>
+      <div className="mb-3" data-ideas-head>
         <div className="flex flex-wrap items-center gap-2" data-page-head>
           <div className="min-w-40 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">{lead}</div>
           {/* ⚠ Both menus hang from THIS box's right edge, not from their own button: on a narrow page the

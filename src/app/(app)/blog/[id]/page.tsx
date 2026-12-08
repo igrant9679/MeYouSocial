@@ -1924,7 +1924,7 @@ export default async function BlogPostPage({
       </div>
 
       {/* Gates sidebar — the publish contract, visible from every tab. */}
-      <aside className="hidden @4xl:block sticky top-14">
+      <aside className="hidden @4xl:block sticky top-8">
         <div className="card !p-3.5">
           <div className="flex items-center gap-2 mb-2">
             <ShieldCheck className="w-4 h-4" style={{ color: gatesPass ? "var(--green-on)" : "var(--amber-on)" }} />

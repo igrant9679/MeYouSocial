@@ -244,8 +244,7 @@ export default async function ResearchSearch({ searchParams }: { searchParams: P
 
   return (
     <div data-research-page>
-      {/* pt-1: the stage strip above is sticky and sits 4 px over the top of the page's first line. */}
-      <section aria-label="Find in research" role="search" className="card flex flex-col gap-2.5 mb-3 mt-1" data-research-search>
+      <section aria-label="Find in research" role="search" className="card flex flex-col gap-2.5 mb-3" data-research-search>
         <SoftGetForm
           id={FIND}
           action="/research"
@@ -406,7 +405,7 @@ export default async function ResearchSearch({ searchParams }: { searchParams: P
             <section
               id={SELECTED_PANE}
               aria-label="Selected result"
-              className="card min-w-0 scroll-mt-14 lg:sticky lg:top-14 lg:max-h-[calc(100vh/var(--ui-zoom,1)_-_10rem)] lg:overflow-y-auto"
+              className="card min-w-0 scroll-mt-14 lg:sticky lg:top-8 lg:max-h-[calc(100vh/var(--ui-zoom,1)_-_8.5rem)] lg:overflow-y-auto"
               data-research-selected={sel.key}
             >
               <ShowSelected at={sel.key} />

@@ -6,11 +6,13 @@
 // across a clock change and a new year), the page buttons' words in either order, a post's first line as its title,
 // the row's type label, every entry of the row's one menu against the conditions the old row icons had (a redesign
 // moves functions; it adds and removes none), the draft's problem line from the real network rules, and the
-// toolbar's links and counts. Exit 1 on any failure.
+// toolbar's links and counts. Since the look at production (2026-12-08, the owner's "Fix all five"): a week's month
+// as the row times print it, the two-line preview as one run of words, and an empty list's card that says why without
+// repeating the head line or offering a second button. Exit 1 on any failure.
 
 // POST_LIST_VIEW_MODULE points the checks at another copy (a mutation test); nothing else sets it.
 const V: typeof import("../src/lib/social/post-list-view") = await import(process.env.POST_LIST_VIEW_MODULE ?? "../src/lib/social/post-list-view");
-const { weekGroup, pagerWords, splitTitle, rowType, rowMenu, MENU_TEXT, problemLine, joinNames, listHref, typeChips, orderChoices, isReversed, filtersOn, isFiltered, GROUPED, WHEN_HEAD, DELETABLE_POST_STATUSES } = V;
+const { LIST_HEAD, emptyList, previewText, weekGroup, pagerWords, splitTitle, rowType, rowMenu, MENU_TEXT, problemLine, joinNames, listHref, typeChips, orderChoices, isReversed, filtersOn, isFiltered, GROUPED, WHEN_HEAD, DELETABLE_POST_STATUSES } = V;
 
 let pass = 0;
 let fail = 0;
@@ -43,6 +45,12 @@ check("the week of a clock change holds together", weekGroup(at("2026-10-26T12:0
 check("…and is last week from the Tuesday after", weekGroup(at("2026-10-28T12:00:00Z"), nowNov, NY).label === "Last week · 26 Oct – 1 Nov", weekGroup(at("2026-10-28T12:00:00Z"), nowNov, NY));
 check("the zone decides the day: 23:30 Sunday in Tokyo is already Monday", weekGroup(at("2026-12-13T15:00:00Z"), now, "Asia/Tokyo").label.startsWith("Next week"), weekGroup(at("2026-12-13T15:00:00Z"), now, "Asia/Tokyo"));
 check("two weeks ahead has no 'Next week'", weekGroup(at("2026-12-22T14:00:00Z"), now, NY).label === "21–27 Dec", weekGroup(at("2026-12-22T14:00:00Z"), now, NY));
+// The month as every time on a row prints it (`formatInZone`: en-GB, these options). "14–20 Sep" stood over "Fri 18 Sept".
+const rowMonth = (d: Date) => d.toLocaleString("en-GB", { timeZone: NY, weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).split(" ")[2].replace(",", "");
+const sept = weekGroup(at("2026-09-18T13:00:00Z"), now, NY).label;
+check("a September week says the month as the row's time does", sept === `14–20 ${rowMonth(at("2026-09-18T13:00:00Z"))}`, [sept, rowMonth(at("2026-09-18T13:00:00Z"))]);
+const months = Array.from({ length: 12 }, (_, m) => at(`2026-${String(m + 1).padStart(2, "0")}-15T15:00:00Z`));
+check("every month's heading matches its row times", months.every((d) => weekGroup(d, now, NY).label.includes(` ${rowMonth(d)}`)), months.map((d) => [weekGroup(d, now, NY).label, rowMonth(d)]));
 check("Queue and Sent are grouped, Drafts not", GROUPED.queue && GROUPED.sent && !GROUPED.drafts);
 check("the time column's heads", WHEN_HEAD.queue === "Goes out" && WHEN_HEAD.sent === "Went out" && WHEN_HEAD.drafts === "Status");
 
@@ -67,6 +75,27 @@ check("Windows line ends", splitTitle("Title\r\nBody").title === "Title" && spli
 check("Windows line ends inside the body become plain ones", splitTitle("Title\r\nLine one\r\nLine two").body === "Line one\nLine two", splitTitle("Title\r\nLine one\r\nLine two"));
 check("leading blank lines are ignored", splitTitle("\n\nTitle\nBody").title === "Title");
 check("empty text", splitTitle("").title === null && splitTitle("").body === "");
+
+// ── The two lines of text a row shows ──────────────────────────────────────────────────────────────────────────
+// LSI's "Dignity and Respect for Everyone" showed its first sentence and then a lone "…": the blank line took line two.
+const dignity = splitTitle("Dignity and Respect for Everyone 💙\n\nEvery person deserves to be treated with dignity, respect, and fairness.\n\nInternational Human Rights Day reminds us.");
+check("a blank line doesn't take a line of the two", previewText(dignity.body) === "Every person deserves to be treated with dignity, respect, and fairness. International Human Rights Day reminds us.", previewText(dignity.body));
+check("a single line break runs on too", previewText("Benefits:\nfast\ncheap") === "Benefits: fast cheap", previewText("Benefits:\nfast\ncheap"));
+check("Windows line ends and spaces around a break", previewText("one  \r\n\r\n   two") === "one two", previewText("one  \r\n\r\n   two"));
+check("text with no break is unchanged", previewText("Just one line, as written.") === "Just one line, as written.");
+check("no text stays empty", previewText("") === "" && previewText("\n\n") === "");
+
+// ── An empty list ──────────────────────────────────────────────────────────────────────────────────────────────
+for (const tab of ["queue", "sent", "drafts"] as const) {
+  const e = emptyList(tab, false);
+  check(`${tab}: the empty card never repeats the head line`, e.line !== LIST_HEAD[tab].sentence(0) && e.line.length > 20, [e.line, LIST_HEAD[tab].sentence(0)]);
+  check(`${tab}: the empty card has no button of its own`, !("action" in e) && e.note === null, e);
+  const f = emptyList(tab, true);
+  check(`${tab}: filtered, it says nothing matches and where Clear is`, f.line === "Nothing matches these filters." && /Clear/.test(f.note ?? ""), f);
+}
+check("Drafts with none says so on the head line", LIST_HEAD.drafts.sentence(0) === "No drafts." && LIST_HEAD.queue.sentence(0) === "Nothing is waiting to go out." && LIST_HEAD.sent.sentence(0) === "Nothing has been sent yet.");
+check("one post is one post", LIST_HEAD.queue.sentence(1).startsWith("1 post waiting") && LIST_HEAD.sent.sentence(2).startsWith("2 posts published") && LIST_HEAD.drafts.sentence(1).startsWith("1 draft."), [LIST_HEAD.queue.sentence(1), LIST_HEAD.drafts.sentence(1)]);
+check("the titles", LIST_HEAD.queue.title === "Queue" && LIST_HEAD.sent.title === "Sent" && LIST_HEAD.drafts.title === "Drafts");
 
 // ── The row's type ─────────────────────────────────────────────────────────────────────────────────────────────
 check("queue: on a slot is Queued", rowType("queue", { status: "scheduled", approval: null }, true) === "Queued");

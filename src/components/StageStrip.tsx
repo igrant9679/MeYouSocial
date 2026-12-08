@@ -148,10 +148,15 @@ export function StageStrip({
   const sub = openEntry?.group ? openEntry : null;
   const subOn = (href: string) => (href === stage.href ? onOverview : current?.href === href);
 
+  // ⚠ `-top-6`, not `top-0`: a sticky box stops at its scroll container's PADDING edge, and <main> has `p-6`. At top-0 the
+  // strip sat 24 px below <main>'s top whether or not the page had scrolled (the `-mt-6` that should have put it flush
+  // was undone), so the page showed through a 24 px band above it while it scrolled, and its foot sat 4 px over the
+  // page's first line (the `pt-1`s that made room are gone). Found on production 2026-12-08. A sticky box under the
+  // strip clears it at `top-3` (one row, 36 px: 24 px of padding + 12).
   return (
     <nav
       aria-label={`${stage.label} pages`}
-      className="sticky top-0 z-30 -mx-6 -mt-6 mb-5 border-b border-[var(--line)] bg-[var(--panel)]"
+      className="sticky -top-6 z-30 -mx-6 -mt-6 mb-5 border-b border-[var(--line)] bg-[var(--panel)]"
       data-stage-strip={key}
     >
       <div className="px-6 flex items-center gap-1 flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:whitespace-nowrap">

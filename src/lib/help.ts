@@ -553,101 +553,6 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["youtube", "thumbnail", "a/b", "test", "ctr", "click-through"],
       },
       {
-        q: "Can I edit a social post after writing it?",
-        a: "Yes — **Edit** appears on any post that hasn't been sent (drafts and scheduled). It opens the full composer with everything already filled in: base text, per-network variants, targets, topic and time. Saving **never sends** — you choose \"keep as draft\" or \"schedule\", and publishing stays a separate, deliberate act from the queue. Once a post has actually gone out it can no longer be edited, because the record has to keep saying what really was published; duplicate it instead. Images stay as they are unless you tick remove or attach new ones. Saving takes you back to the list you opened it from — **Queue** or **Drafts**, with your filters, page and ticks as you left them — or to the **Calendar** when you started there.",
-        links: [{ label: "Social posts →", href: "/distribute" }],
-        tags: ["social", "edit", "draft", "reschedule", "scheduled"],
-      },
-      {
-        q: "How do Queue, Sent and Drafts work?",
-        a: "They are one list, laid out the same way on each tab.\n\n· **The top line** says what the list holds, with one button: **New post** (editors and admins).\n· **The line under it** finds posts: a search box (press Enter), a chip for each kind with how many there are (on Queue *Queued (took a slot)* and *Scheduled (chosen time)*; on Sent *Posted*, *Partly posted*, *Failed* and *★ Top performers (90 days)*; on Drafts *Draft*, *Awaiting approval* and *Changes requested*), **Filters** (Category, Social profile and Source, folded until you open it) and the **Order**. The counts follow the search and the filters. Each choice keeps the others; **Clear** resets them, and the address keeps them, so a filtered list is a link.\n· **Queue and Sent come in weeks**: This week, Next week or Last week, then each week's dates. Drafts is one list, newest first.\n· **Each row** shows the post's first line as its title when it is short, two lines of the text, who added it and where it came from; then its accounts, its category, and when it goes out or went out. Sent adds the results: impressions, engagement and clicks.\n· **⋯ on a row** holds everything you can do to that post: Edit (or Open the post's page once it has gone), Earlier and Later (swap times with the post above or below, on Queue in its natural order), Hold or Let go (Drafts), Retry the networks that failed, Publish now, Move back to drafts, Duplicate or Repost, Make evergreen or Stop recycling, and Delete, which asks first.\n· **Tick posts** on Queue or Drafts and a bar appears over the list with what you can do to all of them (shift days, move to a day, re-slot, shuffle, add to the queue, hold, delete). It stays under the tabs while you scroll.\n· **On Drafts**, a draft the networks would refuse says so on its row (\"Instagram needs an image\", \"too long for X\"), with **Fix it in the editor** and why each network refuses it. These are the same rules a post is checked against when it is scheduled.\n· **More than 40 posts** page at the foot: **← Sooner / Later →** on Queue, **← Newer / Older →** on Sent and Drafts (they swap when you reverse the order).\n\nViewers see the lists without the ticks, the ⋯ menus and New post.",
-        links: [{ label: "Open the Queue →", href: "/social/queue" }],
-        tags: ["queue", "sent", "drafts", "list", "filter", "filters", "search", "order", "week", "menu", "bulk", "pager", "results", "problem", "refuse"],
-      },
-      {
-        q: "Do ticked posts stay ticked when I switch tabs?",
-        a: "Yes. On **Queue**, **Drafts**, **Approvals** and the **Calendar**, the posts you tick stay ticked while you look at another tab, open a post's editor or go to the list's next page, for as long as this browser tab stays open.\n\n· **Each list keeps its own ticks.** A draft you tick and then add to the queue arrives in the Queue unticked; a post that's sent, deleted, approved or moved out of a list drops out of its ticks.\n· **The bulk bar counts them** (on Queue and Drafts it appears once something is ticked), and says how many aren't on this page (another page, or hidden by the filters). Its buttons act on all of them, so check that number before you press one.\n· **Clear** unticks the whole list.\n· An action that leaves the posts where they are (**Shift days**, **Hold**, a drag on the Calendar) keeps them ticked, so you can do it again.",
-        links: [{ label: "Open the Queue →", href: "/social/queue" }],
-        tags: ["tick", "ticked", "select", "selected", "selection", "bulk", "queue", "drafts", "tabs", "lost", "calendar", "approvals"],
-      },
-      {
-        q: "Can the app generate posts and articles on a schedule, by itself?",
-        a: "Yes — two dials, one autopilot.\n\n**Articles**: the autopilot (sweeps every 30 min) discovers ideas, drafts approved ones, and can publish gated posts, governed by the per-function mode dials under **Settings → Automation**. Set **Weekly article target** there to cap how many it drafts per rolling 7 days.\n\n**Social posts**: turn on **Auto-generate posts** under Settings → Automation and set a number per week. A social post now starts as an **idea**: the autopilot proposes post ideas per Topic (and one per angle of each newly published article), they take the **social idea gate** — *approve themselves* (the default, so the feed keeps running) or *wait for a person* — and one approved idea per sweep becomes a post in your motif tone, with an auto-image, queued into a free posting slot or **held for approval** when the approval workflow is on. Ideas you add yourself always wait for you. Every post carries its Topic and links back to its idea.\n\nSafety rails: everything respects the global pause, counts against the daily AI budget (20 unattended generations per workspace per day — your own Generate doesn't count, and when it's spent only generating stops; publishing and queueing carry on), and **placeholder output is never stored** — if no real AI key resolves, nothing is generated rather than something fake. The Social mode dial (Settings → Automation) must be assisted or auto for post generation to run.",
-        links: [{ label: "Settings → Automation →", href: "/setup/automation" }, { label: "Settings → Schedule →", href: "/setup/schedule" }],
-        tags: ["autopilot", "autonomous", "generate", "schedule", "articles", "posts", "weekly"],
-      },
-      {
-        q: "What are campaigns (Settings → Schedule)?",
-        a: "A campaign is a named series of posts — “Q3 product launch” — that can carry its **own utm_campaign tag**, so analytics reports the series as a series instead of one undifferentiated stream. Admins create campaigns under **Settings → Schedule** (name, tag, color); anyone composing a post can then pick one. Archiving a campaign keeps the tag on everything already sent but removes it from the picker; deleting one keeps the posts and just unlinks them.",
-        links: [{ label: "Social posts →", href: "/distribute" }],
-        tags: ["campaign", "series", "utm", "social", "grouping"],
-      },
-      {
-        q: "What does “evergreen” mean on a social post?",
-        a: "An evergreen post is one you're happy to re-share on a cycle. Once it has actually been posted, and its cooldown (default 30 days) has passed, the scheduler can **clone it into a free queue slot** — the clone appears in the queue like any scheduled post and can be edited or cancelled before it goes. Recycling only happens when **evergreen auto-fill** is switched on under Settings → Automation (it's off by default — automatic posting should never be a surprise), only fills slots in the next 7 days, and skips accounts that are no longer connected.",
-        links: [{ label: "Social posts →", href: "/distribute" }],
-        tags: ["evergreen", "recycle", "queue", "auto-fill", "social"],
-      },
-      {
-        q: "Where do the images on my social posts come from?",
-        a: "Any image you attach in the composer is used as-is. A post composed **without** one gets an image **generated automatically** in the background by your workspace's image provider (the AI derives it from the post's text, square when Instagram/Pinterest are targeted, wide otherwise) — it lands on the post within a minute or so, well before a scheduled send. Two honest rules: your own attachment always wins over generation, and if the workspace has no real image provider the post simply stays text-only — the mock never fakes it with a stock photo. Turn the default off per workspace under Settings → **Automation** (\"Auto-generate an image\"); note real renders cost the provider's per-image fee. The style the pictures are made in, and the branded frame on them, are under **Brand → Post images**.\n\nPosts the app writes by itself (from ideas, from your Topics each week, and article shares) go to Instagram and Pinterest too when a picture is coming — auto-image on and a real image provider set up. Such a post waits for its picture before it's sent, up to 15 minutes past its time; if the picture can't be made, those two networks fail with the reason and the others still go out. TikTok and YouTube are left out of the app's own posts: TikTok needs a person to choose who can see each post, and YouTube needs a video.",
-        links: [{ label: "Social posts →", href: "/distribute" }, { label: "Settings → Keys →", href: "/admin/api-keys" }],
-        tags: ["auto-image", "image", "generate", "thumbnail", "social", "media"],
-      },
-      {
-        q: "How do I change the style of post images, or put our branding on them?",
-        a: "Under **Brand → Post images** an admin picks the **style** every post picture is made in: *Editorial* (one strong visual idea, the look images had until now), *Real people* (candid photos of people at work), *Illustration*, *3D render*, *Bold graphic*, or *Mix*, which uses a different style each time (the one used longest ago). In Compose, the style menu next to **AI image** can use another style for one image.\n\nThe same section sets a **branded frame**: *Footer* (a strip in your brand colour with your logo, @handle, the icons of your connected networks and your website), *Headline + footer* (a short headline over the top of the picture, plus the strip) or *Headline band* (a solid band with the headline, the picture below, plus the strip). The picture beside the groups shows the frame you picked with your own logo and colours, as you change them. The colours are those under Brand → Colours and type; the handle and website are found from your connected accounts and website unless you type them. The headline is written from each post, or typed in Compose next to AI image; a framed image in Compose has a **Headline** button to change it without making a new picture. The AI never draws words: Publisher sets the headline, logo, handle and address itself, so they're never misspelled. Images already made keep the frame they had.\n\nYour own photos can wear the frame too: in Compose, a photo you attach, a picture from Media, or an AI image made without the frame has an **Add frame** button. It uses the headline typed next to AI image, or writes one from the post; the original photo is kept, so its **Headline** button changes the words later without touching the photo. Videos and animated GIFs can't be framed.",
-        links: [{ label: "Brand → Post images →", href: "/brand#post-images" }, { label: "Open Compose →", href: "/social/compose" }],
-        tags: ["image", "style", "frame", "branded", "branding", "logo", "headline", "footer", "template", "social", "post images"],
-      },
-      {
-        q: "Can it share our articles on social when they're published?",
-        a: "Yes, if you turn it on. Under **Settings → Automation**, **Share new articles** says what happens when an article goes live on your site (published to WordPress, marked published with its link, or given its link with Add live link): *Off* (the default), *Draft it for a person* (a post announcing it waits under Drafts), *Queue it* (the post takes the next free posting slot; with no posting slots set up it waits as a draft) or *Post it right away* (it goes out within a few minutes, once its picture is ready). The post is written in your brand's voice with the article's link at the end and your hashtags, and its picture uses your post-image style and branded frame, with the article's title as the headline.\n\nEach article is shared once, by itself only when it went live in the last 7 days, so adding the link to an old article doesn't announce it as new. When posts need an admin's approval, a share waits for it like any other post. Articles that went live before you turned it on aren't shared by themselves. On an article's **Distribute** tab, **Share on social** says what became of its share; once it's live, **Share it now** writes the post as a draft and opens it for you to read and send (for any published article, however old); while it waits at final approval, **Don't share this one** stops its automatic share (and **Share it when it goes live** undoes that).",
-        links: [{ label: "Settings → Automation →", href: "/setup/automation" }, { label: "Articles →", href: "/publish" }],
-        tags: ["share", "article", "blog", "social", "announce", "publish", "automatic", "promote"],
-      },
-      {
-        q: "Can I import many social posts at once?",
-        a: "Yes — **Social posts → Compose → Import from CSV**, one post per row, up to 200 rows. Columns: `text` (required), `scheduledAt`, `networks`, `campaign` (by name), `category`, `evergreen`, `recycleEveryDays`. Rows with a future date are scheduled, the rest land as drafts. A `media` column attaches files already in **Media** by name (several separated by `|`); a network a row can't satisfy — an image for Instagram or Pinterest, a video for YouTube — is skipped for that row with a note rather than being allowed to half-fail later. If approval is required, imported posts wait for it like everything else.",
-        links: [{ label: "Social posts →", href: "/distribute" }],
-        tags: ["csv", "import", "bulk", "social", "schedule", "media"],
-      },
-      {
-        q: "What is link tagging (UTM) under Settings → Schedule?",
-        a: "When it's on, links in a post get UTM parameters added **as the post is sent**, using the **network as the source** — so `utm_source=linkedin` versus `utm_source=x`. That's what lets GA4, and the search & traffic panels on **Insights**, tell which network actually drove traffic instead of lumping it all together as referral. Links you already tagged yourself are left untouched, and the text you wrote is stored exactly as written — tagging happens at send, so editing a post can never pile up duplicate parameters.",
-        links: [{ label: "Social posts →", href: "/distribute" }, { label: "Insights →", href: "/insights" }],
-        tags: ["utm", "links", "attribution", "ga4", "social", "tracking"],
-      },
-      {
-        q: "Where do recommendations come from — is it AI guessing?",
-        a: "No. They come from **deterministic rules** over the measured metrics, not from a language model writing advice. Every recommendation shows the exact figures it was derived from (expand **Evidence**), and inherits the **confidence of its weakest input** — so nothing asserts more certainty than the data supports. Rules also refuse to fire below a minimum sample: a bad-looking rate from two posts produces *silence* rather than a confident warning. If the queue is empty, that means nothing cleared a threshold — which is a real answer, not a failure.",
-        links: [{ label: "Insights →", href: "/insights" }],
-        tags: ["recommendations", "rules", "evidence", "confidence", "ai"],
-      },
-      {
-        q: "Can the system make changes on its own?",
-        a: "Only one, and only if you opt in. Applying is gated **twice**: the change must be on an explicit allow-list, **and** the governing function's mode dial must be set to **auto**. Today exactly one change qualifies — raising a Topic's discovery priority — because it's the only genuinely safe lever: it reorders which topics idea-generation is prompted with, deletes nothing, and is undone by resetting the priority under Ideas → Topics. **Publishing and brand identity can't be touched by the engine at all.** Everything else waits in the review queue for you to apply, accept or dismiss. Dismissing silences that finding for two weeks.",
-        links: [{ label: "Automation →", href: "/setup/automation" }],
-        tags: ["auto", "autonomy", "apply", "mode dial", "safety", "allow-list"],
-      },
-      {
-        q: "What is the Insights page measuring?",
-        a: "Everything on **Insights** is computed from this workspace's own content — no external connectors needed, so it works from day one. It covers the pipeline (ideas → approved → drafted → published), how long a draft takes to publish, your weekly cadence and whether it's rising or falling, which **Topics** actually reach publication, how many published posts got followed up with social or video, and what's sitting in progress or stalled. Search and traffic figures stay blank until Search Console/GA4 are connected.",
-        links: [{ label: "Insights →", href: "/insights" }],
-        tags: ["insights", "metrics", "analytics", "pipeline", "cadence", "topics"],
-      },
-      {
-        q: "Why does Insights show a dash instead of 0?",
-        a: "Because they mean different things and conflating them is how dashboards mislead. A **dash means no data** — nothing was measured, and the card tells you why. A **0 means we counted and the answer really is zero**. For that reason counts are always exact, while rates and medians carry a **confidence** based on how many items produced them: “100% publish rate” from two posts is labelled low confidence rather than presented as a fact. Anything built on top of these numbers can therefore cite its basis instead of guessing.",
-        tags: ["insights", "no data", "confidence", "honesty", "zero"],
-      },
-      {
-        q: "Where do I connect Search Console, GA4 and YouTube?",
-        a: "Settings → **Analytics**. **Search Console** and **GA4** use a Google *service account* (no OAuth): paste its JSON — or reuse the platform one shown at the top of the page — then grant that address access in Search Console (Settings → Users and permissions) and GA4 (Admin → Property access management). **YouTube** is different: channel-owned data needs real **OAuth**, so create an OAuth client in Google Cloud Console, paste the ID/secret, add the redirect URI the page shows you, and hit Connect. Every save runs a **live check** against the real API, so a wrong ID or a missing permission is caught immediately rather than showing up later as empty data.",
-        links: [{ label: "Settings → Analytics →", href: "/admin/analytics" }],
-        tags: ["gsc", "search console", "ga4", "analytics", "youtube", "oauth", "connect"],
-      },
-      {
         q: "Why does the YouTube API key not give me my own channel's data?",
         a: "An API key only reads **public** data (search, public video/channel metadata) — that's the key under Settings → Keys, used for Intel lookups. Anything your channel *owns* — uploading, or your own view/watch-time analytics — requires **OAuth** consent, because Google won't let an arbitrary credential act on a channel. Connect that separately under Settings → **Analytics**. Both can be set up at once; they do different jobs.",
         links: [{ label: "Settings → Analytics →", href: "/admin/analytics" }],
@@ -681,12 +586,6 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         a: "Yes. Mark shots where they belong in the script — **[B-roll: the shop front at dawn]**, **[Shot: close on the dough]**, **[Cutaway: …]**, **[Insert: …]** or **[Graphic: …]** — and the script's **Shots** tab lists them under the heading they sit in. **Put in Assets** saves them to Assets, linked to the script's project; when that project moves to **Recording** any new ones are added by themselves, and the **Film Queue** lists what's left to film, section by section. A shot counts as filmed once a file is attached to it in Assets. Nothing is invented: a section with no marker asks for nothing, and a shot you take out of the script is kept in Assets (it may already be filmed).",
         links: [{ label: "Film Queue →", href: "/production/film-queue" }],
         tags: ["shot list", "b-roll", "broll", "shots", "film queue", "assets", "script", "recording"],
-      },
-      {
-        q: "What can I attach to the assistant or a chat, and how big?",
-        a: "The **paperclip** (and **Upload file** in a chat) takes a **PDF, Word (.docx), text, Markdown, CSV, JSON or an image**, up to **2,500 MB**. It's saved as research on the channel and read, so the assistant can use what's in it: it reads a long document a part at a time and says which part. A big file goes up in pieces with a progress bar, and survives a dropped connection; if it does stop, attach the same file again and it carries on from there.\n\nWhat's read has limits, and the file says so when it reaches one (the note is on the channel's **Research** page, with **Read again**):\n· A PDF or Word file is read up to **512 MB**; a larger one is kept and can be opened, but not read.\n· The first **1,000,000 characters** of a document are kept — about 170,000 words.\n· A scanned PDF has no text in it. Gemini can transcribe one up to 18 MB where a Google key is set (it costs a call); otherwise it says so.\n· A PDF with a password can't be read until the password is removed. An old .doc has to be saved as .docx first.\n· An image is described by a vision model (Google or OpenAI key).\n\nVideo and sound can't be attached here, because the assistant can't watch or listen to them. A video for a post goes in **Social posts → Media**. Deleting a file from Research deletes the stored copy too.",
-        links: [{ label: "Channels →", href: "/admin/channels" }],
-        tags: ["attach", "upload", "paperclip", "pdf", "word", "docx", "file size", "research", "assistant", "limit"],
       },
       {
         q: "Can I record myself reading the script?",
@@ -1011,6 +910,76 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         a: "Links are tagged with UTM parameters **at send time**, per network — so the same post arrives as utm_source=linkedin on one and utm_source=x on another, and your analytics can tell them apart. Tagging happens on send, not while you write, so re-editing a draft never accumulates parameters, and links you already tagged yourself are left alone.",
         tags: ["utm", "tracking", "links", "analytics"],
       },
+      {
+        q: "Can I edit a social post after writing it?",
+        a: "Yes — **Edit** appears on any post that hasn't been sent (drafts and scheduled). It opens the full composer with everything already filled in: base text, per-network variants, targets, topic and time. Saving **never sends** — you choose \"keep as draft\" or \"schedule\", and publishing stays a separate, deliberate act from the queue. Once a post has actually gone out it can no longer be edited, because the record has to keep saying what really was published; duplicate it instead. Images stay as they are unless you tick remove or attach new ones. Saving takes you back to the list you opened it from — **Queue** or **Drafts**, with your filters, page and ticks as you left them — or to the **Calendar** when you started there.",
+        links: [{ label: "Social posts →", href: "/distribute" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["social", "edit", "draft", "reschedule", "scheduled"],
+      },
+      {
+        q: "How do Queue, Sent and Drafts work?",
+        a: "They are one list, laid out the same way on each tab.\n\n· **The top line** says what the list holds, with one button: **New post** (editors and admins).\n· **The line under it** finds posts: a search box (press Enter), a chip for each kind with how many there are (on Queue *Queued (took a slot)* and *Scheduled (chosen time)*; on Sent *Posted*, *Partly posted*, *Failed* and *★ Top performers (90 days)*; on Drafts *Draft*, *Awaiting approval* and *Changes requested*), **Filters** (Category, Social profile and Source, folded until you open it) and the **Order**. The counts follow the search and the filters. Each choice keeps the others; **Clear** resets them, and the address keeps them, so a filtered list is a link.\n· **Queue and Sent come in weeks**: This week, Next week or Last week, then each week's dates. Drafts is one list, newest first.\n· **Each row** shows the post's first line as its title when it is short, two lines of the text, who added it and where it came from; then its accounts, its category, and when it goes out or went out. Sent adds the results: impressions, engagement and clicks.\n· **⋯ on a row** holds everything you can do to that post: Edit (or Open the post's page once it has gone), Earlier and Later (swap times with the post above or below, on Queue in its natural order), Hold or Let go (Drafts), Retry the networks that failed, Publish now, Move back to drafts, Duplicate or Repost, Make evergreen or Stop recycling, and Delete, which asks first.\n· **Tick posts** on Queue or Drafts and a bar appears over the list with what you can do to all of them (shift days, move to a day, re-slot, shuffle, add to the queue, hold, delete). It stays under the tabs while you scroll.\n· **On Drafts**, a draft the networks would refuse says so on its row (\"Instagram needs an image\", \"too long for X\"), with **Fix it in the editor** and why each network refuses it. These are the same rules a post is checked against when it is scheduled.\n· **More than 40 posts** page at the foot: **← Sooner / Later →** on Queue, **← Newer / Older →** on Sent and Drafts (they swap when you reverse the order).\n\nViewers see the lists without the ticks, the ⋯ menus and New post.",
+        links: [{ label: "Open the Queue →", href: "/social/queue" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["queue", "sent", "drafts", "list", "filter", "filters", "search", "order", "week", "menu", "bulk", "pager", "results", "problem", "refuse"],
+      },
+      {
+        q: "Do ticked posts stay ticked when I switch tabs?",
+        a: "Yes. On **Queue**, **Drafts**, **Approvals** and the **Calendar**, the posts you tick stay ticked while you look at another tab, open a post's editor or go to the list's next page, for as long as this browser tab stays open.\n\n· **Each list keeps its own ticks.** A draft you tick and then add to the queue arrives in the Queue unticked; a post that's sent, deleted, approved or moved out of a list drops out of its ticks.\n· **The bulk bar counts them** (on Queue and Drafts it appears once something is ticked), and says how many aren't on this page (another page, or hidden by the filters). Its buttons act on all of them, so check that number before you press one.\n· **Clear** unticks the whole list.\n· An action that leaves the posts where they are (**Shift days**, **Hold**, a drag on the Calendar) keeps them ticked, so you can do it again.",
+        links: [{ label: "Open the Queue →", href: "/social/queue" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["tick", "ticked", "select", "selected", "selection", "bulk", "queue", "drafts", "tabs", "lost", "calendar", "approvals"],
+      },
+      {
+        q: "What are campaigns (Settings → Schedule)?",
+        a: "A campaign is a named series of posts — “Q3 product launch” — that can carry its **own utm_campaign tag**, so analytics reports the series as a series instead of one undifferentiated stream. Admins create campaigns under **Settings → Schedule** (name, tag, color); anyone composing a post can then pick one. Archiving a campaign keeps the tag on everything already sent but removes it from the picker; deleting one keeps the posts and just unlinks them.",
+        links: [{ label: "Social posts →", href: "/distribute" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["campaign", "series", "utm", "social", "grouping"],
+      },
+      {
+        q: "What does “evergreen” mean on a social post?",
+        a: "An evergreen post is one you're happy to re-share on a cycle. Once it has actually been posted, and its cooldown (default 30 days) has passed, the scheduler can **clone it into a free queue slot** — the clone appears in the queue like any scheduled post and can be edited or cancelled before it goes. Recycling only happens when **evergreen auto-fill** is switched on under Settings → Automation (it's off by default — automatic posting should never be a surprise), only fills slots in the next 7 days, and skips accounts that are no longer connected.",
+        links: [{ label: "Social posts →", href: "/distribute" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["evergreen", "recycle", "queue", "auto-fill", "social"],
+      },
+      {
+        q: "Where do the images on my social posts come from?",
+        a: "Any image you attach in the composer is used as-is. A post composed **without** one gets an image **generated automatically** in the background by your workspace's image provider (the AI derives it from the post's text, square when Instagram/Pinterest are targeted, wide otherwise) — it lands on the post within a minute or so, well before a scheduled send. Two honest rules: your own attachment always wins over generation, and if the workspace has no real image provider the post simply stays text-only — the mock never fakes it with a stock photo. Turn the default off per workspace under Settings → **Automation** (\"Auto-generate an image\"); note real renders cost the provider's per-image fee. The style the pictures are made in, and the branded frame on them, are under **Brand → Post images**.\n\nPosts the app writes by itself (from ideas, from your Topics each week, and article shares) go to Instagram and Pinterest too when a picture is coming — auto-image on and a real image provider set up. Such a post waits for its picture before it's sent, up to 15 minutes past its time; if the picture can't be made, those two networks fail with the reason and the others still go out. TikTok and YouTube are left out of the app's own posts: TikTok needs a person to choose who can see each post, and YouTube needs a video.",
+        links: [{ label: "Social posts →", href: "/distribute" }, { label: "Settings → Keys →", href: "/admin/api-keys" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["auto-image", "image", "generate", "thumbnail", "social", "media"],
+      },
+      {
+        q: "How do I change the style of post images, or put our branding on them?",
+        a: "Under **Brand → Post images** an admin picks the **style** every post picture is made in: *Editorial* (one strong visual idea, the look images had until now), *Real people* (candid photos of people at work), *Illustration*, *3D render*, *Bold graphic*, or *Mix*, which uses a different style each time (the one used longest ago). In Compose, the style menu next to **AI image** can use another style for one image.\n\nThe same section sets a **branded frame**: *Footer* (a strip in your brand colour with your logo, @handle, the icons of your connected networks and your website), *Headline + footer* (a short headline over the top of the picture, plus the strip) or *Headline band* (a solid band with the headline, the picture below, plus the strip). The picture beside the groups shows the frame you picked with your own logo and colours, as you change them. The colours are those under Brand → Colours and type; the handle and website are found from your connected accounts and website unless you type them. The headline is written from each post, or typed in Compose next to AI image; a framed image in Compose has a **Headline** button to change it without making a new picture. The AI never draws words: Publisher sets the headline, logo, handle and address itself, so they're never misspelled. Images already made keep the frame they had.\n\nYour own photos can wear the frame too: in Compose, a photo you attach, a picture from Media, or an AI image made without the frame has an **Add frame** button. It uses the headline typed next to AI image, or writes one from the post; the original photo is kept, so its **Headline** button changes the words later without touching the photo. Videos and animated GIFs can't be framed.",
+        links: [{ label: "Brand → Post images →", href: "/brand#post-images" }, { label: "Open Compose →", href: "/social/compose" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["image", "style", "frame", "branded", "branding", "logo", "headline", "footer", "template", "social", "post images"],
+      },
+      {
+        q: "Can it share our articles on social when they're published?",
+        a: "Yes, if you turn it on. Under **Settings → Automation**, **Share new articles** says what happens when an article goes live on your site (published to WordPress, marked published with its link, or given its link with Add live link): *Off* (the default), *Draft it for a person* (a post announcing it waits under Drafts), *Queue it* (the post takes the next free posting slot; with no posting slots set up it waits as a draft) or *Post it right away* (it goes out within a few minutes, once its picture is ready). The post is written in your brand's voice with the article's link at the end and your hashtags, and its picture uses your post-image style and branded frame, with the article's title as the headline.\n\nEach article is shared once, by itself only when it went live in the last 7 days, so adding the link to an old article doesn't announce it as new. When posts need an admin's approval, a share waits for it like any other post. Articles that went live before you turned it on aren't shared by themselves. On an article's **Distribute** tab, **Share on social** says what became of its share; once it's live, **Share it now** writes the post as a draft and opens it for you to read and send (for any published article, however old); while it waits at final approval, **Don't share this one** stops its automatic share (and **Share it when it goes live** undoes that).",
+        links: [{ label: "Settings → Automation →", href: "/setup/automation" }, { label: "Articles →", href: "/publish" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["share", "article", "blog", "social", "announce", "publish", "automatic", "promote"],
+      },
+      {
+        q: "Can I import many social posts at once?",
+        a: "Yes — **Social posts → Compose → Import from CSV**, one post per row, up to 200 rows. Columns: `text` (required), `scheduledAt`, `networks`, `campaign` (by name), `category`, `evergreen`, `recycleEveryDays`. Rows with a future date are scheduled, the rest land as drafts. A `media` column attaches files already in **Media** by name (several separated by `|`); a network a row can't satisfy — an image for Instagram or Pinterest, a video for YouTube — is skipped for that row with a note rather than being allowed to half-fail later. If approval is required, imported posts wait for it like everything else.",
+        links: [{ label: "Social posts →", href: "/distribute" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["csv", "import", "bulk", "social", "schedule", "media"],
+      },
+      {
+        q: "What is link tagging (UTM) under Settings → Schedule?",
+        a: "When it's on, links in a post get UTM parameters added **as the post is sent**, using the **network as the source** — so `utm_source=linkedin` versus `utm_source=x`. That's what lets GA4, and the search & traffic panels on **Insights**, tell which network actually drove traffic instead of lumping it all together as referral. Links you already tagged yourself are left untouched, and the text you wrote is stored exactly as written — tagging happens at send, so editing a post can never pile up duplicate parameters.",
+        links: [{ label: "Social posts →", href: "/distribute" }, { label: "Insights →", href: "/insights" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["utm", "links", "attribution", "ga4", "social", "tracking"],
+      },
     ],
   },
   {
@@ -1063,6 +1032,40 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         a: "Almost certainly not — it needs published content and connected analytics before it has anything to say. Connect Search Console, GA4 or YouTube under Settings → Analytics, and publish a few posts; the panels fill in as the data arrives.",
         links: [{ label: "Settings → Analytics →", href: "/admin/analytics" }],
         tags: ["empty", "no data", "analytics", "setup"],
+      },
+      {
+        q: "Where do recommendations come from — is it AI guessing?",
+        a: "No. They come from **deterministic rules** over the measured metrics, not from a language model writing advice. Every recommendation shows the exact figures it was derived from (expand **Evidence**), and inherits the **confidence of its weakest input** — so nothing asserts more certainty than the data supports. Rules also refuse to fire below a minimum sample: a bad-looking rate from two posts produces *silence* rather than a confident warning. If the queue is empty, that means nothing cleared a threshold — which is a real answer, not a failure.",
+        links: [{ label: "Insights →", href: "/insights" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["recommendations", "rules", "evidence", "confidence", "ai"],
+      },
+      {
+        q: "Can the system make changes on its own?",
+        a: "Only one, and only if you opt in. Applying is gated **twice**: the change must be on an explicit allow-list, **and** the governing function's mode dial must be set to **auto**. Today exactly one change qualifies — raising a Topic's discovery priority — because it's the only genuinely safe lever: it reorders which topics idea-generation is prompted with, deletes nothing, and is undone by resetting the priority under Ideas → Topics. **Publishing and brand identity can't be touched by the engine at all.** Everything else waits in the review queue for you to apply, accept or dismiss. Dismissing silences that finding for two weeks.",
+        links: [{ label: "Automation →", href: "/setup/automation" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["auto", "autonomy", "apply", "mode dial", "safety", "allow-list"],
+      },
+      {
+        q: "What is the Insights page measuring?",
+        a: "Everything on **Insights** is computed from this workspace's own content — no external connectors needed, so it works from day one. It covers the pipeline (ideas → approved → drafted → published), how long a draft takes to publish, your weekly cadence and whether it's rising or falling, which **Topics** actually reach publication, how many published posts got followed up with social or video, and what's sitting in progress or stalled. Search and traffic figures stay blank until Search Console/GA4 are connected.",
+        links: [{ label: "Insights →", href: "/insights" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["insights", "metrics", "analytics", "pipeline", "cadence", "topics"],
+      },
+      {
+        q: "Why does Insights show a dash instead of 0?",
+        a: "Because they mean different things and conflating them is how dashboards mislead. A **dash means no data** — nothing was measured, and the card tells you why. A **0 means we counted and the answer really is zero**. For that reason counts are always exact, while rates and medians carry a **confidence** based on how many items produced them: “100% publish rate” from two posts is labelled low confidence rather than presented as a fact. Anything built on top of these numbers can therefore cite its basis instead of guessing.",
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["insights", "no data", "confidence", "honesty", "zero"],
+      },
+      {
+        q: "Where do I connect Search Console, GA4 and YouTube?",
+        a: "Settings → **Analytics**. **Search Console** and **GA4** use a Google *service account* (no OAuth): paste its JSON — or reuse the platform one shown at the top of the page — then grant that address access in Search Console (Settings → Users and permissions) and GA4 (Admin → Property access management). **YouTube** is different: channel-owned data needs real **OAuth**, so create an OAuth client in Google Cloud Console, paste the ID/secret, add the redirect URI the page shows you, and hit Connect. Every save runs a **live check** against the real API, so a wrong ID or a missing permission is caught immediately rather than showing up later as empty data.",
+        links: [{ label: "Settings → Analytics →", href: "/admin/analytics" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["gsc", "search console", "ga4", "analytics", "youtube", "oauth", "connect"],
       },
     ],
   },
@@ -1181,6 +1184,13 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         a: "The **Tour** button in the top bar toggles it. Closing the popup with Esc or the X is only *not now* — the tour stays available and will not reopen on you as you navigate. Turning it back **on** clears progress so the tour replays from the start. Elsie's own pane never opens by itself: it is there when you press her button.",
         tags: ["elsie", "off", "disable", "dismiss", "snooze"],
       },
+      {
+        q: "What can I attach to the assistant or a chat, and how big?",
+        a: "The **paperclip** (and **Upload file** in a chat) takes a **PDF, Word (.docx), text, Markdown, CSV, JSON or an image**, up to **2,500 MB**. It's saved as research on the channel and read, so the assistant can use what's in it: it reads a long document a part at a time and says which part. A big file goes up in pieces with a progress bar, and survives a dropped connection; if it does stop, attach the same file again and it carries on from there.\n\nWhat's read has limits, and the file says so when it reaches one (the note is on the channel's **Research** page, with **Read again**):\n· A PDF or Word file is read up to **512 MB**; a larger one is kept and can be opened, but not read.\n· The first **1,000,000 characters** of a document are kept — about 170,000 words.\n· A scanned PDF has no text in it. Gemini can transcribe one up to 18 MB where a Google key is set (it costs a call); otherwise it says so.\n· A PDF with a password can't be read until the password is removed. An old .doc has to be saved as .docx first.\n· An image is described by a vision model (Google or OpenAI key).\n\nVideo and sound can't be attached here, because the assistant can't watch or listen to them. A video for a post goes in **Social posts → Media**. Deleting a file from Research deletes the stored copy too.",
+        links: [{ label: "Channels →", href: "/admin/channels" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["attach", "upload", "paperclip", "pdf", "word", "docx", "file size", "research", "assistant", "limit"],
+      },
     ],
   },
   {
@@ -1273,6 +1283,13 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         q: "Where did Blog → Automation, Social → Settings, the Social overview and Blog → Ideas go?",
         a: "Into the stages. Blog → Automation is **Settings → Automation**; Social → Settings is **Settings → Schedule** (its auto-dials are under Automation, and require-approval under People); the Social overview is **Social posts**; Blog → Ideas and a channel's Ideas are the one **Ideas** board; Home is the **Inbox**. Every old link redirects to the new place, and every module page (Posts, Board, Calendar, Engage, Intel…) kept its URL as a tab inside its stage.",
         tags: ["moved", "where is", "old", "automation", "social settings", "blog ideas", "home", "dashboard"],
+      },
+      {
+        q: "Can the app generate posts and articles on a schedule, by itself?",
+        a: "Yes — two dials, one autopilot.\n\n**Articles**: the autopilot (sweeps every 30 min) discovers ideas, drafts approved ones, and can publish gated posts, governed by the per-function mode dials under **Settings → Automation**. Set **Weekly article target** there to cap how many it drafts per rolling 7 days.\n\n**Social posts**: turn on **Auto-generate posts** under Settings → Automation and set a number per week. A social post now starts as an **idea**: the autopilot proposes post ideas per Topic (and one per angle of each newly published article), they take the **social idea gate** — *approve themselves* (the default, so the feed keeps running) or *wait for a person* — and one approved idea per sweep becomes a post in your motif tone, with an auto-image, queued into a free posting slot or **held for approval** when the approval workflow is on. Ideas you add yourself always wait for you. Every post carries its Topic and links back to its idea.\n\nSafety rails: everything respects the global pause, counts against the daily AI budget (20 unattended generations per workspace per day — your own Generate doesn't count, and when it's spent only generating stops; publishing and queueing carry on), and **placeholder output is never stored** — if no real AI key resolves, nothing is generated rather than something fake. The Social mode dial (Settings → Automation) must be assisted or auto for post generation to run.",
+        links: [{ label: "Settings → Automation →", href: "/setup/automation" }, { label: "Settings → Schedule →", href: "/setup/schedule" }],
+        movedFrom: ["videos"], // under Videos until 2026-12-08; its old link still opens it
+        tags: ["autopilot", "autonomous", "generate", "schedule", "articles", "posts", "weekly"],
       },
     ],
   },

@@ -108,8 +108,7 @@ export default async function IdeasReview({ searchParams }: { searchParams: Prom
   return (
     <div data-ideas-review-page>
       <IdeaReviewKeys at={cur} />
-      {/* pt-1: the stage strip above is sticky and sits 4 px over the top of the page's first line. */}
-      <div className="mb-3 pt-1 flex flex-wrap items-center gap-2" data-page-head>
+      <div className="mb-3 flex flex-wrap items-center gap-2" data-page-head>
         <Link href={boardHref} className="btn sm"><ArrowLeft className="w-3.5 h-3.5" /> Board</Link>
         <h1 className="font-mono font-bold text-xl leading-tight m-0">Review discovered ideas</h1>
         <span className="font-mono text-2xs px-2 py-0.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-review-count>

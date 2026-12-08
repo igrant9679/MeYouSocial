@@ -42,7 +42,7 @@ export function ApprovalBar({ formId, pending, workspaceId, ids }: { formId: str
   }, [formId]);
 
   return (
-    <form id={formId} action={bulkReviewSocialAction} className="card mb-3 text-xs flex items-center gap-2 flex-wrap sticky top-0 z-10" aria-label="Review selected posts">
+    <form id={formId} action={bulkReviewSocialAction} className="card mb-3 text-xs flex items-center gap-2 flex-wrap sticky top-3 z-10" aria-label="Review selected posts">
       <RememberTicks workspaceId={workspaceId} list="approvals" formId={formId} name="sel" inList={ids} onPage={ids} label={false} />
       <label className="inline-flex items-center gap-1.5 cursor-pointer">
         <input type="checkbox" data-select-all={formId} aria-label="Select every post awaiting approval" />

@@ -287,9 +287,10 @@ export default async function ChannelResearchPage({ params, searchParams }: { pa
 
         {/* What it was given, the other reports, and what people saved. On a wide screen the column stays beside
             the text while it scrolls, so a pressed "[3]" shows its source without moving the reader.
-            ⚠ `top-12` clears the stage strip, which is sticky at the top of <main> (35 px, one row at this width);
-            the height leaves the app header, that strip and a margin, so the column's own foot is reachable. */}
-        <aside id="research-aside" className="flex flex-col gap-3 min-w-0 scroll-mt-20 lg:sticky lg:top-12 lg:max-h-[calc(100vh/var(--ui-zoom,1)_-_11.5rem)] lg:overflow-y-auto" aria-label="Sources and other reports">
+            ⚠ `top-6` + <main>'s 24 px padding clears the stage strip, which is sticky flush with <main>'s top (36 px, one
+            row at this width), by 12 px; the height leaves the app header, that strip and a margin, so the column's own
+            foot is reachable. */}
+        <aside id="research-aside" className="flex flex-col gap-3 min-w-0 scroll-mt-20 lg:sticky lg:top-6 lg:max-h-[calc(100vh/var(--ui-zoom,1)_-_10rem)] lg:overflow-y-auto" aria-label="Sources and other reports">
           {isReport && (
             <details open className={foldCard} data-web-sources>
               <summary className={foldSummary}>Sources it was given ({given.sources.length})</summary>

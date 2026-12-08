@@ -88,10 +88,40 @@ export function pagerWords(tab: ListTab, reversed: boolean): { back: string; nex
 /** What the time column is headed on each tab. */
 export const WHEN_HEAD: Record<ListTab, string> = { queue: "Goes out", sent: "Went out", drafts: "Status" };
 
+/** Each tab's head line: its title, and the sentence that says what it holds (with no posts, that there are none). */
+export const LIST_HEAD: Record<ListTab, { title: string; sentence: (n: number) => string }> = {
+  queue: { title: "Queue", sentence: (n) => (n ? `${n} post${n === 1 ? "" : "s"} waiting to go out. When the time comes, each publishes on its own.` : "Nothing is waiting to go out.") },
+  sent: { title: "Sent", sentence: (n) => (n ? `${n} post${n === 1 ? "" : "s"} published, partly published or failed: the record of what went out.` : "Nothing has been sent yet.") },
+  drafts: { title: "Drafts", sentence: (n) => (n ? `${n} draft${n === 1 ? "" : "s"}. Nothing here goes anywhere until someone queues, schedules or approves it.` : "No drafts.") },
+};
+
+const EMPTY_WHY: Record<ListTab, string> = {
+  queue: "A post added to the queue, by a person or by the engine, waits here until its time.",
+  sent: "A post shows here once it has gone out, with its results once they are read.",
+  drafts: "A post saved as a draft, held, or waiting for approval stays here until someone queues or schedules it.",
+};
+
+/**
+ * What an empty list's card says: WHY it is empty, since the head line above already says that it is. It has no button:
+ * the head line has the one New post (editors), and Clear sits beside the filters. Until 2026-12-08 the card repeated
+ * the head ("No drafts." twice) and offered Compose a post beside New post, two red buttons to the same page.
+ */
+export function emptyList(tab: ListTab, filtered: boolean): { line: string; note: string | null } {
+  if (filtered) return { line: "Nothing matches these filters.", note: "Clear, beside the filters, shows the whole list again." };
+  return { line: EMPTY_WHY[tab], note: null };
+}
+
 /** Queue and Sent are grouped by week; Drafts run by when they were last changed, which a week heading wouldn't help. */
 export const GROUPED: Record<ListTab, boolean> = { queue: true, sent: true, drafts: false };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/**
+ * Month names as the rest of the app prints them. Every time on a row is en-GB (`formatInZone`, `lib/zoned-dates.ts`),
+ * which says "Sept"; a hand-written list said "Sep", so a week headed "14–20 Sep" held a post at "Fri 18 Sept" (found
+ * on production 2026-12-08). Read from the same formatter, the two can't differ.
+ */
+const MONTHS = Array.from({ length: 12 }, (_, m) =>
+  new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, m, 15))),
+);
 const WEEKDAY: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
 const DAY_MS = 86_400_000;
 
@@ -147,6 +177,16 @@ export function splitTitle(text: string): { title: string | null; body: string }
   // After the trim a line break always has words on both sides, so neither part can be empty here.
   if (first.length > 100) return { title: null, body: t };
   return { title: first, body: rest };
+}
+
+/**
+ * The text a row shows in its two lines, as one run of words. A line break spent a whole line of the two on the end of
+ * a short line, and an empty line on nothing: "…dignity, respect, and fairness." then a lone "…" (found on production
+ * 2026-12-08, once the rows showed two lines where they had shown four). Only how the row draws it; the post is
+ * unchanged.
+ */
+export function previewText(body: string): string {
+  return body.replace(/\s*\n\s*/g, " ").trim();
 }
 
 /** The row's type label on Queue and Drafts (Sent shows the post's status). */

@@ -3988,8 +3988,8 @@ removes a function except the two chips; it moves the forms out of the way of th
   the form closes it when the action has FINISHED (`useFormStatus`). The download links close the menu a tick later
   for the same reason.
 - ⚠ **Both menus hang from the buttons' shared box** (`relative ml-auto`), not from their own button: when the head
-  wraps on a narrow page, a menu hung from More's right edge ran off the left of the screen. The head has `pt-1`
-  because the sticky stage strip sits 4 px over the first line of every stage page.
+  wraps on a narrow page, a menu hung from More's right edge ran off the left of the screen. (The head's `pt-1`, room
+  for the stage strip's foot, went on 2026-12-08: the strip sticks at `-top-6` and no longer covers the first line.)
 - **More** (`data-ideas-more`): Recompute priorities (editors; the same `rescoreBlogIdeasAction`), How article
   priority is calculated (opens the fold at the foot, `#ideas-priority`, and scrolls `<main>` to it), Keyboard
   shortcuts (sends `ideas:keys`; only when the bulk bar is on the page), and the three CSV downloads (E-IDE-24).
@@ -4346,7 +4346,8 @@ a grid of library cards and the open item under them, and it lit the Competitors
   (`addResearchLinkAction`) comes back with the Saved fold open; a link that was read opens as the page.
 - **Delete asks first** — a `<details>` with "Yes, delete it" (it deleted on one press before). Nothing closes a
   panel in the submitting click; the action's redirect replaces the page.
-- **Layout.** `<main>` scrolls and the stage strip is sticky inside it: the column is `lg:sticky lg:top-12` with a
+- **Layout.** `<main>` scrolls and the stage strip is sticky inside it: the column is `lg:sticky lg:top-6` (`top-12` until
+  2026-12-08, while the strip sat 24 px down — see "The stage strip sits flush with `<main>`'s top") with a
   zoom-corrected `max-height` and scrolls inside itself; `#ask`, the column and each source row carry `scroll-mt-20`.
   A citation pressed at 1024 px or wider marks the row (`data-cited`) and does NOT move the page; narrower, the page
   goes to the row and `CitationJump` shows **Back to the text**. ⚠ The browser's Back does not restore `<main>`'s
@@ -4989,9 +4990,11 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
 - **Weeks.** Queue (by `scheduledAt`) and Sent (by `publishedAt`, else `updatedAt`) get a heading where the week
   changes (`weekGroup`: Monday–Sunday in the posting time zone, by `Intl` parts; "This week · 7–13 Dec", "Next week",
   "Last week", else the dates; the year added when it isn't this year, both years on a week that spans two; no time =
-  "No time yet"). Drafts is one list. The mock-up's month groups ("Later in December") were not used: weeks everywhere.
+  "No time yet"; the month names read from en-GB, as every row time is (`formatInZone`) — "Sept", never a hand-written
+  "Sep" under a "Fri 18 Sept"). Drafts is one list. The mock-up's month groups ("Later in December") were not used: weeks everywhere.
 - **A row**: the tick (editors, Queue and Drafts), the picture or a dashed "none", the title (`splitTitle`: the first line
-  when it is ≤ 100 characters and text follows, CRLF read as LF), two lines of the body, the meta line (added, by whom,
+  when it is ≤ 100 characters and text follows, CRLF read as LF), two lines of the body as one run of words
+  (`previewText`: every line break a space, so a blank line can't take one of the two lines), the meta line (added, by whom,
   source, campaign, Topic); Accounts (Sent links each network's live post; a failed leg in rose); Category ("None" on
   wide screens only); Goes out / Went out / Status (`WHEN_HEAD`) with the type chip (`rowType`), ★ Top performer,
   evergreen, Held, "proposed …" on Drafts; Results on Sent; the ⋯ (editors).
@@ -5003,8 +5006,13 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   evergreen) is gone before that, so the menu remembers a submit and closes when the row's new children arrive.
 - **The bulk bar** (`RememberTicks` `bar` prop: `role="toolbar"`, `data-ticked-bar=<n>`, hidden with `!hidden` at 0 —
   the off-page hidden inputs are always rendered) appears only once a post is ticked. The `<form id="bulk">` is
-  `display: contents`, so the sticky bar's box is the whole list; `md:sticky md:top-9` = the stage strip's 36 px
-  (measured), so it rests under the strip while the list scrolls. On a phone it wraps to three rows and stays put.
+  `display: contents`, so the sticky bar's box is the whole list; `md:sticky md:top-3` + `<main>`'s 24 px padding = the
+  stage strip's 36 px (measured; `top-9` until the strip went flush on 2026-12-08), so it rests under the strip while
+  the list scrolls. On a phone it wraps to three rows and stays put.
+- **An empty list** (`emptyList`): the card says WHY it is empty ("A post added to the queue, by a person or by the
+  engine, waits here until its time."), never the head line again, and has no button — New post is on the head line,
+  Clear beside the filters. Until 2026-12-08 it said "No drafts." under a head saying "No drafts." and offered Compose a
+  post beside New post. The head's words are `LIST_HEAD` in the same module.
 - ⚠ **Drafts says why a draft can't go out — with the scheduling rules, not a copy of them.** `problemsForPosts`
   (`lib/social/validate.ts`, two reads for the page) runs the same `problemsOf` as `postProblems`/`scheduleRefusal`;
   `problemLine` words it ("Instagram needs an image…" for one reason, "X would refuse it as it is, for N reasons.",
@@ -5025,3 +5033,37 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   phones (no sideways scroll, the window never scrolls, the menu inside the screen), no console errors. Not exercised:
   Publish now, Earlier, the bulk Shift days / Move to day / Re-slot / Shuffle buttons (the old bar's, unchanged), a
   queue paused, dark mode.
+- **Looked at on production** (2026-12-08, signed in, CommunityForce and LSI Media, nothing saved): all of the above
+  that the data allows (no Queue there has more than 40 posts, so no Sooner / Later). Five findings, fixed the same day
+  on the owner's "Fix all five": the empty card's doubled words and buttons, the lone "…" of a blank second line,
+  "Sep" over "Sept", the band above the strip (next section), Help's answers filed under Videos (next section).
+
+## ⚠ The stage strip sits flush with `<main>`'s top; Help files an answer under what it is about (2026-12-08, the owner's "Fix all five" after the look at Queue · Sent · Drafts on production)
+
+- ⚠ **A sticky box stops at its scroll container's PADDING edge.** `<main>` is `p-6`, so the strip (`StageStrip.tsx`)
+  at `sticky top-0` sat 24 px below `<main>`'s top whether or not the page had scrolled — its `-mt-6` was undone — and
+  the page showed through a 24 px band above it while it scrolled (measured on production: `<main>` top 89, strip top
+  113, on Queue and on Calendar alike). Its foot also sat 4 px over each page's first line, which three heads and the
+  Research search box had made room for with `pt-1` / `mt-1` (gone now). The strip is **`sticky -top-6`**: flush with
+  `<main>`'s top, scrolled or not — the same `-top-6` the Inbox's button row already used (`sm:-top-6`; the Inbox has
+  no strip).
+- **A sticky box under the strip** clears it by its height MINUS `<main>`'s 24 px: one row is 36 px, so `top-3`. Moved
+  24 px up with it: the ticked-posts bar on Queue / Drafts (`md:top-9` → `md:top-3`), Deep research's column
+  (`lg:top-12` → `lg:top-6`, its max-height 1.5rem taller), Research's selected pane (`lg:top-14` → `lg:top-8`), the
+  article editor's gates column (`top-14` → `top-8`), a report's Blocks column (`top-24` → `top-18`, the strip is two
+  rows there). ⚠ The approvals bar (`ApprovalBar`) was `sticky top-0 z-10` — under the strip's `z-30`, so it hid there
+  whenever the list scrolled; it is `top-3`. The script builder's column (`lg:top-4`) needed no change: it was half
+  under the strip and is now just below it. Pages without a strip (the Inbox, Help) are unchanged.
+- **Pages that pad themselves** — everything under the `/social` and `/blog` wrappers (`-mx-6 -mb-6`) — take `-mt-5` on
+  the wrapper too, cancelling the strip's `mb-5`, so the gap under the strip stays their own 24 px top padding as before;
+  flush, it would have grown to 44 px (measured). Other stage pages get the strip's `mb-5`, 20 px, where their first line
+  used to touch it.
+- **Help files an answer under what it is about.** 17 answers sat under **Videos**, the new Queue · Sent · Drafts answer
+  among them: ten about social posts (editing a post, Queue / Sent / Drafts, ticks, campaigns, evergreen, post images and
+  their style, sharing articles, CSV import, link tagging) are under **Social & scheduling**, five about recommendations
+  and Insights under **Insights & measurement**, "Can the app generate posts and articles on a schedule, by itself?"
+  under **Running the loop**, and "What can I attach to the assistant or a chat, and how big?" under **Elsie**. Each lists
+  `movedFrom: ["videos"]`, so a link to its old `faq-videos-…` id still opens it. Not merged, though near in meaning:
+  Insights' "What does Insights actually measure?" and "What is the Insights page measuring?", "Why is a number blank
+  instead of zero?" and "Why does Insights show a dash instead of 0?", Social's "Are my links tracked?" and "What is link
+  tagging (UTM)…?".
