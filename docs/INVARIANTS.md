@@ -59,7 +59,8 @@ before changing code in that area.
   — importing `watermark.ts` pulls `sharp` into the browser bundle and the build fails.
 - **Categories** are a workspace list (`social:categories`, `lib/social/categories.ts`), still the
   slot lane. **`SocialPost.source`** is stamped on every creation path; `post-lists.ts` derives it
-  for older rows. Queue/Sent/Drafts: one component, `components/PostList.tsx`.
+  for older rows. Queue/Sent/Drafts: one component, `components/PostList.tsx` — laid out as one list since 2026-12-08
+  (see "Queue · Sent · Drafts is one list").
 - **⚠ Full autonomy auto-queues every UNSCHEDULED draft** (blog-autopilot 3¾). Anything that
   saves date-bound drafts (Caption Studio) keeps `scheduledAt` on the draft — a draft with a time
   is never auto-queued, the same convention the approval workflow uses for held posts.
@@ -961,7 +962,8 @@ before changing code in that area.
   emptiest), all through `discoverIdeasAction` → `runIdeation`. When every Topic is at the manual ceiling for ARTICLES
   the article choices are disabled but social stays (each format's ceiling is its own, enforced in `runIdeation`).
 - **Phone lists** (E-SOC-13, components/PostList.tsx): below `md` the Queue / Sent / Drafts table renders each row as a
-  card (`max-md:` classes on table, rows and cells; the header hidden); nothing changed at `md` and up.
+  card (`max-md:` classes on table, rows and cells; the header hidden); nothing changed at `md` and up. Since 2026-12-08
+  the rows are grid/flex, not a table ("Queue · Sent · Drafts is one list"); below `md` a row is still a card.
 - **Bundle check** (E-PRF-03, `scripts/check-bundle.mts`, `postbuild` — so Railway's build runs it too): fails the build
   when a client chunk in `.next/static/chunks` carries the Node crypto polyfill (`createECDH`/`secp256k1`), the Prisma
   client, or a server secret's name, when any chunk passes 600 KB, or the total passes 4 MB (2026-11-01: largest 228 KB,
@@ -4954,3 +4956,72 @@ four cards, the theme switch and the shortcut table, and the guide's one long pa
   being a phrase, also removed, and two were gaps in the checks (a word only in the tags; question words outweighing
   tags), now filled. Every break was caught on the rerun, as were three more for the changed code. Not watched: a tour step by step, because the pane was hidden and Elsie's
   2.5 s wait for an anchor ran out under the throttled timers. The tour's own behaviour has not changed.
+
+## ⚠ Queue · Sent · Drafts is one list: one head line, one toolbar line, one ⋯ per row, and the redesign moves functions without adding or removing any (2026-12-08, the "Queue / Sent / Drafts" mock-up; the owner's "Build Queue, Sent, Drafts")
+
+`components/PostList.tsx` still draws all three tabs (`/social/queue`, `/social/sent`, `/social/drafts`), now as the
+mock-up has them: a head line (the title, the sentence that says what the list holds, ONE primary **New post** for
+editors and admins, `data-new-post`), one toolbar line (`components/PostListToolbar.tsx`), the list in a card, the pager.
+
+- ⚠ **Everything the list decides is pure and evaluated**: `lib/social/post-list-view.ts` (no db, no React) holds the
+  list's vocabulary that `post-lists.ts` used to own (`ListTab`, `TYPES`, `SOURCES`, `sourceOf`, `NATURAL_SORT`,
+  `PAGE_SIZE = 40`, `DELETABLE_POST_STATUSES` — `post-lists.ts` re-exports them) and the new decisions: `weekGroup`,
+  `splitTitle`, `rowType`, `rowMenu` + `MENU_TEXT`, `problemLine`, `typeChips`, `listHref`, `orderChoices`,
+  `pagerWords`, `isReversed`, `filtersOn`, `isFiltered`, `WHEN_HEAD`, `GROUPED`. `npm run eval:post-list` (77 checks,
+  `POST_LIST_VIEW_MODULE` points it at a mutant); 34 mutations, none survived.
+- ⚠ **No function added, none removed.** `rowMenu` is checked against the old row icons' conditions, transcribed into
+  the eval, over every combination of status × approval × targets × held × evergreen × recycled × neighbours × tab
+  (> 200): the same set, in the order Edit | Open · Earlier · Later · Hold | Let go · Retry the networks that failed ·
+  Publish now · Move back to drafts · Duplicate | Repost · Make evergreen | Stop recycling · Delete (last). Each entry
+  posts the action and fields the old icon posted (`swapQueuedPostsAction` a/b, `bulkPostsAction` hold/release,
+  `publishNowAction`, `unscheduleSocialPostAction`, `duplicateSocialPostAction`, `setEvergreenAction` on=1/0,
+  `DeleteButton` kind socialPost — its inline confirm). The bulk bar's buttons and fields are the old bar's. A new row
+  action is a `MenuKey` in `rowMenu`, a line in `MENU_TEXT` and a case in PostList's switch — and a line in the eval.
+- **The toolbar line** is a `SoftGetForm` (`id="post-filter"`, `sync` = the current filter): the search (Enter), a chip
+  per type — `typeChips`: All first, then each type with its count, ★ on Top performers — links that keep every other
+  filter and drop the page; **Filters · N** folds Category / Social profile / Source (the panel is hidden with `!hidden`,
+  never unmounted: a field missing from the DOM drops out of a GET form's address); **Clear** while anything is set; the
+  **Order** select (`orderChoices`: Soonest / Latest first on Queue, Newest / Oldest elsewhere). Links come from
+  `listHref` (fixed parameter order, page 1 left out, a filter change back to page 1), so the address is the view.
+- ⚠ **Chip counts follow the other filters, never the type** (`loadPostList`: `base` = the tab and every filter except
+  type; `counts.all` = count(base); `byType` — Queue reads `scheduledAt` of `base` (take 2000) and counts on-slot vs not
+  with the slot grid, Sent counts posted / partial / failed and the top performers, Drafts draft / pending / changes).
+- **Weeks.** Queue (by `scheduledAt`) and Sent (by `publishedAt`, else `updatedAt`) get a heading where the week
+  changes (`weekGroup`: Monday–Sunday in the posting time zone, by `Intl` parts; "This week · 7–13 Dec", "Next week",
+  "Last week", else the dates; the year added when it isn't this year, both years on a week that spans two; no time =
+  "No time yet"). Drafts is one list. The mock-up's month groups ("Later in December") were not used: weeks everywhere.
+- **A row**: the tick (editors, Queue and Drafts), the picture or a dashed "none", the title (`splitTitle`: the first line
+  when it is ≤ 100 characters and text follows, CRLF read as LF), two lines of the body, the meta line (added, by whom,
+  source, campaign, Topic); Accounts (Sent links each network's live post; a failed leg in rose); Category ("None" on
+  wide screens only); Goes out / Went out / Status (`WHEN_HEAD`) with the type chip (`rowType`), ★ Top performer,
+  evergreen, Held, "proposed …" on Drafts; Results on Sent; the ⋯ (editors).
+- **`RowMenu`** (`components/RowMenu.tsx`, client): one button (`data-row-menu-toggle`, aria-haspopup/expanded) and a
+  popover of the page's own server-rendered links and forms. It closes on Escape (focus back to the button), a mousedown
+  elsewhere, a link inside, and a form inside finishing. ⚠ A menu never closes in the click that submits a form inside
+  it (a form taken out before the browser submits it isn't submitted). "Finishing" has two shapes: a form that stays sees
+  its pending end (`RowMenuDone`, `useFormStatus`); a form the action REPLACES (Let go → Hold, Stop recycling → Make
+  evergreen) is gone before that, so the menu remembers a submit and closes when the row's new children arrive.
+- **The bulk bar** (`RememberTicks` `bar` prop: `role="toolbar"`, `data-ticked-bar=<n>`, hidden with `!hidden` at 0 —
+  the off-page hidden inputs are always rendered) appears only once a post is ticked. The `<form id="bulk">` is
+  `display: contents`, so the sticky bar's box is the whole list; `md:sticky md:top-9` = the stage strip's 36 px
+  (measured), so it rests under the strip while the list scrolls. On a phone it wraps to three rows and stays put.
+- ⚠ **Drafts says why a draft can't go out — with the scheduling rules, not a copy of them.** `problemsForPosts`
+  (`lib/social/validate.ts`, two reads for the page) runs the same `problemsOf` as `postProblems`/`scheduleRefusal`;
+  `problemLine` words it ("Instagram needs an image…" for one reason, "X would refuse it as it is, for N reasons.",
+  "N networks would refuse it as it is: A, B and C.", reasons deduped) with **Fix it in the editor** (editors) and a
+  **Why each** fold. Shown on Drafts only: a queued post may be waiting for a picture the engine is still making.
+- **The pager** shows only with more than one page (`data-list-pager`): `pagerWords` — "← Sooner / Later →" on Queue,
+  "← Newer / Older →" elsewhere, swapped when the order is reversed. Its links drop the `ok` / `err` banner.
+- **Roles**: a viewer gets no ticks, no ⋯, no New post, no bulk bar and no Fix link — the problem line still shows.
+- **The paused notice** on Queue (`data-queue-paused`, "Resume on Automation") is passed in as `banner`.
+- **Checked** on a local copy (`prisma dev`, every migration, the seed, a fixture: six accounts, weekday 09:00 slots in
+  New York, 46 queued posts across nine weeks into 2027, 13 sent with readings — one partly posted, one failed, an
+  evergreen source and its recycled copy —, 5 drafts) as an editor and a viewer, 1366 wide and 375 wide: chips and
+  counts (All 46 · 34 · 12; with Category = Blog Post 15 · 8 · 7), the Filters fold (page reset), search, the order
+  reversed, week headings (the year boundary "28 Dec 2026 – 3 Jan 2027"), Later (swapped), Hold and Let go from the
+  menu, Delete with its confirm, Stop recycling, the bulk bar appearing on a tick and sticking under the strip
+  (measured: its top = the strip's bottom), ticks remembered onto page 2 ("1 not on this page"), the pager both ways,
+  the problem line (4 networks) with Why each, Top performers (2 posts), Retry / Repost on Sent, the viewer view,
+  phones (no sideways scroll, the window never scrolls, the menu inside the screen), no console errors. Not exercised:
+  Publish now, Earlier, the bulk Shift days / Move to day / Re-slot / Shuffle buttons (the old bar's, unchanged), a
+  queue paused, dark mode.

@@ -25,6 +25,7 @@ export function RememberTicks({
   inList,
   onPage,
   label = true,
+  bar,
 }: {
   workspaceId: string;
   list: TickList;
@@ -34,6 +35,11 @@ export function RememberTicks({
   onPage: string[];
   /** False where the page counts the ticks itself (Approvals' bar). */
   label?: boolean;
+  /**
+   * The bar this label heads (Queue and Drafts, 2026-12-08): drawn only once something is ticked — here or on
+   * another page of the list — with the label first and `children` (the form's buttons) after it.
+   */
+  bar?: { className: string; children: React.ReactNode };
 }) {
   const [ticked, save] = useTicks(workspaceId, list);
   const key = tickKey(workspaceId, list);
@@ -83,23 +89,31 @@ export function RememberTicks({
 
   const { count, offPage } = tickSummary(ticked, inList, onPage);
 
+  const tag = label && (count === 0 ? (
+      <span className="text-[var(--mute)]">With the ticked posts:</span>
+    ) : (
+      <span className="inline-flex items-center gap-1.5" data-ticked={count}>
+        <b>{count} ticked</b>
+        {offPage.length > 0 && (
+          <span className="text-[var(--mute)]" title="On another page of this list, or hidden by the filters. The buttons act on them too." data-ticked-elsewhere={offPage.length}>
+            ({offPage.length} not on this page)
+          </span>
+        )}
+        <button type="button" className="btn sm" onClick={() => save(new Set())} title="Untick every post in this list">Clear</button>
+        <span className="text-[var(--mute)]">— with them:</span>
+      </span>
+    ));
+
   return (
     <>
       {offPage.map((id) => <input key={id} type="hidden" name={name} value={id} form={formId} />)}
-      {label && (count === 0 ? (
-        <span className="text-[var(--mute)]">With the ticked posts:</span>
-      ) : (
-        <span className="inline-flex items-center gap-1.5" data-ticked={count}>
-          <b>{count} ticked</b>
-          {offPage.length > 0 && (
-            <span className="text-[var(--mute)]" title="On another page of this list, or hidden by the filters. The buttons act on them too." data-ticked-elsewhere={offPage.length}>
-              ({offPage.length} not on this page)
-            </span>
-          )}
-          <button type="button" className="btn sm" onClick={() => save(new Set())} title="Untick every post in this list">Clear</button>
-          <span className="text-[var(--mute)]">— with them:</span>
-        </span>
-      ))}
+      {bar ? (
+        // ⚠ Hidden, never left out: the off-page ticks above and the buttons must stay in the form.
+        <div role="toolbar" aria-label="With the ticked posts" className={`${bar.className}${count === 0 ? " !hidden" : ""}`} data-ticked-bar={count}>
+          {tag}
+          {bar.children}
+        </div>
+      ) : tag}
     </>
   );
 }

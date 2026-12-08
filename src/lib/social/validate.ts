@@ -91,20 +91,45 @@ export function legProblem(leg: LegInput, post: { text: string; mediaKeys: strin
   return null;
 }
 
-/** Every leg's problem, for a post as stored. */
-export async function postProblems(postId: string): Promise<LegProblem[]> {
-  const post = await db.socialPost.findUnique({
-    where: { id: postId },
-    select: { workspaceId: true, text: true, mediaKeys: true, targets: { select: { provider: true, text: true, mediaKeys: true, subFormat: true, options: true, status: true } } },
-  });
-  if (!post) return [];
-  const allKeys = [...readJson<string[]>(post.mediaKeys, []), ...post.targets.flatMap((t) => (t.mediaKeys ? readJson<string[]>(t.mediaKeys, []) : []))];
-  const videos = await videosAmong(post.workspaceId, allKeys);
+/** What a stored post and its legs are read with, for the rules. */
+const PROBLEM_SELECT = {
+  id: true, workspaceId: true, text: true, mediaKeys: true,
+  targets: { select: { provider: true, text: true, mediaKeys: true, subFormat: true, options: true, status: true } },
+} as const;
+type ProblemPost = { text: string; mediaKeys: string | null; targets: Array<LegInput & { status: string }> };
+
+const mediaKeysOf = (post: ProblemPost) => [...readJson<string[]>(post.mediaKeys, []), ...post.targets.flatMap((t) => (t.mediaKeys ? readJson<string[]>(t.mediaKeys, []) : []))];
+
+/** Every unposted leg's problem, for a post already read with its legs. */
+function problemsOf(post: ProblemPost, videos: Record<string, number | null>): LegProblem[] {
   const out: LegProblem[] = [];
   for (const t of post.targets) {
     if (t.status === "posted") continue;
     const reason = legProblem(t, { ...post, videos });
     if (reason) out.push({ provider: t.provider, label: networkFor(t.provider)?.label ?? t.provider, reason });
+  }
+  return out;
+}
+
+/** Every leg's problem, for a post as stored. */
+export async function postProblems(postId: string): Promise<LegProblem[]> {
+  const post = await db.socialPost.findUnique({ where: { id: postId }, select: PROBLEM_SELECT });
+  if (!post) return [];
+  return problemsOf(post, await videosAmong(post.workspaceId, mediaKeysOf(post)));
+}
+
+/**
+ * The same, for many posts of one workspace in two reads — the Drafts list says on each draft why it can't go out
+ * (2026-12-08). Posts without a problem are left out of the map.
+ */
+export async function problemsForPosts(workspaceId: string, ids: string[]): Promise<Map<string, LegProblem[]>> {
+  const out = new Map<string, LegProblem[]>();
+  if (!ids.length) return out;
+  const posts = await db.socialPost.findMany({ where: { workspaceId, id: { in: ids } }, select: PROBLEM_SELECT });
+  const videos = await videosAmong(workspaceId, posts.flatMap(mediaKeysOf));
+  for (const p of posts) {
+    const problems = problemsOf(p, videos);
+    if (problems.length) out.set(p.id, problems);
   }
   return out;
 }

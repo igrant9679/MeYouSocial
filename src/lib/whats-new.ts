@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-queue-sent-drafts-one-list",
+    date: "2026-12-08",
+    title: "Queue, Sent and Drafts: one tidy list",
+    body: "The three lists share one layout: search, a chip for each kind with its count, Filters and the order on one line; Queue and Sent grouped by week; each post's actions behind one ⋯ button; the bulk bar only once you tick a post. Drafts now says on each draft why a network would refuse it, with a link to fix it.",
+    href: "/social/queue",
+    cta: "Open the Queue",
+  },
+  {
     id: "2026-12-07-relink-keeps-the-voice",
     date: "2026-12-07",
     title: "Link and retrain keeps the voice it replaces",

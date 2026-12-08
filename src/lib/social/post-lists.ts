@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { DELETABLE_POST_STATUSES, NATURAL_SORT, PAGE_SIZE, SOURCES, TYPES, sourceOf, type ListFilter, type ListTab } from "@/lib/social/post-list-view";
 
 /**
  * Queue · Sent · Drafts — Socialmonials' three list tabs (2026-10-17). One
@@ -16,60 +17,10 @@ import { db } from "@/lib/db";
  * grid is wall clock, so "queued" = scheduledAt lands on a slot instant).
  */
 
-export type ListTab = "queue" | "sent" | "drafts";
-
-/**
- * The only statuses a post can be deleted in. Posted and partly-posted posts
- * are the record of what reached people; one that is publishing may be landing
- * right now. Failed ones never reached anyone, so they may go (SOC-20).
- */
-export const DELETABLE_POST_STATUSES = ["draft", "scheduled", "failed"];
-
-export const SOURCES = [
-  { value: "manual", label: "Composed" },
-  { value: "engine", label: "Engine" },
-  { value: "evergreen", label: "Evergreen repost" },
-  { value: "import", label: "CSV import" },
-  { value: "assistant", label: "Elsie" },
-  { value: "captions", label: "Caption Studio" },
-  { value: "rss", label: "RSS" },
-] as const;
-export type SourceValue = (typeof SOURCES)[number]["value"];
-
-/** Older rows have no `source`: derive it the only honest way the data allows. */
-export function sourceOf(p: { source: string | null; recycledFromId: string | null; createdById: string | null }): SourceValue {
-  if (p.source && SOURCES.some((s) => s.value === p.source)) return p.source as SourceValue;
-  if (p.recycledFromId) return "evergreen";
-  if (!p.createdById) return "engine";
-  return "manual";
-}
-
-export const TYPES: Record<ListTab, Array<{ value: string; label: string }>> = {
-  queue: [
-    { value: "queued", label: "Queued (took a slot)" },
-    { value: "scheduled", label: "Scheduled (chosen time)" },
-  ],
-  sent: [
-    { value: "posted", label: "Posted" },
-    { value: "partial", label: "Partly posted" },
-    { value: "failed", label: "Failed" },
-    // E-SOC-14: the best-engaged tenth of the last 90 days (lib/social/post-results.ts).
-    { value: "top", label: "Top performers (90 days)" },
-  ],
-  drafts: [
-    { value: "draft", label: "Draft" },
-    { value: "pending", label: "Awaiting approval" },
-    { value: "changes", label: "Changes requested" },
-  ],
-};
-
-/** `sort` flips each tab's natural order (tracker #21): Queue soonest-first, Sent and Drafts newest-first. */
-export type ListFilter = { q?: string; category?: string; type?: string; profile?: string; source?: string; page?: number; sort?: "asc" | "desc" };
-
-/** Each tab's natural order, which `sort` overrides. */
-export const NATURAL_SORT: Record<ListTab, "asc" | "desc"> = { queue: "asc", sent: "desc", drafts: "desc" };
-
-export const PAGE_SIZE = 40;
+// The constants moved to the pure lib/social/post-list-view.ts on 2026-12-08; re-exported so every import still works.
+export { DELETABLE_POST_STATUSES, NATURAL_SORT, PAGE_SIZE, SOURCES, TYPES, sourceOf };
+export type { ListFilter, ListTab };
+export type { SourceValue } from "@/lib/social/post-list-view";
 
 export const listInclude = {
   targets: { select: { id: true, provider: true, accountId: true, accountName: true, status: true, error: true, platformPostUrl: true, postedAt: true } },
@@ -79,12 +30,23 @@ export const listInclude = {
 
 export type ListRow = Prisma.SocialPostGetPayload<{ include: typeof listInclude }>;
 
-export async function loadPostList(workspaceId: string, tab: ListTab, f: ListFilter) {
-  const where: Prisma.SocialPostWhereInput = { workspaceId };
-  if (tab === "queue") where.status = { in: ["scheduled", "publishing"] };
-  else if (tab === "sent") where.status = { in: ["posted", "partial", "failed"] };
-  else where.status = "draft";
+/** Each tab's statuses. */
+const TAB_STATUS: Record<ListTab, Prisma.SocialPostWhereInput["status"]> = {
+  queue: { in: ["scheduled", "publishing"] },
+  sent: { in: ["posted", "partial", "failed"] },
+  drafts: "draft",
+};
 
+/** A Drafts type as a filter — `draft` is everything not waiting on approval (explicit nulls: NOT IN drops NULL rows). */
+function draftType(type: string): Prisma.SocialPostWhereInput | null {
+  if (type === "pending") return { approval: "pending" };
+  if (type === "changes") return { approval: "changes" };
+  if (type === "draft") return { OR: [{ approval: null }, { approval: { notIn: ["pending", "changes"] } }] };
+  return null;
+}
+
+export async function loadPostList(workspaceId: string, tab: ListTab, f: ListFilter) {
+  // `base` is the tab and every filter except the type: what the type buttons' counts are counted in.
   const and: Prisma.SocialPostWhereInput[] = [];
   const q = (f.q ?? "").trim();
   if (q) and.push({ text: { contains: q, mode: "insensitive" } });
@@ -101,14 +63,16 @@ export async function loadPostList(workspaceId: string, tab: ListTab, f: ListFil
       : { id: "__never__" };
     and.push({ OR: [{ source: f.source }, legacy] });
   }
-  if (tab === "sent" && f.type === "top") {
-    const { topPerformers } = await import("@/lib/social/post-results");
-    and.push({ id: { in: [...(await topPerformers(workspaceId)).ids] } });
-  } else if (tab === "sent" && f.type) and.push({ status: f.type });
-  if (tab === "drafts" && f.type === "pending") and.push({ approval: "pending" });
-  else if (tab === "drafts" && f.type === "changes") and.push({ approval: "changes" });
-  else if (tab === "drafts" && f.type === "draft") and.push({ OR: [{ approval: null }, { approval: { notIn: ["pending", "changes"] } }] });
-  if (and.length) where.AND = and;
+  const base: Prisma.SocialPostWhereInput = { workspaceId, status: TAB_STATUS[tab], ...(and.length ? { AND: and } : {}) };
+  const withAnd = (extra: Prisma.SocialPostWhereInput): Prisma.SocialPostWhereInput => ({ ...base, AND: [...and, extra] });
+
+  // Sent's top performers: the best-engaged tenth of the last 90 days (E-SOC-14), for the filter, its count and the rows' stars.
+  const top = tab === "sent" ? await (await import("@/lib/social/post-results")).topPerformers(workspaceId) : { ids: new Set<string>() };
+
+  let where = base;
+  if (tab === "sent" && f.type === "top") where = withAnd({ id: { in: [...top.ids] } });
+  else if (tab === "sent" && f.type && TYPES.sent.some((t) => t.value === f.type)) where = withAnd({ status: f.type });
+  else if (tab === "drafts" && f.type && draftType(f.type)) where = withAnd(draftType(f.type)!);
 
   const dir = f.sort ?? NATURAL_SORT[tab];
   const orderBy: Prisma.SocialPostOrderByWithRelationInput[] =
@@ -118,7 +82,7 @@ export async function loadPostList(workspaceId: string, tab: ListTab, f: ListFil
   // Queue "type" needs the slot grid, so it is filtered after the read; the
   // queue is small (a few weeks of slots), so read it whole in that case.
   const queueTyped = tab === "queue" && (f.type === "queued" || f.type === "scheduled");
-  const [rowsRaw, total] = await Promise.all([
+  const [rowsRaw, total, all] = await Promise.all([
     db.socialPost.findMany({
       where,
       orderBy,
@@ -127,21 +91,34 @@ export async function loadPostList(workspaceId: string, tab: ListTab, f: ListFil
       take: queueTyped ? 500 : PAGE_SIZE,
     }),
     db.socialPost.count({ where }),
+    db.socialPost.count({ where: base }),
   ]);
 
   let rows = rowsRaw;
   let slotMinutes = new Set<number>();
+  const byType: Record<string, number> = {};
+  const onSlotAt = (at: Date | null) => (at ? slotMinutes.has(Math.floor(at.getTime() / 60_000)) : false);
   if (tab === "queue") {
     const { getQueue } = await import("@/lib/social/slots");
     // Every slot instant ahead, taken or free — a queued post sits on one.
     const view = await getQueue(workspaceId, { limit: 400 });
     slotMinutes = new Set(view.upcoming.map((s) => Math.floor(s.at.getTime() / 60_000)));
-    if (queueTyped) {
-      rows = rowsRaw.filter((r) => {
-        const onSlot = r.scheduledAt ? slotMinutes.has(Math.floor(r.scheduledAt.getTime() / 60_000)) : false;
-        return f.type === "queued" ? onSlot : !onSlot;
-      });
-    }
+    if (queueTyped) rows = rowsRaw.filter((r) => (f.type === "queued" ? onSlotAt(r.scheduledAt) : !onSlotAt(r.scheduledAt)));
+    // The type buttons' counts: the queue is small, so its times are read whole (as for a typed view).
+    const times = await db.socialPost.findMany({ where: base, select: { scheduledAt: true }, take: 2000 });
+    byType.queued = times.filter((t) => onSlotAt(t.scheduledAt)).length;
+    byType.scheduled = times.length - byType.queued;
+  } else if (tab === "sent") {
+    const [posted, partial, failed, topCount] = await Promise.all([
+      db.socialPost.count({ where: withAnd({ status: "posted" }) }),
+      db.socialPost.count({ where: withAnd({ status: "partial" }) }),
+      db.socialPost.count({ where: withAnd({ status: "failed" }) }),
+      top.ids.size ? db.socialPost.count({ where: withAnd({ id: { in: [...top.ids] } }) }) : Promise.resolve(0),
+    ]);
+    Object.assign(byType, { posted, partial, failed, top: topCount });
+  } else {
+    const [draft, pending, changes] = await Promise.all(["draft", "pending", "changes"].map((t) => db.socialPost.count({ where: withAnd(draftType(t)!) })));
+    Object.assign(byType, { draft, pending, changes });
   }
   const filteredTotal = queueTyped ? rows.length : total;
   if (queueTyped) rows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -157,11 +134,14 @@ export async function loadPostList(workspaceId: string, tab: ListTab, f: ListFil
       row: r,
       source: sourceOf(r),
       addedBy: r.createdById ? creatorName.get(r.createdById) ?? "a former member" : null,
-      onSlot: r.scheduledAt ? slotMinutes.has(Math.floor(r.scheduledAt.getTime() / 60_000)) : false,
+      onSlot: onSlotAt(r.scheduledAt),
     })),
     total: filteredTotal,
     page,
     pages: Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE)),
+    /** The type buttons' counts, under every other filter. */
+    counts: { all, byType },
+    top,
   };
 }
 
