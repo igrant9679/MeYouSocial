@@ -13,7 +13,7 @@ import { snapshotBlogVersion } from "@/lib/blog-versions";
 
 const toWebsite = (kind: "ok" | "err", text: string): never => redirect(`/website?${kind}=${encodeURIComponent(text)}#internal-links`);
 const toOptimize = (id: string, kind: "ok" | "err", text: string): never =>
-  redirect(`/blog/${encodeURIComponent(id)}?tab=optimize&${kind === "ok" ? "flash" : "flashErr"}=${encodeURIComponent(text)}#internal-links`);
+  redirect(`/blog/${encodeURIComponent(id)}?open=improve&${kind === "ok" ? "flash" : "flashErr"}=${encodeURIComponent(text)}#internal-links`);
 
 /**
  * Read the live site's posts from WordPress (read-only, the content audit's

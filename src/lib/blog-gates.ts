@@ -116,10 +116,16 @@ export async function overrideGateCore(workspaceId: string, postId: string, acto
  * approval that would no longer go out (audit ART-08).
  */
 export async function blockingChecks(workspaceId: string, postId: string): Promise<string[] | null> {
+  const failing = await blockingCheckResults(workspaceId, postId);
+  return failing === null ? null : failing.map((c) => c.label);
+}
+
+/** The same, as the checks themselves — their ids say where each is fixed (lib/articles-view `groupForCheck`). */
+export async function blockingCheckResults(workspaceId: string, postId: string): Promise<CheckResult[] | null> {
   const loaded = await checksFor(workspaceId, postId);
   if (!loaded) return null;
   if (gatesSatisfied(loaded.post, loaded.checks)) return [];
-  return loaded.checks.filter((c) => c.required && !c.pass).map((c) => c.label);
+  return loaded.checks.filter((c) => c.required && !c.pass);
 }
 
 /**

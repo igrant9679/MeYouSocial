@@ -418,7 +418,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                               <span className="font-mono tabular-nums" title={`${r.clicks.toLocaleString()} clicks · ${r.impressions.toLocaleString()} impressions · best page ${r.page}`}>
                                 #{r.position.toFixed(1)}
                                 {r.postId
-                                  ? <Link href={`/blog/${r.postId}?tab=performance`} className="block text-micro text-[var(--mute)] underline truncate max-w-40 ml-auto">{r.postTitle ?? r.page}</Link>
+                                  ? <Link href={`/blog/${r.postId}?open=results`} className="block text-micro text-[var(--mute)] underline truncate max-w-40 ml-auto">{r.postTitle ?? r.page}</Link>
                                   : <span className="block text-micro text-[var(--mute)] truncate max-w-40 ml-auto">{r.page}</span>}
                               </span>
                             );

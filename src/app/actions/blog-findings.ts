@@ -107,7 +107,7 @@ export async function answerFindingsAction(formData: FormData) {
   const what = saved === 1 ? "Answer" : `${saved} answers`;
   toInbox("ok", written === saved
     ? `${what} saved to the Experts profile, and a passage was written from ${saved === 1 ? "it" : "them"} for the article.`
-    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Optimize tab.`);
+    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Improve it.`);
 }
 
 export async function weaveFindingAction(formData: FormData) {

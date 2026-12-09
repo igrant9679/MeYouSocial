@@ -1,51 +1,19 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { ARTICLES_PER_PAGE, STEPS, type ArticleQuery } from "@/lib/articles-view";
 
 /**
  * The Articles list (E-ART-08): filters by status, Topic, reviewer and a
  * title-or-keyword search, in pages. Everything lives in the URL so a filtered
  * view can be shared or bookmarked; anything unknown reads as "no filter".
+ *
+ * Since 2026-12-09 (the "Articles" mock-ups) the address and its words are pure in
+ * `lib/articles-view.ts`, and the board reads through the same filters (`boardArticles`).
  */
 
-export const ARTICLE_STATUSES = ["drafting", "draft_review", "final_approval", "published"] as const;
-export type ArticleStatus = (typeof ARTICLE_STATUSES)[number];
-export const ARTICLES_PER_PAGE = 50;
-
-export type ArticleQuery = {
-  status: ArticleStatus | null;
-  topic: string | null;
-  /** A member's id, "none" for unassigned, or null for anyone. */
-  reviewer: string | null;
-  q: string;
-  page: number;
-};
-
-type Params = Record<string, string | string[] | undefined>;
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-
-export function parseArticleQuery(sp: Params): ArticleQuery {
-  const status = one(sp.status);
-  const page = Math.floor(Number(one(sp.page)));
-  return {
-    status: (ARTICLE_STATUSES as readonly string[]).includes(status) ? (status as ArticleStatus) : null,
-    topic: one(sp.topic).trim() || null,
-    reviewer: one(sp.reviewer).trim() || null,
-    q: one(sp.q).trim().slice(0, 120),
-    page: Number.isFinite(page) && page > 1 ? page : 1,
-  };
-}
-
-/** The list's own URL for a query — always the list view, defaults left out. */
-export function articlesHref(q: ArticleQuery, patch: Partial<ArticleQuery> = {}): string {
-  const next = { ...q, ...patch };
-  const sp = new URLSearchParams({ view: "list" });
-  if (next.status) sp.set("status", next.status);
-  if (next.topic) sp.set("topic", next.topic);
-  if (next.reviewer) sp.set("reviewer", next.reviewer);
-  if (next.q) sp.set("q", next.q);
-  if (next.page > 1) sp.set("page", String(next.page));
-  return `/blog?${sp.toString()}`;
-}
+export { ARTICLES_PER_PAGE, parseArticleQuery, articlesHref, type ArticleQuery } from "@/lib/articles-view";
+export const ARTICLE_STATUSES = STEPS;
+export type ArticleStatus = (typeof STEPS)[number];
 
 function whereFor(workspaceId: string, q: ArticleQuery, withStatus = true): Prisma.BlogPostWhereInput {
   return {
@@ -57,9 +25,15 @@ function whereFor(workspaceId: string, q: ArticleQuery, withStatus = true): Pris
   };
 }
 
+/** Per status, within every filter but the status itself — what the chips count. */
+async function statusCounts(workspaceId: string, q: ArticleQuery): Promise<Record<string, number>> {
+  const byStatus = await db.blogPost.groupBy({ by: ["status"], where: whereFor(workspaceId, q, false), _count: { _all: true } });
+  return Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])) as Record<string, number>;
+}
+
 export async function listArticles(workspaceId: string, q: ArticleQuery) {
   const where = whereFor(workspaceId, q);
-  const [items, total, byStatus] = await Promise.all([
+  const [items, total, counts] = await Promise.all([
     db.blogPost.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -72,11 +46,28 @@ export async function listArticles(workspaceId: string, q: ArticleQuery) {
       },
     }),
     db.blogPost.count({ where }),
-    // The status chips count within the other filters, not the status itself.
-    db.blogPost.groupBy({ by: ["status"], where: whereFor(workspaceId, q, false), _count: { _all: true } }),
+    statusCounts(workspaceId, q),
   ]);
-  const counts = Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])) as Record<string, number>;
   return { items, total, pages: Math.max(1, Math.ceil(total / ARTICLES_PER_PAGE)), counts };
+}
+
+/** The board: every article the toolbar lets through (the page is the list's only), with what its card shows. */
+export async function boardArticles(workspaceId: string, q: ArticleQuery) {
+  const [posts, counts] = await Promise.all([
+    db.blogPost.findMany({
+      where: whereFor(workspaceId, q),
+      orderBy: { updatedAt: "desc" },
+      include: {
+        citations: { where: { verified: false }, select: { id: true } },
+        images: { select: { role: true, status: true } },
+        comments: { where: { resolved: false }, select: { id: true } },
+        snapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { position: true, clicks: true } },
+        topic: { select: { name: true } },
+      },
+    }),
+    statusCounts(workspaceId, q),
+  ]);
+  return { posts, counts };
 }
 
 /** Ids from a bulk form: unique, a sane number of them. Scoping to the workspace is the action's job. */

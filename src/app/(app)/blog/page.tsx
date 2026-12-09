@@ -1,38 +1,33 @@
 import Link from "next/link";
-import { CalendarDays, FileText, Plus, Sparkles } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireMembership, canEdit, canAdmin } from "@/lib/acl";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
-import { createBlogPostAction } from "@/app/actions/blog";
 import { discoverBlogIdeasAction } from "@/app/actions/blog-ideas";
+import { blockingCheckResults } from "@/lib/blog-gates";
 import { motifSummaryLabel, parseMotifs } from "@/lib/motifs";
 import { EmptyState } from "@/components/EmptyState";
-import { Banner } from "@/components/SocialPostCard";
+import { FlashNotice } from "@/components/FlashNotice";
+import { ArticlesHead } from "@/components/ArticlesHead";
 import { ArticleList } from "./ArticleList";
-import { articlesHref, listArticles, parseArticleQuery } from "@/lib/article-list";
+import { boardArticles, listArticles } from "@/lib/article-list";
+import {
+  COLUMN_EMPTY, STEP_HUE, STEP_LABEL, allHref, boardColumns, cardChips, chips, filterCount, filtered, readListState, shortDay,
+  shownLine, weekSummary,
+} from "@/lib/articles-view";
 
-// Blog home — the full-width workspace. Pipeline as a kanban board (cards link
-// into the tabbed editor), a week-ahead calendar ribbon, quick create. The
-// sub-nav above (layout.tsx) replaces the old button row.
+// All articles (`/blog`) — since 2026-12-09 (the "Articles" mock-ups, the owner's "Build Articles") one toolbar over
+// a board or a list: the head with the Board / List switch and ONE primary New article; the status chips (counted
+// within the other filters), a search box and Filters folding Topic and Reviewer, all in the address for BOTH views
+// (the board was unfiltered before); the board's four columns, a card's chips as before plus how many checks hold
+// it; the list's table with the bulk bar only once something is ticked; this week and the top ideas folded at the
+// foot. The address and the words are pure in `lib/articles-view.ts` (`npm run eval:articles`). It owns no data.
+//
+// ⚠ ONE Articles page, two framings (audit B1.2): /blog/board redirects here (`?view=list`), because old URLs keep working.
 
-// One sentence per column when it is empty — four panels all saying "Empty"
-// told a reader nothing about which of them was a problem (audit B6).
-const COLUMNS = [
-  { status: "drafting", title: "Drafting", hue: "amber", empty: "Nothing is being written." },
-  { status: "draft_review", title: "In review", hue: "blue", empty: "Nothing is waiting on its checks." },
-  { status: "final_approval", title: "Final approval", hue: "violet", empty: "Nothing is cleared to go out." },
-  { status: "published", title: "Published", hue: "green", empty: "Nothing has gone live yet." },
-] as const;
-
-// ⚠ ONE Articles page, two framings (audit B1.2). Until 2026-09-20 the same
-// four columns existed twice: this page as a rich kanban, and /blog/board as a
-// plain list — two tabs of Drafts showing the same posts under two names, with
-// "Board" being the one that wasn't a board. They are now `?view=`; /blog/board
-// redirects here, because old URLs keep working.
-const VIEWS = ["board", "list"] as const;
-type View = (typeof VIEWS)[number];
+const inputCls = "border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-xs";
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { workspace, membership } = await requireMembership();
@@ -40,38 +35,24 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const admin = canAdmin(membership.role);
   const tz = await getPostingTimeZone(workspace.id);
   const sp = await searchParams;
-  const view: View = sp.view === "list" ? "list" : "board";
-  const flash = { ok: typeof sp.ok === "string" ? sp.ok : null, err: typeof sp.err === "string" ? sp.err : null };
+  const state = readListState(sp);
+  const { q } = state;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const ok = one(sp.ok);
+  const err = one(sp.err);
+  const flash = ok ? { kind: "ok" as const, text: ok } : err ? { kind: "err" as const, text: err } : null;
 
   const now = new Date();
   const weekEnd = new Date(now);
   weekEnd.setDate(weekEnd.getDate() + 7);
 
-  // The list view (E-ART-08) reads its own filtered page; the board reads every article.
-  const aq = parseArticleQuery(sp);
-  const [list, topics, members, anyArticles] = view === "list"
-    ? await Promise.all([
-        listArticles(workspace.id, aq),
-        db.topic.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-        db.membership.findMany({ where: { workspaceId: workspace.id, status: "active" }, select: { userId: true, user: { select: { name: true, email: true } } } })
-          .then((ms) => ms.map((m) => ({ userId: m.userId, name: m.user.name ?? m.user.email ?? m.userId })).sort((a, b) => a.name.localeCompare(b.name))),
-        db.blogPost.count({ where: { workspaceId: workspace.id } }).then((n) => n > 0),
-      ])
-    : [null, [], [], false];
-  if (list && aq.page > list.pages) redirect(articlesHref(aq, { page: list.pages }));
-
-  const [posts, topIdeas, scheduled, renders] = await Promise.all([
-    view !== "board" ? Promise.resolve([]) : db.blogPost.findMany({
-      where: { workspaceId: workspace.id },
-      orderBy: { updatedAt: "desc" },
-      include: {
-        citations: { where: { verified: false }, select: { id: true } },
-        images: { select: { role: true, status: true } },
-        comments: { where: { resolved: false }, select: { id: true } },
-        snapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { position: true, clicks: true } },
-        topic: { select: { name: true } },
-      },
-    }),
+  const [topics, members, total, list, board, topIdeas, scheduled, renders] = await Promise.all([
+    db.topic.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.membership.findMany({ where: { workspaceId: workspace.id, status: "active" }, select: { userId: true, user: { select: { name: true, email: true } } } })
+      .then((ms) => ms.map((m) => ({ userId: m.userId, name: m.user.name ?? m.user.email ?? m.userId })).sort((a, b) => a.name.localeCompare(b.name))),
+    db.blogPost.count({ where: { workspaceId: workspace.id } }),
+    state.view === "list" ? listArticles(workspace.id, q) : Promise.resolve(null),
+    state.view === "board" ? boardArticles(workspace.id, q) : Promise.resolve(null),
     db.blogIdea.findMany({
       where: { workspaceId: workspace.id, status: { in: ["discovered", "approved"] } },
       orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
@@ -87,6 +68,16 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
       take: 6,
     }),
   ]);
+  if (list && q.page > list.pages) redirect(allHref(state, { page: list.pages }));
+  const counts = (list ?? board)?.counts ?? {};
+  const shown = list ? list.total : board ? board.posts.length : 0;
+
+  // How many required checks hold each card in review or at final approval (the card says so).
+  const failing = new Map<string, number>();
+  for (const p of board?.posts ?? []) {
+    if (p.status !== "draft_review" && p.status !== "final_approval") continue;
+    failing.set(p.id, (await blockingCheckResults(workspace.id, p.id))?.length ?? 0);
+  }
 
   // Week ribbon: next 7 days with scheduled publishes + active renders.
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -101,209 +92,230 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
       renders: i === 0 ? renders : [],
     };
   });
-
-  const published = posts.filter((p) => p.status === "published");
+  const nameOf = new Map(topics.map((t) => [t.id, t.name]));
+  const memberOf = new Map(members.map((m) => [m.userId, m.name]));
 
   return (
     <main className="p-6 w-full">
-      {flash.ok && <Banner kind="ok" text={flash.ok} />}
-      {flash.err && <Banner kind="err" text={flash.err} />}
-      {/* One compact line (2026-12-05, the owner's new layout): name, blurb, the Board / List toggle and Create — the board starts right under it. */}
-      <div className="flex flex-wrap items-center gap-3 mb-3" data-page-head>
-        <span className="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
-          <FileText className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div className="min-w-40 flex-1 flex items-baseline gap-x-3 flex-wrap">
-          <h1 className="font-mono font-bold text-xl leading-tight m-0">Articles</h1>
-          <p className="text-xs text-[var(--mute)] m-0">Idea → grounded draft → gates → publish. Cards open the editor.</p>
-        </div>
+      <ArticlesHead
+        title="All articles"
+        blurb="Idea, draft, checks, published. Press an article to open it."
+        editor={editor}
+        newOpen={state.creating}
+        openHref={allHref(state, { creating: true })}
+        closeHref={allHref(state, { creating: false })}
+      >
         {/* The toggle that replaced the second page. */}
         <div className="flex items-center rounded-lg border border-[var(--line)] overflow-hidden" role="group" aria-label="How to show the articles">
-          {VIEWS.map((v) => (
+          {(["board", "list"] as const).map((v) => (
             <Link
               key={v}
-              href={v === "board" ? "/blog" : `/blog?view=${v}`}
-              aria-current={view === v ? "true" : undefined}
+              href={allHref(state, { view: v, page: 1 })}
+              aria-current={state.view === v ? "true" : undefined}
               className="px-2.5 py-1.5 text-xs font-semibold capitalize transition-colors"
-              style={view === v ? { background: "var(--accent-soft)", color: "var(--accent-on)" } : { color: "var(--mute)" }}
+              style={state.view === v ? { background: "var(--ink)", color: "var(--bg)" } : { color: "var(--mute)" }}
             >
               {v}
             </Link>
           ))}
         </div>
-        {editor && (
-          <form action={createBlogPostAction} className="flex items-end gap-2">
-            <label className="text-sm">
-              <span className="sr-only">New post title</span>
-              <input name="title" required placeholder="New post title…" className="w-56" />
-            </label>
-            <SubmitButton className="btn primary"><Plus className="w-4 h-4" /> Create</SubmitButton>
-          </form>
-        )}
-      </div>
+      </ArticlesHead>
 
-      {/* List view — newest edit first, with filters, pages and bulk actions
-          (E-ART-08). This is what /blog/board used to be, minus the pretence
-          of being a board. */}
-      {view === "list" && list && (
-        <ArticleList q={aq} list={list} topics={topics} members={members} editor={editor} admin={admin} timeZone={tz} anyArticles={anyArticles} />
-      )}
-      {/* Kanban — full width */}
-      {view === "board" && (
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
-        {COLUMNS.map((col) => {
-          const items = posts.filter((p) => p.status === col.status);
-          const shown = col.status === "published" ? items.slice(0, 6) : items;
-          return (
-            <section key={col.status} className="min-w-0">
-              <h2
-                className="flex items-center justify-between text-2xs font-mono font-bold uppercase tracking-wider mb-2 px-1"
-                style={{ color: `var(--${col.hue}-on)` }}
-              >
-                {col.title} <span>{items.length}</span>
-              </h2>
-              <div className="flex flex-col gap-2">
-                {shown.length === 0 && (
-                  <div className="card text-2xs text-[var(--mute)] py-4 leading-snug">{col.empty}</div>
-                )}
-                {shown.map((p) => {
-                  const missingImages =
-                    !p.images.some((i) => i.role === "featured" && i.status === "approved") ||
-                    !p.images.some((i) => i.role === "og" && i.status === "approved");
-                  const motifs = parseMotifs(p.motifs);
-                  const snap = p.snapshots[0];
-                  return (
-                    <Link
-                      key={p.id}
-                      href={`/blog/${p.id}`}
-                      className="card lift block !p-3"
-                    >
-                      <div className="text-sm font-semibold leading-snug mb-1.5">{p.title}</div>
-                      <div className="flex flex-wrap gap-1">
-                        {p.topic && (
-                          <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--indigo-soft)", color: "var(--indigo-on)" }}>
-                            {p.topic.name}
-                          </span>
-                        )}
-                        {motifs.length > 0 && (
-                          <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
-                            {motifSummaryLabel(motifs).split(" + ")[0]}
-                          </span>
-                        )}
-                        {p.citations.length > 0 && (
-                          <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-                            {p.citations.length} citation{p.citations.length > 1 ? "s" : ""}
-                          </span>
-                        )}
-                        {p.status !== "published" && p.status !== "drafting" && missingImages && (
-                          <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
-                            images
-                          </span>
-                        )}
-                        {p.comments.length > 0 && (
-                          <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }}>
-                            {p.comments.length} note{p.comments.length > 1 ? "s" : ""}
-                          </span>
-                        )}
-                        {p.status === "published" && snap?.position != null && (
-                          <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>
-                            pos {snap.position.toFixed(1)}{snap.clicks != null ? ` · ${snap.clicks}c` : ""}
-                          </span>
-                        )}
-                        {p.scheduledAt && p.status === "final_approval" && (
-                          <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--cyan-soft)", color: "var(--cyan-on)" }}>
-                            {p.scheduledAt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: tz })}
-                          </span>
-                        )}
-                      </div>
-                    </Link>
-                  );
-                })}
-                {col.status === "published" && items.length > shown.length && (
-                  <Link href="/blog?view=list" className="text-2xs text-[var(--mute)] underline px-1">
-                    + {items.length - shown.length} more — see the list
-                  </Link>
-                )}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-      )}
+      <FlashNotice flash={flash} />
 
-      {/* Week ribbon */}
-      <section className="card mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <CalendarDays className="w-4 h-4" style={{ color: "var(--cyan-on)" }} />
-          <h2 className="font-mono text-sm font-bold flex-1">This week</h2>
-          <Link href="/blog/calendar" className="text-xs font-mono text-[var(--accent-on)] font-semibold hover:underline">full calendar →</Link>
-        </div>
-        {/* 7 columns are unreadable on phones — below ~42rem effective width
-            the week becomes a horizontal scroll track instead of 50px slivers. */}
-        <div className="grid grid-flow-col auto-cols-[minmax(92px,1fr)] overflow-x-auto @2xl:grid-flow-row @2xl:auto-cols-auto @2xl:grid-cols-7 @2xl:overflow-visible gap-1.5 pb-1 @2xl:pb-0">
-          {days.map((d, i) => (
-            <div key={i} className="rounded-lg border border-[var(--line)] p-1.5 min-h-[54px]" style={i === 0 ? { background: "var(--zebra)" } : undefined}>
-              <div className="font-mono text-micro text-[var(--mute)] font-bold mb-1">
-                {d.date.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit" }).toUpperCase()}
-              </div>
-              {d.publishes.map((p) => (
-                <Link key={p.id} href={`/blog/${p.id}`} className="block rounded px-1 py-0.5 mb-0.5 text-micro font-bold truncate" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>
-                  {p.title}
-                </Link>
-              ))}
-              {d.renders.map((r) => (
-                <Link key={r.id} href="/videos" className="block rounded px-1 py-0.5 mb-0.5 text-micro font-bold truncate" style={{ background: "var(--purple-soft)", color: "var(--purple-on)" }}>
-                  🎬 {r.title}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Top ideas strip */}
-      <section className="card">
-        <div className="flex items-center gap-2 mb-2">
-          <Sparkles className="w-4 h-4" style={{ color: "var(--amber-on)" }} />
-          <h2 className="font-mono text-sm font-bold flex-1">Top ideas</h2>
-          {editor && (
-            <form action={discoverBlogIdeasAction}>
-              <SubmitButton className="btn sm" pendingText="Discovering…">Discover more</SubmitButton>
-            </form>
-          )}
-          <Link href="/ideas?format=article" className="text-xs font-mono text-[var(--accent-on)] font-semibold hover:underline">idea board →</Link>
-        </div>
-        {topIdeas.length === 0 ? (
+      {total === 0 ? (
+        <section className="card mb-4">
           <EmptyState
             variant="inline"
-            line="No open ideas — nothing is queued to be written."
-            note="Discovery reads your organisation profile and keyword strategy and proposes titles."
-            action={editor ? { label: "Discover article ideas", run: discoverBlogIdeasAction, pendingText: "Discovering…" } : { label: "Open the Ideas board", href: "/ideas" }}
+            line="No articles yet."
+            note={editor ? "Approve an idea on the Ideas board and the engine writes the first one — or press New article above." : "An editor approves an idea or creates an article; drafts appear here on their own."}
+            action={editor ? { label: "Open the Ideas board", href: "/ideas" } : null}
           />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
-            {topIdeas.map((i) => (
-              <div key={i.id} className="rounded-lg border border-[var(--line)] p-2.5">
-                <div className="flex items-start gap-2">
-                  <span className="text-xs font-semibold leading-snug flex-1">{i.title}</span>
-                  {i.priority != null && (
-                    <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: "var(--panel)", color: "var(--mute)" }} title={i.priorityReason ?? undefined}>
-                      {i.priority}
-                    </span>
-                  )}
+        </section>
+      ) : (
+        <>
+          {/* ONE toolbar for both views: chips, a search, Filters folded, the count. */}
+          <div className="flex flex-wrap items-center gap-2 mb-3" data-article-toolbar>
+            <nav className="flex flex-wrap items-center gap-1" aria-label="By step" data-article-status>
+              {chips(state, counts).map((c) => (
+                <Link
+                  key={c.label}
+                  href={c.href}
+                  aria-current={c.on ? "true" : undefined}
+                  className="text-xs font-semibold px-2.5 py-1 rounded-full border"
+                  style={c.on ? { background: "var(--ink)", color: "var(--bg)", borderColor: "var(--ink)" } : { borderColor: "var(--line-2)", color: "var(--slate)" }}
+                  data-status-chip={c.key ?? "all"}
+                >
+                  {c.label} <span className="font-mono">{c.n}</span>
+                </Link>
+              ))}
+            </nav>
+            <form method="get" action="/blog" className="flex flex-wrap items-center gap-2" data-article-filters>
+              {state.view === "list" && <input type="hidden" name="view" value="list" />}
+              {q.status && <input type="hidden" name="status" value={q.status} />}
+              <label className="text-xs">
+                <span className="sr-only">Title or focus keyword</span>
+                <input type="search" name="q" defaultValue={q.q} placeholder="Search titles and keywords…" className={`${inputCls} w-56`} />
+              </label>
+              <details className="relative" open={!!(q.topic || q.reviewer) || undefined}>
+                <summary className="btn sm cursor-pointer list-none inline-flex items-center gap-1" data-filters-toggle>
+                  Filters{filterCount(q)} <ChevronDown className="w-3.5 h-3.5" aria-hidden />
+                </summary>
+                <div className="absolute z-20 mt-1 p-3 card !shadow-lg flex flex-col gap-2 w-64">
+                  <label className="text-xs flex flex-col gap-0.5">
+                    Topic
+                    <select key={`topic:${q.topic ?? ""}`} name="topic" defaultValue={q.topic ?? ""} className={inputCls}>
+                      <option value="">Any Topic</option>
+                      {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs flex flex-col gap-0.5">
+                    Reviewer
+                    <select key={`reviewer:${q.reviewer ?? ""}`} name="reviewer" defaultValue={q.reviewer ?? ""} className={inputCls}>
+                      <option value="">Anyone</option>
+                      <option value="none">No reviewer</option>
+                      {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+                    </select>
+                  </label>
+                  <button className="btn sm primary self-start">Apply</button>
                 </div>
-                {i.angle && <p className="text-micro text-[var(--mute)] mt-1 line-clamp-2">{i.angle}</p>}
-              </div>
-            ))}
+              </details>
+              <button className="btn sm">Search</button>
+            </form>
+            {filtered(q) && <Link href={allHref(state, { status: null, topic: null, reviewer: null, q: "", page: 1 })} className="text-xs underline text-[var(--mute)]">Clear</Link>}
+            <span className="ml-auto text-xs text-[var(--mute)]" data-shown-line>{shownLine(shown, total)}</span>
           </div>
-        )}
-      </section>
+          {(q.topic || q.reviewer) && (
+            <p className="text-2xs text-[var(--mute)] -mt-1 mb-3" data-filters-set>
+              {q.topic && <>Topic: {nameOf.get(q.topic) ?? "a Topic no longer here"}</>}
+              {q.topic && q.reviewer && " · "}
+              {q.reviewer && <>Reviewer: {q.reviewer === "none" ? "no reviewer" : memberOf.get(q.reviewer) ?? "a former member"}</>}
+            </p>
+          )}
 
-      {view === "board" && published.length === 0 && posts.length === 0 && (
-        <p className="text-xs text-[var(--mute)] mt-4 text-center">
-          Nothing here yet — create a post above or approve an idea and let the autopilot draft it.
-        </p>
+          {list && (
+            <ArticleList state={state} list={list} members={members} editor={editor} admin={admin} timeZone={tz} />
+          )}
+
+          {board && (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4" data-article-board>
+              {boardColumns(board.posts).map((col) => (
+                <section key={col.step} className="min-w-0" aria-label={STEP_LABEL[col.step]}>
+                  <h2 className="flex items-center justify-between text-2xs font-mono font-bold uppercase tracking-wider mb-2 px-1" style={{ color: `var(--${STEP_HUE[col.step]}-on)` }}>
+                    {STEP_LABEL[col.step]} <span>{col.items.length}</span>
+                  </h2>
+                  <div className="flex flex-col gap-2">
+                    {col.shown.length === 0 && <div className="card text-2xs text-[var(--mute)] py-4 leading-snug">{COLUMN_EMPTY[col.step]}</div>}
+                    {col.shown.map((p) => {
+                      const motifs = parseMotifs(p.motifs);
+                      const snap = p.snapshots[0];
+                      const chipList = cardChips({
+                        status: p.status,
+                        topic: p.topic?.name ?? null,
+                        motif: motifs.length ? motifSummaryLabel(motifs).split(" + ")[0] : null,
+                        unverified: p.citations.length,
+                        missingImages: !p.images.some((i) => i.role === "featured" && i.status === "approved") || !p.images.some((i) => i.role === "og" && i.status === "approved"),
+                        openComments: p.comments.length,
+                        failing: failing.get(p.id) ?? 0,
+                        position: snap?.position ?? null,
+                        clicks: snap?.clicks ?? null,
+                        scheduled: p.scheduledAt ? shortDay(p.scheduledAt, tz) : null,
+                      });
+                      return (
+                        <Link key={p.id} href={`/blog/${p.id}`} className="card lift block !p-3" data-card={p.id}>
+                          <div className="text-sm font-semibold leading-snug mb-1.5">{p.title}</div>
+                          {chipList.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {chipList.map((c) => (
+                                <span key={c.label} className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full" style={{ background: `var(--${c.hue}-soft)`, color: `var(--${c.hue}-on)` }}>{c.label}</span>
+                              ))}
+                            </div>
+                          )}
+                        </Link>
+                      );
+                    })}
+                    {col.more > 0 && (
+                      <Link href={allHref(state, { view: "list", status: col.step, page: 1 })} className="text-2xs text-[var(--mute)] underline px-1">
+                        + {col.more} more: see the list
+                      </Link>
+                    )}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
       )}
+
+      {/* This week and the top ideas, folded (they were two cards under the board). */}
+      <details className="card mb-4 group/fold" data-week-fold>
+        <summary className="cursor-pointer select-none list-none flex flex-wrap items-baseline gap-x-3">
+          <span className="text-sm font-semibold">This week and the top ideas</span>
+          <span className="text-2xs text-[var(--mute)]">{weekSummary(scheduled.length, renders.length, topIdeas.length)}</span>
+          <ChevronDown className="w-4 h-4 ml-auto self-center transition-transform group-open/fold:rotate-180" aria-hidden />
+        </summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <section aria-label="The next 7 days">
+            <div className="flex items-center gap-2 mb-2">
+              <h3 className="text-xs font-semibold m-0 flex-1">The next 7 days</h3>
+              <Link href="/blog/calendar" className="text-xs underline text-[var(--accent-on)]">Open the calendar</Link>
+            </div>
+            {scheduled.length === 0 && renders.length === 0 ? (
+              <p className="text-xs text-[var(--mute)] m-0">Nothing is scheduled and nothing is rendering.</p>
+            ) : (
+              // 7 columns are unreadable on phones — below ~42rem effective width the week becomes a horizontal track.
+              <div className="grid grid-flow-col auto-cols-[minmax(92px,1fr)] overflow-x-auto @2xl:grid-flow-row @2xl:auto-cols-auto @2xl:grid-cols-7 @2xl:overflow-visible gap-1.5 pb-1 @2xl:pb-0">
+                {days.map((d, i) => (
+                  <div key={i} className="rounded-lg border border-[var(--line)] p-1.5 min-h-[54px]" style={i === 0 ? { background: "var(--zebra)" } : undefined}>
+                    <div className="font-mono text-micro text-[var(--mute)] font-bold mb-1">
+                      {d.date.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit" }).toUpperCase()}
+                    </div>
+                    {d.publishes.map((p) => (
+                      <Link key={p.id} href={`/blog/${p.id}`} className="block rounded px-1 py-0.5 mb-0.5 text-micro font-bold truncate" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>{p.title}</Link>
+                    ))}
+                    {d.renders.map((r) => (
+                      <Link key={r.id} href="/videos" className="block rounded px-1 py-0.5 mb-0.5 text-micro font-bold truncate" style={{ background: "var(--purple-soft)", color: "var(--purple-on)" }}>🎬 {r.title}</Link>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <section aria-label="Top ideas">
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              <h3 className="text-xs font-semibold m-0 flex-1">Top ideas</h3>
+              {editor && (
+                <form action={discoverBlogIdeasAction}>
+                  <SubmitButton className="btn sm" pendingText="Discovering…">Discover more</SubmitButton>
+                </form>
+              )}
+              <Link href="/ideas?format=article" className="text-xs underline text-[var(--accent-on)]">Open the Ideas board</Link>
+            </div>
+            {topIdeas.length === 0 ? (
+              <EmptyState
+                variant="inline"
+                line="No open ideas — nothing is queued to be written."
+                note="Discovery reads your organisation profile and keyword strategy and proposes titles."
+                action={editor ? { label: "Discover article ideas", run: discoverBlogIdeasAction, pendingText: "Discovering…" } : { label: "Open the Ideas board", href: "/ideas" }}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+                {topIdeas.map((i) => (
+                  <div key={i.id} className="rounded-lg border border-[var(--line)] p-2.5">
+                    <div className="flex items-start gap-2">
+                      <span className="text-xs font-semibold leading-snug flex-1">{i.title}</span>
+                      {i.priority != null && (
+                        <span className="font-mono text-micro font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: "var(--panel)", color: "var(--mute)" }} title={i.priorityReason ?? undefined}>{i.priority}</span>
+                      )}
+                    </div>
+                    {i.angle && <p className="text-micro text-[var(--mute)] mt-1 line-clamp-2">{i.angle}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </details>
     </main>
   );
 }

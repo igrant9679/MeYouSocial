@@ -14,24 +14,32 @@ import { SERP, breadcrumb, fitWidth } from "@/lib/serp-preview";
 type Fields = { title: string; slug: string; metaTitle: string; metaDescription: string; ogTitle: string; ogDescription: string };
 const NAMES = new Set(["title", "slug", "metaTitle", "metaDescription", "ogTitle", "ogDescription"]);
 
-export function SearchSocialPreview({ initial, site, excerpt, ogImage }: {
+export function SearchSocialPreview({ initial, site, excerpt, ogImage, formId, show = "both" }: {
   initial: Fields;
   site: string | null;
   excerpt: string;
   ogImage: { url: string; width: number | null; height: number | null; role: string } | null;
+  /** The form whose fields it follows, when it sits outside it (the article's groups, 2026-12-09): its fields carry
+   *  `form="<id>"`, so input is heard on the document and kept when `target.form` is that form. */
+  formId?: string;
+  /** The Search group shows the Google result, Share cards the two cards (2026-12-09); both by default. */
+  show?: "search" | "social" | "both";
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [f, setF] = useState<Fields>(initial);
   useEffect(() => {
-    const form = ref.current?.closest("form");
-    if (!form) return;
+    const target: Document | HTMLFormElement | null | undefined = formId ? document : ref.current?.closest("form");
+    if (!target) return;
     const onInput = (e: Event) => {
       const t = e.target;
-      if (t instanceof HTMLInputElement && NAMES.has(t.name)) setF((prev) => ({ ...prev, [t.name]: t.value }));
+      if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) || !NAMES.has(t.name)) return;
+      // ⚠ Not `t.form.id`: the article form holds an input NAMED "id", which a form's named-field lookup returns instead.
+      if (formId && t.form?.getAttribute("id") !== formId) return;
+      setF((prev) => ({ ...prev, [t.name]: t.value }));
     };
-    form.addEventListener("input", onInput);
-    return () => form.removeEventListener("input", onInput);
-  }, []);
+    target.addEventListener("input", onInput);
+    return () => target.removeEventListener("input", onInput);
+  }, [formId]);
 
   const title = fitWidth(f.metaTitle || f.title, SERP.titlePx, SERP.titleMax);
   const ownDesc = f.metaDescription.trim();
@@ -42,18 +50,24 @@ export function SearchSocialPreview({ initial, site, excerpt, ogImage }: {
   const ogDesc = f.ogDescription || ownDesc;
   const ratio = ogImage?.width && ogImage.height ? ogImage.width / ogImage.height : null;
 
+  const searchOn = show !== "social";
+  const socialOn = show !== "search";
   const notes: string[] = [];
-  if (!f.metaTitle.trim()) notes.push("No meta title — Google shows the article title.");
-  if (title.cut) notes.push(`The title is about ${title.width}px wide; Google shows about ${SERP.titleMax}px, so it ends at “${title.text}”.`);
-  if (!ownDesc) notes.push("No meta description — Google picks text from the page itself (shown in italics: the opening of the article).");
-  else if (desc.cut) notes.push(`The description is about ${desc.width}px; Google shows about ${SERP.descMax}px on desktop, so the end is cut.`);
-  if (!ogImage) notes.push("No approved OG or featured image — the networks show a text-only card, or pick an image themselves.");
-  else if (ogImage.role !== "og") notes.push("No approved OG image, so the cards use the featured image.");
-  if (ratio && Math.abs(ratio - 1.91) > 0.25) notes.push(`The card image is ${ogImage!.width}×${ogImage!.height}; cards are 1.91:1 (1200×630), so it will be cropped.`);
+  if (searchOn) {
+    if (!f.metaTitle.trim()) notes.push("No meta title — Google shows the article title.");
+    if (title.cut) notes.push(`The title is about ${title.width}px wide; Google shows about ${SERP.titleMax}px, so it ends at “${title.text}”.`);
+    if (!ownDesc) notes.push("No meta description — Google picks text from the page itself (shown in italics: the opening of the article).");
+    else if (desc.cut) notes.push(`The description is about ${desc.width}px; Google shows about ${SERP.descMax}px on desktop, so the end is cut.`);
+  }
+  if (socialOn) {
+    if (!ogImage) notes.push("No approved OG or featured image — the networks show a text-only card, or pick an image themselves.");
+    else if (ogImage.role !== "og") notes.push("No approved OG image, so the cards use the featured image.");
+    if (ratio && Math.abs(ratio - 1.91) > 0.25) notes.push(`The card image is ${ogImage!.width}×${ogImage!.height}; cards are 1.91:1 (1200×630), so it will be cropped.`);
+  }
 
   return (
-    <div ref={ref} className="flex flex-col gap-3" data-previews>
-      <div>
+    <div ref={ref} className="flex flex-col gap-3" data-previews={show}>
+      {searchOn && <div>
         <div className="text-xs text-[var(--mute)] mb-1">Google result <span className="font-mono">(desktop · cut by width, an estimate)</span></div>
         <div className="rounded-lg border border-[var(--line)] p-3 max-w-[652px]" style={{ background: "#fff", fontFamily: "Arial, Helvetica, sans-serif" }} data-serp>
           <div className="text-xs leading-tight" style={{ color: "#202124" }}>{domain}</div>
@@ -61,8 +75,8 @@ export function SearchSocialPreview({ initial, site, excerpt, ogImage }: {
           <div className="text-xl leading-snug" style={{ color: "#1a0dab" }} data-serp-title>{title.text || "Untitled"}</div>
           <div className={`text-sm leading-normal ${ownDesc ? "" : "italic"}`} style={{ color: "#4d5156" }} data-serp-desc>{desc.text}</div>
         </div>
-      </div>
-      <div className="flex flex-wrap gap-3">
+      </div>}
+      {socialOn && <div className="flex flex-wrap gap-3">
         <div className="flex-1 min-w-60 max-w-[500px]">
           <div className="text-xs text-[var(--mute)] mb-1">Facebook</div>
           <div className="rounded-lg overflow-hidden border border-[var(--line)]" style={{ fontFamily: "Helvetica, Arial, sans-serif" }} data-card="facebook">
@@ -84,7 +98,7 @@ export function SearchSocialPreview({ initial, site, excerpt, ogImage }: {
             </div>
           </div>
         </div>
-      </div>
+      </div>}
       {notes.length > 0 && (
         <ul className="text-xs m-0 pl-4 flex flex-col gap-0.5" style={{ color: "var(--amber-on)" }} data-preview-notes>
           {notes.map((n) => <li key={n}>{n}</li>)}

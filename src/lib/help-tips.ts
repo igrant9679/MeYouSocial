@@ -132,20 +132,6 @@ export const REPORT_TIPS = {
 };
 
 /** Chat. */
-/**
- * Blog post editor tabs, keyed by tab key.
- *
- * ⚠ Native `title` again — the editor's tab strip is `overflow-x-auto`.
- */
-export const BLOG_EDITOR_TAB_TIPS: Record<string, string> = {
-  write: "The draft itself — outline, body, and the AI writing tools.",
-  optimize: "Title, meta description, keywords, internal links and readability. The SEO pass.",
-  assets: "The featured and social images this post needs before it's allowed to publish.",
-  distribute: "Where it goes once it's live — social variants, and packaging it as a video.",
-  review: "The publish gates and the content score. A post can't advance until the required checks pass.",
-  performance: "How it is doing: search clicks and impressions by day, and the social posts that pointed at it.",
-};
-
 export const BLOG_EDITOR_TIPS = {
   gates:
     "Deterministic checks — SEO, accessibility, readability, citations — re-run on the server every time a post tries to advance. They can't be clicked past, and unverified citations can never publish unattended.",

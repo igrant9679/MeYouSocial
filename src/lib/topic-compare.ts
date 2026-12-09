@@ -146,7 +146,7 @@ export async function topicComparison(workspaceId: string, topicIds: string[], r
     const articleItems: CompareItem[] = mine
       .map((a) => {
         const v = perArticle.get(a.id);
-        return { id: a.id, title: a.title, href: `/blog/${a.id}?tab=performance`, value: v?.clicks ?? null, extra: v?.position != null ? `position ${v.position.toFixed(1)}` : null };
+        return { id: a.id, title: a.title, href: `/blog/${a.id}?open=results`, value: v?.clicks ?? null, extra: v?.position != null ? `position ${v.position.toFixed(1)}` : null };
       })
       .sort((a, b) => (b.value ?? -1) - (a.value ?? -1))
       .slice(0, 8);

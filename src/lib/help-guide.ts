@@ -99,7 +99,7 @@ export const GUIDE_PARTS: GuidePart[] = [
     lede: "The day before the publish day. This is where you steer the next seven days.",
     blocks: [
       step("Approve ideas", "Approve the ones worth writing and reject the rest. Keep three to five approved: with none, nothing new is drafted, whatever the settings say.", "Open Ideas", "/ideas"),
-      step("Read what arrived", "Each article comes with its pictures and search details. In its Optimize tab, answer what only you can.", "Open Articles", "/publish"),
+      step("Read what arrived", "Each article comes with its pictures and search details. Under its text, Improve it asks what only you can answer.", "Open Articles", "/publish"),
       step("Approve and queue social posts", "An approved post that is never queued never sends, unless Queue on approval is on.", "Open Social posts", "/distribute"),
       step("Check this week’s article", "It should be at final approval. Without WordPress, download its HTML, add it to the site and mark it published.", "Open Articles", "/publish"),
       step("See how each network did", "The best time to post appears once enough posts are measured.", "Open Measure", "/measure"),

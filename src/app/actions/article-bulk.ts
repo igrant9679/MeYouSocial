@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { advanceIfReadyCore } from "@/lib/blog-gates";
 import { bulkIds } from "@/lib/article-list";
+import { allReturn } from "@/lib/articles-view";
 import { formatInZone, getPostingTimeZone, parseZonedInput } from "@/lib/social/slots";
 
 /**
@@ -22,7 +23,9 @@ const s = (n: number) => (n === 1 ? "" : "s");
 /** Back to the list the person was on — only ever a list URL. */
 function backTo(formData: FormData, key: "ok" | "err", text: string): never {
   const raw = String(formData.get("back") ?? "");
-  const base = raw.startsWith("/blog?view=list") ? raw.replace(/&?(ok|err)=[^&]*/g, "") : "/blog?view=list";
+  // Only All articles' own list address (lib/articles-view `allReturn`), never anywhere else.
+  const ok = allReturn(raw);
+  const base = ok && ok.startsWith("/blog?view=list") ? ok.replace(/&?(ok|err)=[^&]*/g, "") : "/blog?view=list";
   redirect(`${base}&${key}=${encodeURIComponent(text)}`);
 }
 

@@ -27,7 +27,7 @@ export function ReadabilityCoach({ body, readingLevel }: { body: string | null; 
     <div className="card mt-4" data-readability-coach>
       <h2 className="text-sm font-semibold mb-0.5">Readability coaching</h2>
       <p className="text-xs text-[var(--mute)] mt-0 mb-3">
-        Target: <b>{t.label}</b>{readingLevel ? "" : " (no level set — change it under Write)"} — a reading-ease score of {t.flesch}+, sentences under {t.sentence} words,
+        Target: <b>{t.label}</b>{readingLevel ? "" : " (no level set — change it under Writing)"} — a reading-ease score of {t.flesch}+, sentences under {t.sentence} words,
         paragraphs under {t.paragraph}. Passive voice is found by pattern, so it can miss some and catch the odd false one.
         {flagged === 0 ? " Nothing to change." : ` ${flagged} thing${flagged === 1 ? "" : "s"} to look at.`}
       </p>

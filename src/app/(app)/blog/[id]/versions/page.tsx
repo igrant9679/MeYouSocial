@@ -54,7 +54,7 @@ export default async function ArticleVersionsPage({ params, searchParams }: { pa
 
   return (
     <main className="p-4 md:p-6 w-full">
-      <Link href={`/blog/${post.id}?tab=write`} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
+      <Link href={`/blog/${post.id}`} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
         <ArrowLeft className="w-3.5 h-3.5" /> {post.title}
       </Link>
       <h1 className="font-mono font-bold text-2xl leading-tight mb-1 flex items-center gap-2"><History className="w-5 h-5" /> Compare versions</h1>

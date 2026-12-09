@@ -23,7 +23,7 @@ export async function assignReviewerAction(formData: FormData) {
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post) return;
   // Every outcome is said (tracker #31: Assign looked dead — the select also snapped back).
-  const back = (kind: "flash" | "flashErr", m: string): never => redirect(`/blog/${post.id}?tab=review&${kind}=${encodeURIComponent(m)}`);
+  const back = (kind: "flash" | "flashErr", m: string): never => redirect(`/blog/${post.id}?open=review&${kind}=${encodeURIComponent(m)}`);
 
   let reviewerName: string | null = null;
   if (reviewerId) {
@@ -87,7 +87,7 @@ export async function addBlogCommentAction(formData: FormData) {
       mentionIds,
     },
   });
-  const path = `/blog/${post.id}?tab=review#comment-${comment.id}`;
+  const path = `/blog/${post.id}?open=review#comment-${comment.id}`;
   const author = user.name ?? user.email ?? "Someone";
 
   if (mentionIds.length) {

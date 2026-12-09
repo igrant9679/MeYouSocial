@@ -368,14 +368,14 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
               {inv.orphans.slice(0, 15).map((n) => (
                 <li key={n.url} className="flex items-center gap-2 min-w-0" data-orphan={n.kind}>
                   {n.articleId
-                    ? <Link href={`/blog/${n.articleId}?tab=optimize#internal-links`} className="font-semibold hover:underline truncate">{n.title}</Link>
+                    ? <Link href={`/blog/${n.articleId}?open=improve#internal-links`} className="font-semibold hover:underline truncate">{n.title}</Link>
                     : <a href={n.href} target="_blank" rel="noreferrer" className="font-semibold hover:underline truncate">{n.title}</a>}
                   <span className="text-micro text-[var(--mute)] shrink-0">{n.kind === "article" ? "article" : n.kind === "wordpress" ? "on WordPress" : "added by hand"}</span>
                 </li>
               ))}
               {inv.orphans.length > 15 && <li className="text-[var(--mute)]">and {inv.orphans.length - 15} more</li>}
             </ul>
-            <p className="text-micro text-[var(--mute)] mt-2 mb-0">An article&apos;s Optimize tab lists the other articles that mention its focus keyword, each a click from linking to it.</p>
+            <p className="text-micro text-[var(--mute)] mt-2 mb-0">An article&apos;s Improve it lists the other articles that mention its focus keyword, each a click from linking to it.</p>
           </>
         ) : inv.nodes.size > 0 ? (
           <p className="text-xs m-0">Every known page has at least one link to it.</p>

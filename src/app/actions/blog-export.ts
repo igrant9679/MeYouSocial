@@ -80,8 +80,8 @@ export async function addLiveLinkAction(formData: FormData) {
   const fromEditor = String(formData.get("back") ?? "") === "editor";
   const name = `"${post.title.slice(0, 60)}"`;
   const go = (msg: string, ok: boolean) =>
-    // The box is on the article's Distribute tab, so the answer opens there.
-    redirect(fromEditor ? `/blog/${post.id}?tab=distribute&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg)}` : `/publish?${ok ? "ok" : "err"}=${encodeURIComponent(msg)}`);
+    // The box is in the article's Going out group, so the answer opens there.
+    redirect(fromEditor ? `/blog/${post.id}?open=going&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg)}` : `/publish?${ok ? "ok" : "err"}=${encodeURIComponent(msg)}`);
   if (post.status !== "published") return go(`${name} isn't published, so it has no live page yet — it gets its link when it's published.`, false);
   if (post.publishedUrl) return go(`${name} already has a live link (${post.publishedUrl}); it wasn't changed.`, false);
   const url = parseLiveLink(String(formData.get("url") ?? ""));

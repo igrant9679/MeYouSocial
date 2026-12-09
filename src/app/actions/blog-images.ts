@@ -60,7 +60,7 @@ export async function placeBlogImageAction(formData: FormData) {
   const role = String(formData.get("role"));
   const { workspace, user } = await requireRole("EDITOR");
   function back(msg: string, ok = false): never {
-    redirect(`/blog/${postId}?tab=assets&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg)}`);
+    redirect(`/blog/${postId}?open=pictures&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg)}`);
   }
   if (!isImageRole(role)) back("Pick featured or OG.");
   const altText = String(formData.get("altText") ?? "").trim() || null;

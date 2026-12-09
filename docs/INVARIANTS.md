@@ -5274,3 +5274,53 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
 - The manifest lists only addresses that exist (`/icon/32`, `/icon/48`, `/apple-icon`, the 1024 PNG).
 - The old M mark's files in `public/brand/meyousocial-*` are left in place (outside pages may link them); nothing in the
   app uses them.
+
+## ⚠ Articles is three screens: the overview, All articles (board or list), one article with its text first (2026-12-09, the "Articles" mock-ups; the owner's "Build Articles")
+
+- **The decisions are pure** in `src/lib/articles-view.ts` (`npm run eval:articles`, 144 checks on made-up articles; 34
+  mutants, all caught). The pages own no data: `lib/article-list.ts` reads (it re-exports the view), the actions are the
+  ones that already existed.
+- **The overview** `/publish` (`components/ArticlesHead.tsx` + the page): ONE primary **New article** (`?new=1` unfolds the
+  title box, `createBlogPostAction`), the four steps as tiles that open All articles at their step (`stepTiles`), **Needs
+  doing** — in review before drafting, then whoever waited longest (`orderDoing`), 12 shown and "N more on All articles",
+  each row with one next step (`doingLine`: a failing check names itself and opens where it is fixed), then **Final
+  approval** (the old by-hand publish, Publish now, Download HTML and Mark as published under their old conditions) and
+  **Published** (the 6 newest by when they went live, Add live link where it's missing). The publish-day line and "Goes out
+  today" appear only when publishing is automatic AND a website is connected — without a site nothing goes out by itself,
+  whatever the dial says. The row buttons are plain; New article is the one filled button.
+- **All articles** `/blog` is a board (the default) or a list (`?view=list`), one toolbar for both: status chips counted
+  within the other filters (`chips`), search, Filters folding Topic and Reviewer (`filterCount`), Clear, "N of M articles".
+  The view is the address (`readListState` / `allHref`; the page only on the list). The board's Published column is the 6
+  newest by publish date, an undated one last (`boardColumns`), "+ N more: see the list"; cards carry their chips
+  (`cardChips`, the old card's order). The list is one table and one form: ticks bring the bar (`TickedBar` — reviewer,
+  Advance what passes, an admin's Schedule… and Delete…), `back` = `articlesHref(q)` and `allReturn` accepts only
+  `/blog…`. "This week and the top ideas" is folded at the foot.
+- **One article** `/blog/[id]`: the text first (Title, the editor, Improve menu, Regenerate / Revise, Versions), and beside
+  it **Before it goes out** (required checks "N of M required pass", each failing one with Fix) and eight folded groups,
+  one open at a time (`<details name="article-group">`): Search, Share cards, Pictures, Writing, Voice, Going out, Review,
+  Results — each a summary line and a state chip (`*Group`, `stateHue`). ONE **Save** in a sticky head (`SaveBar`) writes the
+  text and every setting: the settings sit outside the `<form id="article-form">` and join it with `form="article-form"`,
+  so the group forms (pictures, citations, comments, schedule…) are never nested in it. SaveBar says "Unsaved changes" once
+  a setting is typed in, and as it submits writes the open group into the form's `open` field;
+  `updateBlogPostAction` comes back with `?open=<group>`, so the group stays open.
+  ⚠ **Never `form.id`** in a script on this page: the form holds an input NAMED `id`, and a form's named fields shadow its
+  properties — `form.id` is that input. Read `form.getAttribute("id")` (SaveBar, `SearchSocialPreview`), as
+  `DeepResearchBits` already did.
+- **Held:** a notice under the title when a required check holds it in review or at final approval (`heldNotice`), with
+  **Fix it** (`FixLink`: opens the group, scrolls, focuses its first field; without JavaScript a link to
+  `?open=<group>#group-<group>`) and, for an admin, the Inbox's own override (`overrideGateAction`, `back` =
+  `articleHref(id)`, accepted only by `articleReturn` — exactly `/blog/<that id>` with an optional known `open`).
+- **The address opens a group:** `?open=<group|text|improve|preview>`; every old `?tab=` still opens what its tab became
+  (`openFromAddress`: write → the text, optimize → Improve it, assets → Pictures, distribute → Going out, review → Review,
+  performance → Results; `pv` → the preview) — check `Object.hasOwn`, never `in` (`?tab=toString`). Links made since point at
+  `?open=`.
+- **Heavy parts load only when opened by address:** Improve it (findings, readability, internal links, what publishing
+  sends), the site preview's frame, Results' performance, the refresh diff and the comment-quoting copy of the text are
+  drawn only for their `open=`; otherwise a link row.
+- **No function added or removed** except the override above: `editorButtons` = the old header's conditions (Back; the
+  by-hand publish for an admin with no site or a hand refresh; forward, publishing only for an admin with a site; "Publishing
+  needs an admin" for an editor) — checked in the eval over every status × role × site × hand-refresh; the only change is an
+  unknown status, which no longer offers a forward button. A viewer's page is read-only (no Save, every field disabled).
+- **Copy follows the groups:** Help, Elsie's knowledge, the guide, the Inbox, auto tasks and the actions' messages name
+  Search / Share cards / Pictures / Writing / Voice / Going out / Review / Results and "Improve it" — never the Write,
+  Optimize, Assets, Distribute or Performance tab.

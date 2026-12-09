@@ -99,7 +99,7 @@ export async function autoTaskForReview(workspaceId: string, post: { id: string;
   await createUnlessOpen({
     workspaceId,
     title: `Review: ${post.title}`,
-    description: `The draft is parked at review. Open it at /blog/${post.id}?tab=review — checks, citations and comments are all on that tab.`,
+    description: `The draft is parked at review. Open it at /blog/${post.id} — Before it goes out lists the checks, each with Fix, and Review holds the citations and comments.`,
     assigneeId: assignee,
     dueInDays: 2,
   });
@@ -116,7 +116,7 @@ export async function autoTaskForAssets(
   await createUnlessOpen({
     workspaceId,
     title: `Images needed: ${post.title}`,
-    description: `Publishing is blocked until the featured and OG images are attached and approved. Fix at /blog/${post.id}?tab=assets.`,
+    description: `Publishing is blocked until the featured and OG images are attached and approved. Fix them under Pictures at /blog/${post.id}?open=pictures.`,
     assigneeId: assignee,
     dueInDays: 1,
   });

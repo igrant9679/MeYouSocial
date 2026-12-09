@@ -397,7 +397,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
           severity: "warn",
           title: `“${f.title.slice(0, 80)}” fell off page one`,
           detail: `Average position ${f.before.toFixed(1)} → ${f.after.toFixed(1)} week on week, over ${f.impressions} impressions. A refresh may win it back.`,
-          href: `/blog/${f.postId}?tab=performance`,
+          href: `/blog/${f.postId}?open=results`,
           cta: "See its numbers",
         });
       }

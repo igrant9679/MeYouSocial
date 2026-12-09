@@ -64,12 +64,12 @@ export async function eeatReviewAction(formData: FormData) {
 }
 
 /**
- * Back to the article's Optimize tab, saying what happened (E-ART-19: the Quick
+ * Back to the article's Improve it, saying what happened (E-ART-19: the Quick
  * additions returned in silence — already there, paused, protected, no site
  * pages, or the AI gave nothing usable all looked like a button that did nothing).
  */
 function backToOptimize(id: string, message: string, kind: "ok" | "err" = "ok"): never {
-  redirect(`/blog/${encodeURIComponent(id)}?tab=optimize&${kind === "ok" ? "flash" : "flashErr"}=${encodeURIComponent(message)}`);
+  redirect(`/blog/${encodeURIComponent(id)}?open=improve&${kind === "ok" ? "flash" : "flashErr"}=${encodeURIComponent(message)}`);
 }
 const PAUSED = "Everything is paused (Settings → Automation), so the AI isn't run — resume to use this.";
 const PROTECTED = "This article is protected from rewrites, so nothing was added — turn the protection off first.";

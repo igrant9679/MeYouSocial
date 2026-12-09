@@ -312,7 +312,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
                   {SHARE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </select>
                 {" "}<span className="text-[var(--mute)]">{SHARE_MODES.find((m) => m.id === articleShare)?.blurb}</span>{" "}
-                Only articles that went live in the last {AUTO_SHARE_WINDOW_DAYS} days are shared by themselves, once each, and posts still wait for approval when it&apos;s required. Articles already live when you turn it on aren&apos;t shared by themselves. An article&apos;s Distribute tab has <b>Don&apos;t share this one</b> while it waits at final approval, and <b>Share it now</b>{" "}once it&apos;s live.
+                Only articles that went live in the last {AUTO_SHARE_WINDOW_DAYS} days are shared by themselves, once each, and posts still wait for approval when it&apos;s required. Articles already live when you turn it on aren&apos;t shared by themselves. An article&apos;s Going out group has <b>Don&apos;t share this one</b> while it waits at final approval, and <b>Share it now</b>{" "}once it&apos;s live.
                 {note(ARTICLE_SHARE_KEY, (v) => shareModeLabel(parseShareMode(v)).toLowerCase())}
               </span>
             </div>

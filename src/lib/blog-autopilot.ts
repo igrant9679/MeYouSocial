@@ -2041,7 +2041,7 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
           kind: "publish_failed",
           title: `"${p.title}" is at final approval but won't publish`,
           body: `It no longer passes: ${failing.join("; ")}. Fix it, or send it back to review.`.slice(0, 400),
-          path: `/blog/${p.id}?tab=review`,
+          path: `/blog/${p.id}?open=review`,
           entityType: "blog_post",
           entityId: p.id,
         });

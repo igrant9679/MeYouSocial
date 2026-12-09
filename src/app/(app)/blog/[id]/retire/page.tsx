@@ -43,7 +43,7 @@ export default async function RetireArticlePage({ params, searchParams }: { para
 
   return (
     <main className="w-full max-w-3xl">
-      <Link href={`/blog/${post.id}?tab=distribute`} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
+      <Link href={`/blog/${post.id}?open=going`} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
         <ArrowLeft className="w-3.5 h-3.5" /> {post.title}
       </Link>
       <h1 className="font-mono font-bold text-2xl leading-tight mb-1 flex items-center gap-2"><Archive className="w-6 h-6" /> Retire or merge</h1>

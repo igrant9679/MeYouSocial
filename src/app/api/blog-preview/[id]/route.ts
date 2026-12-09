@@ -8,7 +8,7 @@ import { buildSitePreview, esc, inertHtml, onSite, PREVIEW_CSP } from "@/lib/sit
 
 /**
  * GET /api/blog-preview/<postId> — the article as it will look on the
- * connected site (E-ART-17), for the frame on the Review tab.
+ * connected site (E-ART-17), for the frame under the article's text (How it will look on the site).
  *
  * The body is rendered exactly as publishing renders it (the design-system
  * mapping, the heading spec, the leading h1 dropped because the theme prints

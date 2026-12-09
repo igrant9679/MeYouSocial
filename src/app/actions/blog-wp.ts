@@ -153,7 +153,7 @@ export async function pushSeoMetaAction(formData: FormData) {
   const postId = String(formData.get("postId"));
   const { user, workspace } = await requireRole("ADMIN");
   const back = (msg: string, ok = false): never =>
-    redirect(`/blog/${postId}?tab=distribute&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg.slice(0, 300))}`);
+    redirect(`/blog/${postId}?open=going&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg.slice(0, 300))}`);
 
   const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId: workspace.id } });
   if (!post) return;
@@ -232,7 +232,7 @@ export async function checkLiveSocialTagsAction(formData: FormData) {
   const postId = String(formData.get("postId"));
   const { workspace } = await requireRole("EDITOR");
   const back = (msg: string, ok = false): never =>
-    redirect(`/blog/${postId}?tab=distribute&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg.slice(0, 300))}`);
+    redirect(`/blog/${postId}?open=going&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg.slice(0, 300))}`);
   const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId: workspace.id }, select: { id: true, publishedUrl: true, publishReport: true } });
   if (!post) redirect("/blog");
   if (!post.publishedUrl) back("This article isn't live yet — there's no page to read.");
@@ -298,7 +298,7 @@ export async function updateOnWordPressAction(formData: FormData) {
   const blocking = await blockingChecks(workspace.id, postId);
   if (blocking?.length) back(`Held by the publish checks: ${blocking.join("; ")}.`, false);
   const ok = await publishCore(workspace.id, postId, { update: true });
-  if (!ok) back("WordPress didn't take the update — see the last publish report on the article's Optimize tab.", false);
+  if (!ok) back("WordPress didn't take the update — see the last publish report in the article's Going out group.", false);
   await writeAudit({
     workspaceId: workspace.id,
     actorId: user.id,

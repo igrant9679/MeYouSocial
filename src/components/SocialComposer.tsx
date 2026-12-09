@@ -783,7 +783,7 @@ export function SocialComposer({
             {articles.length === 0 && (
               <p className="text-2xs text-[var(--mute)] m-0" data-add-link-none>
                 {unlinkedArticles > 0
-                  ? `None of your ${unlinkedArticles === 1 ? "published article has" : `${unlinkedArticles} published articles have`} a web address in Publisher yet, so there's none to pick. An admin can add the address with Add live link, under Articles or on the article's Distribute tab, and it's offered here from then on.`
+                  ? `None of your ${unlinkedArticles === 1 ? "published article has" : `${unlinkedArticles} published articles have`} a web address in Publisher yet, so there's none to pick. An admin can add the address with Add live link, under Articles or in the article's Going out group, and it's offered here from then on.`
                   : "Your published articles are offered here once one has a web address, so you can link to it in a click."}
               </p>
             )}

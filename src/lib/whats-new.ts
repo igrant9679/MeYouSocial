@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-articles-one-page",
+    date: "2026-12-09",
+    title: "Articles: an overview that says what to do, and an article on one page",
+    body: "The Articles overview leads with one New article button, the four steps as tiles and Needs doing — each article with the one thing to do next. All articles is a board or a list with one toolbar. An article opens on its text, with its checks and eight folded groups beside it (Search, Share cards, Pictures, Writing, Voice, Going out, Review, Results) and one Save at the top; a failing check's Fix takes you to where it is fixed.",
+    href: "/publish",
+    cta: "Open Articles",
+  },
+  {
     id: "2026-12-09-new-logo",
     date: "2026-12-09",
     title: "Publisher has a new logo",

@@ -281,7 +281,7 @@ export const STEPS: GuideStep[] = [
     title: "Write and publish",
     body:
       "Articles takes an idea to a finished post — outline, draft, SEO and accessibility checks, then publish. An " +
-      "article's Distribute tab spins the finished piece into social posts.",
+      "article's Going out group spins the finished piece into social posts.",
     anchor: "nav/publish",
     cta: { label: "Open Articles", href: "/publish" },
   },

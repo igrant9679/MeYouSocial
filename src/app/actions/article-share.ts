@@ -5,14 +5,14 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 
 /**
- * Article Social Share, by hand (2026-11-23): an article's Distribute tab has "Share it now" and "Don't share this
+ * Article Social Share, by hand (2026-11-23): an article's Going out group has "Share it now" and "Don't share this
  * one". Editors and up, like Draft now on an idea. "Share it now" always writes a DRAFT and opens it — a person who
  * pressed it reads the post before it goes out, whatever the workspace's dial says.
  */
 
 // Declared (not a const arrow) so TS narrows on its `never` return.
 function back(id: string, msg: string, ok: boolean): never {
-  redirect(`/blog/${id}?tab=distribute&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg)}`);
+  redirect(`/blog/${id}?open=going&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg)}`);
 }
 
 export async function shareArticleNowAction(formData: FormData) {

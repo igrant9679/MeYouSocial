@@ -166,7 +166,7 @@ export async function analyseBestTimes(
   });
 
   if (readings.length === 0) {
-    return empty("No engagement has been pulled back yet, so there is nothing to measure. Publish some posts, then use Pull engagement on the Performance tab.");
+    return empty("No engagement has been pulled back yet, so there is nothing to measure. Publish some posts, then use Pull engagement on Measure → Social performance.");
   }
 
   // When each post actually went out. `postId` on a reading is our own

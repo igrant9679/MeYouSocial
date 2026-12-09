@@ -348,7 +348,7 @@ export function RichTextEditor({
       {imageOpen && extras && !disabled && (
         <div className="rounded-lg border border-[var(--line)] p-2" data-image-picker>
           {extras.media.length === 0 ? (
-            <p className="text-xs text-[var(--mute)] m-0">No images yet — generate or attach them on the Assets tab, or upload to Media.</p>
+            <p className="text-xs text-[var(--mute)] m-0">No images yet — generate or attach them under Pictures, beside the text, or upload to Media.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {extras.media.map((m) => (

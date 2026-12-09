@@ -226,7 +226,7 @@ function partsFor(p: Props): Parts {
           ? <AnswerForm findings={item.findings} back={decideBack} primary />
           : <p className={READ_ONLY} data-read-only>An editor answers {item.findings.length > 1 ? "these" : "this"}.</p>,
         body: <Questions findings={item.findings} editor={editor} back={decideBack} />,
-        links: <Link href={`/blog/${item.postId}?tab=optimize`} className="underline">Open the article at Optimize</Link>,
+        links: <Link href={`/blog/${item.postId}?open=improve`} className="underline">Open the article at Improve it</Link>,
       };
 
     case "claim": {
@@ -304,7 +304,7 @@ function partsFor(p: Props): Parts {
       const canMove = editor && passing && a.status === "draft_review";
       // The owner's override (2026-09-08): a person outranks the checks — recorded with name and reason.
       // ⚠ Never the main button and never on a key: it sets required checks aside, on the record,
-      // and taking it back is on another page (the article's Review tab, Clear override), so it
+      // and taking it back is on another page (the article's page, Clear override), so it
       // takes a deliberate click. A failing article's main button opens it, to fix it.
       const canOverride = admin && !passing;
       const main: "answer" | "move" | "open" = canAnswer ? "answer" : canMove ? "move" : "open";

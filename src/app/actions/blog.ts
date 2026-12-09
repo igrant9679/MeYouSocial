@@ -16,6 +16,7 @@ import { readMotifWeights, serializeMotifs } from "@/lib/motifs";
 import { loadAssetGate } from "@/lib/blog-images";
 import { loadEditorialContext } from "@/lib/blog-slop";
 import { inboxReturn } from "@/lib/inbox-queue";
+import { articleReturn, openFromAddress } from "@/lib/articles-view";
 import { notify } from "@/lib/notify";
 import { autoTaskForAssets, autoTaskForReview } from "@/lib/auto-tasks";
 import { cleanTitle } from "@/lib/list-marker";
@@ -60,6 +61,8 @@ export async function createBlogPostAction(formData: FormData) {
 }
 
 export async function updateBlogPostAction(formData: FormData) {
+  // The group that was open when Save was pressed stays open (the article's page, 2026-12-09; lib/articles-view).
+  const keepOpen = openFromAddress({ open: String(formData.get("open") ?? "") });
   const id = String(formData.get("id"));
   const { workspace, user } = await requireRole("EDITOR");
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
@@ -153,12 +156,13 @@ export async function updateBlogPostAction(formData: FormData) {
   if (wordsChanged) await returnToReviewAfterEdit(workspace.id, post.id, "edit", user.id);
   revalidatePath(`/blog/${post.id}`);
   revalidatePath("/blog");
+  const savedAt = `/blog/${post.id}?${keepOpen ? `open=${keepOpen}&` : ""}`;
   if (bodyConflict) {
-    redirect(`/blog/${post.id}?flashErr=${encodeURIComponent(`The article's text changed elsewhere while you were editing (the engine, Verify, or another tab). The newer text was kept; yours is under Versions as “your edit, kept”. Your other fields were saved.${modelProblem ? ` The model wasn't changed: ${modelProblem}` : ""}`)}`);
+    redirect(`${savedAt}flashErr=${encodeURIComponent(`The article's text changed elsewhere while you were editing (the engine, Verify, or another tab). The newer text was kept; yours is under Versions as “your edit, kept”. Your other fields were saved.${modelProblem ? ` The model wasn't changed: ${modelProblem}` : ""}`)}`);
   }
-  if (modelProblem) redirect(`/blog/${post.id}?flashErr=${encodeURIComponent(`Your other changes were saved; the model wasn't changed. ${modelProblem}`)}`);
+  if (modelProblem) redirect(`${savedAt}flashErr=${encodeURIComponent(`Your other changes were saved; the model wasn't changed. ${modelProblem}`)}`);
   // Said, not silent (tracker #30): Save used to refresh the page and nothing else.
-  redirect(`/blog/${post.id}?flash=${encodeURIComponent(newBody !== post.body ? "Saved — the text is kept as a version under Versions." : "Saved.")}${wordsChanged ? encodeURIComponent(" The wording changed, so it goes back through review.") : ""}`);
+  redirect(`${savedAt}flash=${encodeURIComponent(newBody !== post.body ? "Saved — the text is kept as a version under Versions." : "Saved.")}${wordsChanged ? encodeURIComponent(" The wording changed, so it goes back through review.") : ""}`);
 }
 
 /** Move a post one step forward/backward along the review chain. */
@@ -417,7 +421,7 @@ export async function clearGateOverrideAction(formData: FormData) {
   revalidatePath(`/blog/${id}`);
   revalidatePath("/inbox");
   revalidatePath("/publish");
-  redirect(`/blog/${id}?tab=review&flash=${encodeURIComponent(
+  redirect(`/blog/${id}?open=review&flash=${encodeURIComponent(
     !r.cleared ? "There was no override to clear."
       : r.backToReview ? "Override cleared — the article is back at review until its checks pass."
         : "Override cleared — the checks decide from here.",
@@ -607,8 +611,13 @@ export async function overrideGateAction(formData: FormData) {
   revalidatePath("/publish");
   const what = result.failing.length ? ` Overrode: ${result.failing.join("; ")}.` : "";
   const said = result.moved ? `Advanced to final approval on your say-so — recorded with your name.${what}` : `Override recorded, but the article is not at review, so nothing moved.${what}`;
-  // The queue's own address when the form came from it (the next item, lib/inbox-queue.ts); the Inbox either way.
-  redirect(inboxReturn(formData.get("back"), "ok", said) ?? `/inbox?flash=${encodeURIComponent(said)}`);
+  // The queue's own address when the form came from it (the next item, lib/inbox-queue.ts); the article's own page
+  // when it came from the held notice there (lib/articles-view `articleReturn`, 2026-12-09); the Inbox otherwise.
+  const fromInbox = inboxReturn(formData.get("back"), "ok", said);
+  if (fromInbox) redirect(fromInbox);
+  const fromArticle = articleReturn(formData.get("back"), id);
+  if (fromArticle) redirect(`${fromArticle}${fromArticle.includes("?") ? "&" : "?"}flash=${encodeURIComponent(said)}`);
+  redirect(`/inbox?flash=${encodeURIComponent(said)}`);
 }
 
 export async function deleteCitationAction(formData: FormData) {

@@ -64,7 +64,7 @@ export async function postSocialVariantAction(formData: FormData) {
   ]);
   const revalidate = (msg?: string) => {
     revalidatePath(`/blog/${variant.postId}`);
-    if (msg) redirect(`/blog/${variant.postId}?tab=distribute&social_err=${encodeURIComponent(msg)}`);
+    if (msg) redirect(`/blog/${variant.postId}?open=going&social_err=${encodeURIComponent(msg)}`);
   };
 
   if (variant.post.status !== "published" || !variant.post.publishedUrl) {
@@ -104,7 +104,7 @@ export async function postSocialVariantAction(formData: FormData) {
   revalidatePath(`/blog/${variant.postId}`);
   revalidatePath("/social", "layout");
   if (!out) return revalidate(sent?.targets[0]?.error ?? "Posting failed — the post is in Social posts → Queue with what went wrong.");
-  redirect(`/blog/${variant.postId}?tab=distribute&social_ok=1`);
+  redirect(`/blog/${variant.postId}?open=going&social_ok=1`);
 }
 
 export async function deleteSocialVariantAction(formData: FormData) {

@@ -76,7 +76,7 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
                   <ul className="m-0 pl-4" style={{ color: "var(--rose-on)" }}>
                     {pub.held.map((p) => (
                       <li key={p.id} data-sweep-publish-held={p.id}>
-                        Held: <Link href={`/blog/${p.id}?tab=review`} className="underline">{p.title}</Link> — {p.failing.join("; ")}
+                        Held: <Link href={`/blog/${p.id}?open=review`} className="underline">{p.title}</Link> — {p.failing.join("; ")}
                       </li>
                     ))}
                   </ul>

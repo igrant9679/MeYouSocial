@@ -101,7 +101,7 @@ export async function linkRefreshTargets<T extends Pick<BlogIdea, "id" | "title"
 }
 
 export const SITE_CHANGE_MESSAGE =
-  "This idea is a change to a page on the live site, not a new article — the app won't draft it. To retire or merge it, open the article's Retire or merge… checklist (Distribute tab): the 301 redirect to add, your own links to repoint, the old post to take down (never delete the URL). To rewrite it, regenerate the article instead. Then reject the idea here to clear it.";
+  "This idea is a change to a page on the live site, not a new article — the app won't draft it. To retire or merge it, open the article's Retire or merge… checklist (under Going out): the 301 redirect to add, your own links to repoint, the old post to take down (never delete the URL). To rewrite it, regenerate the article instead. Then reject the idea here to clear it.";
 
 export type IdeaDraftResult =
   | { ok: true; change: "new" | "refresh"; postId: string; finished: { imagesGenerated: number; seoOptimized: number } | null }

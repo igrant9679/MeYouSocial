@@ -116,7 +116,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
           {todayCount}/{env.VIDEO_DAILY_RENDER_CAP} renders{todayPriced.length ? ` · about $${todaySpend.toFixed(2)}` : ""}
         </span>
         <p className="text-2xs text-[var(--mute)] flex-1 min-w-64">
-          The cap counts every scene render. Package videos from a published post&apos;s Distribute tab, or let
+          The cap counts every scene render. Package videos from a published article&apos;s Going out group, or let
           autopilot do it — <Link href="/setup/automation" className="underline">Automation</Link>.
         </p>
       </div>
@@ -194,7 +194,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
       {renders.length === 0 ? (
         <EmptyState
           line="No videos have been rendered yet."
-          note={editor ? "A render starts from a published article — open one and use Create video package on its Distribute tab." : "An editor packages a video from an approved or published article."}
+          note={editor ? "A render starts from a published article — open one and use Create video package in its Going out group." : "An editor packages a video from an approved or published article."}
           action={editor ? { label: "Open Articles", href: "/blog" } : null}
         />
       ) : (
