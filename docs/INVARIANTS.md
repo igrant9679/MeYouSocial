@@ -3928,7 +3928,7 @@ eye lands first.
   icon with its name under it, 44 px tall. The 256 px rail with a folding Setup group and the icon-only rail of a narrow
   window are both gone; Setup is a rule and its name, and nothing folds. ⚠ A name wraps at a space, never mid-word: no
   `break-words` on the label, and the rail keeps `[scrollbar-width:thin]` (a full scrollbar ate the width and split
-  "Research" in two). The product byline stays under the logo (`data-rail-byline` — co-branded, never white-labelled).
+  "Research" in two). The product byline stays under the rail's mark (`data-rail-byline` — co-branded, never white-labelled; since 2026-12-09 the rail's mark is always Publisher's and a workspace's logo sits beside its name in the header).
   Profile and Sign out are only in the header's account menu.
 - ⚠ **A rail entry's explanation is a native `title`**, not `WithTip`. The rail scrolls, a scrolling box clips whatever
   is drawn outside it, and the bubble (side="right") sat wholly outside — it had not shown since the rail got its
@@ -5265,7 +5265,12 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   and the files `npm run make:icons` writes: `app/favicon.ico` (16/32/48 PNGs) and `public/brand/publisher-mark.svg` /
   `publisher-mark-1024.png`. Change the mark in `brand-mark.ts`, then run `npm run make:icons` in the same commit.
 - The front page's lockup is the owner's: the mark, then "MeYouSocial" small and grey over "Publisher" large and bold,
-  live text in the app's face so it follows the theme. A workspace's own logo still leads in the rail and menu.
+  live text in the app's face so it follows the theme.
+- Signed in, the rail's top is ALWAYS Publisher's mark (32 px) over "MeYouSocial Publisher", at every workspace, and a
+  workspace's own logo sits beside its name in the header (24 px, `data-header-logo`, from `sm`; decorative, the name
+  follows) — the owner's "I'd like to see logo somewhere on the page in the app" and "maybe put the company logo next to
+  company name?". Co-branded, never white-labelled: each logo beside its own name. The phone drawer still leads with the
+  workspace's logo and name, the product's mark and name under them.
 - The manifest lists only addresses that exist (`/icon/32`, `/icon/48`, `/apple-icon`, the 1024 PNG).
 - The old M mark's files in `public/brand/meyousocial-*` are left in place (outside pages may link them); nothing in the
   app uses them.

@@ -38,7 +38,7 @@ import { AssistantDock, AssistantDockButton } from "@/components/AssistantDock";
 import { FlashBanner } from "@/components/FlashBanner";
 import { getGuideState } from "@/app/actions/guide";
 import { relevantSteps, outstandingSetup, availableTracks, type SetupState } from "@/lib/guide/steps";
-import { BRAND, PRODUCT, PRODUCT_SHORT } from "@/lib/product";
+import { BRAND, PRODUCT } from "@/lib/product";
 import { currentIncident } from "@/lib/incident";
 import { holdSentence, trialState, workspaceHold } from "@/lib/workspace-hold";
 import { trialPolicy } from "@/lib/trial-policy";
@@ -83,14 +83,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const logoUrl = workspace.logoKey ? storage.url(workspace.logoKey) : null;
   // ⚠ CO-BRANDED, NOT WHITE-LABELLED. This used to be a straight swap — set an
   // accent or upload a logo and every trace of MeYouSocial disappeared from the
-  // chrome. The tenant's identity should lead, but the product it runs on
-  // shouldn't vanish: `isBranded` drives a byline that keeps both visible.
+  // chrome. Both stay in sight, each beside its own name: the rail's top is
+  // Publisher's mark over "MeYouSocial Publisher" at every workspace, and a
+  // workspace's own logo sits beside its name in the header (2026-12-09, the
+  // owner's "maybe put the company logo next to company name?"). `isBranded`
+  // still names the phone drawer, which leads with the workspace.
   const isBranded = Boolean(accent || logoUrl);
   const brandName = isBranded ? workspace.name : BRAND;
-  // The byline under the wordmark: the product. A branded install shows the
-  // full product name under the tenant's; an unbranded one already says the
-  // family brand above, so just the product word.
-  const byline = isBranded ? PRODUCT : PRODUCT_SHORT;
+  // The byline under the rail's mark: the product's full name, which wraps to
+  // "MeYouSocial" over "Publisher" like the owner's wordmark.
+  const byline = PRODUCT;
   // The alias tokens (--accent*, --brand-on…) capture :root's --brand at
   // definition time, so every derived token must be restated here, per theme.
   const brandCss = accent ? `
@@ -237,19 +239,17 @@ html[data-theme="dark"] .ws-brand {
         <Link
           href="/inbox"
           className="flex flex-col items-center gap-0.5 py-0.5 mb-0.5 rounded-xl"
-          title={isBranded ? `${workspace.name} on ${PRODUCT} · Inbox` : `${PRODUCT} · Inbox`}
+          title={`${PRODUCT} · Inbox`}
         >
+          {/* The rail's top is the PRODUCT's: Publisher's mark at every
+              workspace, and a workspace's own logo sits beside its name in the
+              header (the owner's "I'd like to see logo somewhere on the page in
+              the app" and "maybe put the company logo next to company name?",
+              9 December 2026). Co-branded, not white-labelled: both stay in
+              sight, each beside its own name. */}
           <span className="flex-shrink-0 shadow-lg shadow-ink/25 rounded-xl">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt={`${workspace.name} logo`} width={32} height={32} className="w-8 h-8 rounded-xl object-cover" />
-            ) : (
-              <BrandLogo size={32} />
-            )}
+            <BrandLogo size={32} />
           </span>
-          {/* The product byline — co-branded, not white-labelled: a workspace's
-              own logo leads, and the product it runs on stays in sight under
-              it. The workspace's name is in the header beside the rail. */}
           <span className="text-micro font-semibold text-[var(--mute)] leading-tight text-center break-words max-w-full" data-rail-byline>
             {byline}
           </span>
@@ -283,22 +283,32 @@ html[data-theme="dark"] .ws-brand {
                 </div>
               } />
           </div>
-          {workspaceChoices.length > 1 || canCreateWorkspace ? (
-            // Multi-company user: the workspace name becomes a switcher. The
-            // platform operator gets it even with one workspace, because that's
-            // where "+ New workspace" lives.
-            <form action={setActiveWorkspaceAction} className="min-w-0">
-              <WorkspaceSwitcher
-                workspaces={workspaceChoices}
-                activeId={workspace.id}
-                canCreate={canCreateWorkspace}
-              />
-            </form>
-          ) : (
-            <Link href="/channels" className="font-mono font-bold text-sm tracking-tight hover:text-[var(--accent-on)] transition truncate max-w-[40vw] md:max-w-[200px] @6xl:max-w-none" title="Manage workspace channels">
-              {workspace.name}
-            </Link>
-          )}
+          {/* The workspace's own logo beside its name (2026-12-09, the owner's
+              "maybe put the company logo next to company name?"): the rail's
+              top is Publisher's mark now. Decorative — the name follows it.
+              From sm up; on a phone the drawer shows it beside the name. */}
+          <div className="flex items-center gap-2 min-w-0">
+            {logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logoUrl} alt="" width={24} height={24} className="hidden sm:block w-6 h-6 rounded-lg object-cover flex-shrink-0" data-header-logo />
+            )}
+            {workspaceChoices.length > 1 || canCreateWorkspace ? (
+              // Multi-company user: the workspace name becomes a switcher. The
+              // platform operator gets it even with one workspace, because that's
+              // where "+ New workspace" lives.
+              <form action={setActiveWorkspaceAction} className="min-w-0">
+                <WorkspaceSwitcher
+                  workspaces={workspaceChoices}
+                  activeId={workspace.id}
+                  canCreate={canCreateWorkspace}
+                />
+              </form>
+            ) : (
+              <Link href="/channels" className="font-mono font-bold text-sm tracking-tight hover:text-[var(--accent-on)] transition truncate max-w-[40vw] md:max-w-[200px] @6xl:max-w-none" title="Manage workspace channels">
+                {workspace.name}
+              </Link>
+            )}
+          </div>
           {/* The header channel switcher is gone (One-Loop step 6): it claimed an
               "active channel" on pages that had nothing to do with one. It lives
               on the channel pages' own header now. */}
