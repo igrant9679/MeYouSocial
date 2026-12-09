@@ -386,17 +386,21 @@ export function Banner({ kind, text }: { kind: "ok" | "err"; text: string }) {
 
 /** The page heading every Social tab shares. */
 export function SocialHeader({
-  icon, title, blurb, children,
-}: { icon: React.ReactNode; title: string; blurb: string; children?: React.ReactNode }) {
+  icon, title, blurb, children, wrap,
+}: {
+  icon: React.ReactNode; title: string; blurb: string; children?: React.ReactNode;
+  /** The page's buttons drop under the title when the line can't hold them (Media, 2026-12-09); off elsewhere. */
+  wrap?: boolean;
+}) {
   return (
     // ONE COMPACT LINE since 2026-12-05 (the owner's "I love the new design. Roll it out throughout the app"): a
     // small icon tile, the page's name and its one-sentence blurb on the same line (the blurb wraps under on a
     // narrow screen), the page's own buttons at the right — so the work starts higher on every page that uses it.
-    <div className="flex items-center gap-3 mb-3" data-page-head>
+    <div className={`flex items-center gap-3 mb-3${wrap ? " flex-wrap" : ""}`} data-page-head>
       <span className="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0 [&_svg]:w-5 [&_svg]:h-5" style={{ background: "var(--purple-soft)", color: "var(--purple-on)" }}>
         {icon}
       </span>
-      <div className="flex-1 min-w-0 flex items-baseline gap-x-3 flex-wrap">
+      <div className={`${wrap ? "flex-[1_1_16rem] sm:flex-[1_1_24rem]" : "flex-1"} min-w-0 flex items-baseline gap-x-3 flex-wrap`}>
         <h1 className="font-mono font-bold text-xl leading-tight m-0">{title}</h1>
         <p className="text-xs text-[var(--mute)] m-0">{blurb}</p>
       </div>

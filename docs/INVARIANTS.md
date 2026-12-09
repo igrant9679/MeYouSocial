@@ -5208,3 +5208,31 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
 - **Differences from the mock-up, told to the owner:** a Reviews chip (reviews were a section of their own); nothing opens
   by default; Mark read and Set aside sit in the open item's head; the network options aren't disabled; reviews follow the
   network filter and leave under Assigned to me. It owns no data.
+
+## ⚠ Media is one screen: the library as a grid, the picture pressed beside it (2026-12-09, the "Media" mock-up; the owner's "Build Media")
+- **What it is.** `/social/media` (Social posts → Media) draws the library as a grid of tiles, newest first — the newest
+  120 as before (`SHOWN`); `shownNote` says "The newest 120 of N are shown." when there are more, and a picture older than
+  that still opens from its link (looked up on its own, `openOf`; an id this library doesn't hold says so, with Close). ONE
+  primary button, **Add to the library**, unfolds the upload (`add=1`); an empty library shows it unfolded (`addOpen`). The
+  chip says what the library holds (`countLine`, from a count, not from the 120).
+- **The view is the address** (`readState` / `mediaHref`: `open`, `add`); `mediaHref` is every action's `back`, and
+  `mediaReturn` accepts only `/social/media` or `/social/media?…` — anything else lands where it always did. Save comes back
+  to the same picture open; a refused upload keeps the form unfolded; a finished one folds it (`drop: ["add"]`).
+- **No name is never the storage address.** Compose stores a picture it uploads named after its key's last part — on Drive
+  the whole `gdrive:…` key (every one of LSI Media's 15 library pictures on 9 Dec 2026). `nameFor` returns null for a name
+  equal to the key or its last part, or blank: the page says "No name yet", the Name box opens empty, the alt text never
+  reads the address (`altFor`), and the delete's notice says "Deleted the picture from the library." (`deletable.ts`
+  `mediaItem.remove`). Saving an empty Name keeps the stored name, as before.
+- **No function added or removed.** `pictureParts(editor, kind)` = the old tile's controls by role — an image opens full
+  size, a video plays with its facts line ("length not read" kept); an editor gets Name, Description, Save, the tick, Use in
+  a new post and Delete; a viewer reads the description — checked against the old page in the four combinations. The tick
+  and Use form is the same GET to `/social/compose?media=…` (Compose takes the first 4, `POST_TAKES`), now in a bar drawn
+  only once something is ticked (`MediaTickBar`, floating at the foot); the open picture's Use in a new post is the same
+  for one picture. Write captions from their descriptions stays a link to Caption Studio (`?s=images`) for an editor with a
+  library — it never carried the ticks, and still doesn't.
+- **Fixed on the way:** Delete's confirmation form sat inside the Save form (a form in a form); it now sits beside it. A
+  delete's notice was drawn twice (the page's own banner and the layout's FlashBanner); only the layout's now.
+- **Differences from the mock-up, told to the owner:** Write captions… sits in the head line, not the ticked bar (it doesn't
+  act on the ticked pictures); the bar floats at the foot like the Calendar's; "cropping" isn't mentioned (Compose has no
+  crop for a post picture; it has Add frame); phones get two tiles a row. `SocialHeader` takes `wrap` (Media only): the
+  page's buttons drop under the title when the line can't hold them. It owns no data.

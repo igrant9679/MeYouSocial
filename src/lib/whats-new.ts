@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-media-one-screen",
+    date: "2026-12-09",
+    title: "Media: the library as a grid, a picture opens beside it",
+    body: "Media shows your images and videos as a grid with one Add to the library button. Press a picture to open it beside the grid with its name, description, Save, Use in a new post and Delete; tick several and a bar offers Use in a new post. Pictures uploaded in Compose say No name yet instead of their storage address until you name them.",
+    href: "/social/media",
+    cta: "Open Media",
+  },
+  {
     id: "2026-12-08-engage-one-screen",
     date: "2026-12-08",
     title: "Engage: one list, the conversation beside it",

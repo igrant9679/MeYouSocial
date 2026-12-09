@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import type { Role } from "@prisma/client";
 import { withdrawInvitationsFor } from "@/lib/invitations";
 import { DELETABLE_POST_STATUSES } from "@/lib/social/post-lists";
+import { nameFor } from "@/lib/social/media-view";
 
 /**
  * The registry of things a user is allowed to delete, and the ONLY place that
@@ -209,7 +210,13 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
     label: "library image",
     role: "EDITOR",
     find: (id, workspaceId) => db.mediaItem.findFirst({ where: { id, workspaceId }, select: { id: true, name: true } }),
-    async remove(id, workspaceId) { await db.mediaItem.deleteMany({ where: { id, workspaceId } }); },
+    // Said by its name, never its storage address (a picture Compose uploaded is named `gdrive:…`: `nameFor`).
+    async remove(id, workspaceId) {
+      const row = await db.mediaItem.findFirst({ where: { id, workspaceId }, select: { key: true, name: true } });
+      await db.mediaItem.deleteMany({ where: { id, workspaceId } });
+      const name = row ? nameFor(row) : null;
+      return name ? `Deleted “${name}” from the library.` : "Deleted the picture from the library.";
+    },
     revalidate: ["/social/media"],
   },
   captionBatch: {

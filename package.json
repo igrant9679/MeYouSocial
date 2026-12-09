@@ -45,7 +45,8 @@
     "eval:approvals": "tsx scripts/approvals-eval.mts",
     "eval:post-list": "tsx scripts/post-list-eval.mts",
     "eval:calendar": "tsx scripts/calendar-eval.mts",
-    "eval:engage": "tsx scripts/engage-eval.mts"
+    "eval:engage": "tsx scripts/engage-eval.mts",
+    "eval:media": "tsx scripts/media-eval.mts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
