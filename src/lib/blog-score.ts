@@ -1,4 +1,4 @@
-import { fleschReadingEase, runBlogChecks, type CheckResult } from "@/lib/blog-checks";
+import { fleschReadingEase, focusPhrases, phraseFound, runBlogChecks, type CheckResult } from "@/lib/blog-checks";
 
 /**
  * Content score v1 (Wave A′): a deterministic 0-100 composite from signals we
@@ -27,7 +27,8 @@ export function contentScore(post: PostLike, checks?: CheckResult[]): ContentSco
   const body = post.body ?? "";
   const text = strip(body).toLowerCase();
   const words = text ? text.split(/\s+/).length : 0;
-  const kw = post.focusKeyword?.toLowerCase().trim() ?? "";
+  // Each comma-separated phrase counts, as in the checks (blog-checks `focusPhrases`).
+  const phrases = focusPhrases(post.focusKeyword);
   let secondary: string[] = [];
   try {
     secondary = (JSON.parse(post.secondaryKeywords) as string[]).map((s) => s.toLowerCase());
@@ -51,20 +52,21 @@ export function contentScore(post: PostLike, checks?: CheckResult[]): ContentSco
   // Keyword coverage (25).
   let kwScore = 0;
   const kwDetail: string[] = [];
-  if (kw && text) {
-    const occurrences = text.split(kw).length - 1;
-    const density = words ? (occurrences * kw.split(/\s+/).length * 100) / words : 0;
-    if (post.title.toLowerCase().includes(kw)) { kwScore += 7; } else kwDetail.push("not in title");
-    const h2s = [...body.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].map((m) => strip(m[1]).toLowerCase());
-    if (h2s.some((h) => h.includes(kw))) { kwScore += 5; } else kwDetail.push("not in any h2");
-    const firstPara = strip(body.split(/<\/p>/i)[0] ?? "").toLowerCase();
-    if (firstPara.includes(kw)) { kwScore += 5; } else kwDetail.push("not in opening");
+  if (phrases.length && text) {
+    // Words of the text that belong to a focus phrase, over all the phrases.
+    const phraseWords = phrases.reduce((n, p) => n + (text.split(p).length - 1) * p.split(" ").length, 0);
+    const density = words ? (phraseWords * 100) / words : 0;
+    if (phraseFound(phrases, post.title)) { kwScore += 7; } else kwDetail.push("not in title");
+    const h2s = [...body.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].map((m) => strip(m[1]));
+    if (phraseFound(phrases, ...h2s)) { kwScore += 5; } else kwDetail.push("not in any h2");
+    const firstPara = strip(body.split(/<\/p>/i)[0] ?? "");
+    if (phraseFound(phrases, firstPara)) { kwScore += 5; } else kwDetail.push("not in opening");
     if (density >= 0.4 && density <= 2.5) { kwScore += 5; } else kwDetail.push(`density ${density.toFixed(1)}% (aim 0.4–2.5)`);
     const secondaryHit = secondary.filter((s) => text.includes(s)).length;
     kwScore += Math.round((secondary.length ? secondaryHit / secondary.length : 1) * 3);
     if (secondary.length && secondaryHit < secondary.length) kwDetail.push(`${secondaryHit}/${secondary.length} secondary used`);
   } else {
-    kwDetail.push(kw ? "no body yet" : "no focus keyword");
+    kwDetail.push(phrases.length ? "no body yet" : "no focus keyword");
   }
   parts.push({ label: "Keyword coverage", score: kwScore, max: 25, detail: kwDetail.join("; ") || "all placements hit" });
 

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-focus-keyword-phrases",
+    date: "2026-12-09",
+    title: "A focus keyword can hold several phrases",
+    body: "Separate phrases with commas in an article's Focus keyword. The check Focus keyword in title or meta title now passes when any one of them is in the title or the meta title, and says which it found. Before, it looked for the whole text, commas and all, so an article with two phrases could never reach final approval.",
+    href: "/blog",
+    cta: "Open All articles",
+  },
+  {
     id: "2026-12-09-media-one-screen",
     date: "2026-12-09",
     title: "Media: the library as a grid, a picture opens beside it",

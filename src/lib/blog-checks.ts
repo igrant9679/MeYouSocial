@@ -28,6 +28,32 @@ type PostLike = {
 
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
+/** Lower-cased, runs of spaces made one: how a focus phrase and the text it is looked for in are compared. */
+export const keywordText = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * The phrases in a focus keyword, each lower-cased, without repeats. People write
+ * several phrases separated by commas (Rank Math, which receives this field, reads it
+ * the same way). The checks used to look for the WHOLE text, commas included, so a
+ * keyword of two phrases could never be found in a title: LSI Media's article stayed
+ * in review for that alone (2026-12-09, the owner's "Yes, fix it"). A check passes
+ * when ANY one phrase is found; no phrase at all means no keyword set.
+ */
+export function focusPhrases(focusKeyword: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const part of (focusKeyword ?? "").split(",")) {
+    const phrase = keywordText(part);
+    if (phrase && !out.includes(phrase)) out.push(phrase);
+  }
+  return out;
+}
+
+/** The first phrase found in any of the texts, or null. */
+export function phraseFound(phrases: string[], ...texts: Array<string | null | undefined>): string | null {
+  const hay = texts.map(keywordText);
+  return phrases.find((p) => hay.some((t) => t.includes(p))) ?? null;
+}
+
 /** Flesch reading ease (0–100; higher = easier). Ported from Spark. */
 export function fleschReadingEase(text: string): number | null {
   const words = text.toLowerCase().match(/[a-z']+/g) ?? [];
@@ -106,7 +132,16 @@ export function runBlogChecks(
   const body = post.body ?? "";
   const text = stripTags(body);
   const words = text ? text.split(/\s+/).length : 0;
-  const kw = post.focusKeyword?.toLowerCase().trim();
+  const phrases = focusPhrases(post.focusKeyword);
+  const inTitle = phraseFound(phrases, post.title, post.metaTitle);
+  // A keyword of one phrase reads exactly as before; with several, say which was found.
+  const titleDetail = !phrases.length
+    ? "no keyword set (check passes)"
+    : phrases.length === 1
+      ? undefined
+      : inTitle
+        ? `found "${inTitle}"`
+        : `none of its ${phrases.length} phrases`;
 
   const checks: CheckResult[] = [];
 
@@ -135,14 +170,14 @@ export function runBlogChecks(
   checks.push({
     id: "kw-title",
     label: "Focus keyword in title or meta title",
-    pass: !kw || post.title.toLowerCase().includes(kw) || (post.metaTitle ?? "").toLowerCase().includes(kw),
+    pass: !phrases.length || inTitle !== null,
     required: true,
-    detail: kw ? undefined : "no keyword set (check passes)",
+    detail: titleDetail,
   });
   checks.push({
     id: "kw-body",
     label: "Focus keyword appears in the body",
-    pass: !kw || text.toLowerCase().includes(kw),
+    pass: !phrases.length || phraseFound(phrases, text) !== null,
     required: false,
   });
 

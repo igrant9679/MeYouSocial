@@ -118,7 +118,7 @@ Per workspace, in order: **ideation** runs PER TOPIC × FORMAT (`lib/ideation.ts
 
 ### 3.3 The gates (`runBlogChecks`)
 
-Required: meta title ≤ 60 · meta description ≤ 155 · slug (lowercase, hyphenated) · focus keyword in title or meta title · a body · alt text on every image · no unresolved `[NEEDS SOURCE]` markers · every citation verified · a branded Open Graph image attached (1200×630) and a featured image. Optional (shown, never blocking): keyword in body, heading levels don't skip, length near target, readability ≥ 50, no generic filler, grounded in an expert profile. The Inbox's "Articles held" card names the failing required check. A person outranks the checks: clearing acts advance the article immediately, and an admin can "Advance anyway" (recorded: who, when, why; honoured by the sweep and by publishing).
+Required: meta title ≤ 60 · meta description ≤ 155 · slug (lowercase, hyphenated) · focus keyword in title or meta title (comma-separated phrases: any one passes, the detail names it) · a body · alt text on every image · no unresolved `[NEEDS SOURCE]` markers · every citation verified · a branded Open Graph image attached (1200×630) and a featured image. Optional (shown, never blocking): keyword in body, heading levels don't skip, length near target, readability ≥ 50, no generic filler, grounded in an expert profile. The Inbox's "Articles held" card names the failing required check. A person outranks the checks: clearing acts advance the article immediately, and an admin can "Advance anyway" (recorded: who, when, why; honoured by the sweep and by publishing).
 
 ### 3.4 What still stops a post, deliberately
 

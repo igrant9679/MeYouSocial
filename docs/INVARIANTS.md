@@ -5236,3 +5236,21 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   act on the ticked pictures); the bar floats at the foot like the Calendar's; "cropping" isn't mentioned (Compose has no
   crop for a post picture; it has Add frame); phones get two tiles a row. `SocialHeader` takes `wrap` (Media only): the
   page's buttons drop under the title when the line can't hold them. It owns no data.
+
+## ⚠ A focus keyword is comma-separated phrases: the checks find any one (2026-12-09, the owner's "Yes, fix it")
+
+- **What broke.** The required check `kw-title` ("Focus keyword in title or meta title") looked for the WHOLE stored text,
+  commas included. LSI Media's article in review had two phrases ("…trends 2026, latest … strategy"), the first in its meta
+  title, and could never pass: full autonomy never advanced it and nothing reached final approval on publish day.
+- **The reading, in one place.** `focusPhrases()` in `lib/blog-checks.ts` splits on commas, lower-cases, makes runs of
+  spaces one (`keywordText`, applied to the text searched too) and drops repeats and empty parts; `phraseFound()` returns
+  the first phrase, in the keyword's order, that any of the texts holds. `kw-title` passes when a phrase is in the title or
+  meta title (`detail` `found "…"` / `none of its N phrases` — a keyword of ONE phrase has no detail, exactly as before);
+  `kw-body` (optional) when a phrase is in the body; no phrase at all = no keyword set, and the check passes and says so.
+  The score's keyword part (`lib/blog-score.ts`) reads the same phrases: a placement counts when any phrase is there, and
+  density counts the words of every phrase found.
+- **Never compare the raw `focusKeyword` again** in a check, gate or score — use `focusPhrases` / `phraseFound`. Every gate
+  (the person's advance, full autonomy's advance, the publish step's `blockingChecks`, the Inbox, Elsie's tool) goes through
+  `runBlogChecks`, so the one function is the one rule. Prompts and the SEO plugins' field still receive the text as typed
+  (Rank Math reads commas the same way).
+- `npm run eval:blog-checks` (37 checks, made-up articles) — 19 mutants, all caught.

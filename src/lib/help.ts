@@ -475,8 +475,8 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Why can't I publish a post?",
-        a: "Check the **Gates** sidebar: publishing is blocked until required checks pass — SEO meta present, all citations verified, no [NEEDS SOURCE] markers, descriptive link text, and (by default) an approved featured image + branded OG image at your workspace dimensions. Each failing gate links to the tab where you fix it. Admins can relax the image requirement under Brand → Tone & motifs → Asset policy.",
-        tags: ["publish", "blocked", "gates", "images", "citations"],
+        a: "Check the **Gates** sidebar: publishing is blocked until required checks pass — SEO meta present, all citations verified, no [NEEDS SOURCE] markers, descriptive link text, and (by default) an approved featured image + branded OG image at your workspace dimensions. Each failing gate links to the tab where you fix it. Admins can relax the image requirement under Brand → Tone & motifs → Asset policy.\n\nThe **focus keyword** must be in the title or the meta title. It can hold several phrases separated by commas: any one of them in the title or meta title is enough, and the check says which it found.",
+        tags: ["publish", "blocked", "gates", "images", "citations", "focus keyword"],
       },
       {
         q: "Where do the search volumes on the keyword page come from?",
