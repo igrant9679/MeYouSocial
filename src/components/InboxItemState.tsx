@@ -33,10 +33,13 @@ export function InboxItemState({
   actorName,
   reason,
   compact = false,
+  asideBack,
 }: {
   kind: "review" | "conversation" | "comment" | "postComment";
   targetId: string;
   back: string;
+  /** Where Set aside lands, when not `back` — Engage's open item closes, as the mock-up's did (its row moves to Set aside). */
+  asideBack?: string;
   /** null = untouched, or the state already recorded. */
   state: "read" | "aside" | null;
   actorName?: string | null;
@@ -85,7 +88,9 @@ export function InboxItemState({
       )}
       {/* Siblings, never nested — see the note above. */}
       <form action={dismissInboxItemAction} className="flex items-center gap-1.5">
-        {hidden}
+        <input type="hidden" name="kind" value={kind} />
+        <input type="hidden" name="targetId" value={targetId} />
+        <input type="hidden" name="back" value={asideBack ?? back} />
         {!compact && (
           <input
             name="reason"

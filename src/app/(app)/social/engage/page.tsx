@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { MessagesSquare, MessageCircle, ExternalLink, Info, AlertTriangle, ArrowLeft, Heart, BellRing, Star } from "lucide-react";
+import { MessagesSquare, ExternalLink, AlertTriangle, ChevronDown } from "lucide-react";
 import { requireRole, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { networkFor } from "@/lib/social/networks";
+import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
 import { zernioConfigured } from "@/lib/zernio";
 import {
   listInboxConversations,
@@ -17,9 +18,11 @@ import {
   type InboxConversation,
   type InboxCommentablePost,
 } from "@/lib/zernio/inbox";
-import { cachedInboxList, type CachedList } from "@/lib/zernio/inbox-cache";
-import { Banner, SocialHeader } from "@/components/SocialPostCard";
+import { cachedInboxList } from "@/lib/zernio/inbox-cache";
+import { SocialHeader } from "@/components/SocialPostCard";
 import { SubmitButton } from "@/components/SubmitButton";
+import { SoftGetForm } from "@/components/SoftGetForm";
+import { FlashNotice } from "@/components/FlashNotice";
 import { markInboxEventsReadAction } from "@/app/actions/social-inbox-events";
 import { InboxItemState } from "@/components/InboxItemState";
 import { InboxReply } from "@/components/InboxReply";
@@ -37,35 +40,46 @@ import {
   declineCommentReplyAction,
 } from "@/app/actions/social-inbox";
 import { assignableMembers, savedRepliesFor, windowClosesAt } from "@/lib/inbox-team";
+import {
+  ENGAGE_PATH, SHOWS, CHIP_LABEL, KIND_LABEL, STATE_KIND, readState, engageHref, freshHref, buildRows, visibleRows, chipCounts,
+  isOpen, openRef, netOptions, coverage, listNotes, readLine, waitingLine, unseenLine, eventVerb, reviewLine, shortWhen,
+  replyMode, canAssign, stateButtons, deleteMode, commentState, type EngageRow, type NetInfo,
+} from "@/lib/social/engage-view";
 
 /**
- * Engage — the direct messages and post comments Zernio can see, in one place.
+ * Engage — the direct messages, post comments and reviews Zernio can see, as ONE screen (2026-12-08, the "Engage"
+ * mock-up, the owner's "Build Engage"): one line of controls, ONE list on the left (chips All · Messages · Comments on
+ * posts · Reviews, Assigned to me, Network), and the item opened from it on the right with its reply box. The view is
+ * the address (`lib/social/engage-view.ts`); every action comes back to it (`back`, `engageReturn`).
  *
- * The three lists (conversations, posts with comments, reviews) come from a
- * copy kept between visits — reading them from Zernio during every render took
- * 15–29 s (SOC-26, lib/zernio/inbox-cache.ts). The page says when they were
- * read and offers Refresh now. The open thread is always read live, and
- * threads load one at a time because the comments need a call per post.
+ * ⚠ A redesign moves functions; it never adds or removes one. Every control of the old page is here under the same
+ *   condition (`replyMode`, `deleteMode`, `canAssign`, `stateButtons` — scripts/engage-eval.mts checks them against
+ *   the old page over every combination).
  *
- * ⚠ The load-bearing honesty here is the difference between "no messages" and
- * "this network exposes no inbox". X shows nothing for the second reason —
- * `xCapabilities.inbox` is false even though its token carries dm.read/dm.write
- * — and LinkedIn has comments but no DMs. Rendering either as an empty list
- * would quietly assert nobody had written to you.
+ * The three lists come from a copy kept between visits — reading them from Zernio during every render took 15–29 s
+ * (SOC-26, lib/zernio/inbox-cache.ts). The page says when they were read and offers Refresh now. The open thread is
+ * always read live, and only once someone opens it: nothing opens by itself.
+ *
+ * ⚠ The load-bearing honesty here is the difference between "no messages" and "this network exposes no inbox". X shows
+ * nothing for the second reason — `xCapabilities.inbox` is false even though its token carries dm.read/dm.write — and
+ * LinkedIn has comments but no DMs. Rendering either as an empty list would quietly assert nobody had written to you
+ * (`listNotes`, "What each network exposes", the picker's "(no inbox)").
  */
 
-type SP = { dm?: string; post?: string; acct?: string; net?: string; ok?: string; err?: string; fresh?: string; mine?: string };
+type SP = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
- * E-SOC-17: give a thread to someone in the team. A form beside the thread,
- * never inside a row's link (the nesting trap InboxItemState describes).
+ * E-SOC-17: give a thread to someone in the team. A form beside the thread, never inside a row's link (the nesting
+ * trap InboxItemState describes).
  */
-function AssignControl({ kind, targetId, accountId, current, members }: { kind: "conversation" | "comment"; targetId: string; accountId: string; current: string | null; members: Array<{ userId: string; name: string }> }) {
+function AssignControl({ kind, targetId, accountId, current, members, back }: { kind: "conversation" | "comment"; targetId: string; accountId: string; current: string | null; members: Array<{ userId: string; name: string }>; back: string }) {
   return (
     <form action={assignInboxThreadAction} className="flex items-center gap-1.5 text-2xs" data-assign={kind}>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="targetId" value={targetId} />
       <input type="hidden" name="accountId" value={accountId} />
+      <input type="hidden" name="back" value={back} />
       <label className="text-[var(--mute)]" htmlFor={`assign-${kind}-${targetId}`}>Assigned to</label>
       <select key={`assigneeId:${current ?? ""}`} id={`assign-${kind}-${targetId}`} name="assigneeId" defaultValue={current ?? ""} className="text-2xs">
         <option value="">Nobody</option>
@@ -76,41 +90,22 @@ function AssignControl({ kind, targetId, accountId, current, members }: { kind: 
   );
 }
 
-function AssignedChip({ name }: { name: string }) {
-  return (
-    <span className="font-mono text-micro px-1.5 rounded-full flex-shrink-0" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }} data-assigned-to={name} title={`Assigned to ${name}`}>
-      → {name}
-    </span>
-  );
-}
-
-const DM_NETWORKS = ["facebook", "instagram", "linkedin", "twitter"];
-
 export default async function EngagePage({ searchParams }: { searchParams: Promise<SP> }) {
   const { workspace, membership } = await requireRole("EDITOR");
-  const { dm, post, acct, net, ok, err, fresh, mine: mineParam } = await searchParams;
+  const sp = await searchParams;
+  const state = readState(sp);
+  const ok = first(sp.ok);
+  const err = first(sp.err);
+  const readNow = first(sp.fresh) === "1";
+  const net = state.net ?? undefined;
+  const open = state.open;
 
   const isAdmin = canAdmin(membership.role);
-  // Mirrors the guard in replyOnPostAction: public comments are admin-only
-  // while this workspace reviews posts. Shown as governed, not as broken.
-  const commentsLocked =
-    !isAdmin && (await getSetting("social:require_approval", workspace.id).catch(() => "")) === "true";
+  // Mirrors the guard in replyOnPostAction: public comments (and review replies) are admin-only while this workspace
+  // reviews posts — `replyMode` turns that into the box each item gets. Shown as governed, not as broken.
+  const requireApproval = (await getSetting("social:require_approval", workspace.id).catch(() => "")) === "true";
 
   const configured = await zernioConfigured(workspace.id);
-  const accounts = await db.zernioAccount.findMany({
-    where: { workspaceId: workspace.id, status: "connected" },
-    select: { platform: true },
-  });
-  // Networks we can actually read come first — a filter that always returns
-  // nothing shouldn't sit at the head of the row.
-  const connected = [...new Set(accounts.map((a) => a.platform))].sort((a, b) => {
-    const rank = (p: string) => {
-      const s = inboxSupportFor(p);
-      return (s.dms ? 0 : 1) + (s.comments ? 0 : 1);
-    };
-    return rank(a) - rank(b) || a.localeCompare(b);
-  });
-
   if (!configured) {
     return (
       <div className="p-6 w-full">
@@ -123,10 +118,18 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     );
   }
 
-  // One thread at a time: a message list needs its conversation's accountId,
-  // and comments need their post's — Zernio 400s without them, it won't guess.
-  const readNow = fresh === "1";
-  const [convoList, postList, thread, comments, unseen, unseenTotal, reviewList, reviewDrafts, dismissals] = await Promise.all([
+  const accounts = await db.zernioAccount.findMany({
+    where: { workspaceId: workspace.id, status: "connected" },
+    select: { platform: true },
+  });
+  const nets: NetInfo[] = [...new Set(accounts.map((a) => a.platform.toLowerCase()))].map((p) => {
+    const s = inboxSupportFor(p);
+    return { slug: p, label: networkFor(p)?.label ?? p, dms: s.dms, comments: s.comments, note: s.note };
+  });
+
+  // One thread at a time: a message list needs its conversation's accountId, and comments need their post's — Zernio
+  // 400s without them, it won't guess.
+  const [convoList, postList, thread, comments, unseen, unseenTotal, reviewList, reviewDrafts, dismissals, tz] = await Promise.all([
     cachedInboxList<InboxConversation>({
       workspaceId: workspace.id, list: "conversations", net, fresh: readNow,
       load: () => listInboxConversations({ workspaceId: workspace.id, platform: net, limit: 50 }),
@@ -135,11 +138,11 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
       workspaceId: workspace.id, list: "posts", net, fresh: readNow,
       load: () => listCommentablePosts({ workspaceId: workspace.id, platform: net, limit: 100 }),
     }),
-    dm && acct
-      ? listInboxMessages({ workspaceId: workspace.id, conversationId: dm, accountId: acct, limit: 40 }).catch(() => [])
+    open?.kind === "dm"
+      ? listInboxMessages({ workspaceId: workspace.id, conversationId: open.id, accountId: open.acct, limit: 40 }).catch(() => [])
       : Promise.resolve([]),
-    post && acct
-      ? listInboxComments({ workspaceId: workspace.id, postId: post, accountId: acct }).catch(() => [])
+    open?.kind === "post"
+      ? listInboxComments({ workspaceId: workspace.id, postId: open.id, accountId: open.acct }).catch(() => [])
       : Promise.resolve([]),
     db.socialInboxEvent.findMany({
       where: { workspaceId: workspace.id, readAt: null },
@@ -154,12 +157,12 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
         return listInboxReviews({ workspaceId: workspace.id, profileId: w?.zernioProfileId, limit: 25 });
       },
     }),
-    // Answers written but not sent. Ours, not Zernio's — a draft exists only
-    // here, which is the whole point of it.
+    // Answers written but not sent. Ours, not Zernio's — a draft exists only here, which is the whole point of it.
     db.inboxReplyDraft.findMany({ where: { workspaceId: workspace.id, kind: "review" } }),
-    // Items this workspace decided not to answer. Also ours only: the review
-    // stays public and the API keeps returning it (audit A5).
+    // Items this workspace decided not to answer. Also ours only: the review stays public and the API keeps returning
+    // it (audit A5).
     db.socialInboxItemState.findMany({ where: { workspaceId: workspace.id } }),
+    getPostingTimeZone(workspace.id),
   ]);
 
   const conversations = convoList.rows;
@@ -168,21 +171,9 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   const draftFor = new Map(reviewDrafts.map((d) => [d.targetId, d]));
   const stateOf = new Map(dismissals.map((d) => [`${d.kind}:${d.targetId}`, d]));
   const itemState = (kind: string, id: string) => (stateOf.get(`${kind}:${id}`)?.state ?? null) as "read" | "aside" | null;
-  const openReviews = reviews.filter((r) => itemState("review", r.id) !== "aside");
-  const asideReviews = reviews.filter((r) => itemState("review", r.id) === "aside");
-  const asideConvos = conversations.filter((c) => itemState("conversation", c.id) === "aside");
-  const openConvos = conversations.filter((c) => itemState("conversation", c.id) !== "aside");
-  // The link every form comes back to, so a state change keeps your place.
-  const backHere = net ? `/social/engage?net=${net}` : "/social/engage";
 
-  const withComments = posts.filter((p) => p.commentCount > 0 && itemState("comment", p.id) !== "aside");
-  const asideComments = posts.filter((p) => p.commentCount > 0 && itemState("comment", p.id) === "aside");
-  const quiet = posts.length - withComments.length;
-  const openConvo = conversations.find((c) => c.id === dm);
-  const openPost = posts.find((p) => p.id === post);
-
-  // E-SOC-17, the team inbox: who has which thread, public replies waiting for
-  // an admin, the saved answers, and who can be given a thread.
+  // E-SOC-17, the team inbox: who has which thread, public replies waiting for an admin, the saved answers, and who
+  // can be given a thread.
   const [assignments, commentDrafts, savedReplies, team] = await Promise.all([
     db.engageAssignment.findMany({ where: { workspaceId: workspace.id } }),
     db.inboxReplyDraft.findMany({ where: { workspaceId: workspace.id, kind: "comment" }, orderBy: { updatedAt: "desc" } }),
@@ -191,749 +182,524 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   ]);
   const teamName = new Map(team.map((m) => [m.userId, m.name]));
   const assigneeOf = (kind: string, id: string) => assignments.find((a) => a.kind === kind && a.targetId === id)?.assigneeId ?? null;
-  const assigneeName = (kind: string, id: string) => {
-    const a = assigneeOf(kind, id);
-    return a ? (teamName.get(a) ?? "a former member") : null;
-  };
-  const mineOnly = mineParam === "1";
+  const nameOf = (userId: string) => teamName.get(userId) ?? "a former member";
   const myCount = assignments.filter((a) => a.assigneeId === membership.userId).length;
-  const shownConvos = mineOnly ? openConvos.filter((c) => assigneeOf("conversation", c.id) === membership.userId) : openConvos;
-  const shownPosts = mineOnly ? withComments.filter((p) => assigneeOf("comment", p.id) === membership.userId) : withComments;
   const pendingOn = (postId: string) => commentDrafts.find((d) => d.targetId === postId) ?? null;
+
+  const rows = buildRows({ conversations, posts, reviews }, {
+    stateOf: itemState,
+    assigneeOf,
+    pendingPosts: new Set(commentDrafts.map((d) => d.targetId)),
+    draftedReviews: new Set(reviewDrafts.map((d) => d.targetId)),
+  });
+  const { shown, aside } = visibleRows(rows, state, membership.userId);
+  const counts = chipCounts(rows, state, membership.userId);
+  const commented = posts.filter((p) => p.commentCount > 0).length;
+  const { notes, empty } = listNotes({
+    show: state.show, net: state.net, mine: state.mine, nets,
+    conversations: conversations.length, withComments: commented, quiet: posts.length - commented,
+    shown: shown.length, aside: aside.length,
+  });
+
+  const openConvo = open?.kind === "dm" ? conversations.find((c) => c.id === open.id) : undefined;
+  const openPost = open?.kind === "post" ? posts.find((p) => p.id === open.id) : undefined;
+  const openReview = open?.kind === "review" ? reviews.find((r) => r.id === open.id) : undefined;
+  const openMissing = !!open && !openConvo && !openPost && !openReview;
+
+  // Every form on this screen comes back here: the same view, the item still open. Set aside closes it (its row moves
+  // to Set aside at the foot of the list).
+  const here = engageHref(state);
+  const listHere = engageHref(state, { open: null });
+  const now = new Date();
+  const lists = [convoList, postList, reviewList];
+  const times = lists.map((l) => l.readAt?.getTime()).filter((t): t is number => t != null);
+  const failed = ([["conversations", convoList], ["posts", postList], ["reviews", reviewList]] as const).filter(([, l]) => l.error);
+  const limits = coverage(nets, state.net);
+  const flash = ok ? { kind: "ok" as const, text: ok } : err ? { kind: "err" as const, text: err } : null;
+  const netLabel = (p: string) => networkFor(p)?.label ?? p;
+  const at = (iso: string | null) => {
+    const d = iso ? new Date(iso) : null;
+    return d && !Number.isNaN(d.getTime()) ? formatInZone(d, tz) : "—";
+  };
 
   return (
     <div className="p-6 w-full">
       <SocialHeader
         icon={<MessagesSquare className="w-6 h-6" strokeWidth={2.25} />}
         title="Engage"
-        blurb="Direct messages and comments on your posts, across every account this workspace can read."
+        blurb="Direct messages, comments on your posts and reviews, across every account this workspace can read."
       />
 
-      {ok && <Banner kind="ok" text={ok} />}
-      {err && <Banner kind="err" text={err} />}
+      {/* One line: when the lists were read, what each network exposes, and what arrived while nobody looked. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3 text-2xs text-[var(--mute)]" data-engage-line>
+        <span data-lists-read>{readLine(times.length ? Math.min(...times) : null, lists.some((l) => l.refreshing), now.getTime())}</span>
+        <Link href={freshHref(state)} className="underline font-semibold text-[var(--accent-on)]" data-refresh>Refresh now</Link>
+        {limits.length > 0 && (
+          <details className="group" data-coverage>
+            <summary className="underline font-semibold text-[var(--accent-on)] cursor-pointer select-none list-none">What each network exposes</summary>
+            <div className="card mt-1.5 text-2xs leading-relaxed max-w-2xl">
+              <ul className="m-0 p-0 list-none flex flex-col gap-0.5">
+                {/* Name the network. An unattributed limitation is unactionable. */}
+                {limits.map((l) => <li key={l.label}><b className="text-[var(--slate)]">{l.label}</b>: {l.note}.</li>)}
+              </ul>
+              <p className="m-0 mt-1.5">None of that is a count of zero: these are limits of the integration, not quiet audiences.</p>
+            </div>
+          </details>
+        )}
+        {failed.map(([name, l]) => (
+          <span key={name} style={{ color: "var(--amber-on)" }}>Couldn&apos;t read {name}: {(l.error ?? "").slice(0, 200)}</span>
+        ))}
+        <span className="flex-1" />
+        {/* What arrived while nobody was looking. The lists can't answer this — they show the current state, not what
+            changed. Not marked seen yet: it isn't "new since you last looked" when it is 12 days old (SOC-27). */}
+        {unseen.length > 0 && (
+          <>
+            <details className="relative" data-unseen={unseenTotal}>
+              <summary className="cursor-pointer select-none list-none inline-flex items-center gap-1 font-semibold" style={{ color: "var(--amber-on)" }}>
+                {unseenLine(unseenTotal)} <ChevronDown className="w-3 h-3" aria-hidden />
+              </summary>
+              <div className="card mt-1.5 sm:absolute sm:right-0 sm:z-10 sm:w-[24rem] flex flex-col divide-y divide-[var(--line)]">
+                {unseen.map((e) => (
+                  <div key={e.id} className="flex items-start gap-2 py-1.5 first:pt-0 last:pb-0">
+                    <span className="pt-1"><NetDot platform={e.platform} /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="text-xs font-semibold text-[var(--ink)]">
+                        {e.authorName ?? "Someone"}<span className="font-normal text-[var(--mute)]"> {eventVerb(e.kind)}</span>
+                      </span>
+                      {e.preview && <span className="block text-2xs text-[var(--mute)] truncate">{e.preview}</span>}
+                    </span>
+                    <span className="font-mono text-micro text-[var(--mute)] flex-shrink-0 pt-1">{shortWhen(e.receivedAt.toISOString(), now, tz)}</span>
+                  </div>
+                ))}
+                {unseenTotal > unseen.length && <p className="text-2xs text-[var(--mute)] m-0 pt-1.5">…and {unseenTotal - unseen.length} more.</p>}
+              </div>
+            </details>
+            <form action={markInboxEventsReadAction}>
+              <input type="hidden" name="back" value={here} />
+              <SubmitButton className="btn sm" pendingText="Marking…">Mark all seen</SubmitButton>
+            </form>
+          </>
+        )}
+      </div>
 
       {/* E-SOC-17: editors' public replies waiting for an admin — each a link to its post. */}
       {isAdmin && commentDrafts.length > 0 && (
-        <div className="card mb-3 text-xs" style={{ borderColor: "var(--amber)" }} data-replies-waiting={commentDrafts.length}>
-          <b>{commentDrafts.length} {commentDrafts.length === 1 ? "reply is" : "replies are"} waiting for your approval</b>
-          <span className="text-[var(--mute)]"> — nothing is public until you approve it.</span>
-          <ul className="mt-1.5 flex flex-col gap-1">
-            {commentDrafts.map((d) => (
-              <li key={d.id}>
-                <Link href={`/social/engage?post=${encodeURIComponent(d.targetId)}&acct=${encodeURIComponent(d.accountId)}`} className="underline">
-                  {d.authorName ?? "An editor"}: &ldquo;{d.message.slice(0, 80)}{d.message.length > 80 ? "…" : ""}&rdquo;
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* E-SOC-17: the threads given to me. */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-2 text-xs">
-        <Link href={mineOnly ? backHere : `${backHere}${net ? "&" : "?"}mine=1`} className={`btn sm ${mineOnly ? "primary" : ""}`} data-mine-link={myCount}>
-          Assigned to me{myCount > 0 ? ` (${myCount})` : ""}
-        </Link>
-        {mineOnly && <span className="text-[var(--mute)]">Showing only the threads given to you.</span>}
-      </div>
-
-      {/* Network filter + what each one can actually do. */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-3">
-        <Link href="/social/engage" className={`btn sm ${!net ? "primary" : ""}`}>All</Link>
-        {connected.map((p) => {
-          const n = networkFor(p);
-          const sup = inboxSupportFor(p);
-          const nothing = !sup.dms && !sup.comments;
-          return (
-            <Link
-              key={p}
-              href={`/social/engage?net=${p}`}
-              className={`btn sm ${net === p ? "primary" : ""}`}
-              title={sup.note ?? `${n?.label ?? p}: ${[sup.dms && "messages", sup.comments && "comments"].filter(Boolean).join(" + ")}`}
-              style={nothing ? { opacity: 0.55 } : undefined}
-            >
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: n?.color ?? "var(--mute)" }} />
-              {n?.label ?? p}
+        <div role="status" className="rounded-lg px-3 py-2 mb-3 text-xs flex flex-wrap items-center gap-x-3 gap-y-1" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-replies-waiting={commentDrafts.length}>
+          <span><b>{waitingLine(commentDrafts.length)}</b> Nothing is public until you approve it.</span>
+          {commentDrafts.map((d) => (
+            <Link key={d.id} href={engageHref(state, { open: { kind: "post", id: d.targetId, acct: d.accountId } })} className="underline">
+              {d.authorName ?? "An editor"}: &ldquo;{d.message.slice(0, 80)}{d.message.length > 80 ? "…" : ""}&rdquo;
             </Link>
-          );
-        })}
-      </div>
-
-      {/* What arrived while nobody was looking. The live lists below can't
-          answer this — they show the current state, not what changed. */}
-      {unseen.length > 0 && (
-        <div className="card mb-4" style={{ borderColor: "var(--amber)" }}>
-          <div className="flex items-center gap-2 mb-2">
-            <BellRing className="w-4 h-4" style={{ color: "var(--amber-on)" }} />
-            {/* Not marked seen yet — it isn't "new since you last looked" when it is 12 days old (SOC-27). */}
-            <h2 className="font-mono font-bold text-sm">Not marked seen yet</h2>
-            <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-              {unseenTotal}
-            </span>
-            <span className="flex-1" />
-            <form action={markInboxEventsReadAction}>
-              <input type="hidden" name="back" value="/social/engage" />
-              <SubmitButton className="btn sm" pendingText="Marking…">Mark all seen</SubmitButton>
-            </form>
-          </div>
-          <div className="flex flex-col divide-y divide-[var(--line)]">
-            {unseen.map((e) => (
-              <div key={e.id} className="flex items-start gap-2 py-1.5 first:pt-0 last:pb-0">
-                <span className="pt-1"><NetDot platform={e.platform} /></span>
-                <span className="flex-1 min-w-0">
-                  <span className="text-xs font-semibold">
-                    {e.authorName ?? "Someone"}
-                    <span className="font-normal text-[var(--mute)]">
-                      {e.kind === "comment" ? " commented"
-                        : e.kind === "review" ? " left a review"
-                        : e.kind === "conversation" ? " started a conversation"
-                        : " sent a message"}
-                    </span>
-                  </span>
-                  {e.preview && <span className="block text-2xs text-[var(--mute)] truncate">{e.preview}</span>}
-                </span>
-                <span className="font-mono text-micro text-[var(--mute)] flex-shrink-0 pt-1">
-                  {e.receivedAt.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
-                </span>
-              </div>
-            ))}
-          </div>
-          {unseenTotal > unseen.length && (
-            <p className="text-2xs text-[var(--mute)] mt-2">
-              …and {unseenTotal - unseen.length} more.
-            </p>
-          )}
+          ))}
         </div>
       )}
 
-      {/* Coverage, stated once and plainly. Without this the empty columns
-          below read as "nobody wrote to you", which isn't what they mean. */}
-      <CoverageNote connected={connected} filtered={net} />
-      <ListsRead
-        lists={[["conversations", convoList], ["posts", postList], ["reviews", reviewList]]}
-        refreshHref={`${backHere}${net ? "&" : "?"}fresh=1`}
-      />
+      <FlashNotice flash={flash} />
 
-      {/* ── Reviews ─────────────────────────────────────────────────────────
-          Their own section rather than a third column: a review is attached to
-          the business, not to a post or a person, and it stays visible for
-          years. */}
-      {/* ⚠ Said once, plainly, so "Set aside" is never mistaken for a delete.
-          A comment on our own post CAN be removed (the network decides, per
-          comment); somebody else's review or message cannot be, by us or by
-          anyone but them. */}
-      {reviews.length > 0 && (
-        <section className="mb-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Star className="w-4 h-4" style={{ color: "var(--amber-on)" }} />
-            <h2 className="font-mono font-bold text-sm">Reviews</h2>
-            {/* Set-aside reviews are excluded: the count must mean "waiting on
-                a person", or it nags about a decision already made (A5). */}
-            <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--panel)", color: "var(--mute)" }}>
-              {openReviews.filter((r) => !r.hasReply).length} unanswered
-            </span>
-            {/* Counted separately, never folded into "unanswered": a drafted
-                reply is still an unanswered review until someone sends it. */}
-            {reviewDrafts.length > 0 && (
-              <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-                {reviewDrafts.length} drafted
-              </span>
-            )}
-          </div>
-          {/* Visible, not just a tooltip: "Set aside" must never be mistaken
-              for a delete. */}
-          <p className="text-2xs text-[var(--mute)] mb-2 mt-0">
-            <b>Set aside</b>{" "}stops a review asking — it stays public on the network either way. A review can&apos;t be
-            deleted from here, or by anyone but the person who wrote it; the same goes for a direct message. A comment
-            on your own post <i>can</i> be deleted, and shows a delete button where the network allows it.
-          </p>
-          <div className="flex flex-col gap-2">
-            {openReviews.map((r) => (
-              <div key={`${r.platform}-${r.id}`} className="card">
-                <div className="flex items-start gap-2 mb-1.5">
-                  <span className="pt-1"><NetDot platform={r.platform} /></span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-semibold">{r.reviewerName ?? "Anonymous"}</span>
-                      <Rating rating={r.rating} platform={r.platform} />
-                      <span className="font-mono text-micro text-[var(--mute)]">{when(r.created)}</span>
-                      {r.locationName && <span className="font-mono text-micro text-[var(--mute)]">{r.locationName}</span>}
-                      {r.hasReply && (
-                        <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>
-                          replied
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--slate)] whitespace-pre-wrap mt-1">{r.text || <span className="italic text-[var(--mute)]">(no written review)</span>}</p>
-                  </div>
-                  {r.reviewUrl && (
-                    <a href={r.reviewUrl} target="_blank" rel="noreferrer" className="btn sm flex-shrink-0" title="Open on the network">
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-
-                {r.hasReply ? (
-                  <div className="text-xs border-l-2 pl-2 mt-2" style={{ borderColor: "var(--green)" }}>
-                    <div className="font-mono text-micro text-[var(--mute)] mb-0.5">Your reply</div>
-                    <p className="whitespace-pre-wrap text-[var(--slate)]">{r.replyText ?? <span className="italic text-[var(--mute)]">(reply posted, text not returned)</span>}</p>
-                  </div>
-                ) : (
-                  <>
-                    {commentsLocked && (
-                      <p className="text-2xs text-[var(--mute)] mt-2 pt-2 border-t border-[var(--line)]">
-                        This workspace reviews posts before they go out, so <b>sending</b> a review reply is
-                        admin-only — you can still write one and save it for an admin to release.
-                      </p>
-                    )}
-                    <InboxReply
-                      // Remounted when the saved draft changes, so discarding one
-                      // clears the box instead of leaving its text behind under a
-                      // note that has just disappeared.
-                      key={draftFor.get(r.id)?.updatedAt.toISOString() ?? "no-draft"}
-                      action={commentsLocked ? undefined : replyToReviewAction}
-                      draftAction={saveReviewReplyDraftAction}
-                      discardDraftAction={discardReviewReplyDraftAction}
-                      initialText={draftFor.get(r.id)?.message}
-                      draftNote={draftNoteFor(draftFor.get(r.id))}
-                      hidden={{ reviewId: r.id, accountId: r.accountId }}
-                      asLabel={r.accountUsername ?? networkFor(r.platform)?.label ?? r.platform}
-                      placeholder={`Reply to ${r.reviewerName ?? "this review"}…`}
-                      publicNote="public, and shown under the review for as long as it stands"
-                    />
-                    {/* "I've seen it" and "I'm not going to answer this" are
-                        both real answers, and until now the app could hear
-                        neither (audit A5). */}
-                    <div className="mt-2">
-                      <InboxItemState kind="review" targetId={r.id} back={backHere} state={itemState("review", r.id)} />
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
+      <div className="grid grid-cols-1 lg:grid-cols-[24rem_minmax(0,1fr)] gap-3 items-start">
+        {/* The list. On a phone it follows the open item, as Approvals' does; from lg it stays in view and scrolls on
+            its own (top-8: 20 px under the tab row, which is `sticky -top-6`). */}
+        <section aria-label="Conversations" className={`card !p-0 min-w-0 lg:sticky lg:top-8 lg:max-h-[calc(100vh/var(--ui-zoom,1)_-_9.5rem)] lg:overflow-y-auto ${open ? "order-2 lg:order-none" : ""}`} data-engage-list>
+          <div className="flex flex-wrap items-center gap-1.5 px-3 py-2.5 border-b border-[var(--line)]">
+            {SHOWS.map((s) => {
+              const on = state.show === s;
+              return (
+                <Link
+                  key={s}
+                  href={engageHref(state, { show: s, open: null })}
+                  aria-current={on ? "true" : undefined}
+                  className={`btn sm !rounded-full ${on ? "primary" : ""}`}
+                  data-engage-chip={s}
+                >
+                  {CHIP_LABEL[s]}{s !== "all" && <span className="opacity-80">{counts[s]}</span>}
+                </Link>
+              );
+            })}
+            {/* E-SOC-17: the threads given to me. */}
+            <Link
+              href={engageHref(state, { mine: !state.mine, open: null })}
+              aria-current={state.mine ? "true" : undefined}
+              className={`btn sm !rounded-full ${state.mine ? "primary" : ""}`}
+              data-mine-link={myCount}
+            >
+              Assigned to me{myCount > 0 ? ` (${myCount})` : ""}
+            </Link>
+            <SoftGetForm id="engage-net" action={ENGAGE_PATH} sync={{ net: state.net ?? "" }}>
+              {state.show !== "all" && <input type="hidden" name="show" value={state.show} />}
+              {state.mine && <input type="hidden" name="mine" value="1" />}
+            </SoftGetForm>
+            <label className="flex items-center gap-1.5 text-2xs text-[var(--mute)] w-full mt-0.5">
+              Network
+              <select name="net" form="engage-net" defaultValue={state.net ?? ""} className="text-xs flex-1 min-w-0" data-net-pick>
+                {netOptions(nets, state.net).map((o) => <option key={o.value || "all"} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+            {state.show === "review" && shown.length > 0 && <p className="w-full m-0 font-mono text-micro text-[var(--mute)]" data-review-line>{reviewLine(shown)}</p>}
           </div>
 
-          {/* Set aside: visible, collapsed, and reversible. Hiding them
-              outright would be the app deciding what the record is. */}
-          {asideReviews.length > 0 && (
-            <details className="mt-2">
-              <summary className="text-xs text-[var(--mute)] cursor-pointer select-none">
-                Set aside ({asideReviews.length}) — still public, no longer counted as work
+          {shown.length > 0 && (
+            <ul className="m-0 p-0 list-none">
+              {shown.map((r) => <Row key={`${r.kind}:${r.id}:${r.acct}`} r={r} on={isOpen(r, open)} href={engageHref(state, { open: openRef(r) })} when={shortWhen(r.at, now, tz)} net={netLabel(r.net)} assignee={r.assigneeId ? nameOf(r.assigneeId) : null} />)}
+            </ul>
+          )}
+          {(empty || notes.length > 0) && (
+            <div className="px-3 py-2.5 border-t border-[var(--line)] flex flex-col gap-1.5 text-2xs" data-list-notes>
+              {empty && <p className="m-0 text-[var(--mute)]" data-list-empty>{empty}</p>}
+              {notes.map((n) => (
+                <p key={n.text} className="m-0 flex items-start gap-1.5" style={{ color: n.tone === "warn" ? "var(--amber-on)" : "var(--mute)" }}>
+                  {n.tone === "warn" && <AlertTriangle className="w-3.5 h-3.5 mt-px flex-shrink-0" aria-hidden />}
+                  <span>{n.text}</span>
+                </p>
+              ))}
+            </div>
+          )}
+
+          {/* Set aside: visible, folded, and reversible. Hiding them outright would be the app deciding what the record is. */}
+          {aside.length > 0 && (
+            <details className="border-t border-[var(--line)]" data-aside={aside.length}>
+              <summary className="px-3 py-2.5 text-xs cursor-pointer select-none flex items-center gap-2">
+                <b>Set aside</b><span className="text-[var(--mute)]">{aside.length}</span>
               </summary>
-              <div className="flex flex-col gap-2 mt-2">
-                {asideReviews.map((r) => {
-                  const d = stateOf.get(`review:${r.id}`);
+              <div className="px-3 pb-3 flex flex-col gap-2">
+                {aside.map((r) => {
+                  const d = stateOf.get(`${STATE_KIND[r.kind]}:${r.id}`);
                   return (
-                    <div key={`aside-${r.platform}-${r.id}`} className="card" style={{ opacity: 0.7 }}>
-                      <div className="flex items-start gap-2">
-                        <span className="pt-1"><NetDot platform={r.platform} /></span>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-semibold">{r.reviewerName ?? "Anonymous"}</span>
-                            <span className="font-mono text-micro text-[var(--mute)]">{when(r.created)}</span>
-                          </div>
-                          <p className="text-xs text-[var(--slate)] whitespace-pre-wrap mt-1 line-clamp-2">{r.text}</p>
-                        </div>
-                        <div className="flex-shrink-0">
-                          <InboxItemState kind="review" targetId={r.id} back={backHere} state="aside" actorName={d?.actorName} reason={d?.reason} />
-                        </div>
-                      </div>
+                    // The name on its own line: beside "Set aside by … — reason" it was squeezed to a letter.
+                    <div key={`aside-${r.kind}-${r.id}`} className="flex flex-col gap-1 text-xs min-w-0" data-aside-row={`${r.kind}:${r.id}`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <NetDot platform={r.net} />
+                        <span className="flex-1 min-w-0 truncate font-semibold">{r.who}</span>
+                        <span className="font-mono text-micro text-[var(--mute)] flex-shrink-0">{KIND_LABEL[r.kind]}</span>
+                      </span>
+                      <InboxItemState kind={STATE_KIND[r.kind]} targetId={r.id} back={here} state="aside" actorName={d?.actorName} reason={d?.reason} />
                     </div>
                   );
                 })}
+                {/* ⚠ Said plainly, so "Set aside" is never mistaken for a delete. */}
+                <p className="m-0 text-2xs text-[var(--mute)]">
+                  Set aside is not a delete. Each stays where it is on the network — a review still public, a message still in the
+                  other person&apos;s inbox, comments still on the post — and is no longer counted as work.
+                </p>
               </div>
             </details>
           )}
         </section>
-      )}
 
-      <div className="grid gap-4 lg:grid-cols-2 items-start">
-        {/* ── Direct messages ─────────────────────────────────────────────── */}
-        <section>
-          <div className="flex items-center gap-2 mb-2">
-            <MessagesSquare className="w-4 h-4" style={{ color: "var(--blue-on)" }} />
-            <h2 className="font-mono font-bold text-sm">Direct messages</h2>
-            <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--panel)", color: "var(--mute)" }}>
-              {conversations.length}
-            </span>
-          </div>
-
-          {openConvo ? (
-            <div className="card">
-              <Link href={net ? `/social/engage?net=${net}` : "/social/engage"} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-2">
-                <ArrowLeft className="w-3.5 h-3.5" /> All messages
-              </Link>
-              <div className="flex items-center gap-2 mb-3 pb-2 border-b border-[var(--line)]">
-                <NetDot platform={openConvo.platform} />
-                <span className="text-sm font-semibold">{openConvo.participantName ?? "Unknown sender"}</span>
-                <span className="flex-1" />
-                {openConvo.url && (
-                  <a href={openConvo.url} target="_blank" rel="noreferrer" className="btn sm" title="Open on the network">
-                    Open <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-              <div className="mb-3 -mt-1">
-                <AssignControl kind="conversation" targetId={openConvo.id} accountId={openConvo.accountId} current={assigneeOf("conversation", openConvo.id)} members={team} />
-              </div>
-              {thread.length === 0 ? (
-                <p className="text-xs text-[var(--mute)]">No messages came back for this thread.</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {thread.map((m) => {
-                    const mine = m.direction === "outgoing";
-                    return (
-                      <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                        <div
-                          className="max-w-[85%] rounded-xl px-2.5 py-1.5 text-xs whitespace-pre-wrap break-words"
-                          style={{
-                            background: mine ? "var(--blue-soft)" : "var(--panel)",
-                            color: mine ? "var(--blue-on)" : "var(--slate)",
-                          }}
-                        >
-                          <div className="font-mono text-micro opacity-70 mb-0.5">
-                            {mine ? "you" : (m.senderName ?? "them")} · {when(m.createdAt)}
-                          </div>
-                          {m.isDeleted ? <span className="italic opacity-70">(deleted)</span> : m.message}
-                          {m.attachmentCount > 0 && (
-                            <div className="font-mono text-micro opacity-70 mt-1">
-                              {m.attachmentCount} attachment{m.attachmentCount === 1 ? "" : "s"}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              {/* Meta's 24-hour rule, checked BEFORE anyone writes a reply —
-                  losing a composed message to a 403 is the avoidable version
-                  of this. */}
-              {(() => {
-                const w = messagingWindow(openConvo.platform, thread);
-                return w.applies && !w.open ? (
-                  <div className="mt-3 pt-3 border-t border-[var(--line)] text-2xs flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: "var(--amber-on)" }} />
-                    <span className="text-[var(--mute)]">
-                      <b className="text-[var(--slate)]">Outside the 24-hour reply window.</b>{" "}
-                      {networkFor(openConvo.platform)?.label ?? openConvo.platform} only accepts a reply within 24
-                      hours of their last message
-                      {w.lastInboundAt && <> — theirs was {w.lastInboundAt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</>}.
-                      Sending will almost certainly be refused; they&apos;d have to write again to reopen it.
-                    </span>
-                  </div>
-                ) : null;
-              })()}
-              {(() => {
-                // E-SOC-17: the same window as a live countdown while it's open.
-                const w = messagingWindow(openConvo.platform, thread);
-                return (
-                  <InboxReply
-                    action={sendInboxReplyAction}
-                    hidden={{ conversationId: openConvo.id, accountId: openConvo.accountId }}
-                    asLabel={openConvo.accountUsername ?? networkFor(openConvo.platform)?.label ?? openConvo.platform}
-                    placeholder={`Reply to ${openConvo.participantName ?? "them"}…`}
-                    savedReplies={savedReplies}
-                    windowClosesAt={windowClosesAt(w.applies, w.lastInboundAt)?.toISOString() ?? null}
-                  />
-                );
-              })()}
-            </div>
-          ) : conversations.length === 0 ? (
-            <EmptyOrUnsupported connected={connected} filtered={net} kind="dms" />
-          ) : (
-            <>
-              <div className="card flex flex-col divide-y divide-[var(--line)]">
-                {shownConvos.map((c) => {
-                  const st = itemState("conversation", c.id);
+        {/* The open item. Nothing opens by itself: a thread is read live from the network when someone opens it. */}
+        {openConvo ? (
+          <article aria-label={openConvo.participantName ?? "Unknown sender"} className="card min-w-0 flex flex-col gap-3 order-1 lg:order-none" data-open-thread="dm">
+            <ThreadHead
+              title={openConvo.participantName ?? "Unknown sender"}
+              net={netLabel(openConvo.platform)}
+              url={openConvo.url}
+              assign={canAssign("dm") ? <AssignControl kind="conversation" targetId={openConvo.id} accountId={openConvo.accountId} current={assigneeOf("conversation", openConvo.id)} members={team} back={here} /> : null}
+              states={stateButtons("dm", false).shown ? <InboxItemState kind="conversation" targetId={openConvo.id} back={here} asideBack={listHere} state={itemState("conversation", openConvo.id)} compact={!stateButtons("dm", false).reason} /> : null}
+            />
+            {thread.length === 0 ? (
+              <p className="text-xs text-[var(--mute)] m-0">No messages came back for this thread.</p>
+            ) : (
+              <div className="flex flex-col gap-2" data-messages={thread.length}>
+                {thread.map((m) => {
+                  const mine = m.direction === "outgoing";
                   return (
-                    // ⚠ The row is a flex CONTAINER; the link is one child and
-                    // the state buttons another. They used to be one <Link>
-                    // wrapping everything, and a button inside an anchor is
-                    // invalid HTML the parser reshuffles — the same nesting
-                    // trap that made the Inbox's Dismiss submit the wrong
-                    // action.
-                    <div key={`${c.platform}-${c.id}`} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0" style={st === "read" ? { opacity: 0.72 } : undefined}>
-                      <Link
-                        href={`/social/engage?dm=${encodeURIComponent(c.id)}&acct=${encodeURIComponent(c.accountId)}${net ? `&net=${net}` : ""}`}
-                        className="flex items-start gap-2 flex-1 min-w-0 group"
+                    <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                      <div
+                        className="max-w-[85%] rounded-xl px-2.5 py-1.5 text-xs whitespace-pre-wrap break-words"
+                        style={{ background: mine ? "var(--blue-soft)" : "var(--panel)", color: mine ? "var(--blue-on)" : "var(--slate)" }}
                       >
-                        <span className="pt-1"><NetDot platform={c.platform} /></span>
-                        <span className="flex-1 min-w-0">
-                          <span className="flex items-center gap-1.5">
-                            <span className={`text-xs truncate group-hover:underline ${st === "read" ? "font-normal" : "font-semibold"}`}>{c.participantName ?? "Unknown sender"}</span>
-                            {c.unreadCount > 0 && (
-                              <span className="font-mono text-micro px-1.5 rounded-full" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
-                                {c.unreadCount}
-                              </span>
-                            )}
-                          </span>
-                          <span className="block text-2xs text-[var(--mute)] truncate">{c.lastMessage ?? "—"}</span>
-                        </span>
-                        {assigneeName("conversation", c.id) && <span className="pt-0.5"><AssignedChip name={assigneeName("conversation", c.id)!} /></span>}
-                        <span className="font-mono text-micro text-[var(--mute)] flex-shrink-0 pt-1">{when(c.updatedTime)}</span>
-                      </Link>
-                      <span className="flex-shrink-0 pt-0.5">
-                        <InboxItemState kind="conversation" targetId={c.id} back={backHere} state={st} compact />
-                      </span>
+                        <div className="font-mono text-micro opacity-70 mb-0.5">{mine ? "you" : (m.senderName ?? "them")} · {at(m.createdAt)}</div>
+                        {m.isDeleted ? <span className="italic opacity-70">(deleted)</span> : m.message}
+                        {m.attachmentCount > 0 && (
+                          <div className="font-mono text-micro opacity-70 mt-1">{m.attachmentCount} attachment{m.attachmentCount === 1 ? "" : "s"}</div>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
-                {shownConvos.length === 0 && (
-                  <p className="text-xs text-[var(--mute)] py-2 m-0">{mineOnly ? "No message thread is assigned to you." : "Every thread has been set aside."}</p>
-                )}
               </div>
-
-              {asideConvos.length > 0 && (
-                <details className="mt-2">
-                  <summary className="text-xs text-[var(--mute)] cursor-pointer select-none">
-                    Set aside ({asideConvos.length}) — still in the other person&apos;s inbox, no longer counted as work
-                  </summary>
-                  <div className="card flex flex-col divide-y divide-[var(--line)] mt-2" style={{ opacity: 0.7 }}>
-                    {asideConvos.map((c) => {
-                      const d = stateOf.get(`conversation:${c.id}`);
-                      return (
-                        <div key={`aside-${c.platform}-${c.id}`} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0">
-                          <span className="pt-1"><NetDot platform={c.platform} /></span>
-                          <span className="flex-1 min-w-0">
-                            <span className="text-xs font-semibold truncate">{c.participantName ?? "Unknown sender"}</span>
-                            <span className="block text-2xs text-[var(--mute)] truncate">{c.lastMessage ?? "—"}</span>
-                          </span>
-                          <span className="flex-shrink-0">
-                            <InboxItemState kind="conversation" targetId={c.id} back={backHere} state="aside" actorName={d?.actorName} reason={d?.reason} />
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </details>
-              )}
-            </>
-          )}
-        </section>
-
-        {/* ── Comments ────────────────────────────────────────────────────── */}
-        <section>
-          <div className="flex items-center gap-2 mb-2">
-            <MessageCircle className="w-4 h-4" style={{ color: "var(--violet-on)" }} />
-            <h2 className="font-mono font-bold text-sm">Comments on your posts</h2>
-            <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--panel)", color: "var(--mute)" }}>
-              {withComments.length}
-            </span>
-          </div>
-
-          {openPost ? (
-            <div className="card">
-              <Link href={net ? `/social/engage?net=${net}` : "/social/engage"} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-2">
-                <ArrowLeft className="w-3.5 h-3.5" /> All posts
-              </Link>
-              <div className="flex items-start gap-2 mb-3 pb-2 border-b border-[var(--line)]">
-                <span className="pt-0.5"><NetDot platform={openPost.platform} /></span>
-                <p className="flex-1 text-xs text-[var(--slate)] line-clamp-3">{openPost.content}</p>
-                {openPost.permalink && (
-                  <a href={openPost.permalink} target="_blank" rel="noreferrer" className="btn sm flex-shrink-0" title="Open the post">
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-              <div className="mb-3 -mt-1">
-                <AssignControl kind="comment" targetId={openPost.id} accountId={openPost.accountId} current={assigneeOf("comment", openPost.id)} members={team} />
-              </div>
-              {(() => {
-                // E-SOC-17: a single comment can be set aside here (spam, or nothing to say) —
-                // our memory only; it stays on the post unless an admin deletes it.
-                const threadHere = `/social/engage?post=${encodeURIComponent(openPost.id)}&acct=${encodeURIComponent(openPost.accountId)}`;
-                const shown = comments.filter((c) => itemState("postComment", c.id) !== "aside");
-                const asideHere = comments.filter((c) => itemState("postComment", c.id) === "aside");
-                const row = (c: (typeof comments)[number], aside: boolean) => (
-                  <div key={c.id} className="text-xs border-l-2 pl-2" style={{ borderColor: c.authorIsOwner ? "var(--blue)" : "var(--line-2)" }}>
-                    <div className="flex items-start gap-2">
-                      <div className="flex-1 min-w-0">
+            )}
+            {(() => {
+              // Meta's 24-hour rule, checked BEFORE anyone writes a reply — losing a composed message to a 403 is the
+              // avoidable version of this. While it is open, the box counts it down (E-SOC-17).
+              const w = messagingWindow(openConvo.platform, thread);
+              return (
+                <>
+                  {w.applies && !w.open && (
+                    <div className="pt-3 border-t border-[var(--line)] text-2xs flex items-start gap-2" data-window-closed>
+                      <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: "var(--amber-on)" }} />
+                      <span className="text-[var(--mute)]">
+                        <b className="text-[var(--slate)]">Outside the 24-hour reply window.</b>{" "}
+                        {netLabel(openConvo.platform)} only accepts a reply within 24 hours of their last message
+                        {w.lastInboundAt && <> — theirs was {w.lastInboundAt.toLocaleDateString("en-GB", { timeZone: tz, day: "2-digit", month: "short", year: "numeric" })}</>}.
+                        Sending will almost certainly be refused; they&apos;d have to write again to reopen it.
+                      </span>
+                    </div>
+                  )}
+                  {replyMode({ kind: "dm", admin: isAdmin, requireApproval, pending: false, replied: false }) === "send" && (
+                    <InboxReply
+                      action={sendInboxReplyAction}
+                      hidden={{ conversationId: openConvo.id, accountId: openConvo.accountId, back: here }}
+                      asLabel={openConvo.accountUsername ?? netLabel(openConvo.platform)}
+                      placeholder={`Reply to ${openConvo.participantName ?? "them"}…`}
+                      savedReplies={savedReplies}
+                      windowClosesAt={windowClosesAt(w.applies, w.lastInboundAt)?.toISOString() ?? null}
+                    />
+                  )}
+                </>
+              );
+            })()}
+          </article>
+        ) : openPost ? (
+          <article aria-label="Comments on your post" className="card min-w-0 flex flex-col gap-3 order-1 lg:order-none" data-open-thread="comment">
+            <ThreadHead
+              title="Comments on your post"
+              net={netLabel(openPost.platform)}
+              url={openPost.permalink}
+              assign={canAssign("comment") ? <AssignControl kind="comment" targetId={openPost.id} accountId={openPost.accountId} current={assigneeOf("comment", openPost.id)} members={team} back={here} /> : null}
+              states={stateButtons("comment", false).shown ? <InboxItemState kind="comment" targetId={openPost.id} back={here} asideBack={listHere} state={itemState("comment", openPost.id)} compact={!stateButtons("comment", false).reason} /> : null}
+            />
+            <p className="m-0 rounded-lg px-3 py-2 text-xs text-[var(--slate)] whitespace-pre-wrap line-clamp-3" style={{ background: "var(--zebra)" }} data-open-post-text>{openPost.content}</p>
+            {(() => {
+              // E-SOC-17: a single comment can be set aside here (spam, or nothing to say) — our memory only; it stays on
+              // the post unless an admin deletes it.
+              const listed = comments.filter((c) => itemState("postComment", c.id) !== "aside");
+              const asideHere = comments.filter((c) => itemState("postComment", c.id) === "aside");
+              const row = (c: (typeof comments)[number], isAside: boolean) => {
+                const del = deleteMode({ canDelete: c.canDelete, admin: isAdmin });
+                return (
+                  <div key={c.id} className="text-xs border-l-2 pl-2" style={{ borderColor: c.authorIsOwner ? "var(--blue)" : "var(--line-2)" }} data-comment={c.id}>
+                    <div className="flex flex-wrap items-start gap-2">
+                      <div className="flex-1 min-w-48">
                         <div className="font-mono text-micro text-[var(--mute)] mb-0.5">
-                          {c.authorName ?? "Unknown"}{c.authorIsOwner ? " (you)" : ""} · {when(c.createdTime)}
+                          {c.authorName ?? "Unknown"}{c.authorIsOwner ? " (you)" : ""} · {at(c.createdTime)}
                           {c.likeCount > 0 && <> · {c.likeCount} like{c.likeCount === 1 ? "" : "s"}</>}
                         </div>
-                        <p className="whitespace-pre-wrap break-words text-[var(--slate)]">{c.message}</p>
+                        <p className="whitespace-pre-wrap break-words text-[var(--slate)] m-0">{c.message}</p>
                       </div>
-                      {!c.authorIsOwner && (
+                      {commentState(c.authorIsOwner) && (
                         <span className="flex-shrink-0">
-                          <InboxItemState kind="postComment" targetId={c.id} back={threadHere} state={aside ? "aside" : itemState("postComment", c.id)} compact />
+                          <InboxItemState kind="postComment" targetId={c.id} back={here} state={isAside ? "aside" : itemState("postComment", c.id)} compact />
                         </span>
                       )}
-                      {/* Shown only where the NETWORK says we may — `canDelete`
-                          is true for our own comments and for others' on a page
-                          we administer. A button that always 403s would read as
-                          broken rather than as governed. */}
-                      {/* ⚠ BOTH gates. `canDelete` is the NETWORK's verdict;
-                          DELETABLE.zernioComment.role is "ADMIN", and
-                          deleteEntityAction redirects a non-admin to
-                          /forbidden — so an EDITOR was shown a button that
-                          threw them off the page. */}
-                      {c.canDelete && isAdmin && (
-                        <DeleteButton
-                          kind="zernioComment"
-                          id={commentRef(openPost.id, c.id, openPost.accountId)}
-                          name={c.message.slice(0, 60)}
-                          returnTo={threadHere}
-                          iconOnly
-                          className="btn sm flex-shrink-0"
-                        />
+                      {/* ⚠ BOTH gates. `canDelete` is the NETWORK's verdict (our own comments, and others' on a page we
+                          administer); DELETABLE.zernioComment.role is "ADMIN" — an editor is told who can instead of being
+                          shown a button that throws them off the page. */}
+                      {del === "delete" && (
+                        <DeleteButton kind="zernioComment" id={commentRef(openPost.id, c.id, openPost.accountId)} name={c.message.slice(0, 60)} returnTo={here} iconOnly className="btn sm flex-shrink-0" />
                       )}
-                      {c.canDelete && !isAdmin && (
-                        <span className="font-mono text-micro text-[var(--mute)] flex-shrink-0 pt-0.5" title="deleteEntityAction requires ADMIN">
-                          admin removes
-                        </span>
+                      {del === "admin-removes" && (
+                        <span className="font-mono text-micro text-[var(--mute)] flex-shrink-0 pt-0.5" title="deleteEntityAction requires ADMIN">admin removes</span>
                       )}
                     </div>
                   </div>
                 );
-                return comments.length === 0 ? (
-                  <p className="text-xs text-[var(--mute)]">No comments came back for this post.</p>
-                ) : (
+              };
+              return comments.length === 0 ? (
+                <p className="text-xs text-[var(--mute)] m-0">No comments came back for this post.</p>
+              ) : (
+                <div className="flex flex-col gap-2" data-comments={comments.length}>
+                  {listed.map((c) => row(c, false))}
+                  {listed.length === 0 && <p className="text-xs text-[var(--mute)] m-0">Every comment here has been set aside.</p>}
+                  {asideHere.length > 0 && (
+                    <details data-comments-aside={asideHere.length}>
+                      <summary className="text-xs text-[var(--mute)] cursor-pointer select-none">
+                        Set aside ({asideHere.length}) — still on the post, no longer counted as work
+                      </summary>
+                      <div className="flex flex-col gap-2 mt-2" style={{ opacity: 0.7 }}>{asideHere.map((c) => row(c, true))}</div>
+                    </details>
+                  )}
+                </div>
+              );
+            })()}
+            {(() => {
+              const pending = pendingOn(openPost.id);
+              const mode = replyMode({ kind: "comment", admin: isAdmin, requireApproval, pending: !!pending, replied: false });
+              const as = openPost.accountUsername ?? netLabel(openPost.platform);
+              if (mode === "approve" && pending) {
+                // E-SOC-17: a public reply an editor wrote while posts are reviewed waits here for an admin.
+                return (
+                  <div className="rounded-lg p-3 flex flex-col gap-2 text-xs" style={{ background: "var(--amber-soft)", boxShadow: "inset 0 0 0 1px var(--amber)" }} data-pending-reply="">
+                    <p className="m-0">
+                      <b>{pending.authorName ?? "An editor"}</b>&apos;s reply, waiting for your approval
+                      <span className="text-[var(--mute)]"> · {at(pending.updatedAt.toISOString())} · nothing is public yet</span>
+                    </p>
+                    <form action={approveCommentReplyAction} className="flex flex-col gap-1.5" data-approve-reply="">
+                      <input type="hidden" name="draftId" value={pending.id} />
+                      <input type="hidden" name="back" value={here} />
+                      <textarea name="message" defaultValue={pending.message} rows={3} className="w-full text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5 resize-y" aria-label="The reply, as it will be posted" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-micro text-[var(--mute)] flex-1">Posts publicly as <b>{as}</b> — edit it first if you like.</span>
+                        <SubmitButton className="btn sm primary" pendingText="Posting…">Approve &amp; send</SubmitButton>
+                      </div>
+                    </form>
+                    <form action={declineCommentReplyAction} className="flex flex-wrap items-center gap-1.5" data-decline-reply="">
+                      <input type="hidden" name="draftId" value={pending.id} />
+                      <input type="hidden" name="back" value={here} />
+                      <input name="reason" placeholder="Why not (optional — the author is told)" className="text-xs flex-1 min-w-48" aria-label="Why it's declined" />
+                      <SubmitButton className="btn sm" pendingText="Declining…">Decline</SubmitButton>
+                    </form>
+                  </div>
+                );
+              }
+              if (mode === "submit") {
+                return (
                   <>
-                    <div className="flex flex-col gap-2">
-                      {shown.map((c) => row(c, false))}
-                      {shown.length === 0 && <p className="text-xs text-[var(--mute)] m-0">Every comment here has been set aside.</p>}
-                    </div>
-                    {asideHere.length > 0 && (
-                      <details className="mt-2" data-comments-aside={asideHere.length}>
-                        <summary className="text-xs text-[var(--mute)] cursor-pointer select-none">
-                          Set aside ({asideHere.length}) — still on the post, no longer counted as work
-                        </summary>
-                        <div className="flex flex-col gap-2 mt-2" style={{ opacity: 0.7 }}>{asideHere.map((c) => row(c, true))}</div>
-                      </details>
+                    {pending && (
+                      <p className="text-2xs pt-3 border-t border-[var(--line)] font-mono m-0" style={{ color: "var(--amber-on)" }} data-pending-reply="">
+                        Waiting for an admin&apos;s approval — {pending.authorName ?? "an editor"}&apos;s reply below. Change it and submit again to replace it.
+                      </p>
                     )}
+                    <p className="text-2xs text-[var(--mute)] m-0">
+                      This workspace reviews posts before they go out, so a public comment from you waits for an admin to approve it.
+                      Direct-message replies are still yours to send.
+                    </p>
+                    <InboxReply
+                      key={pending?.updatedAt.toISOString() ?? "no-pending"}
+                      draftAction={submitCommentForApprovalAction}
+                      draftLabel="Submit for approval"
+                      draftTitle="An admin approves it before it's posted. Nothing is public yet."
+                      initialText={pending?.message}
+                      hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here }}
+                      asLabel={as}
+                      placeholder="Write a comment for an admin to approve…"
+                      publicNote="posts publicly once approved, as a new comment on the post"
+                      savedReplies={savedReplies}
+                    />
                   </>
                 );
-              })()}
-              {(() => {
-                // E-SOC-17: a public reply an editor wrote while posts are reviewed waits here for an admin.
-                const pending = pendingOn(openPost.id);
-                if (pending && isAdmin) {
-                  return (
-                    <div className="mt-3 pt-3 border-t border-[var(--line)] text-xs" data-pending-reply="">
-                      <p className="mb-1.5">
-                        <b>{pending.authorName ?? "An editor"}</b> wrote this reply for your approval
-                        <span className="text-[var(--mute)]"> · {when(pending.updatedAt.toISOString())} · nothing is public yet</span>
-                      </p>
-                      <form action={approveCommentReplyAction} className="flex flex-col gap-1.5" data-approve-reply="">
-                        <input type="hidden" name="draftId" value={pending.id} />
-                        <textarea name="message" defaultValue={pending.message} rows={3} className="w-full text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5 resize-y" aria-label="The reply, as it will be posted" />
-                        <div className="flex items-center gap-2">
-                          <span className="text-micro text-[var(--mute)]">Posts publicly as <b>{openPost.accountUsername ?? networkFor(openPost.platform)?.label ?? openPost.platform}</b> — edit it first if you like.</span>
-                          <span className="flex-1" />
-                          <SubmitButton className="btn sm primary" pendingText="Posting…">Approve &amp; send</SubmitButton>
-                        </div>
-                      </form>
-                      <form action={declineCommentReplyAction} className="flex items-center gap-1.5 mt-1.5" data-decline-reply="">
-                        <input type="hidden" name="draftId" value={pending.id} />
-                        <input name="reason" placeholder="Why not (optional — the author is told)" className="text-xs flex-1" aria-label="Why it's declined" />
-                        <SubmitButton className="btn sm" pendingText="Declining…">Decline</SubmitButton>
-                      </form>
-                    </div>
-                  );
-                }
-                if (commentsLocked) {
-                  return (
-                    <>
-                      {pending && (
-                        <p className="text-2xs mt-3 pt-3 border-t border-[var(--line)] font-mono" style={{ color: "var(--amber-on)" }} data-pending-reply="">
-                          Waiting for an admin&apos;s approval — {pending.authorName ?? "an editor"}&apos;s reply below. Change it and submit again to replace it.
-                        </p>
-                      )}
-                      <p className="text-2xs mt-3 text-[var(--mute)]">
-                        This workspace reviews posts before they go out, so a public comment from you waits for an admin to approve it.
-                        Direct-message replies are still yours to send.
-                      </p>
-                      <InboxReply
-                        key={pending?.updatedAt.toISOString() ?? "no-pending"}
-                        draftAction={submitCommentForApprovalAction}
-                        draftLabel="Submit for approval"
-                        draftTitle="An admin approves it before it's posted. Nothing is public yet."
-                        initialText={pending?.message}
-                        hidden={{ postId: openPost.id, accountId: openPost.accountId }}
-                        asLabel={openPost.accountUsername ?? networkFor(openPost.platform)?.label ?? openPost.platform}
-                        placeholder="Write a comment for an admin to approve…"
-                        publicNote="posts publicly once approved, as a new comment on the post"
-                        savedReplies={savedReplies}
-                      />
-                    </>
-                  );
-                }
-                return (
-                  <InboxReply
-                    action={replyOnPostAction}
-                    hidden={{ postId: openPost.id, accountId: openPost.accountId }}
-                    asLabel={openPost.accountUsername ?? networkFor(openPost.platform)?.label ?? openPost.platform}
-                    placeholder="Add a comment on this post…"
-                    // Not a threaded reply — say so, because "reply" implies one.
-                    publicNote="posts publicly as a new comment on the post, not threaded under a reply"
-                    savedReplies={savedReplies}
-                  />
-                );
-              })()}
-            </div>
-          ) : withComments.length === 0 ? (
-            <>
-              <EmptyOrUnsupported connected={connected} filtered={net} kind="comments" />
-              {quiet > 0 && (
-                <p className="text-2xs text-[var(--mute)] mt-2">
-                  {quiet} published post{quiet === 1 ? "" : "s"} checked — none has a comment on it yet.
+              }
+              return (
+                <InboxReply
+                  action={replyOnPostAction}
+                  hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here }}
+                  asLabel={as}
+                  placeholder="Add a comment on this post…"
+                  // Not a threaded reply — say so, because "reply" implies one.
+                  publicNote="posts publicly as a new comment on the post, not threaded under a reply"
+                  savedReplies={savedReplies}
+                />
+              );
+            })()}
+          </article>
+        ) : openReview ? (
+          (() => {
+            const r = openReview;
+            const mode = replyMode({ kind: "review", admin: isAdmin, requireApproval, pending: false, replied: r.hasReply });
+            const sb = stateButtons("review", r.hasReply);
+            return (
+              // Their own kind rather than a thread: a review is attached to the business, not to a post or a person,
+              // and it stays visible for years.
+              <article aria-label={`Review by ${r.reviewerName ?? "Anonymous"}`} className="card min-w-0 flex flex-col gap-3 order-1 lg:order-none" data-open-thread="review">
+                <ThreadHead
+                  title={r.reviewerName ?? "Anonymous"}
+                  net={netLabel(r.platform)}
+                  url={r.reviewUrl}
+                  meta={<><Rating rating={r.rating} platform={r.platform} /> · {at(r.created)}{r.locationName ? ` · ${r.locationName}` : ""}{r.hasReply && <span className="ml-1.5 px-1.5 py-0.5 rounded-full" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>replied</span>}</>}
+                  assign={null}
+                  states={sb.shown ? <InboxItemState kind="review" targetId={r.id} back={here} asideBack={listHere} state={itemState("review", r.id)} compact={!sb.reason} /> : null}
+                />
+                <p className="text-sm text-[var(--slate)] whitespace-pre-wrap m-0">{r.text || <span className="italic text-[var(--mute)]">(no written review)</span>}</p>
+                {/* Visible, not just a tooltip: "Set aside" must never be mistaken for a delete. */}
+                <p className="text-2xs text-[var(--mute)] m-0">
+                  <b>Set aside</b>{" "}stops a review asking — it stays public on the network either way. A review can&apos;t be deleted from
+                  here, or by anyone but the person who wrote it; the same goes for a direct message. A comment on your own post{" "}
+                  <i>can</i> be deleted, and shows a delete button where the network allows it.
                 </p>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="card flex flex-col divide-y divide-[var(--line)]">
-                {/* ⚠ State lives on the POST, not on each comment, because a
-                    comment webhook stores the POST id as its threadId
-                    (api/zernio/webhook/route.ts:180). Keyed per comment it
-                    would match no event, hide nothing, and still report
-                    success — a button that does nothing. */}
-                {shownPosts.map((p) => {
-                  const st = itemState("comment", p.id);
-                  return (
-                    <div key={`${p.platform}-${p.id}`} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0" style={st === "read" ? { opacity: 0.72 } : undefined}>
-                      <Link
-                        href={`/social/engage?post=${encodeURIComponent(p.id)}&acct=${encodeURIComponent(p.accountId)}${net ? `&net=${net}` : ""}`}
-                        className="flex items-start gap-2 flex-1 min-w-0 group"
-                      >
-                        <span className="pt-1"><NetDot platform={p.platform} /></span>
-                        <span className="flex-1 min-w-0 text-xs text-[var(--slate)] truncate group-hover:underline">{p.content}</span>
-                        {pendingOn(p.id) && (
-                          <span className="font-mono text-micro px-1.5 rounded-full flex-shrink-0" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>reply awaiting approval</span>
-                        )}
-                        {assigneeName("comment", p.id) && <AssignedChip name={assigneeName("comment", p.id)!} />}
-                        <span className="flex items-center gap-2 flex-shrink-0 font-mono text-micro text-[var(--mute)] pt-0.5">
-                          <span className="inline-flex items-center gap-0.5"><MessageCircle className="w-3 h-3" />{p.commentCount}</span>
-                          {p.likeCount > 0 && <span className="inline-flex items-center gap-0.5"><Heart className="w-3 h-3" />{p.likeCount}</span>}
-                        </span>
-                      </Link>
-                      <span className="flex-shrink-0 pt-0.5">
-                        <InboxItemState kind="comment" targetId={p.id} back={backHere} state={st} compact />
-                      </span>
-                    </div>
-                  );
-                })}
-                {shownPosts.length === 0 && (
-                  <p className="text-xs text-[var(--mute)] py-2 m-0">No post&apos;s comments are assigned to you.</p>
-                )}
-              </div>
-              {quiet > 0 && (
-                <p className="text-2xs text-[var(--mute)] mt-2">
-                  {quiet} more published post{quiet === 1 ? "" : "s"} have no comments yet.
-                </p>
-              )}
-              {asideComments.length > 0 && (
-                <details className="mt-2">
-                  <summary className="text-xs text-[var(--mute)] cursor-pointer select-none">
-                    Set aside ({asideComments.length}) — the comments are still on the post
-                  </summary>
-                  <div className="card flex flex-col divide-y divide-[var(--line)] mt-2" style={{ opacity: 0.7 }}>
-                    {asideComments.map((p) => {
-                      const d = stateOf.get(`comment:${p.id}`);
-                      return (
-                        <div key={`aside-${p.platform}-${p.id}`} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0">
-                          <span className="pt-1"><NetDot platform={p.platform} /></span>
-                          <span className="flex-1 min-w-0 text-xs text-[var(--slate)] truncate">{p.content}</span>
-                          <span className="flex-shrink-0">
-                            <InboxItemState kind="comment" targetId={p.id} back={backHere} state="aside" actorName={d?.actorName} reason={d?.reason} />
-                          </span>
-                        </div>
-                      );
-                    })}
+                {mode === "replied" ? (
+                  <div className="text-xs border-l-2 pl-2" style={{ borderColor: "var(--green)" }} data-review-reply>
+                    <div className="font-mono text-micro text-[var(--mute)] mb-0.5">Your reply</div>
+                    <p className="whitespace-pre-wrap text-[var(--slate)] m-0">{r.replyText ?? <span className="italic text-[var(--mute)]">(reply posted, text not returned)</span>}</p>
                   </div>
-                </details>
-              )}
-            </>
+                ) : (
+                  <>
+                    {mode === "draft-only" && (
+                      <p className="text-2xs text-[var(--mute)] m-0 pt-3 border-t border-[var(--line)]">
+                        This workspace reviews posts before they go out, so <b>sending</b> a review reply is admin-only — you can
+                        still write one and save it for an admin to release.
+                      </p>
+                    )}
+                    <InboxReply
+                      // Remounted when the saved draft changes, so discarding one clears the box instead of leaving its
+                      // text behind under a note that has just disappeared.
+                      key={draftFor.get(r.id)?.updatedAt.toISOString() ?? "no-draft"}
+                      action={mode === "send-or-draft" ? replyToReviewAction : undefined}
+                      draftAction={saveReviewReplyDraftAction}
+                      discardDraftAction={discardReviewReplyDraftAction}
+                      initialText={draftFor.get(r.id)?.message}
+                      draftNote={draftNoteFor(draftFor.get(r.id), tz)}
+                      hidden={{ reviewId: r.id, accountId: r.accountId, back: here }}
+                      asLabel={r.accountUsername ?? netLabel(r.platform)}
+                      placeholder={`Reply to ${r.reviewerName ?? "this review"}…`}
+                      publicNote="public, and shown under the review for as long as it stands"
+                    />
+                  </>
+                )}
+              </article>
+            );
+          })()
+        ) : openMissing ? (
+          <div className="card text-xs text-[var(--slate)] order-1 lg:order-none" data-open-missing>
+            {/* One string: the compiler dropped the space between an expression and a following `&apos;` text. */}
+            {`That ${open?.kind === "dm" ? "conversation" : open?.kind === "post" ? "post" : "review"} isn’t in the lists read from Zernio${times.length ? "" : " yet"}.`}{" "}
+            <Link href={freshHref(state)} className="underline">Refresh now</Link> reads them again;{" "}
+            <Link href={listHere} className="underline">close it</Link>.
+          </div>
+        ) : (
+          <div className="card text-sm text-[var(--slate)] max-lg:hidden" data-open-none>
+            Pick a conversation to read it and reply. A thread is read live from the network when it opens.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One row of the list: who, when, what, and its state — all one link that opens it beside the list. */
+function Row({ r, on, href, when, net, assignee }: { r: EngageRow; on: boolean; href: string; when: string; net: string; assignee: string | null }) {
+  const weight = r.state === "read" ? "font-normal" : r.unread > 0 ? "font-bold" : "font-semibold";
+  return (
+    <li className="border-t border-[var(--line)] first:border-t-0" style={on ? { background: "var(--accent-soft)", boxShadow: "inset 3px 0 0 var(--accent)" } : undefined} data-engage-row={`${r.kind}:${r.id}`} data-on={on ? "" : undefined}>
+      <Link href={href} aria-current={on ? "true" : undefined} className="block px-3 py-2 min-w-0">
+        <span className="flex items-center gap-2">
+          <NetDot platform={r.net} />
+          <span className={`flex-1 min-w-0 truncate text-sm ${weight}`}>{r.who}</span>
+          {r.unread > 0 && (
+            <span className="font-mono text-micro px-1.5 rounded-full flex-shrink-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} aria-label={`${r.unread} unread`}>{r.unread}</span>
           )}
-        </section>
-      </div>
-    </div>
-  );
-}
-
-/** Per-network coverage, so an empty column is never mistaken for silence. */
-/** When the lists were read from Zernio, and a way to read them now (SOC-26). */
-function ListsRead({ lists, refreshHref }: { lists: [string, CachedList<unknown>][]; refreshHref: string }) {
-  const times = lists.map(([, l]) => l.readAt?.getTime()).filter((t): t is number => t != null);
-  const oldest = times.length ? Math.min(...times) : null;
-  const refreshing = lists.some(([, l]) => l.refreshing);
-  const failed = lists.filter(([, l]) => l.error);
-  return (
-    <div className="text-2xs text-[var(--mute)] mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span>
-        {oldest != null ? `Lists read from Zernio ${readAgo(oldest)}` : "Lists not read from Zernio yet"}
-        {refreshing ? " — reading them again now; reload in a moment for the newest." : "."}
-      </span>
-      <Link href={refreshHref} className="underline">Refresh now</Link>
-      {failed.map(([name, l]) => (
-        <span key={name} style={{ color: "var(--amber-on)" }}>Couldn&apos;t read {name}: {(l.error ?? "").slice(0, 200)}</span>
-      ))}
-    </div>
-  );
-}
-
-function readAgo(at: number): string {
-  const min = Math.floor((Date.now() - at) / 60_000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} min ago`;
-  const h = Math.floor(min / 60);
-  return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} days ago`;
-}
-
-function CoverageNote({ connected, filtered }: { connected: string[]; filtered?: string }) {
-  const shown = filtered ? [filtered] : connected;
-  const limited = shown
-    .map((p) => ({ p, label: networkFor(p)?.label ?? p, sup: inboxSupportFor(p) }))
-    .filter(({ sup }) => sup.note);
-  if (limited.length === 0) return null;
-  return (
-    <div className="card mb-4 flex items-start gap-2.5" style={{ borderColor: "var(--line)" }}>
-      <Info className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: "var(--blue-on)" }} />
-      <div className="text-2xs text-[var(--mute)] leading-relaxed">
-        <b className="text-[var(--slate)]">What each network exposes.</b>
-        <ul className="mt-1 mb-1.5 flex flex-col gap-0.5">
-          {limited.map(({ p, label, sup }) => (
-            // Name the network. An unattributed limitation is unactionable.
-            <li key={p}><b className="text-[var(--slate)]">{label}</b> — {sup.note}.</li>
-          ))}
-        </ul>
-        None of that is a count of zero: these are limits of the integration, not quiet audiences.
-      </div>
-    </div>
-  );
-}
-
-/**
- * The empty state that has to tell the truth: is this network silent, or can we
- * simply not see it?
- */
-function EmptyOrUnsupported({
-  connected, filtered, kind,
-}: { connected: string[]; filtered?: string; kind: "dms" | "comments" }) {
-  const shown = filtered ? [filtered] : connected.filter((p) => DM_NETWORKS.includes(p) || kind === "comments");
-  const supported = shown.filter((p) => (kind === "dms" ? inboxSupportFor(p).dms : inboxSupportFor(p).comments));
-  const unsupported = shown.filter((p) => !(kind === "dms" ? inboxSupportFor(p).dms : inboxSupportFor(p).comments));
-
-  if (supported.length === 0) {
-    return (
-      <div className="card text-xs flex items-start gap-2" style={{ borderColor: "var(--amber)" }}>
-        <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: "var(--amber-on)" }} />
-        <span>
-          <b>Not available</b>, rather than empty.{" "}
-          {unsupported.map((p) => networkFor(p)?.label ?? p).join(", ")} expose{unsupported.length === 1 ? "s" : ""} no{" "}
-          {kind === "dms" ? "direct messages" : "comments"} through Zernio, so there is nothing to show — this is not
-          a report that nobody wrote.
+          <span className="font-mono text-micro text-[var(--mute)] flex-shrink-0">{when}</span>
         </span>
-      </div>
-    );
-  }
+        <span className="block text-xs text-[var(--slate)] truncate mt-0.5">{r.last}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 font-mono text-micro text-[var(--mute)]">
+          <span>{net} · {KIND_LABEL[r.kind]}</span>
+          {r.rating !== null && <span>{r.rating}/5</span>}
+          {r.state === "read" && <span>read</span>}
+          {assignee && <span className="px-1.5 rounded-full" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }} data-assigned-to={assignee}>→ {assignee}</span>}
+          {r.pending && <span className="px-1.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>reply awaiting approval</span>}
+          {r.drafted && <span className="px-1.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>draft saved</span>}
+          {r.replied && <span className="px-1.5 rounded-full" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>replied</span>}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** The open item's head: who, where (with its link on the network), and the thread's own buttons. */
+function ThreadHead({ title, net, url, meta, assign, states }: { title: string; net: string; url: string | null; meta?: React.ReactNode; assign: React.ReactNode; states: React.ReactNode }) {
   return (
-    <div className="card text-xs text-[var(--mute)]">
-      Nothing yet on {supported.map((p) => networkFor(p)?.label ?? p).join(", ")}.
-      {unsupported.length > 0 && (
-        <> {unsupported.map((p) => networkFor(p)?.label ?? p).join(", ")} can&apos;t be read at all, so {unsupported.length === 1 ? "it isn't" : "they aren't"} counted here.</>
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 pb-3 border-b border-[var(--line)]" data-thread-head>
+      <div className="flex-1 min-w-56">
+        <h2 className="font-mono font-bold text-base leading-snug m-0 break-words">{title}</h2>
+        <p className="text-2xs text-[var(--mute)] m-0 mt-0.5">
+          {net}
+          {url && <> · <a href={url} target="_blank" rel="noreferrer" className="underline inline-flex items-center gap-0.5">Open on {net} <ExternalLink className="w-3 h-3" aria-hidden /></a></>}
+        </p>
+        {meta && <p className="text-2xs text-[var(--mute)] m-0 mt-0.5">{meta}</p>}
+      </div>
+      {(assign || states) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {assign}
+          {states}
+        </div>
       )}
     </div>
   );
@@ -942,11 +708,9 @@ function EmptyOrUnsupported({
 /**
  * A star rating, or an honest absence.
  *
- * ⚠ Facebook Pages have no star ratings — they use Recommendations, and a real
- * Facebook review comes back with NO `rating` field at all (verified on all
- * three live reviews). Rendering that as ☆☆☆☆☆ or 0/5 would turn a compliment
- * into a one-star. Null means "this network doesn't rate", which is a
- * different fact from "rated zero", so it says so.
+ * ⚠ Facebook Pages have no star ratings — they use Recommendations, and a real Facebook review comes back with NO
+ * `rating` field at all (verified on all three live reviews). Rendering that as ☆☆☆☆☆ or 0/5 would turn a compliment
+ * into a one-star. Null means "this network doesn't rate", which is a different fact from "rated zero", so it says so.
  */
 function Rating({ rating, platform }: { rating: number | null; platform: string }) {
   if (rating === null) {
@@ -958,11 +722,7 @@ function Rating({ rating, platform }: { rating: number | null; platform: string 
   }
   const full = Math.max(0, Math.min(5, Math.round(rating)));
   return (
-    <span
-      className="font-mono text-2xs"
-      style={{ color: full <= 2 ? "var(--rose-on)" : full >= 4 ? "var(--green-on)" : "var(--amber-on)" }}
-      title={`${rating} out of 5`}
-    >
+    <span className="font-mono text-2xs" style={{ color: full <= 2 ? "var(--rose-on)" : full >= 4 ? "var(--green-on)" : "var(--amber-on)" }} title={`${rating} out of 5`}>
       {"★".repeat(full)}{"☆".repeat(5 - full)} {rating}/5
     </span>
   );
@@ -974,20 +734,12 @@ function NetDot({ platform }: { platform: string }) {
 }
 
 /**
- * "Draft saved 10 Aug by Idris", or nothing at all when there is no draft.
+ * "Draft saved Tue 08 Dec, 09:12 by Idris", or nothing at all when there is no draft.
  *
- * Undefined rather than an empty string on purpose: it is the single switch
- * that turns the note, the amber styling and the Discard button on together,
- * so none of them can appear without the other two.
+ * Undefined rather than an empty string on purpose: it is the single switch that turns the note, the amber styling and
+ * the Discard button on together, so none of them can appear without the other two.
  */
-function draftNoteFor(draft?: { updatedAt: Date; authorName: string | null }): string | undefined {
+function draftNoteFor(draft: { updatedAt: Date; authorName: string | null } | undefined, tz: string): string | undefined {
   if (!draft) return undefined;
-  return `Draft saved ${when(draft.updatedAt.toISOString())}${draft.authorName ? ` by ${draft.authorName}` : ""}`;
-}
-
-function when(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
+  return `Draft saved ${formatInZone(draft.updatedAt, tz)}${draft.authorName ? ` by ${draft.authorName}` : ""}`;
 }

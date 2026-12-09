@@ -8,6 +8,7 @@ import { getSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import { sendInboxMessage, replyOnPost, replyToInboxReview, explainInboxSendError } from "@/lib/zernio/inbox";
 import { markInboxStale } from "@/lib/zernio/inbox-cache";
+import { engageReturn } from "@/lib/social/engage-view";
 
 /**
  * Answering from Engage: a direct-message reply, and a comment on our own post.
@@ -33,6 +34,20 @@ type Flash = (msg: string, kind?: "err" | "ok") => never;
 function flashTo(to: string, msg: string, kind: "err" | "ok"): never {
   const sep = to.includes("?") ? "&" : "?";
   redirect(`${to}${sep}${kind === "err" ? "err" : "ok"}=${encodeURIComponent(msg)}`);
+}
+
+/**
+ * Where an action lands: the Engage view it was pressed on, when the form says (`back`, accepted only for
+ * /social/engage itself — `engageReturn`), so the thread stays open and the chip, network and "Assigned to me" stay
+ * as they were (2026-12-08, Engage as one screen). Without one it lands where it always did.
+ */
+function flashOr(formData: FormData, to: string): Flash {
+  const raw = formData.get("back");
+  return (msg, kind = "err") => {
+    const there = engageReturn(raw, kind, msg);
+    if (there) redirect(there);
+    return flashTo(to, msg, kind);
+  };
 }
 
 const MAX_LEN = 2000;
@@ -71,11 +86,7 @@ export async function sendInboxReplyAction(formData: FormData) {
   const conversationId = String(formData.get("conversationId") ?? "");
   const accountId = String(formData.get("accountId") ?? "");
   // Land back on the thread we replied in, not on the inbox root.
-  const back: Flash = (msg, kind = "err") =>
-    flashTo(
-      `/social/engage?dm=${encodeURIComponent(conversationId)}&acct=${encodeURIComponent(accountId)}`,
-      msg, kind,
-    );
+  const back = flashOr(formData, `/social/engage?dm=${encodeURIComponent(conversationId)}&acct=${encodeURIComponent(accountId)}`);
 
   if (!conversationId || !accountId) back("Couldn't tell which conversation that was.");
   const account = await requireOwnAccount(workspace.id, accountId, back);
@@ -118,7 +129,7 @@ export async function replyToReviewAction(formData: FormData) {
   const { workspace, membership } = await requireRole("EDITOR");
   const reviewId = String(formData.get("reviewId") ?? "");
   const accountId = String(formData.get("accountId") ?? "");
-  const back: Flash = (msg, kind = "err") => flashTo("/social/engage", msg, kind);
+  const back = flashOr(formData, "/social/engage");
 
   if (!reviewId || !accountId) back("Couldn't tell which review that was.");
   const account = await requireOwnAccount(workspace.id, accountId, back);
@@ -181,7 +192,7 @@ export async function saveReviewReplyDraftAction(formData: FormData) {
   const { user, workspace, membership } = await requireRole("EDITOR");
   const reviewId = String(formData.get("reviewId") ?? "");
   const accountId = String(formData.get("accountId") ?? "");
-  const back: Flash = (msg, kind = "err") => flashTo("/social/engage", msg, kind);
+  const back = flashOr(formData, "/social/engage");
 
   if (!reviewId || !accountId) back("Couldn't tell which review that was.");
   // Same tenancy guard as sending. A draft names the account it would go out
@@ -216,7 +227,7 @@ export async function saveReviewReplyDraftAction(formData: FormData) {
 export async function discardReviewReplyDraftAction(formData: FormData) {
   const { workspace, membership } = await requireRole("EDITOR");
   const reviewId = String(formData.get("reviewId") ?? "");
-  const back: Flash = (msg, kind = "err") => flashTo("/social/engage", msg, kind);
+  const back = flashOr(formData, "/social/engage");
   if (!reviewId) back("Couldn't tell which review that was.");
 
   // `deleteMany` scoped by workspace, never `delete` by id: it is the tenancy
@@ -242,11 +253,7 @@ export async function replyOnPostAction(formData: FormData) {
   const { workspace, membership } = await requireRole("EDITOR");
   const postId = String(formData.get("postId") ?? "");
   const accountId = String(formData.get("accountId") ?? "");
-  const back: Flash = (msg, kind = "err") =>
-    flashTo(
-      `/social/engage?post=${encodeURIComponent(postId)}&acct=${encodeURIComponent(accountId)}`,
-      msg, kind,
-    );
+  const back = flashOr(formData, `/social/engage?post=${encodeURIComponent(postId)}&acct=${encodeURIComponent(accountId)}`);
 
   if (!postId || !accountId) back("Couldn't tell which post that was.");
   const account = await requireOwnAccount(workspace.id, accountId, back);
@@ -311,7 +318,7 @@ export async function assignInboxThreadAction(formData: FormData) {
   const accountId = String(formData.get("accountId") ?? "");
   const assigneeId = String(formData.get("assigneeId") ?? "").trim();
   const here = threadPath(kind, targetId, accountId);
-  const back: Flash = (msg, k = "err") => flashTo(here, msg, k);
+  const back = flashOr(formData, here);
   const { isAssignableKind } = await import("@/lib/inbox-team");
   if (!isAssignableKind(kind) || !targetId) back("Couldn't tell which thread that was.");
   if (!assigneeId) {
@@ -359,7 +366,7 @@ export async function submitCommentForApprovalAction(formData: FormData) {
   const postId = String(formData.get("postId") ?? "");
   const accountId = String(formData.get("accountId") ?? "");
   const here = threadPath("comment", postId, accountId);
-  const back: Flash = (msg, k = "err") => flashTo(here, msg, k);
+  const back = flashOr(formData, here);
   if (!postId || !accountId) back("Couldn't tell which post that was.");
   await requireOwnAccount(workspace.id, accountId, back);
   const message = requireMessage(formData.get("message"), back);
@@ -392,7 +399,7 @@ export async function approveCommentReplyAction(formData: FormData) {
   const draft = await db.inboxReplyDraft.findFirst({ where: { id: draftId, workspaceId: workspace.id, kind: "comment" } });
   if (!draft) redirect("/social/engage?err=" + encodeURIComponent("That reply isn't waiting any more."));
   const here = threadPath("comment", draft.targetId, draft.accountId);
-  const back: Flash = (msg, k = "err") => flashTo(here, msg, k);
+  const back = flashOr(formData, here);
   // Re-resolved now: a waiting reply is not a licence to post as an account the workspace has since lost.
   const account = await requireOwnAccount(workspace.id, draft.accountId, back);
   const message = requireMessage(formData.get("message") ?? draft.message, back);
@@ -437,5 +444,5 @@ export async function declineCommentReplyAction(formData: FormData) {
     await notify({ workspaceId: workspace.id, kind: "approval_decided", title: "Your comment reply wasn't approved", body: reason ? `Why: ${reason}` : "No reason given.", path: here, entityType: "zernio_post", entityId: draft.targetId, userIds: [draft.authorId] });
   }
   revalidatePath("/social/engage");
-  flashTo(here, "Declined — nothing was posted, and the author has been told.", "ok");
+  flashOr(formData, here)("Declined — nothing was posted, and the author has been told.", "ok");
 }

@@ -5164,3 +5164,47 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   panel says Open on Approvals; the filter selects keep their old conditions; the ticked bar floats at the foot; the
   drafts line shows six and "N more"; a post with no picture shows none (no placeholder); Move to says "Moved to …" when
   the server has it. It owns no data.
+
+## ⚠ Engage is one screen: ONE list of messages, comments on our posts and reviews, the pressed item beside it (2026-12-08, the "Engage" mock-up; the owner's "Build Engage")
+
+- **The screen.** `/social/engage` draws one line (when the lists were read and Refresh now, What each network exposes,
+  a list that couldn't be read, what arrived not marked seen with Mark all seen), an admin's line of public replies
+  waiting for approval (each a link that opens its post), the notice (`components/FlashNotice.tsx`: what the action said,
+  Dismiss, `ok` / `err` leave the address once read), then ONE list on the left and the item opened from it on the right
+  (`lg:grid-cols-[24rem_…]`; the list is `lg:sticky lg:top-8` and scrolls on its own, as Approvals'). Below `lg` the open
+  item comes first and the list after it. The decisions are pure in `lib/social/engage-view.ts` (`npm run eval:engage`);
+  the page reuses `InboxReply`, `InboxItemState`, `DeleteButton` and the old `AssignControl`.
+- **The list** (`buildRows`): every conversation, every post that has comments (a post with none is counted in the note
+  under the list, as before — `listNotes`' quiet lines), every review; newest first, an item with no date last, ties
+  message < comment < review. A comment row's state, owner and waiting reply are its POST's (`STATE_KIND`), because
+  webhooks key comments by post. Chips All · Messages · Comments on posts · Reviews (`SHOWS`) carry the rows of their kind
+  still asking, with the network and Assigned to me applied, never the chip itself (`chipCounts`). Assigned to me keeps the
+  threads given to this person; a review can't be given to anyone, so it leaves the list while that is on. Set-aside rows
+  fold under **Set aside** at the foot with who and why, Bring back on each, and the "not a delete" sentence; they follow
+  the chip and the network, never Assigned to me.
+- **The view is the address** (`readState`, `engageHref`): `show`, `net` (a lowercase slug only), `mine=1`, and ONE open
+  item — the old `?dm=…&acct=…` and `?post=…&acct=…` (notifications, the Inbox, older landings still open their thread)
+  or the new `?review=…`; an address naming two opens the message, then the post, then the review. Nothing opens by
+  itself (the mock-up showed one open): a thread (`listInboxMessages` / `listInboxComments`) is read live only when a
+  person opens it, as before. An open item that isn't in the lists says so with Refresh now and close.
+- **Every action comes back to the view.** All ten landings in `actions/social-inbox.ts` (send, review reply / save draft /
+  discard, comment, assign, submit for approval, approve, decline) and Mark all seen, Mark read, Delete take `back` =
+  `engageHref(state)`; `flashOr` → `engageReturn` accepts only exactly `/social/engage` or `/social/engage?…` (never
+  another path, origin or `/social/engage-x`), drops an old `ok` / `err` and `fresh`, caps the message — and without a
+  `back` an action lands where it always did. **Set aside** on the open item posts `asideBack` = the view with nothing open
+  (`InboxItemState`), so it closes and its row moves into the fold.
+- **No function added or removed.** The reply box each item gets is `replyMode` — a message: Send; a review: its reply when
+  it has one, else (editor, posts reviewed) Save draft only, else Send and Save draft; a post's comments: an admin's Approve
+  & send / Decline for an editor's waiting reply, (editor, posts reviewed) Submit for approval, else Comment — checked
+  against the old page's JSX conditions in all 48 combinations; `deleteMode` (the network's `canDelete`, and an admin, else
+  "admin removes"), `canAssign` (never a review), `stateButtons` (a replied review has neither; a review's Set aside takes a
+  reason), `commentState` (one comment's own Mark read / Set aside, never on ours). The 24-hour window note and countdown,
+  saved replies, the review's "Set aside is not a delete" paragraph, Facebook's "no rating" and the per-comment Set aside
+  fold are kept word for word.
+- **Honesty kept** (`listNotes`, `netOptions`, `coverage`): a network that exposes no inbox (X) or no messages (LinkedIn)
+  is never drawn as an empty list — "Not available, rather than empty…"; the Network picker names what each lacks ("(no
+  inbox)", "(comments only)"), keeps a picked network that isn't connected as "(not connected)", and disables none;
+  "What each network exposes" names each limit.
+- **Differences from the mock-up, told to the owner:** a Reviews chip (reviews were a section of their own); nothing opens
+  by default; Mark read and Set aside sit in the open item's head; the network options aren't disabled; reviews follow the
+  network filter and leave under Assigned to me. It owns no data.

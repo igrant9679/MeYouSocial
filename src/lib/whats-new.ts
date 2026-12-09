@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-engage-one-screen",
+    date: "2026-12-08",
+    title: "Engage: one list, the conversation beside it",
+    body: "Messages, comments on your posts and reviews are one list, newest first, with chips for each kind, Assigned to me and a Network picker. Press one and it opens beside the list with its reply box; Set aside closes it and folds it at the foot of the list, where Bring back returns it.",
+    href: "/social/engage",
+    cta: "Open Engage",
+  },
+  {
     id: "2026-12-08-calendar-one-screen",
     date: "2026-12-08",
     title: "Calendar: press a post to see it beside the month",
