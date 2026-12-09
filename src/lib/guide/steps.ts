@@ -410,7 +410,7 @@ export const STEPS: GuideStep[] = [
     title: "See the whole month",
     body:
       "Month view shows coverage at a glance; Week is a time grid when you need to see exactly when things go out. Drag to " +
-      "reschedule, or use the date box on any card — dragging is never the only way.",
+      "reschedule, or press a post and use Move to in the panel beside the grid — dragging is never the only way.",
     anchor: "social-calendar",
     route: "/social/calendar",
   },

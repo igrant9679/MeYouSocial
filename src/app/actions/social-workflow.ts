@@ -12,6 +12,7 @@ import { approvePost, requestChanges } from "@/lib/social/review";
 import { inboxReturn } from "@/lib/inbox-queue";
 import { approvalsHref, approvalsReturn } from "@/lib/social/approvals-view";
 import { settingsDoneUrl } from "@/lib/settings-list";
+import { backWithFlash, safeListBack } from "@/lib/social/list-back";
 
 /**
  * Campaigns, the approval workflow, and bulk CSV import.
@@ -43,6 +44,12 @@ function flashTo(to: string, msg: string, kind: "err" | "ok"): never {
 type Flash = (msg: string, kind?: "err" | "ok") => never;
 
 const tabFlash = (to: string): Flash => (msg, kind = "err") => flashTo(to, msg, kind);
+
+/** A button pressed on a Social posts list (`back`, lib/social/list-back.ts) comes back to it as it was; else `to`. */
+const listOr = (formData: FormData, to: string): Flash => {
+  const back = safeListBack(formData.get("back"));
+  return back ? (msg, kind = "err") => redirect(backWithFlash(back, msg, kind)) : tabFlash(to);
+};
 
 /** A form from the Settings list (`back=/setup`) goes back to it; any other lands on `to`. */
 const settingsOr = (formData: FormData, to: string): Flash => (msg, kind = "err") => {
@@ -233,7 +240,7 @@ export async function addSocialPostCommentAction(formData: FormData) {
 
 /** A draft that predates the workflow (approval = null) enters review here. */
 export async function submitForApprovalAction(formData: FormData) {
-  const backTo: Flash = tabFlash("/social/approvals");
+  const backTo: Flash = listOr(formData, "/social/approvals");
   const { workspace, user } = await requireRole("EDITOR");
   const id = String(formData.get("id") ?? "");
   const post = await db.socialPost.findFirst({ where: { id, workspaceId: workspace.id } });

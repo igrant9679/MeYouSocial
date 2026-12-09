@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import { settingsDoneUrl } from "@/lib/settings-list";
+import { backWithFlash, safeListBack } from "@/lib/social/list-back";
+import { queueAllTakes } from "@/lib/social/calendar-view";
 import {
   claimNextFreeSlot,
   WEEKDAY_LABELS,
@@ -51,6 +53,15 @@ function flashTo(to: string, msg: string, kind: "err" | "ok"): never {
 type Flash = (msg: string, kind?: "err" | "ok") => never;
 
 const tabFlash = (to: string): Flash => (msg, kind = "err") => flashTo(to, msg, kind);
+
+/**
+ * A button pressed on a Social posts list (`back`, lib/social/list-back.ts — the Calendar with its view and open post,
+ * since 2026-12-08) comes back to it as it was; anything else lands on `to`.
+ */
+const listOr = (formData: FormData | undefined, to: string): Flash => {
+  const back = safeListBack(formData?.get("back"));
+  return back ? (msg, kind = "err") => redirect(backWithFlash(back, msg, kind)) : tabFlash(to);
+};
 
 /** A form from the Settings list (`back=/setup`) goes back to it; any other lands on `to`. */
 const settingsOr = (formData: FormData, to: string): Flash => (msg, kind = "err") => {
@@ -281,7 +292,7 @@ export async function syncSocialPerformanceAction() {
 
 /** Drop one post into the next free slot (of its category, if it has one). */
 export async function queueSocialPostAction(formData: FormData) {
-  const backTo: Flash = tabFlash("/social/calendar");
+  const backTo: Flash = listOr(formData, "/social/calendar");
   const { workspace, membership } = await requireRole("EDITOR");
   const id = String(formData.get("id") ?? "");
   const post = await db.socialPost.findFirst({
@@ -328,8 +339,8 @@ export async function queueSocialPostAction(formData: FormData) {
  * scheduled AT that time, or skipped when the time has passed. Re-slotting it
  * sent a Christmas caption out next Tuesday (audit SOC-06).
  */
-export async function queueAllDraftsAction() {
-  const backTo: Flash = tabFlash("/social/calendar");
+export async function queueAllDraftsAction(formData?: FormData) {
+  const backTo: Flash = listOr(formData, "/social/calendar");
   const { workspace, membership } = await requireRole("EDITOR");
   const all = await db.socialPost.findMany({
     where: { workspaceId: workspace.id, status: "draft" },
@@ -348,10 +359,7 @@ export async function queueAllDraftsAction() {
     const { getSetting } = await import("@/lib/settings");
     requireApproval = (await getSetting("social:require_approval", workspace.id).catch(() => "")) === "true";
   }
-  const allowed = all.filter(
-    (d) => !d.heldAt && d.approval !== "pending" && d.approval !== "changes" &&
-      !(requireApproval && d.approval === null),
-  );
+  const allowed = all.filter((d) => queueAllTakes(d, requireApproval));
   const held = all.length - allowed.length - parked;
   if (allowed.length === 0) {
     backTo(!parked

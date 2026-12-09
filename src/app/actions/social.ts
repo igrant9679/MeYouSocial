@@ -887,7 +887,7 @@ export async function saveUtmSettingsAction(formData: FormData) {
  * Typed args rather than FormData (same shape as the production board's
  * moveTaskAction) so the client can call it optimistically inside a transition.
  * Dropping a DRAFT onto a day schedules it, which is the whole point of being
- * able to drag from the drafts tray onto the grid.
+ * able to drag from the drafts line onto the grid (or Move to from a post's panel).
  */
 export async function rescheduleSocialPostAction(id: string, isoDateTime: string) {
   const { workspace, membership } = await requireRole("EDITOR");

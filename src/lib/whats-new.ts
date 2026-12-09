@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-calendar-one-screen",
+    date: "2026-12-08",
+    title: "Calendar: press a post to see it beside the month",
+    body: "The Calendar's controls are on one line: the month or week, Month · Week · Agenda, Show and Filters. Press a post and it opens beside the grid with Move to, Edit and Post now, and ⋯ for the rest. Drafts with no time sit in one line above the grid, with Queue all.",
+    href: "/social/calendar",
+    cta: "Open the calendar",
+  },
+  {
     id: "2026-12-08-approvals-one-screen",
     date: "2026-12-08",
     title: "Approvals: one post open at a time",

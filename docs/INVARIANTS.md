@@ -5110,3 +5110,57 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   a passed asked-for time says so in the row; topic, campaign and evergreen join the open post's line; the bulk bar's
   Select all lives in the Waiting head and the bar sits at the foot of the list; every client link stays listed at the foot of the list (the mock-up dropped the
   record); a post with no account says so instead of a preview. It owns no data.
+
+## ⚠ The Calendar is one screen: one line of controls, the drafts with no time in one line, a pressed post beside the grid (2026-12-08, the "Calendar" mock-up; the owner's "Build Calendar")
+
+- **The screen.** `/social/calendar` draws ONE line of controls (`components/CalendarToolbar.tsx`: the month or week
+  stepper and its period, Month · Week · Agenda, Show: All · Posts · Articles, Filters with its count, the articles'
+  legend at the right), the Filters fold under it (network, category, campaign — each under the condition it always had,
+  `filterFields` — and Show proposed and held posts, with "N hidden by these filters"), the page's own lines (no posting
+  schedule; articles with no date), the notice, the line for drafts with no time, and the grid or the agenda with the
+  panel beside it from `lg` (`lg:sticky lg:top-8`, as Approvals' list). With nothing open the panel's column says "Press
+  a post…", so the month doesn't change width when one opens; below `lg` the panel comes under the grid and is scrolled
+  to. The decisions are pure in `lib/social/calendar-view.ts` (`npm run eval:calendar`); the screen is
+  `components/SocialCalendar.tsx` and `components/CalendarPanel.tsx`. The articles' month (`?show=articles`) uses the same
+  toolbar with links (its stepper is `articleMonth`'s hrefs) and is otherwise unchanged.
+- **The view is the address.** `view` (month by default, week, agenda; the old `view=calendar` reads as month), `at` (the
+  day the view is anchored on, the viewer's), `open` (a post id), `net` / `cat` / `camp` / `ghosts=0` (`readState`,
+  `calendarHref` — defaults left out, one order, values escaped so the address is always a `back` that
+  `lib/social/list-back.ts` accepts). Changes are written with `history.replaceState`, no round trip; `ok` / `err` leave
+  the address once read (the notice keeps saying them, until Dismiss), the layout's `flash` / `flashErr` stay for its
+  banner. A new address from the server (a link, an action coming back) replaces the screen's state; the server's posts
+  replace the optimistic copy whenever they arrive.
+- **The panel.** A post pressed on the grid, in the drafts line or in the agenda (or Tab + Enter: the chip's inner part is
+  `role="button"`) opens beside it: when it goes (the viewer's clock, as the grid) and what it is (`typeLabel`: Queued on a
+  schedule slot, else Scheduled; Proposed; Draft; Awaiting approval / Changes requested), its first picture, its words
+  (title as the lists draw it), the reviewer's note when sent back, its accounts with post type and a mark for their own
+  text (folded word for word), and who, when it was added and what it is filed under (`panelMeta`, read on the server in
+  the posting zone). **Move to** (a day and a time) is the date box each chip carried — the keyboard and touch path, so
+  drag stays an enhancement; with the post ticked among others they all move by the same days and minutes, wall clock
+  (`moveTargets`), through the same `rescheduleSocialPostAction`, optimistic, a refusal snapping back with its reason.
+- **No function added or removed.** `panelActions` is the old post card's set (the agenda's cards and the Drafts list that
+  sat under the grid) plus the old chip's "On Approvals", under their conditions — checked in all 64 combinations of
+  status (draft, scheduled) × review state × admin × workflow on/off × slots, and the card's other statuses
+  (`scripts/calendar-eval.mts`). Buttons: Open on Approvals (held — an admin's Approve / For a time… / Request changes
+  live there for that post, `approvalsHref`), Edit (Edit and resubmit when held), Post now, Submit for approval, Retry;
+  the ⋯ fold, drawn IN the panel so the sticky panel's edge can't cut it: Queue, Cancel (back to Drafts, held —
+  `unscheduleSocialPostAction`, the list action that takes `back`, same write as the card's `cancelScheduledAction`),
+  Duplicate, the post's page once it has gone, Delete (asks first). A held chip can't be dragged and links to Approvals,
+  as before. Every action posts `back` = the calendar's address with the post open; Queue, Queue all and Submit for
+  approval took none and now do (`listOr` → `backWithFlash`), landing where they always did without one; Delete comes back
+  with nothing open; the editor comes back with the post open.
+- **Drafts with no time** are one line above the grid (`draftLine`): how many, six chips and "N more", how to give one a
+  time (by view), Queue all under its old condition (drafts that aren't held, and a schedule), its number now what it will take (`queueAllTakes`, the one rule the action filters with too — the old count included drafts sent back for changes, so "Queue all 9" queued eight) — the line stays for Queue
+  all when every draft has a time — and Open Drafts. A chip there drags onto a day (09:00), an hour or a free slot, or
+  opens the panel.
+- **Several at once.** The bar for ticked posts appears once one is ticked, floating at the foot of the window
+  (`sticky bottom-3`, as Approvals' and the Ideas board's) — above the grid it would push the grid down under the pointer
+  on the first tick. Ticks are remembered per tab (`useTicks`, "calendar"), only on a post with a time that isn't held.
+- **Agenda** lists the scheduled posts by day in the POSTING time zone, as it always did (`agendaDays`), with "Articles due"
+  above (Show: All), Edit on each row, and the panel for the rest. The filters apply to it too: one toolbar. It has no
+  stepper ("Everything scheduled").
+- **Differences from the mock-up, told to the owner:** the panel opens from the Agenda too (its cards had Post now, Cancel
+  and the rest); Queue is in the ⋯ fold and Submit for approval stands in for Post now when the card did; a held post's
+  panel says Open on Approvals; the filter selects keep their old conditions; the ticked bar floats at the foot; the
+  drafts line shows six and "N more"; a post with no picture shows none (no placeholder); Move to says "Moved to …" when
+  the server has it. It owns no data.

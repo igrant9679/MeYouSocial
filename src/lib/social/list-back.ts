@@ -16,6 +16,12 @@ export function safeListBack(raw: unknown): string | null {
   return typeof raw === "string" && LIST_BACK.test(raw) ? raw : null;
 }
 
+/** That place, as it was, with what the action said: its own query kept, the `ok` / `err` after it. */
+export function backWithFlash(back: string, msg: string, kind: "ok" | "err"): string {
+  const [path, query] = back.split("?");
+  return `${path}?${query ? `${query}&` : ""}${kind}=${encodeURIComponent(msg)}`;
+}
+
 const LABELS: Record<string, string> = {
   queue: "Queue",
   sent: "Sent",
