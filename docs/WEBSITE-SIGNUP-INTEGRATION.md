@@ -20,13 +20,14 @@ The website only reports what a member **has**. A call can never name a workspac
 
 ## Addresses
 
-- **Publisher:** `https://sparkweb-production.up.railway.app`. This is the Railway address today; if a
-  custom domain is added, use that instead (nothing else changes).
-- **Endpoint:** `POST https://sparkweb-production.up.railway.app/api/membership/events`
+- **Publisher:** `https://myspublisher.app` (custom domain since 2026-12-09; the old Railway
+  address `sparkweb-production.up.railway.app` still answers, but links and the site's settings
+  should use the domain).
+- **Endpoint:** `POST https://myspublisher.app/api/membership/events`
 - **Reachability check:** `GET` on the same address answers
   `{"ok":true,"endpoint":"…","accepts":"…","setUp":true|false}`. `setUp` is false until the
   operator has made the signing secret.
-- **Free-trial link:** `https://sparkweb-production.up.railway.app/signup`. The site's "Free trial"
+- **Free-trial link:** `https://myspublisher.app/signup`. The site's "Free trial"
   buttons, which go to the contact form today, can point here — **but only once the operator has
   opened trials** on Settings → Sign-ups. Trials ship off, and since 28 Nov (the owner's "Send them to
   meyousocial.com") that page sends anyone without an invitation to the membership page
@@ -40,7 +41,7 @@ The website only reports what a member **has**. A call can never name a workspac
    and nowhere else: never into page content, JavaScript or a public option.
    ```php
    // wp-config.php
-   define( 'MYS_PUBLISHER_ENDPOINT', 'https://sparkweb-production.up.railway.app/api/membership/events' );
+   define( 'MYS_PUBLISHER_ENDPOINT', 'https://myspublisher.app/api/membership/events' );
    define( 'MYS_PUBLISHER_SECRET',   'mys_whsec_…' );
    ```
 2. **Map the memberships:** on the same page, under *What each membership gives in
@@ -194,7 +195,7 @@ Always JSON:
   "message": "Steward started: workspace Analytical Ltd is ready for ada@example.com.",
   "eventId": "evt_8f0c…",
   "workspace": { "id": "cm…", "name": "Analytical Ltd", "held": null, "trialEndsAt": null },
-  "link": { "kind": "claim", "url": "https://sparkweb-production.up.railway.app/invitations/AbC…", "expiresAt": "2026-12-26T15:04:06.000Z" }
+  "link": { "kind": "claim", "url": "https://myspublisher.app/invitations/AbC…", "expiresAt": "2026-12-26T15:04:06.000Z" }
 }
 ```
 
@@ -315,7 +316,7 @@ SECRET='mys_whsec_…'
 BODY='{"id":"evt_ping_manual_1","type":"ping","occurredAt":"2026-11-26T12:00:00Z"}'
 T=$(date +%s)
 SIG=$(printf '%s' "$T.$BODY" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.*= //')
-curl -s -X POST https://sparkweb-production.up.railway.app/api/membership/events \
+curl -s -X POST https://myspublisher.app/api/membership/events \
   -H 'Content-Type: application/json' -H "X-MeYouSocial-Signature: t=$T,v1=$SIG" --data "$BODY"
 ```
 

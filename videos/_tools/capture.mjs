@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROFILE = path.join(__dirname, ".profile");
-const BASE = process.env.PUBLISHER_URL || "https://sparkweb-production.up.railway.app";
+const BASE = process.env.PUBLISHER_URL || "https://myspublisher.app";
 const VIEWPORT = { width: 1920, height: 1080 };
 
 const [cmd, arg] = process.argv.slice(2);

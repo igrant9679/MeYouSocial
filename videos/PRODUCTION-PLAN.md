@@ -6,7 +6,7 @@ _Started 2026-09-21. 18 videos: 6 demo (marketing) + 12 training (task walkthrou
 
 | Decision | Value | Source |
 | --- | --- | --- |
-| Product shown | **MeYouSocial Publisher** (this repo; live at `sparkweb-production.up.railway.app`) | user, 2026-09-21 — "Velocity" was a slip; Velocity is a sibling app |
+| Product shown | **MeYouSocial Publisher** (this repo; live at `myspublisher.app`) | user, 2026-09-21 — "Velocity" was a slip; Velocity is a sibling app |
 | Product name in titles and narration | **Publisher** (the app will be renamed; the UI chrome still says "Publish" until the rename ships — expect that mismatch in captured screens) | user, 2026-09-21 |
 | Brand | MeYouSocial — ink `#15181D`, coral `#E5482F`, coral-deep `#B5371F`, coral-soft `#FDE7E1`; IBM Plex Sans + IBM Plex Mono; folded-broadsheet M mark (`public/brand/`) | `src/app/globals.css`, `public/brand/*.svg`, meyousocial.com |
 | Narration | Male voice, local Kokoro TTS via `hyperframes tts`. Default **Michael** (`am_michael`); samples for Adam and George in `videos/_samples/` | user: "make narration voice a male" |
