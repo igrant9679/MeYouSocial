@@ -5254,3 +5254,18 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   `runBlogChecks`, so the one function is the one rule. Prompts and the SEO plugins' field still receive the text as typed
   (Rank Math reads commas the same way).
 - `npm run eval:blog-checks` (37 checks, made-up articles) — 19 mutants, all caught.
+
+## ⚠ The product mark is the P on a coral tile, drawn from one file (2026-12-09, the owner's logo files and "Feel free to make any changes to the logo even color changes")
+
+- `src/lib/brand-mark.ts` holds the mark: the owner's 32-unit grid (tile 1–31, corners 7, the P and its square full stop),
+  which drawn at 1000 px matches the owner's 1000 px icon pixel for pixel. The files' tile was teal (#0F766E); here it is
+  the app's `--brand` coral (#E5482F) so it sits with the coral buttons and shows on light and dark alike.
+- Everything that draws the mark reads that file: `BrandLogo` (rail, phone menu, front page), `app/icon.tsx` (tab icons
+  /icon/16, /icon/32, /icon/48 — a bare `/icon` is a 404), `app/apple-icon.tsx` (full-bleed square, the phone rounds it),
+  and the files `npm run make:icons` writes: `app/favicon.ico` (16/32/48 PNGs) and `public/brand/publisher-mark.svg` /
+  `publisher-mark-1024.png`. Change the mark in `brand-mark.ts`, then run `npm run make:icons` in the same commit.
+- The front page's lockup is the owner's: the mark, then "MeYouSocial" small and grey over "Publisher" large and bold,
+  live text in the app's face so it follows the theme. A workspace's own logo still leads in the rail and menu.
+- The manifest lists only addresses that exist (`/icon/32`, `/icon/48`, `/apple-icon`, the 1024 PNG).
+- The old M mark's files in `public/brand/meyousocial-*` are left in place (outside pages may link them); nothing in the
+  app uses them.

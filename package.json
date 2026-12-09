@@ -47,7 +47,8 @@
     "eval:calendar": "tsx scripts/calendar-eval.mts",
     "eval:engage": "tsx scripts/engage-eval.mts",
     "eval:media": "tsx scripts/media-eval.mts",
-    "eval:blog-checks": "tsx scripts/blog-checks-eval.mts"
+    "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
+    "make:icons": "tsx scripts/make-icons.mts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

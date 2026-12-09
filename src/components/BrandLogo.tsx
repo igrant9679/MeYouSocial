@@ -1,22 +1,17 @@
+import { MARK_DOT, MARK_P, MARK_COLOUR, MARK_TILE, MARK_VIEWBOX, MARK_WHITE } from "@/lib/brand-mark";
+import { PRODUCT } from "@/lib/product";
+
 /**
- * The MeYouSocial mark — a folded broadsheet forming an M. Ink badge, white
- * left fold, coral right fold (the brand moment). Server-safe plain SVG.
- *
- * Geometry is authored on a 52×52 grid; pass `size` for the rendered box.
+ * The MeYouSocial Publisher mark — a white P with a square full stop on a coral
+ * tile (the owner's logo, 9 December 2026; the shapes live in lib/brand-mark.ts).
+ * Server-safe plain SVG; pass `size` for the rendered box.
  */
 export function BrandLogo({ size = 36, className }: { size?: number; className?: string }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 52 52"
-      role="img"
-      aria-label="MeYouSocial"
-      className={className}
-    >
-      <rect width="52" height="52" rx="11" fill="#15181D" />
-      <path d="M9 41 V14 L22.5 32 L27 25.5 V41 Z" fill="#FFFFFF" />
-      <path d="M27 25.5 L31.5 32 L43 14 V41 H34.5 V28 Z" fill="#E5482F" />
+    <svg width={size} height={size} viewBox={MARK_VIEWBOX} role="img" aria-label={PRODUCT} className={className}>
+      <rect {...MARK_TILE} fill={MARK_COLOUR} />
+      <path d={MARK_P} fill={MARK_WHITE} fillRule="evenodd" />
+      <rect {...MARK_DOT} fill={MARK_WHITE} />
     </svg>
   );
 }

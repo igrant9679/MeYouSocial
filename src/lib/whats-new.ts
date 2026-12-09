@@ -41,6 +41,12 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-new-logo",
+    date: "2026-12-09",
+    title: "Publisher has a new logo",
+    body: "A white P with a square full stop on a coral tile now marks Publisher: in the browser tab, on a phone's home screen, on the front page, and at the top of the menu in a workspace without a logo of its own. A workspace's own logo still comes first where it has one.",
+  },
+  {
     id: "2026-12-09-focus-keyword-phrases",
     date: "2026-12-09",
     title: "A focus keyword can hold several phrases",
