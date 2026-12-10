@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
-import { ArrowLeft, PenLine, FileText, MessageCircle, History, ListTree, Type, Bot, Clapperboard } from "lucide-react";
+import { ArrowLeft, PenLine, FileText, ListTree, Bot, Clapperboard, ChevronDown, MessageCircle, History } from "lucide-react";
 import { ShotList } from "@/components/ShotList";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
@@ -9,9 +9,9 @@ import { readJson } from "@/lib/db/json";
 import { inheritedModelNote, modelChoices, resolveUsableModel } from "@/lib/llm";
 import { modelLabel } from "@/lib/llm/models";
 import { ModelOptions } from "@/components/ModelOptions";
-import { formatDuration } from "@/lib/canvas/duration";
 import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { ScriptEditor } from "./ScriptEditor";
+import { ScriptOutline } from "./ScriptOutline";
 import { bodyHash } from "@/lib/blog-gates";
 import { StartOverButton } from "./StartOverButton";
 import { AgentPanel } from "./AgentPanel";
@@ -30,18 +30,24 @@ import {
 } from "@/app/actions/canvas";
 import { formatZonedMoment } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
+import { chatSummary, foldFromAddress, headButtons, settingsLine, versionsSummary, viewFromAddress, viewHref, wordsLine, workflowName, type View } from "@/lib/video-view";
 
-// MU-04 — Script Canvas. Implements..15 (15 [Must] items).
+// MU-04 — Script Canvas. Since 2026-12-09 (the "Script" mock-up, the owner's "Build Video") ONE page: the words first,
+// in a card whose toolbar picks the part (Plan · Script · Shots); beside them the outline, the chat and the versions,
+// folded one under another. The head line holds the agent, ONE filled button (Publish once there are words, else the
+// agent) and More (Cut a Short, Track in production, Builder mode, Start over). Title and settings fold under the head.
+// A script with words opens on them, one without on its plan; old `?tab=` addresses still open what they named
+// (`viewFromAddress`, `foldFromAddress`). Every control is the old page's, under its old condition (`headButtons`).
 
 export default async function CanvasPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; open?: string }>;
 }) {
   const { id } = await params;
-  const { tab = "plan" } = await searchParams;
+  const { tab, open } = await searchParams;
   const { workspace, membership } = await requireMembership();
   // A viewer reads the studio; every control that changes it is an editor's (E-VID-12).
   const editor = canEdit(membership.role);
@@ -62,12 +68,19 @@ export default async function CanvasPage({
   if (!script) return elsewhereOr404(`/scripts/${id}`);
 
   const outline = readJson<{ questions?: Record<string, string>; markdown?: string }>(script.outline ?? null, {});
-  const [templates, voiceProfiles] = await Promise.all([
+  const [templates, voiceProfiles, chatCount, versionCount] = await Promise.all([
     db.template.findMany({ where: { OR: [{ channelId: script.channelId }, { channelId: null }] }, orderBy: { name: "asc" } }),
     db.voiceProfile.findMany({ where: { channelId: script.channelId }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] }),
+    script.chat ? db.chatMessage.count({ where: { chatId: script.chat.id } }) : Promise.resolve(0),
+    db.scriptVersion.count({ where: { scriptId: script.id } }),
   ]);
-  // E-VID-09: the Shots tab lists what the script asks to be filmed.
-  const activeTab = (tab === "script" ? "script" : tab === "shots" ? "shots" : "plan") as "plan" | "script" | "shots";
+  const hasBody = !!script.body;
+  // E-VID-09: the Shots part lists what the script asks to be filmed.
+  const activeTab: View = viewFromAddress(tab, hasBody);
+  const fold = foldFromAddress(tab, open);
+  const latest = script.agentRuns[0];
+  const inFlight = !!latest && (latest.status === "queued" || latest.status === "running");
+  const head = headButtons({ editor, hasBody, agentInFlight: inFlight, isShort: !!script.cutFromId });
   const [choices, inherited] = await Promise.all([
     modelChoices(workspace.id),
     // The channel's own model by name; with none, what the workspace's default (or each job's tier) means here.
@@ -83,209 +96,89 @@ export default async function CanvasPage({
   const savedVoice = voiceProfiles.find((v) => v.id === script.voiceProfileId);
   const settingsVoice = savedVoice ? `${savedVoice.label}${savedVoice.isDefault ? " (default)" : ""}` : "Channel default";
 
-  // Zoom-corrected height: a bare 100vh here renders 22% taller than the window
-  // at the XL content size. See the note at the top of globals.css.
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-4 h-[calc((100vh-120px)/var(--ui-zoom))]">
-      {/* LEFT: Chat pane */}
-      <aside className="card flex flex-col p-0 overflow-hidden h-full">
-        <div className="px-4 py-3 border-b border-[var(--line)] flex items-center gap-2">
-          <span className="w-7 h-7 rounded-lg grid place-items-center" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}><MessageCircle className="w-4 h-4" /></span>
-          <div className="text-xs font-mono uppercase tracking-wider text-[var(--mute)]">Canvas chat</div>
-        </div>
+  // The part picker: three links, the one shown pressed.
+  const picker = (
+    <nav role="group" aria-label="Part of the script" className="inline-flex border border-[var(--line-2)] rounded-lg overflow-hidden" data-script-parts>
+      {([["plan", "Plan", ListTree], ["script", "Script", FileText], ["shots", "Shots", Clapperboard]] as const).map(([v, label, Icon]) => (
+        <Link
+          key={v}
+          href={viewHref(script.id, v)}
+          scroll={false}
+          aria-current={activeTab === v ? "page" : undefined}
+          className="inline-flex items-center gap-1.5 min-h-9 px-3 text-xs font-bold no-underline border-l first:border-l-0 border-[var(--line-2)]"
+          style={activeTab === v ? { background: "var(--ink)", color: "var(--bg)" } : { color: "var(--slate)" }}
+          data-script-part={v}
+        >
+          <Icon className="w-3.5 h-3.5" aria-hidden /> {label}
+        </Link>
+      ))}
+    </nav>
+  );
 
-        <div className="flex-1 overflow-auto p-4 flex flex-col gap-2.5 text-sm min-h-[280px]">
+  // Over the words: the agent's progress, and who last wrote this part (E-VID-13; nothing for text written before stamps existed).
+  const above = (
+    <>
+      {latest && <AgentPanel scriptId={script.id} runId={latest.id} initialStatus={latest.status} />}
+      {activeTab !== "shots" && (activeTab === "plan" ? script.outlineBy : script.bodyBy) && (
+        <div className="flex justify-end" data-provenance-row>
+          <ProvenanceChip stamp={activeTab === "plan" ? script.outlineBy : script.bodyBy} what={activeTab === "plan" ? "outline" : "script"} timeZone={tz} />
+        </div>
+      )}
+    </>
+  );
+
+  // Under the outline: the chat and the versions, each folded.
+  const folds = (
+    <>
+      <details className="card !p-0" open={fold === "chat"} data-script-chat>
+        <summary className="cursor-pointer list-none flex flex-wrap items-center gap-2 px-3.5 py-3 min-h-12">
+          <MessageCircle className="w-4 h-4 text-[var(--mute)]" aria-hidden />
+          <span className="text-sm font-semibold">Chat about this script</span>
+          <span className="flex-1 text-2xs text-[var(--mute)]">{chatSummary(!!script.chat, chatCount)}</span>
+          <ChevronDown className="w-4 h-4 text-[var(--mute)]" aria-hidden />
+        </summary>
+        <div className="px-3.5 pb-3.5 flex flex-col gap-2 text-sm border-t border-[var(--line)] pt-3">
           {script.chat ? (
             <>
-              {script.chat.messages.length === 0 && (
-                <p className="text-xs text-[var(--mute)] text-center mt-8">No chat yet — open the full chat to brainstorm with this script as context.</p>
-              )}
+              {script.chat.messages.length === 0 && <p className="text-xs text-[var(--mute)] m-0">No chat yet — open the full chat to brainstorm with this script as context.</p>}
+              {chatCount > script.chat.messages.length && <p className="text-2xs text-[var(--mute)] m-0">The {script.chat.messages.length} newest of {chatCount}.</p>}
               {[...script.chat.messages].reverse().map((m) => (
                 <div key={m.id} className={"flex " + (m.role === "user" ? "justify-end" : "")}>
-                  <div className={"rounded-2xl px-3 py-2 max-w-[85%] " + (m.role === "user" ? "bg-[var(--accent-strong)] text-white text-xs whitespace-pre-wrap" : "bg-[var(--zebra)] border border-[var(--line)] text-xs")}>
+                  <div className={"rounded-2xl px-3 py-2 max-w-[90%] " + (m.role === "user" ? "bg-[var(--accent-strong)] text-white text-xs whitespace-pre-wrap" : "bg-[var(--zebra)] border border-[var(--line)] text-xs")}>
                     {/* User bubbles stay plain text — only the model's replies render as markdown. */}
                     {m.role === "user" ? m.content : <MarkdownMessage content={m.content} className="text-xs" />}
                   </div>
                 </div>
               ))}
-              <Link href={`/chat/${script.chat.id}`} className="text-2xs font-mono text-[var(--accent-on)] hover:underline mt-2 text-center">Open in full chat →</Link>
+              <Link href={`/chat/${script.chat.id}`} className="text-xs font-semibold underline">Open in the full chat</Link>
             </>
           ) : (
-            <p className="text-xs text-[var(--mute)] text-center mt-8">No chat thread linked to this script yet.</p>
+            <p className="text-xs text-[var(--mute)] m-0">No chat thread linked to this script yet.</p>
           )}
         </div>
-      </aside>
+      </details>
 
-      {/* RIGHT: Editor pane */}
-      <main className="card flex flex-col p-0 overflow-hidden h-full">
-        {/* Top toolbar */}
-        <div className="px-5 py-3 border-b border-[var(--line)] flex flex-col gap-2">
-          <div className="flex items-center gap-3">
-            <Link href={`/channels/${script.channelId}/scripts`} className="text-xs font-mono text-[var(--mute)] hover:text-[var(--accent-on)] flex items-center gap-1"><ArrowLeft className="w-3 h-3" /> {script.channel.name}</Link>
-            {editor && <Link href={`/scripts/${script.id}/builder`} className="text-xs font-mono text-[var(--mute)] hover:text-[var(--accent-on)] flex items-center gap-1" title="Switch to the 10-step Script Builder">Builder mode →</Link>}
-            <span className="flex-1" />
-            {!editor && <span className="text-2xs text-[var(--mute)]" data-read-only>Read-only — an editor can change this script.</span>}
-            {/* Launch agent. Disabled while a run is in flight. */}
-            {editor && (() => {
-              const latest = script.agentRuns[0];
-              const inFlight = latest && (latest.status === "queued" || latest.status === "running");
-              if (inFlight) return null;
-              return (
-                <form action={launchAgentAction}>
-                  <input type="hidden" name="scriptId" value={script.id} />
-                  <SubmitButton className="btn sm flex items-center gap-1.5" style={{ background: "var(--accent-soft)", color: "var(--accent-on)", borderColor: "var(--accent)" }} title="Run the automated research+outline+script+QA pipeline" pendingText="Starting the Agent…">
-                    <Bot className="w-3.5 h-3.5" /> {script.body ? "Re-run Agent" : "Run Agent"}
-                  </SubmitButton>
-                </form>
-              );
-            })()}
-            {/* E-VID-11: a 30–60 s vertical version, as its own script and storyboard. */}
-            {editor && script.body && !script.cutFromId && (
-              <form action={cutShortAction}>
-                <input type="hidden" name="scriptId" value={script.id} />
-                <SubmitButton className="btn sm" pendingText="Cutting…" title="Write a 30–60 second vertical Short from this script, as its own script and a storyboard ready to render">Cut a Short</SubmitButton>
-              </form>
-            )}
-            {script.body && (
-              <Link href={`/scripts/${script.id}/publish`} className="btn sm flex items-center gap-1.5" title="Export, teleprompter, promo assets">
-                Publish →
-              </Link>
-            )}
-            {/* promote into a tracked Content Project */}
-            {editor && (
-              <form action={promoteScriptAction}>
-                <input type="hidden" name="scriptId" value={script.id} />
-                <button type="submit" className="btn sm" title="Track this script in the production pipeline">Track in production →</button>
-              </form>
-            )}
-            {/* Start Over with warning */}
-            {editor && <StartOverButton scriptId={script.id} hasBody={!!script.body} />}
-          </div>
-
-          {(shorts.length > 0 || cutFrom) && (
-            <p className="text-2xs text-[var(--mute)] m-0" data-shorts="">
-              {cutFrom && <>A Short cut from <Link href={`/scripts/${cutFrom.id}`} className="underline">{cutFrom.title}</Link>. </>}
-              {shorts.length > 0 && <>Shorts cut from this: {shorts.map((s, i) => {
-                const board = shortBoards.find((b) => b.scriptId === s.id);
-                return (
-                  <span key={s.id}>
-                    {i > 0 && " · "}
-                    <Link href={`/scripts/${s.id}`} className="underline">{s.title}</Link>
-                    {board && <> (<Link href={`/videos/${board.id}`} className="underline">storyboard</Link>)</>}
-                  </span>
-                );
-              })}</>}
-            </p>
-          )}
-
-          {/* Title + model + template. For an editor they fold to one line, so the tabs and the
-              editor sit higher. The title is edited inside the fold, so the summary carries it —
-              it is the page's heading — beside the saved model, template and voice. */}
-          {!editor ? (
-            <h1 className="font-mono font-bold text-lg m-0">{script.title}</h1>
-          ) : (
-          <details>
-            <summary className="cursor-pointer text-sm font-semibold">
-              <h1 className="inline font-mono font-bold text-lg m-0">{script.title}</h1>{" "}
-              <span className="ml-2 text-xs font-normal text-[var(--mute)]">
-                Title and settings: model {settingsModel} · template {settingsTemplate} · voice {settingsVoice}
-              </span>
-            </summary>
-            <form action={updateScriptSettingsAction} className="flex flex-wrap items-center gap-2 mt-2">
-              <input type="hidden" name="scriptId" value={script.id} />
-              <input type="hidden" name="tab" value={activeTab} />
-              <Type className="w-4 h-4 text-[var(--mute)]" />
-              <input name="title" defaultValue={script.title} className="font-mono font-bold text-lg border-0 border-b border-transparent hover:border-[var(--line-2)] focus:border-[var(--accent)] focus:outline-none flex-1 min-w-[200px] bg-transparent" />
-              <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-                Model
-                {/* Keyed on the saved value: React 19 resets a form after its action, and an
-                    unkeyed select snapped back to its first value — "the voice doesn't save" (tracker #9). */}
-                <select key={`model-${script.model ?? ""}`} name="model" defaultValue={script.model ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
-                  <option value="">Channel default ({inherited})</option>
-                  <ModelOptions choices={choices} current={script.model} />
-                </select>
-              </label>
-              <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-                Template
-                <select key={`tpl-${script.templateId ?? ""}`} name="templateId" defaultValue={script.templateId ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
-                  <option value="">None</option>
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1 text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-                Voice
-                <select key={`voice-${script.voiceProfileId ?? ""}`} name="voiceProfileId" defaultValue={script.voiceProfileId ?? ""} className="border border-[var(--line-2)] rounded-md p-1 text-xs font-mono">
-                  <option value="">Channel default</option>
-                  {voiceProfiles.map((v) => (
-                    <option key={v.id} value={v.id}>{v.label}{v.isDefault ? " (default)" : ""}</option>
-                  ))}
-                </select>
-              </label>
-              <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
-              {/* Templates are viewed and edited on the channel (tracker #3 — they were hard to find). */}
-              <Link href={`/channels/${script.channelId}/templates`} className="text-2xs underline text-[var(--mute)]">Edit templates</Link>
-            </form>
-          </details>
-          )}
-
-          {/* Tabs */}
-          <div className="flex items-center gap-1 mt-1">
-            <TabLink href={`/scripts/${script.id}?tab=plan`} active={activeTab === "plan"} icon={<ListTree className="w-3.5 h-3.5" />}>Plan</TabLink>
-            <TabLink href={`/scripts/${script.id}?tab=script`} active={activeTab === "script"} icon={<FileText className="w-3.5 h-3.5" />}>Script</TabLink>
-            <TabLink href={`/scripts/${script.id}?tab=shots`} active={activeTab === "shots"} icon={<Clapperboard className="w-3.5 h-3.5" />}>Shots</TabLink>
-            <span className="flex-1" />
-            {script.body && (
-              <span className="text-2xs font-mono text-[var(--mute)]">
-                {script.wordCount.toLocaleString()} words · {formatDuration(script.durationSeconds)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-auto p-5">
-          {script.agentRuns[0] && (
-            <AgentPanel
-              scriptId={script.id}
-              runId={script.agentRuns[0].id}
-              initialStatus={script.agentRuns[0].status}
-            />
-          )}
-          {/* Who last wrote this tab's block (E-VID-13); nothing for text written before stamps existed. */}
-          {activeTab !== "shots" && (activeTab === "plan" ? script.outlineBy : script.bodyBy) && (
-            <div className="mb-2 flex justify-end" data-provenance-row>
-              <ProvenanceChip stamp={activeTab === "plan" ? script.outlineBy : script.bodyBy} what={activeTab === "plan" ? "outline" : "script"} timeZone={tz} />
-            </div>
-          )}
-          {activeTab === "shots" ? (
-            <ShotList workspaceId={workspace.id} scriptId={script.id} body={script.body ?? ""} editor={editor} />
-          ) : activeTab === "plan" ? (
-            <PlanTab script={{ id: script.id, outline }} hasBody={!!script.body} editor={editor} />
-          ) : (
-            <ScriptTab scriptId={script.id} body={script.body ?? ""} version={script.updatedAt.getTime()} hasOutline={!!outline.markdown} editor={editor} />
-          )}
-        </div>
-
-        {/* Versions footer ( partial) */}
-        {script.versions.length > 0 && (
-          <details className="border-t border-[var(--line)] px-5 py-2">
-            <summary className="text-xs font-mono text-[var(--mute)] cursor-pointer flex items-center gap-1.5"><History className="w-3.5 h-3.5" /> Version snapshots ({script.versions.length})</summary>
-            <p className="text-2xs m-0 mt-2"><Link href={`/scripts/${script.id}/versions`} className="underline" data-compare-versions>Compare any two versions, or one with the current text →</Link></p>
-            <ul className="m-0 p-0 mt-2 text-xs flex flex-col gap-1 list-none">
+      <details className="card !p-0" open={fold === "versions"} data-script-versions>
+        <summary className="cursor-pointer list-none flex flex-wrap items-center gap-2 px-3.5 py-3 min-h-12">
+          <History className="w-4 h-4 text-[var(--mute)]" aria-hidden />
+          <span className="text-sm font-semibold">Versions</span>
+          <span className="flex-1 text-2xs text-[var(--mute)]">{versionsSummary(versionCount)}</span>
+          <ChevronDown className="w-4 h-4 text-[var(--mute)]" aria-hidden />
+        </summary>
+        <div className="px-3.5 pb-3.5 border-t border-[var(--line)] pt-3 text-xs">
+          <p className="m-0">Each run of the agent and each rewrite keeps the words before it. {versionCount > 0 && <Link href={`/scripts/${script.id}/versions`} className="underline" data-compare-versions>Compare any two versions, or one with the current text</Link>}</p>
+          {script.versions.length > 0 && (
+            <ul className="m-0 p-0 mt-2 flex flex-col gap-1 list-none">
               {script.versions.map((v) => (
                 <li key={v.id}>
-                  {/* Each snapshot can be read and put back (a restore keeps
-                      the current text as a snapshot first). */}
+                  {/* Each snapshot can be read and put back (a restore keeps the current text as a snapshot first). */}
                   <details>
                     <summary className="flex items-center gap-2 text-[var(--mute)] cursor-pointer">
-                      <span className="font-mono">{formatZonedMoment(new Date(v.createdAt), tz)}</span>
-                      <span>·</span>
-                      <span className="truncate">{v.label}</span>
-                      <span className="text-micro">({v.body ? `${v.wordCount} w` : "outline"})</span>
+                      <span className="font-mono whitespace-nowrap">{formatZonedMoment(new Date(v.createdAt), tz)}</span>
+                      <span className="truncate flex-1">{v.label}</span>
+                      <span className="text-micro whitespace-nowrap">({v.body ? `${v.wordCount} w` : "outline"})</span>
                     </summary>
-                    <div className="mt-1 mb-2 ml-4">
+                    <div className="mt-1 mb-2">
                       <pre className="whitespace-pre-wrap text-xs max-h-64 overflow-auto p-2 rounded-lg bg-[var(--zebra)] m-0">{(v.body ?? v.outline ?? "").slice(0, 6000) || "(empty)"}</pre>
                       {editor && (
                         <form action={restoreScriptVersionAction} className="mt-1">
@@ -299,23 +192,183 @@ export default async function CanvasPage({
                 </li>
               ))}
             </ul>
+          )}
+          {versionCount > script.versions.length && <p className="m-0 mt-2 text-2xs text-[var(--mute)]">The {script.versions.length} newest of {versionCount}; every one is on the compare page.</p>}
+        </div>
+      </details>
+    </>
+  );
+
+  const editing = activeTab === "script" && editor && hasBody;
+
+  return (
+    <div className="flex flex-col gap-3" data-script-page>
+      <Link href={`/channels/${script.channelId}/scripts`} className="self-start inline-flex items-center gap-1 min-h-8 text-xs font-semibold text-[var(--mute)] hover:text-[var(--accent-on)]" data-script-back>
+        <ArrowLeft className="w-3.5 h-3.5" aria-hidden /> Scripts
+      </Link>
+
+      {/* The head line: the title, what it is, the agent, ONE filled button, More. */}
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2" data-script-head>
+        <h1 className="font-mono font-bold text-xl leading-tight m-0 min-w-0 break-words">{script.title}</h1>
+        <span className="tag" data-script-kind>{workflowName(script.workflow)} · {script.channel.name}</span>
+        <span className="flex-1" />
+        {!editor && <span className="text-2xs text-[var(--mute)]" data-read-only>Read-only — an editor can change this script.</span>}
+        {head.more.length > 0 && (
+          <details className="relative" data-script-more>
+            <summary className="btn cursor-pointer list-none inline-flex items-center gap-1">More <ChevronDown className="w-4 h-4" aria-hidden /></summary>
+            <div role="menu" aria-label="More" className="absolute right-0 z-30 mt-1 p-1.5 card !shadow-lg flex flex-col w-72 max-w-[calc(100vw-2rem)] text-xs">
+              {head.more.map((k) => {
+                switch (k) {
+                  case "cutShort":
+                    // E-VID-11: a 30–60 s vertical version, as its own script and storyboard.
+                    return (
+                      <form key={k} action={cutShortAction} role="none">
+                        <input type="hidden" name="scriptId" value={script.id} />
+                        <SubmitButton role="menuitem" className={MENU_ITEM} pendingText="Cutting…" data-more-entry={k}>
+                          <span className="font-semibold">Cut a Short</span>
+                          <span className="text-2xs text-[var(--mute)] font-normal">A 30–60 second vertical script and its storyboard, ready to render</span>
+                        </SubmitButton>
+                      </form>
+                    );
+                  case "track":
+                    // Promote into a tracked Content Project.
+                    return (
+                      <form key={k} action={promoteScriptAction} role="none">
+                        <input type="hidden" name="scriptId" value={script.id} />
+                        <SubmitButton role="menuitem" className={MENU_ITEM} pendingText="Opening…" data-more-entry={k}>
+                          <span className="font-semibold">Track in production</span>
+                          <span className="text-2xs text-[var(--mute)] font-normal">Its project on the production board</span>
+                        </SubmitButton>
+                      </form>
+                    );
+                  case "builder":
+                    return (
+                      <Link key={k} role="menuitem" href={`/scripts/${script.id}/builder`} className={MENU_ITEM + " no-underline text-[var(--ink)]"} data-more-entry={k}>
+                        <span className="font-semibold">Builder mode</span>
+                        <span className="text-2xs text-[var(--mute)] font-normal">The 10-step script builder</span>
+                      </Link>
+                    );
+                  case "startOver":
+                    return <StartOverButton key={k} scriptId={script.id} hasBody={hasBody} className={MENU_ITEM} />;
+                }
+              })}
+            </div>
           </details>
         )}
-      </main>
+        {/* The agent: hidden while a run is in flight. */}
+        {head.run && (
+          <form action={launchAgentAction}>
+            <input type="hidden" name="scriptId" value={script.id} />
+            <SubmitButton className={(head.primary === "run" ? "btn primary" : "btn") + " flex items-center gap-1.5"} title="Run the automated research+outline+script+QA pipeline" pendingText="Starting the Agent…" data-run-agent>
+              <Bot className="w-4 h-4" aria-hidden /> {head.run}
+            </SubmitButton>
+          </form>
+        )}
+        {head.publish && (
+          <Link href={`/scripts/${script.id}/publish`} className={(head.primary === "publish" ? "btn primary" : "btn") + " inline-flex items-baseline gap-1.5"} title="Export, teleprompter, promo assets" data-script-publish>
+            Publish <span className="text-2xs font-semibold opacity-85">export, teleprompter</span>
+          </Link>
+        )}
+      </div>
+
+      {(shorts.length > 0 || cutFrom) && (
+        <p className="text-2xs text-[var(--mute)] m-0" data-shorts="">
+          {cutFrom && <>A Short cut from <Link href={`/scripts/${cutFrom.id}`} className="underline">{cutFrom.title}</Link>. </>}
+          {shorts.length > 0 && <>Shorts cut from this: {shorts.map((s, i) => {
+            const board = shortBoards.find((b) => b.scriptId === s.id);
+            return (
+              <span key={s.id}>
+                {i > 0 && " · "}
+                <Link href={`/scripts/${s.id}`} className="underline">{s.title}</Link>
+                {board && <> (<Link href={`/videos/${board.id}`} className="underline">storyboard</Link>)</>}
+              </span>
+            );
+          })}</>}
+        </p>
+      )}
+
+      {/* Title and settings, folded to one line: the saved model, template and voice, worded as their pickers word them. */}
+      {editor && (
+        <details className="card !p-0" open={fold === "settings"} data-script-settings>
+          <summary className="cursor-pointer list-none flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-3 min-h-12">
+            <span className="text-sm font-semibold">Title and settings</span>
+            <span className="flex-[1_1_16rem] text-2xs text-[var(--mute)]" data-settings-line>{settingsLine(settingsModel, settingsTemplate, settingsVoice)}</span>
+            <ChevronDown className="w-4 h-4 text-[var(--mute)]" aria-hidden />
+          </summary>
+          <form action={updateScriptSettingsAction} className="flex flex-wrap items-end gap-2.5 px-3.5 pb-3.5 pt-3 border-t border-[var(--line)]">
+            <input type="hidden" name="scriptId" value={script.id} />
+            <input type="hidden" name="tab" value={activeTab} />
+            <label className="flex-[2_1_18rem] flex flex-col gap-1 text-xs font-semibold">
+              Title
+              <input name="title" defaultValue={script.title} required maxLength={200} className="border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-sm font-normal w-full" />
+            </label>
+            <label className="flex-[1_1_11rem] flex flex-col gap-1 text-xs font-semibold">
+              Model
+              {/* Keyed on the saved value: React 19 resets a form after its action, and an
+                  unkeyed select snapped back to its first value — "the voice doesn't save" (tracker #9). */}
+              <select key={`model-${script.model ?? ""}`} name="model" defaultValue={script.model ?? ""} className="border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-sm font-normal">
+                <option value="">Channel default ({inherited})</option>
+                <ModelOptions choices={choices} current={script.model} />
+              </select>
+            </label>
+            <label className="flex-[1_1_9rem] flex flex-col gap-1 text-xs font-semibold">
+              Template
+              <select key={`tpl-${script.templateId ?? ""}`} name="templateId" defaultValue={script.templateId ?? ""} className="border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-sm font-normal">
+                <option value="">None</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex-[1_1_11rem] flex flex-col gap-1 text-xs font-semibold">
+              Voice
+              <select key={`voice-${script.voiceProfileId ?? ""}`} name="voiceProfileId" defaultValue={script.voiceProfileId ?? ""} className="border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-sm font-normal">
+                <option value="">Channel default</option>
+                {voiceProfiles.map((v) => (
+                  <option key={v.id} value={v.id}>{v.label}{v.isDefault ? " (default)" : ""}</option>
+                ))}
+              </select>
+            </label>
+            <SubmitButton className="btn" pendingText="Saving…">Save</SubmitButton>
+            {/* Templates are viewed and edited on the channel (tracker #3 — they were hard to find). */}
+            <Link href={`/channels/${script.channelId}/templates`} className="text-xs font-semibold underline min-h-10 inline-flex items-center">Edit templates</Link>
+          </form>
+        </details>
+      )}
+
+      {editing ? (
+        // Keyed on the row's updatedAt: a server rewrite (Humanize, Improve, Regenerate, a restore) remounts the
+        // editor on the new text instead of the next keystroke saving the old one back over it (VID-06).
+        <ScriptEditor key={script.updatedAt.getTime()} scriptId={script.id} initialBody={script.body ?? ""} serverHash={bodyHash(script.body ?? "")} picker={picker} above={above} aside={folds} />
+      ) : (
+        <div className="grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start" data-script-columns>
+          <section aria-label="The script" className="card !p-0 min-w-0 flex flex-col" data-script-main>
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-[var(--line)]" data-script-toolbar>
+              {picker}
+              <span className="text-xs font-semibold text-[var(--slate)]" data-words-line>{wordsLine(script.wordCount, script.durationSeconds)}</span>
+            </div>
+            <div className="p-4 flex flex-col gap-3">
+              {above}
+              {activeTab === "shots" ? (
+                <ShotList workspaceId={workspace.id} scriptId={script.id} body={script.body ?? ""} editor={editor} />
+              ) : activeTab === "plan" ? (
+                <PlanTab script={{ id: script.id, outline }} hasBody={hasBody} editor={editor} />
+              ) : (
+                <ScriptTab scriptId={script.id} body={script.body ?? ""} hasOutline={!!outline.markdown} editor={editor} />
+              )}
+            </div>
+          </section>
+          <aside aria-label="Outline, chat and versions" className="min-w-0 flex flex-col gap-3" data-script-aside>
+            <ScriptOutline body={script.body ?? ""} jumpHref={editor && hasBody ? viewHref(script.id, "script") : undefined} />
+            {folds}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
 
-function TabLink({ href, active, icon, children }: { href: string; active: boolean; icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className={"flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono uppercase tracking-wider transition " + (active ? "bg-[var(--accent-soft)] text-[var(--accent-on)]" : "text-[var(--mute)] hover:bg-[var(--zebra)]")}
-    >
-      {icon} {children}
-    </Link>
-  );
-}
+const MENU_ITEM = "w-full text-left px-2.5 py-1.5 rounded-md hover:bg-[var(--panel)] focus:bg-[var(--panel)] outline-none flex flex-col";
 
 function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: { questions?: Record<string, string>; markdown?: string } }; hasBody: boolean; editor: boolean }) {
   if (!editor) {
@@ -324,7 +377,7 @@ function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: {
     const answers = ([["takeaway", "One main takeaway"], ["concerns", "What worries the audience?"], ["points", "Key points to cover"], ["action", "Desired viewer action"]] as const).filter(([k]) => q[k]);
     return (
       <div className="flex flex-col gap-4">
-        <div className="card">
+        <div>
           <h3 className="font-mono font-bold text-sm mb-2 flex items-center gap-2"><ListTree className="w-4 h-4" style={{ color: "var(--accent-on)" }} /> Planning questions</h3>
           {answers.length ? (
             <dl className="m-0 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
@@ -332,7 +385,7 @@ function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: {
             </dl>
           ) : <p className="text-sm text-[var(--mute)] m-0">Not answered yet.</p>}
         </div>
-        <div className="card">
+        <div className="border-t border-[var(--line)] pt-4">
           <h3 className="font-mono font-bold text-sm mb-2 flex items-center gap-2"><PenLine className="w-4 h-4" style={{ color: "var(--accent-on)" }} /> Outline</h3>
           {script.outline.markdown ? <pre className="whitespace-pre-wrap text-sm font-mono leading-[1.6] m-0">{script.outline.markdown}</pre> : <p className="text-sm text-[var(--mute)] m-0">No outline yet.</p>}
         </div>
@@ -342,7 +395,7 @@ function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: {
   return (
     <div className="flex flex-col gap-4">
       {/* Planning questions */}
-      <form action={savePlanQuestionsAction} className="card">
+      <form action={savePlanQuestionsAction}>
         <h3 className="font-mono font-bold text-sm mb-3 flex items-center gap-2"><ListTree className="w-4 h-4" style={{ color: "var(--accent-on)" }} /> Planning questions</h3>
         <input type="hidden" name="scriptId" value={script.id} />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -357,7 +410,7 @@ function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: {
       </form>
 
       {/* Generate / edit outline */}
-      <div className="card">
+      <div className="border-t border-[var(--line)] pt-4">
         <div className="flex items-center mb-3">
           <h3 className="font-mono font-bold text-sm flex items-center gap-2"><PenLine className="w-4 h-4" style={{ color: "var(--accent-on)" }} /> Outline</h3>
           <span className="flex-1" />
@@ -397,7 +450,7 @@ function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: {
                   ? "Rewrites the full script from the current outline. The existing draft is replaced."
                   : "Approve the outline and expand into the full script."}
               </p>
-              <Link href={`/scripts/${script.id}?tab=script`} className="btn sm">View script tab</Link>
+              <Link href={`/scripts/${script.id}?tab=script`} className="btn sm">View the script</Link>
               <SubmitButton className="btn sm" pendingText="Writing…">
                 {hasBody ? "Regenerate script" : "Approve & write"}
               </SubmitButton>
@@ -423,36 +476,31 @@ function PlanField({ name, label, defaultValue, max }: { name: string; label: st
   );
 }
 
-function ScriptTab({ scriptId, body, version, hasOutline, editor }: { scriptId: string; body: string; version: number; hasOutline: boolean; editor: boolean }) {
+function ScriptTab({ scriptId, body, hasOutline, editor }: { scriptId: string; body: string; hasOutline: boolean; editor: boolean }) {
   // A viewer reads the script (E-VID-12) — the editor autosaves, so it isn't theirs to open.
   if (!editor) {
     return body
       ? <article className="whitespace-pre-wrap text-sm leading-[1.7]" data-script-read-only>{body}</article>
       : <p className="text-sm text-[var(--mute)] text-center py-12">No script written yet.</p>;
   }
-  if (!body && !hasOutline) {
+  // An editor with words gets ScriptEditor (the page draws it); here are the two ways a script has none yet.
+  if (!hasOutline) {
     return (
       <div className="text-center py-12">
         <FileText className="w-10 h-10 mx-auto mb-3 text-[var(--mute)]" strokeWidth={1.5} />
-        <p className="text-sm text-[var(--mute)] mb-3">No outline yet. Head to the <b>Plan</b> tab first.</p>
-        <Link href={`/scripts/${scriptId}?tab=plan`} className="btn primary sm">Open Plan</Link>
+        <p className="text-sm text-[var(--mute)] mb-3">No outline yet. Answer the planning questions under <b>Plan</b> first, or run the agent.</p>
+        <Link href={`/scripts/${scriptId}?tab=plan`} className="btn sm">Open Plan</Link>
       </div>
     );
   }
-  if (!body) {
-    return (
-      <div className="text-center py-12">
-        <FileText className="w-10 h-10 mx-auto mb-3 text-[var(--mute)]" strokeWidth={1.5} />
-        <p className="text-sm text-[var(--mute)] mb-3">Outline is ready. Generate the full script now.</p>
-        <form action={generateScriptAction}>
-          <input type="hidden" name="scriptId" value={scriptId} />
-          <SubmitButton className="btn primary">Generate script</SubmitButton>
-        </form>
-      </div>
-    );
-  }
-  // Keyed on the row's updatedAt: a server rewrite (Humanize, Improve,
-  // Regenerate, a restore) remounts the editor on the new text instead of the
-  // next keystroke saving the old one back over it (VID-06).
-  return <ScriptEditor key={version} scriptId={scriptId} initialBody={body} serverHash={bodyHash(body)} />;
+  return (
+    <div className="text-center py-12">
+      <FileText className="w-10 h-10 mx-auto mb-3 text-[var(--mute)]" strokeWidth={1.5} />
+      <p className="text-sm text-[var(--mute)] mb-3">Outline is ready. Generate the full script now.</p>
+      <form action={generateScriptAction}>
+        <input type="hidden" name="scriptId" value={scriptId} />
+        <SubmitButton className="btn">Generate script</SubmitButton>
+      </form>
+    </div>
+  );
 }

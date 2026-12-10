@@ -82,7 +82,7 @@ export async function createScriptAction(formData: FormData) {
         messages: {
           create: {
             role: "assistant",
-            content: `New script: **${title}**\n\nHead to the Plan tab, answer the planning questions, and generate an outline — or just start writing.`,
+            content: `New script: **${title}**\n\nAnswer the planning questions under Plan and generate an outline — or just start writing.`,
           },
         },
       },

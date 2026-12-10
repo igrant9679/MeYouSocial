@@ -45,7 +45,7 @@ export const STAGE_NOTES: Partial<Record<StageHref, string>> = {
   "/ideas": "the Overview is one board for article, video and social ideas in each Topic's lane, columns Discovered/Approved/Drafted/Rejected",
   "/publish": "the Overview lists what is being written, what waits to go out and what went live; All articles is one page with a Board/List toggle; Download HTML and Mark as published when there is no WordPress",
   "/distribute": "Compose is where a post is written, message first; Queue, Sent, Drafts and Evergreen are one list of posts under four filters; Approvals is the posts held for an admin's yes; Calendar puts posts and articles on one grid (Show: All), or shows posts alone, or the articles' publishing month",
-  "/studio": "shown only while the video studio is on (a YouTube channel exists and the switch under Settings is on); the Overview lists scripts being written and renders running",
+  "/studio": "shown only while the video studio is on (a YouTube channel exists and the switch under Settings is on); the Overview lists the scripts in draft, each with one next step, and renders running",
   "/measure": "Overview is every format at once, with Summary being the Measure page itself; By Topic is what each Topic earned; the YouTube audit is the own-channel audit from the YouTube Analytics API",
   "/setup": "the model each kind of job runs on is on Workspace; People is roles, invitations and require-approval; Automation is full autonomy, the pause, the weekly article target, the publish day, SEO on drafts, social auto-dials and function modes; Schedule is slots, time zone, best time, UTM and campaigns; Connections is what is connected and what is missing",
 };

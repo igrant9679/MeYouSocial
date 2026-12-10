@@ -1242,8 +1242,8 @@ before changing code in that area.
   never sources). It says plainly when recycling is still waiting on the workspace's Evergreen fill; audited both ways.
 
 ## ⚠ The script editor has an outline: sections, retention markers, find and replace (2026-11-01, audit Phase 5, growth part ad)
-- **E-VID-10** (`lib/script-outline.ts`, `scripts/[id]/ScriptOutline.tsx`, in the editor only — a viewer reads the script
-  without it): **sections** split at markdown headings (the text before the first heading is a section only when
+- **E-VID-10** (`lib/script-outline.ts`, `scripts/[id]/ScriptOutline.tsx`; since 2026-12-09 a card beside the words on
+  every part, read-only for a viewer, and find and replace in the editor's toolbar — see "Video is two screens"): **sections** split at markdown headings (the text before the first heading is a section only when
   something is said in it), each with its spoken length and where it starts; **retention markers** every 30 / 45 / 60 s
   of speech pointing at the word where that second falls; **find and replace**, literal (never a pattern), case-
   insensitive unless "Match case".
@@ -5324,3 +5324,46 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
 - **Copy follows the groups:** Help, Elsie's knowledge, the guide, the Inbox, auto tasks and the actions' messages name
   Search / Share cards / Pictures / Writing / Voice / Going out / Review / Results and "Improve it" — never the Write,
   Optimize, Assets, Distribute or Performance tab.
+
+## ⚠ Video is two screens: the scripts in draft with one next step each, and one script with its words first (2026-12-09, the "Video" mock-ups; the owner's "Ok continue" after "Which Video mock-up should I build next?")
+
+- **The decisions are pure** in `src/lib/video-view.ts` (`npm run eval:video`, 163 checks on made-up scripts; 49
+  mutants, all caught — `VIDEO_VIEW_MODULE` points the eval at a mutated copy). The pages own no data and use the actions
+  that already existed.
+- **The overview** `/studio`: the scripts in draft (`status: "draft"`) from EVERY channel of the workspace, the most
+  recently changed first, 30 shown (`shownLine` says "The 30 most recently changed of N" and points at Scripts). A
+  **Channel** picker only when there are two or more channels (`?ch=`, read only when it is one of the workspace's —
+  `readStudioQuery`); chips All / No words yet / Written (`?only=`, `chips`; the counts follow the channel). Each row:
+  its state (`rowState` — an agent run queued or running outranks the words: Agent writing; else Written or No words
+  yet), the title, one line (`rowLine`: Canvas or Builder · the channel when there are several · words and about how
+  long they read, or how its words start · updated D Mon in the posting zone) and ONE button (`rowNext`: **Write it**
+  for an editor on a script with no words and no run, else **Open**; a Builder script opens `/scripts/<id>/builder`,
+  `scriptHref`). **Renders running** is always shown, with Open Renders. ONE primary button: **New script** (editors).
+  The studio-off branch is unchanged. `SoftGetForm` is a hidden form: the picker joins it by `form="video-filters"`.
+- **One script** `/scripts/[id]`: back to **Scripts** (the channel's script list), the title with `Canvas · channel`,
+  then the head line (`headButtons`): **More** (`<details data-script-more>`) holds Cut a Short, Track in production,
+  Builder mode and Start over…; **Run the agent** / **Re-run the agent**; **Publish** (export, teleprompter). Their
+  conditions are the OLD header's, checked in the eval over all 16 combinations of editor × words × run in flight ×
+  is a Short: the agent for an editor while no run is in flight; Cut a Short for an editor on a script with words that
+  isn't itself a Short (`cutFromId`); Publish when it has words; Track, Builder mode and Start over for editors.
+  Publish is the one filled button, else Run the agent; every other button on the page is plain (Humanize, Stream
+  outline / Stream full script, Put in Assets, Generate script, Open Plan).
+- **Title and settings** (model, template, voice) is a fold under the title (`settingsLine`), editors only, the same
+  form and fields.
+- **Plan · Script · Shots** is a switch in the main card's toolbar (`viewFromAddress`): a named `?tab=plan|script|shots`
+  wins; otherwise a script with words opens on Script and one without on Plan. An editor on Script with words gets the
+  editor (`ScriptEditor`, `picker` / `above` / `aside` props): the toolbar holds the switch, the live count, Improve,
+  Humanize and **Find and replace** (its row toggled — moved here from the outline, same rules); the agent panel and the
+  provenance chip sit above the words.
+- **Beside the words** (`@4xl:` two columns, else stacked): the **Outline** card (`ScriptOutline` — sections and
+  retention markers; in the editor they select their place, elsewhere they link to Script for an editor with words and
+  are plain for a viewer), then **Chat about this script** (the newest 12 messages, "The 12 newest of N", Open in the
+  full chat — the old chat column was read-only too) and **Versions** (compare, Restore, "The 8 newest of N"), each a
+  fold (`foldFromAddress`: `?open=settings|chat|versions`; the old `?tab=chat` and `?tab=history` open the chat and the
+  versions; `open` wins over an old tab).
+- **No function added or removed.** What moved: the chat from a left column and the versions from the footer to folds
+  beside the words; Find and replace into the editor's toolbar; Cut a Short, Track, Builder mode and Start over into
+  More. What shows more widely: the outline (read-only) beside the words on every part and to a viewer — it was inside
+  the editor only. The page scrolls with `<main>` instead of a fixed-height pane.
+- **Copy follows:** Help, What's new, Elsie's knowledge (`video`) and the first message of a new script's chat say
+  "under Plan", "More → …", "Run the agent" — never "the Plan tab", "in the toolbar" or "Run Agent".

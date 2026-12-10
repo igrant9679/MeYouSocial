@@ -43,7 +43,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "What does “Run Agent” do, and do I have to sit and watch it?",
-        a: "Open a script and press **Run Agent** in the toolbar. It queues a background job that works through research → outline → script → QA on its own.\n\nBecause it's a background job, **you can close the tab** — it keeps going server-side, and it survives redeploys. Come back to the script and the run's status is on the page, with **Cancel** while it's in flight and **Re-run Agent** afterwards.\n\nWhen it finishes successfully you also get an **email** (“Your script is ready”) — sent through your workspace's connected mailbox, so it only arrives if one is connected under Settings → Connections. No mailbox, no email; the script page is always the source of truth either way. (If the result reads bland, see the question about placeholder output: a missing API key is the usual cause.)",
+        a: "Open a script and press **Run the agent** at the top (**Re-run the agent** once it has words). It queues a background job that works through research → outline → script → QA on its own.\n\nBecause it's a background job, **you can close the tab** — it keeps going server-side, and it survives redeploys. Come back to the script and the run's status is on the page, with **Cancel** while it's in flight and **Re-run the agent** afterwards.\n\nWhen it finishes successfully you also get an **email** (“Your script is ready”) — sent through your workspace's connected mailbox, so it only arrives if one is connected under Settings → Connections. No mailbox, no email; the script page is always the source of truth either way. (If the result reads bland, see the question about placeholder output: a missing API key is the usual cause.)",
         tags: ["agent", "draft", "background", "run agent", "email"],
       },
       {
@@ -315,12 +315,17 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     entries: [
       {
         q: "Canvas or Script Builder — which one?",
-        a: "**Canvas** is the chat-driven split-panel default — Plan → Outline → Script with autosave + Highlight-and-Improve + Humanize. Faster.\n**Script Builder Classic** is the 10-step structured workflow (Research → Frame → Title → Thumbnail → Hook → Payoffs → Draft → Edit → Export → Publish). Use it when you want explicit steps.\nSwitch between them with the **Builder mode →** / **Canvas mode →** link in the script toolbar.",
+        a: "**Canvas** is the default — Plan → Outline → Script on one page, with autosave, Highlight-and-Improve and Humanize, and the outline, the chat and the versions beside the words. Faster.\n**Script Builder Classic** is the 10-step structured workflow (Research → Frame → Title → Thumbnail → Hook → Payoffs → Draft → Edit → Export → Publish). Use it when you want explicit steps.\nSwitch to the builder with **More → Builder mode** at the top of a script; the builder's **Canvas mode** link comes back.",
         tags: ["canvas", "builder", "writing"],
       },
       {
+        q: "Where did a script's tabs, chat pane and history go?",
+        a: "Since 9 December 2026 a script is one page. **Plan · Script · Shots** is a switch above the words: a script with words opens on **Script**, one without on **Plan**. Beside the words sit the **Outline** (its sections and when each starts, and retention markers), then **Chat about this script** and **Versions** (compare any two, Restore), each folded — an old link to the Chat or History tab opens those. **Title and settings** (model, template, voice) is folded under the title. **Find and replace** is in the editor's toolbar, beside Improve and Humanize. **Cut a Short**, **Track in production**, **Builder mode** and **Start over…** are under **More**; **Publish** — or **Run the agent** before there are words — is the one filled button.\n\nThe **Video** overview lists the scripts in draft from every channel (a **Channel** picker appears when there are two or more) under **All**, **No words yet** and **Written**, each with one button — **Open**, or **Write it** for a script with no words yet — and the renders running below.",
+        tags: ["script", "tabs", "chat", "history", "versions", "outline", "more", "video overview", "where did it go"],
+      },
+      {
         q: "What does Humanize do?",
-        a: "Rewrites the script to strip AI patterns, merge choppy sentences, replace abstractions with specifics, target ~6th-7th grade spoken readability, and optimize cadence for AI voiceover — while preserving your voice. Snapshots the pre-Humanize version to history so you can revert.",
+        a: "Rewrites the script to strip AI patterns, merge choppy sentences, replace abstractions with specifics, target ~6th-7th grade spoken readability, and optimize cadence for AI voiceover — while preserving your voice. Keeps the pre-Humanize text under **Versions** (beside the words) so you can restore it.",
         tags: ["humanize", "ai patterns"],
       },
       {
@@ -406,7 +411,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     entries: [
       {
         q: "How do I export a finished script?",
-        a: "Open the script → **Publish →** button in the toolbar. The Publish page has Copy to clipboard, Download .docx (real Word file), Download .pdf, and Teleprompter (full-screen play/pause/speed reader).",
+        a: "Open the script → **Publish** at the top (the filled button once the script has words). The Publish page has Copy to clipboard, Download .docx (real Word file), Download .pdf, and Teleprompter (full-screen play/pause/speed reader).",
         tags: ["export", "docx", "pdf", "teleprompter"],
       },
       {
@@ -589,7 +594,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Can the script tell us what to film?",
-        a: "Yes. Mark shots where they belong in the script — **[B-roll: the shop front at dawn]**, **[Shot: close on the dough]**, **[Cutaway: …]**, **[Insert: …]** or **[Graphic: …]** — and the script's **Shots** tab lists them under the heading they sit in. **Put in Assets** saves them to Assets, linked to the script's project; when that project moves to **Recording** any new ones are added by themselves, and the **Film Queue** lists what's left to film, section by section. A shot counts as filmed once a file is attached to it in Assets. Nothing is invented: a section with no marker asks for nothing, and a shot you take out of the script is kept in Assets (it may already be filmed).",
+        a: "Yes. Mark shots where they belong in the script — **[B-roll: the shop front at dawn]**, **[Shot: close on the dough]**, **[Cutaway: …]**, **[Insert: …]** or **[Graphic: …]** — and **Shots** (beside Plan and Script, above the words) lists them under the heading they sit in. **Put in Assets** saves them to Assets, linked to the script's project; when that project moves to **Recording** any new ones are added by themselves, and the **Film Queue** lists what's left to film, section by section. A shot counts as filmed once a file is attached to it in Assets. Nothing is invented: a section with no marker asks for nothing, and a shot you take out of the script is kept in Assets (it may already be filmed).",
         links: [{ label: "Film Queue →", href: "/production/film-queue" }],
         tags: ["shot list", "b-roll", "broll", "shots", "film queue", "assets", "script", "recording"],
       },
@@ -607,7 +612,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Can I turn a long script into a Short?",
-        a: "Yes — open the script and press **Cut a Short**. The AI writes a 30–60 second vertical version from that script alone (no new facts or numbers): 75–150 spoken words with a hook and a call to action, saved as its own script beside the original (each links to the other), plus a 9:16 storyboard of 4–8 scenes in **Videos**. The storyboard renders like any other — with the video queue when video rendering is on (Settings → Automation), or with **Render now** — so check it before it spends anything. If no AI model answers, or what comes back is the wrong length, nothing is made and you're told why. The script needs at least 150 words.",
+        a: "Yes — open the script and choose **More → Cut a Short**. The AI writes a 30–60 second vertical version from that script alone (no new facts or numbers): 75–150 spoken words with a hook and a call to action, saved as its own script beside the original (each links to the other), plus a 9:16 storyboard of 4–8 scenes in **Videos**. The storyboard renders like any other — with the video queue when video rendering is on (Settings → Automation), or with **Render now** — so check it before it spends anything. If no AI model answers, or what comes back is the wrong length, nothing is made and you're told why. The script needs at least 150 words.",
         links: [{ label: "Videos →", href: "/videos" }],
         tags: ["short", "shorts", "reels", "tiktok", "vertical", "cut", "script", "storyboard"],
       },
@@ -638,7 +643,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     entries: [
       {
         q: "How do I turn a script into a tracked project?",
-        a: "On any script, click **Track in production →** in the toolbar. Creates a Content Project, drops you on the board, and links the project to the script.",
+        a: "On any script, choose **More → Track in production** at the top. Creates a Content Project, drops you on the board, and links the project to the script.",
         tags: ["promote", "project"],
       },
       {

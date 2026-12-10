@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-video-two-screens",
+    date: "2026-12-09",
+    title: "Video: the scripts in draft with one next step, and a script on one page",
+    body: "The Video overview lists every script in draft — with a Channel picker when you have several — under All, No words yet and Written, each with one button: Open, or Write it. A script opens on its words (on Plan while it has none), with Plan · Script · Shots above them and the outline, the chat and the versions beside them. Find and replace sits in the editor's toolbar; Cut a Short, Track in production, Builder mode and Start over are under More. Old links still open the right place.",
+    href: "/studio",
+    cta: "Open Video",
+  },
+  {
     id: "2026-12-09-articles-one-page",
     date: "2026-12-09",
     title: "Articles: an overview that says what to do, and an article on one page",

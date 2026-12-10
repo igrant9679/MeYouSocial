@@ -64,7 +64,7 @@ export function StreamButton({ scriptId, stage, label }: { scriptId: string; sta
         type="button"
         onClick={go}
         disabled={streaming}
-        className="btn primary sm flex items-center gap-1.5"
+        className="btn sm flex items-center gap-1.5"
       >
         {streaming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
         {streaming ? "Streaming…" : (label ?? `Stream ${stage}`)}

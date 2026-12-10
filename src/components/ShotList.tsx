@@ -34,7 +34,7 @@ export async function ShotList({ workspaceId, scriptId, body, editor }: { worksp
           {editor && shots.length > 0 && (
             <form action={syncShotListAction}>
               <input type="hidden" name="scriptId" value={scriptId} />
-              <SubmitButton className="btn sm primary" pendingText="Adding…" disabled={missing === 0}>
+              <SubmitButton className="btn sm" pendingText="Adding…" disabled={missing === 0}>
                 {missing === 0 ? "All in Assets" : assets.length ? `Add ${missing} new to Assets` : `Put ${missing} in Assets`}
               </SubmitButton>
             </form>

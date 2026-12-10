@@ -831,7 +831,7 @@ export const TOOLS: Tool[] = [
       const limit = await softLimitProblem("script", ctx.workspaceId, ctx.userId);
       if (limit) return `refused: ${limit}`;
       const script = await db.script.create({ data: { channelId: idea.channelId, ideaId: idea.id, authorId: ctx.userId, title: idea.title, workflow: "canvas", language: idea.channel.defaultLanguage, templateId: idea.channel.defaultTemplateId, model: idea.channel.defaultModel } });
-      await db.chat.create({ data: { channelId: idea.channelId, userId: ctx.userId, type: "canvas", scriptId: script.id, title: idea.title, messages: { create: { role: "assistant", content: `Pulled from idea: **${idea.title}**\n${idea.strategy ? `\nStrategy: ${idea.strategy}` : ""}\n\nWhen you're ready, head to the Plan tab, answer the planning questions, and generate an outline.` } } } });
+      await db.chat.create({ data: { channelId: idea.channelId, userId: ctx.userId, type: "canvas", scriptId: script.id, title: idea.title, messages: { create: { role: "assistant", content: `Pulled from idea: **${idea.title}**\n${idea.strategy ? `\nStrategy: ${idea.strategy}` : ""}\n\nWhen you're ready, answer the planning questions under Plan and generate an outline.` } } } });
       await db.idea.update({ where: { id: idea.id }, data: { status: "in_progress" } });
       return `script ${script.id} created on the canvas — /scripts/${script.id}`;
     },
@@ -1490,7 +1490,7 @@ export const TOOLS: Tool[] = [
       const title = str(a.title, 120) || "Untitled script";
       const brief = str(a.brief, 6000);
       const script = await db.script.create({ data: { channelId: ch.id, authorId: ctx.userId, title, workflow: "canvas", language: ch.defaultLanguage, templateId: ch.defaultTemplateId, model: ch.defaultModel } });
-      await db.chat.create({ data: { channelId: ch.id, userId: ctx.userId, type: "canvas", scriptId: script.id, title, messages: { create: { role: "assistant", content: `Started from a conversation with the assistant.\n\n${brief || "(no brief)"}\n\nWhen you're ready, head to the Plan tab, answer the planning questions, and generate an outline.` } } } });
+      await db.chat.create({ data: { channelId: ch.id, userId: ctx.userId, type: "canvas", scriptId: script.id, title, messages: { create: { role: "assistant", content: `Started from a conversation with the assistant.\n\n${brief || "(no brief)"}\n\nWhen you're ready, answer the planning questions under Plan and generate an outline.` } } } });
       return `script ${script.id} "${title}" created on ${ch.name}'s canvas with the brief as its opening note — /scripts/${script.id}`;
     },
   },

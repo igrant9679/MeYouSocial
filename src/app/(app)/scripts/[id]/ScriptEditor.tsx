@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef, useCallback, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Wand2, Sparkles, Save } from "lucide-react";
+import { Wand2, Sparkles, Save, Search } from "lucide-react";
 import { saveBodyAction, improveSelectionAction, humanizeAction } from "@/app/actions/canvas";
 import { countWords, durationSeconds, formatDuration, MAX_WORDS } from "@/lib/canvas/duration";
+import { findAll, replaceAll } from "@/lib/script-outline";
 import { ScriptOutline } from "./ScriptOutline";
 
 // + + + — editing surface.
@@ -24,7 +25,19 @@ import { ScriptOutline } from "./ScriptOutline";
 
 type SaveState = "idle" | "saving" | "saved" | "error" | "conflict" | "busy";
 
-export function ScriptEditor({ scriptId, initialBody, serverHash }: { scriptId: string; initialBody: string; serverHash: string }) {
+// Since 2026-12-09 (the "Video" mock-up) it draws the script's two columns: the words in a card whose toolbar holds the
+// part picker (Plan · Script · Shots, `picker`), the live count, Improve, Humanize and Find and replace (folded under
+// the toolbar), and beside them the outline it jumps from, then the page's own folds (`aside`: chat, versions).
+export function ScriptEditor({ scriptId, initialBody, serverHash, picker, above, aside }: {
+  scriptId: string;
+  initialBody: string;
+  serverHash: string;
+  picker?: React.ReactNode;
+  /** Server-drawn, over the words: the agent's progress and who last wrote them. */
+  above?: React.ReactNode;
+  /** Server-drawn, under the outline. */
+  aside?: React.ReactNode;
+}) {
   const router = useRouter();
   const [body, setBody] = useState(initialBody);
   const [saved, setSaved] = useState<SaveState>("idle");
@@ -33,6 +46,13 @@ export function ScriptEditor({ scriptId, initialBody, serverHash }: { scriptId: 
   const [improveOpen, setImproveOpen] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [pending, startTransition] = useTransition();
+  // Find and replace (E-VID-10), folded under the toolbar.
+  const [findOpen, setFindOpen] = useState(false);
+  const [find, setFind] = useState("");
+  const [replace, setReplace] = useState("");
+  const [matchCase, setMatchCase] = useState(false);
+  const [hit, setHit] = useState(0);
+  const [note, setNote] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSaved = useRef(initialBody);
@@ -122,77 +142,121 @@ export function ScriptEditor({ scriptId, initialBody, serverHash }: { scriptId: 
     captureSelection();
   }, [captureSelection]);
 
+  const matches = findAll(body, find, matchCase);
+  const next = () => {
+    if (!matches.length) return;
+    const i = hit % matches.length;
+    jumpTo(matches[i], find.length);
+    setHit(i + 1);
+  };
+
   const words = countWords(body);
   const dur = formatDuration(durationSeconds(words));
   const wordPct = Math.min(100, Math.round((words / MAX_WORDS) * 100));
 
   return (
-    <div className="flex flex-col gap-3 h-full">
-      {saved === "conflict" && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs rounded-lg px-3 py-2" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-script-conflict>
-          <span className="flex-1 min-w-0">This script changed elsewhere — an agent run, Humanize, or another tab. Your text wasn&apos;t written over it; it&apos;s kept under Versions.</span>
-          <button type="button" className="btn sm" onClick={() => { blocked.current = false; lastSaved.current = latest.current; router.refresh(); }}>Load the new text</button>
-          <button type="button" className="btn sm" onClick={() => { void flush(true); }}>Keep mine</button>
+    <div className="grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start" data-script-columns>
+      <section aria-label="The script" className="card !p-0 min-w-0 flex flex-col" data-script-main>
+        {/* Toolbar: the part picker, the live count, the editor's tools */}
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-[var(--line)]" data-script-toolbar>
+          {picker}
+          <SaveBadge state={saved} />
+          <span className="text-xs font-mono text-[var(--mute)]" data-words-line>
+            {/* suppressHydrationWarning on both counts: viewer-locale grouping,
+                intended, and a React #418 without it (audit A2). */}
+            <b className={words >= MAX_WORDS ? "text-[var(--brand-on)]" : ""} suppressHydrationWarning>{words.toLocaleString()}</b> /{" "}
+            <span suppressHydrationWarning>{MAX_WORDS.toLocaleString()}</span> words · {dur}
+          </span>
+          <div className="w-16 h-1.5 rounded-full bg-[var(--line)] overflow-hidden" aria-hidden>
+            <div className="h-full rounded-full" style={{ width: wordPct + "%", background: wordPct > 90 ? "var(--brand)" : "var(--accent)" }} />
+          </div>
+          <span className="flex-1" />
+          <button
+            type="button"
+            disabled={pending || !selection}
+            onClick={() => setImproveOpen(true)}
+            className="btn sm flex items-center gap-1.5"
+            title="Select text first, then click to rewrite that passage"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Improve
+          </button>
+          <button
+            type="button"
+            className="btn sm flex items-center gap-1.5"
+            disabled={words < 50 || pending}
+            // A disabled button said nothing about why (tracker #10).
+            title={words < 50 ? `Humanize rewrites a whole script — write at least 50 words first (${words} so far)` : "Rewrite the script so it reads as spoken, not written — what it is now is kept as a version"}
+            onClick={() => startTransition(async () => {
+              if (!(await flush())) return;
+              const fd = new FormData();
+              fd.set("scriptId", scriptId);
+              await humanizeAction(fd);
+            })}
+          >
+            <Wand2 className="w-3.5 h-3.5" /> {pending ? "Working…" : "Humanize"}
+          </button>
+          <button type="button" className="btn sm flex items-center gap-1.5" aria-expanded={findOpen} onClick={() => setFindOpen((o) => !o)} data-find-toggle>
+            <Search className="w-3.5 h-3.5" /> Find and replace
+          </button>
         </div>
-      )}
-      {saved === "busy" && (
-        <div role="status" className="text-xs rounded-lg px-3 py-2" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }} data-script-busy>
-          An agent run is writing this script. Your typing stays here and saves when the run finishes — the page reloads with its result, so copy anything you need first.
-        </div>
-      )}
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <SaveBadge state={saved} />
-        <span className="text-xs font-mono text-[var(--mute)]">
-          {/* suppressHydrationWarning on both counts: viewer-locale grouping,
-              intended, and a React #418 without it (audit A2). */}
-          <b className={words >= MAX_WORDS ? "text-[var(--brand-on)]" : ""} suppressHydrationWarning>{words.toLocaleString()}</b> /{" "}
-          <span suppressHydrationWarning>{MAX_WORDS.toLocaleString()}</span> words · {dur}
-        </span>
-        <div className="flex-1 min-w-[40px] h-1.5 rounded-full bg-[var(--line)] overflow-hidden">
-          <div className="h-full rounded-full" style={{ width: wordPct + "%", background: wordPct > 90 ? "var(--brand)" : "var(--accent)" }} />
-        </div>
-        <button
-          type="button"
-          disabled={pending || !selection}
-          onClick={() => setImproveOpen(true)}
-          className="btn sm flex items-center gap-1.5"
-          title="Select text first, then click to rewrite that passage"
-        >
-          <Sparkles className="w-3.5 h-3.5" /> Improve
-        </button>
-        <button
-          type="button"
-          className="btn primary sm flex items-center gap-1.5"
-          disabled={words < 50 || pending}
-          // A disabled button said nothing about why (tracker #10).
-          title={words < 50 ? `Humanize rewrites a whole script — write at least 50 words first (${words} so far)` : "Rewrite the script so it reads as spoken, not written — what it is now is kept as a version"}
-          onClick={() => startTransition(async () => {
-            if (!(await flush())) return;
-            const fd = new FormData();
-            fd.set("scriptId", scriptId);
-            await humanizeAction(fd);
-          })}
-        >
-          <Wand2 className="w-3.5 h-3.5" /> {pending ? "Working…" : "Humanize"}
-        </button>
-      </div>
 
-      {/* Editor, with the outline beside it on wide screens and under it otherwise */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[1fr_250px] gap-3">
-        <textarea
-          ref={textareaRef}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          onSelect={captureSelection}
-          onMouseUp={captureSelection}
-          onKeyUp={captureSelection}
-          placeholder="Your script appears here once you generate from the outline. You can also paste a draft directly and use Humanize to clean it up."
-          className="min-h-[420px] h-full w-full border border-[var(--line-2)] rounded-xl p-4 text-sm leading-[1.7] font-mono resize-none focus:outline-none focus:border-[var(--accent)]"
-          spellCheck
-        />
-        <ScriptOutline body={body} onJump={jumpTo} onReplace={setBody} />
-      </div>
+        {findOpen && (
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-[var(--line)] bg-[var(--zebra)] text-xs" data-outline-find>
+            <input value={find} onChange={(e) => { setFind(e.target.value); setHit(0); setNote(null); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); next(); } }} placeholder="Find" aria-label="Find" className="flex-[1_1_10rem] border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs bg-[var(--bg)]" autoFocus data-find-input />
+            <input value={replace} onChange={(e) => setReplace(e.target.value)} placeholder="Replace with" aria-label="Replace with" className="flex-[1_1_10rem] border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs bg-[var(--bg)]" data-replace-input />
+            <label className="flex items-center gap-1.5 font-semibold"><input type="checkbox" checked={matchCase} onChange={(e) => { setMatchCase(e.target.checked); setHit(0); }} /> Match case</label>
+            <span className="text-[var(--mute)]" data-find-count>{find ? `${matches.length} match${matches.length === 1 ? "" : "es"}` : ""}</span>
+            <button type="button" className="btn sm" disabled={!matches.length} onClick={next}>Next</button>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={!matches.length}
+              onClick={() => {
+                const r = replaceAll(body, find, replace, matchCase);
+                setBody(r.body);
+                setHit(0);
+                setNote(`Replaced ${r.count}.`);
+              }}
+            >
+              Replace all
+            </button>
+            {note && <span className="text-[var(--mute)]" data-replace-note>{note}</span>}
+          </div>
+        )}
+
+        <div className="p-4 flex flex-col gap-3">
+          {saved === "conflict" && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-xs rounded-lg px-3 py-2" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-script-conflict>
+              <span className="flex-1 min-w-0">This script changed elsewhere — an agent run, Humanize, or another tab. Your text wasn&apos;t written over it; it&apos;s kept under Versions.</span>
+              <button type="button" className="btn sm" onClick={() => { blocked.current = false; lastSaved.current = latest.current; router.refresh(); }}>Load the new text</button>
+              <button type="button" className="btn sm" onClick={() => { void flush(true); }}>Keep mine</button>
+            </div>
+          )}
+          {saved === "busy" && (
+            <div role="status" className="text-xs rounded-lg px-3 py-2" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }} data-script-busy>
+              An agent run is writing this script. Your typing stays here and saves when the run finishes — the page reloads with its result, so copy anything you need first.
+            </div>
+          )}
+          {above}
+          <textarea
+            ref={textareaRef}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onSelect={captureSelection}
+            onMouseUp={captureSelection}
+            onKeyUp={captureSelection}
+            placeholder="Your script appears here once you generate from the outline. You can also paste a draft directly and use Humanize to clean it up."
+            className="min-h-[60vh] w-full border border-[var(--line-2)] rounded-xl p-4 text-sm leading-[1.7] font-mono resize-y focus:outline-none focus:border-[var(--accent)]"
+            spellCheck
+            aria-label="The script's words"
+          />
+        </div>
+      </section>
+
+      <aside aria-label="Outline, chat and versions" className="min-w-0 flex flex-col gap-3" data-script-aside>
+        <ScriptOutline body={body} onJump={jumpTo} />
+        {aside}
+      </aside>
 
       {/* Improve modal */}
       {improveOpen && selection && (

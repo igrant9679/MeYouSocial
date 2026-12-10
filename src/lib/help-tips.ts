@@ -19,7 +19,7 @@ export const NAV_TIPS: Record<string, string> = {
   "/ideas": "One board for every idea — article, video and social — in a lane per Topic: Discovered, Approved, Drafted, with approve and reject on the card.",
   "/publish": "Everything about articles: what is being written, what's at final approval and when it goes (the publish day, or a date you set), and what went live — with all articles, the content audit, the website and the calendar as tabs.",
   "/distribute": "Everything about social posts: the queue on your posting slots, the drafts behind it, posts waiting for approval, and replies waiting. Compose, the post lists, approvals, calendar and engage are tabs.",
-  "/studio": "The video studio: scripts being written and renders running, with scripts, thumbnails, renders and the production board as tabs. Shown when a YouTube channel exists and the studio is on.",
+  "/studio": "The video studio: the scripts in draft, each with one next step, and renders running, with scripts, thumbnails, renders and the production board as tabs. Shown when a YouTube channel exists and the studio is on.",
   "/measure": "Every format's numbers over one period, what worked and what is slipping, goals and notes — measured numbers only, never invented curves.",
   "/brand": "What the writing and the pictures draw on: colours, logo, post images, the company, what makes it different, its products and documents. One Save for the page.",
   "/setup": "Every dial, under the question it answers: who can do what, what runs by itself, when things go out, what is connected. Admins also get the operator pages, in groups: People & access, AI & keys and Workspace.",

@@ -303,7 +303,7 @@ export async function writeIdeaToCanvasAction(formData: FormData) {
       messages: {
         create: {
           role: "assistant",
-          content: `Pulled from idea: **${idea.title}**\n${idea.strategy ? `\nStrategy: ${idea.strategy}` : ""}\n\nWhen you're ready, head to the Plan tab, answer the planning questions, and generate an outline.`,
+          content: `Pulled from idea: **${idea.title}**\n${idea.strategy ? `\nStrategy: ${idea.strategy}` : ""}\n\nWhen you're ready, answer the planning questions under Plan and generate an outline.`,
         },
       },
     },
