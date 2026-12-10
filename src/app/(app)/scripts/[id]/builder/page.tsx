@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
-import { ArrowLeft, Search, Layers, Type, Image as ImageIcon, Zap, Target, FileText, Edit3, Download, Send, ListChecks, Check, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, Layers, Type, Image as ImageIcon, Zap, Target, FileText, Edit3, Download, Send, ListChecks, Check, RefreshCw } from "lucide-react";
 import { requireMembership } from "@/lib/acl";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import { db } from "@/lib/db";
@@ -21,8 +21,12 @@ import {
   generateBuilderPublishAction,
 } from "@/app/actions/builder";
 import { RESEARCH_DEPTHS } from "@/lib/canvas/builder-const";
+import { builderNeighbours, builderPrimary, builderSentence, builderStep, completedThrough as doneThrough } from "@/lib/video-tabs-view";
 
 // MU-05 — Script Builder Classic. 10-step alternative to Canvas (..12).
+// Since 2026-12-10 (the "Video's tabs" mock-ups): the ten steps run across the top, the step on screen below them, and
+// ONE filled button — the step's own until the step is done, then Next (`builderPrimary`). Every step's form and action
+// is the one it had; the decisions are pure in lib/video-tabs-view.ts.
 
 const STEPS = [
   { n: 1,  label: "Research",  icon: Search },
@@ -72,76 +76,96 @@ export default async function BuilderPage({ params }: { params: Promise<{ id: st
     sections: [],
   });
 
-  const completedThrough = (() => {
-    let n = 0;
-    if (state.research.items.length > 0) n = 1;
-    if (state.frame.framework || state.frame.angle) n = Math.max(n, 2);
-    if (state.title) n = Math.max(n, 3);
-    if (state.thumbnailId || script.thumbnails.length > 0) n = Math.max(n, 4);
-    if (state.hook) n = Math.max(n, 5);
-    if (state.payoffs.length > 0) n = Math.max(n, 6);
-    if (state.sections.length > 0) n = Math.max(n, 7);
-    if (script.body) n = Math.max(n, 8);
-    return n;
-  })();
+  const completedThrough = doneThrough({
+    researchItems: state.research.items.length,
+    framed: !!(state.frame.framework || state.frame.angle),
+    title: !!state.title,
+    thumbnail: !!state.thumbnailId || script.thumbnails.length > 0,
+    hook: !!state.hook,
+    payoffs: state.payoffs.length,
+    sections: state.sections.length,
+    body: !!script.body,
+  });
+  const step = builderStep(state.step);
+  const primary = builderPrimary(step, completedThrough);
+  // The step's own main button is filled only while it is the page's one primary.
+  const main = primary === "step" ? "btn primary" : "btn";
+  const { prev, next } = builderNeighbours(step);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-4">
-      {/* Step sidebar */}
-      <aside className="card p-3 h-fit lg:sticky lg:top-4">
-        <Link href={`/scripts/${id}`} className="text-xs font-mono text-[var(--mute)] hover:text-[var(--accent-on)] flex items-center gap-1 mb-3"><ArrowLeft className="w-3 h-3" /> Canvas mode</Link>
-        <ul className="m-0 p-0 flex flex-col gap-1">
-          {STEPS.map((s) => {
-            const Icon = s.icon;
-            const isActive = state.step === s.n;
-            const isDone = completedThrough >= s.n;
-            return (
-              <li key={s.n}>
-                <form action={setBuilderStepAction}>
-                  <input type="hidden" name="scriptId" value={id} />
-                  <input type="hidden" name="step" value={s.n} />
-                  <button type="submit" className={"w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-mono uppercase tracking-wider transition " + (isActive ? "bg-[var(--accent-soft)] text-[var(--accent-on)]" : "text-[var(--mute)] hover:bg-[var(--zebra)]")}>
-                    <span className="w-5 h-5 rounded-md grid place-items-center" style={{ background: isDone ? "var(--green-soft)" : "var(--zebra)", color: isDone ? "var(--green)" : "var(--mute)" }}>
-                      {isDone ? <Check className="w-3 h-3" /> : <Icon className="w-3 h-3" />}
-                    </span>
-                    <span className="text-left flex-1">{s.n}. {s.label}</span>
-                  </button>
-                </form>
-              </li>
-            );
-          })}
-        </ul>
-      </aside>
+    <div className="flex flex-col gap-4" data-builder>
+      <div className="flex flex-wrap items-center gap-3" data-page-head>
+        <Link href={`/scripts/${id}`} className="btn sm flex items-center gap-1.5"><ArrowLeft className="w-3.5 h-3.5" aria-hidden /> Back to the script</Link>
+        <h1 className="font-mono font-bold text-xl leading-tight m-0 line-clamp-1">{state.title || script.title}</h1>
+        <span className="font-mono text-micro font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--zebra)] text-[var(--slate)]">Builder</span>
+        <p className="text-sm text-[var(--mute)] m-0 flex-[1_1_18rem]" data-builder-sentence>{builderSentence(step, completedThrough)}</p>
+      </div>
 
-      {/* Step content */}
-      <main className="card">
-        <h1 className="font-mono font-bold text-xl mb-4 flex items-center gap-2">
-          Step {state.step} — {STEPS[state.step - 1].label}
-        </h1>
-        {state.step === 1  && <StepResearch scriptId={id} state={state} />}
-        {state.step === 2  && <StepFrame scriptId={id} state={state} />}
-        {state.step === 3  && <StepTitle scriptId={id} state={state} fallback={script.title} />}
-        {state.step === 4  && <StepThumbnail scriptId={id} thumbnails={script.thumbnails} />}
-        {state.step === 5  && <StepHook scriptId={id} state={state} />}
-        {state.step === 6  && <StepPayoffs scriptId={id} state={state} />}
-        {state.step === 7  && <StepDraft scriptId={id} state={state} />}
-        {state.step === 8  && <StepEdit scriptId={id} />}
-        {state.step === 9  && <StepExport scriptId={id} body={script.body ?? ""} />}
-        {state.step === 10 && <StepPublish scriptId={id} state={state} />}
+      {/* The ten steps, across the top. Each is the form it was in the old sidebar. */}
+      <nav aria-label="Steps" className="card !p-2 grid grid-cols-2 sm:grid-cols-5 min-[1720px]:grid-cols-10 gap-1" data-builder-steps>
+        {STEPS.map((s) => {
+          const Icon = s.icon;
+          const isActive = step === s.n;
+          const isDone = completedThrough >= s.n;
+          return (
+            <form key={s.n} action={setBuilderStepAction}>
+              <input type="hidden" name="scriptId" value={id} />
+              <input type="hidden" name="step" value={s.n} />
+              <button
+                type="submit"
+                aria-current={isActive ? "step" : undefined}
+                className={"w-full flex items-center gap-2 px-2.5 min-h-11 rounded-lg text-sm font-semibold whitespace-nowrap transition " + (isActive ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--slate)] hover:bg-[var(--zebra)]")}
+                data-builder-step={s.n}
+              >
+                <span className="w-6 h-6 rounded-full grid place-items-center shrink-0" style={{ background: isDone ? "var(--green-soft)" : isActive ? "var(--bg)" : "var(--zebra)", color: isDone ? "var(--green-on)" : "var(--ink)" }}>
+                  {isDone ? <Check className="w-3.5 h-3.5" aria-label="done" /> : <Icon className="w-3.5 h-3.5" aria-hidden />}
+                </span>
+                <span className="text-left flex-1 truncate">{s.n}. {s.label}</span>
+              </button>
+            </form>
+          );
+        })}
+      </nav>
 
-        {/* Continue */}
-        <form action={setBuilderStepAction} className="mt-6 flex justify-end">
-          <input type="hidden" name="scriptId" value={id} />
-          <input type="hidden" name="step" value={Math.min(10, state.step + 1)} />
-          {state.step < 10 && <SubmitButton className="btn primary">Continue →</SubmitButton>}
-        </form>
-      </main>
+      {/* The step on screen */}
+      <section aria-label={STEPS[step - 1].label} className="card flex flex-col gap-4" data-builder-on={step}>
+        <h2 className="font-mono font-bold text-lg m-0">{step}. {STEPS[step - 1].label}</h2>
+        {step === 1  && <StepResearch scriptId={id} state={state} main={main} />}
+        {step === 2  && <StepFrame scriptId={id} state={state} main={main} />}
+        {step === 3  && <StepTitle scriptId={id} state={state} fallback={script.title} main={main} />}
+        {step === 4  && <StepThumbnail scriptId={id} thumbnails={script.thumbnails} main={main} />}
+        {step === 5  && <StepHook scriptId={id} state={state} main={main} />}
+        {step === 6  && <StepPayoffs scriptId={id} state={state} main={main} />}
+        {step === 7  && <StepDraft scriptId={id} state={state} main={main} />}
+        {step === 8  && <StepEdit scriptId={id} main={main} />}
+        {step === 9  && <StepExport scriptId={id} body={script.body ?? ""} />}
+        {step === 10 && <StepPublish scriptId={id} state={state} main={main} />}
+
+        {/* The step before and the step after, by name (the old Continue went forward only). */}
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--line)]">
+          {prev && (
+            <form action={setBuilderStepAction}>
+              <input type="hidden" name="scriptId" value={id} />
+              <input type="hidden" name="step" value={prev.n} />
+              <SubmitButton className="btn flex items-center gap-1.5"><ArrowLeft className="w-3.5 h-3.5" aria-hidden /> {prev.label}</SubmitButton>
+            </form>
+          )}
+          <span className="flex-1" />
+          {next && (
+            <form action={setBuilderStepAction}>
+              <input type="hidden" name="scriptId" value={id} />
+              <input type="hidden" name="step" value={next.n} />
+              <SubmitButton className={(primary === "next" ? "btn primary" : "btn") + " flex items-center gap-1.5"} data-builder-next>{next.label} <ArrowRight className="w-3.5 h-3.5" aria-hidden /></SubmitButton>
+            </form>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
 
 // ── Step 1 — Research ───────────────────────────────────────────────────
-function StepResearch({ scriptId, state }: { scriptId: string; state: BuilderState }) {
+function StepResearch({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-[var(--mute)]">Attach research and pick a depth. Research depth caps how much external context the AI consults during the draft.</p>
@@ -175,7 +199,7 @@ function StepResearch({ scriptId, state }: { scriptId: string; state: BuilderSta
           </select>
           <input name="title" placeholder="Title (optional)" className="border border-[var(--line-2)] rounded-lg p-2 text-sm flex-1 min-w-[180px]" />
           <input name="ref" required placeholder="URL or paste" className="border border-[var(--line-2)] rounded-lg p-2 text-sm flex-1 min-w-[200px] font-mono" />
-          <SubmitButton className="btn primary sm">Add</SubmitButton>
+          <SubmitButton className={main}>Add</SubmitButton>
         </div>
       </form>
 
@@ -193,7 +217,7 @@ function StepResearch({ scriptId, state }: { scriptId: string; state: BuilderSta
 }
 
 // ── Step 2 — Frame ──────────────────────────────────────────────────────
-function StepFrame({ scriptId, state }: { scriptId: string; state: BuilderState }) {
+function StepFrame({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
     <form action={setBuilderFrameAction} className="flex flex-col gap-3 max-w-2xl">
       <input type="hidden" name="scriptId" value={scriptId} />
@@ -202,7 +226,7 @@ function StepFrame({ scriptId, state }: { scriptId: string; state: BuilderState 
       <FormField name="angle" label="Specific angle" defaultValue={state.frame.angle} placeholder="What's the single most counter-intuitive take?" />
       <FormField name="learningGoal" label="Learning goal" defaultValue={state.frame.learningGoal} placeholder="By the end the viewer should understand…" />
       <FormField name="emotionalGoal" label="Emotional goal" defaultValue={state.frame.emotionalGoal} placeholder="The viewer should feel…" />
-      <div className="flex justify-end"><SubmitButton className="btn primary sm">Save frame</SubmitButton></div>
+      <div><SubmitButton className={main}>Save the frame</SubmitButton></div>
     </form>
   );
 }
@@ -216,7 +240,7 @@ function FormField({ name, label, defaultValue, placeholder }: { name: string; l
 }
 
 // ── Step 3 — Title ──────────────────────────────────────────────────────
-function StepTitle({ scriptId, state, fallback }: { scriptId: string; state: BuilderState; fallback: string }) {
+function StepTitle({ scriptId, state, fallback, main }: { scriptId: string; state: BuilderState; fallback: string; main: string }) {
   return (
     <div className="flex flex-col gap-4 max-w-2xl">
       <p className="text-sm text-[var(--mute)]">Pick a title. Generate variants or write your own.</p>
@@ -227,7 +251,7 @@ function StepTitle({ scriptId, state, fallback }: { scriptId: string; state: Bui
           <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Working title</span>
           <input name="title" defaultValue={state.title || fallback} className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-semibold" required />
         </label>
-        <div className="flex justify-end"><SubmitButton className="btn primary sm">Save title</SubmitButton></div>
+        <div><SubmitButton className={main}>Save the title</SubmitButton></div>
       </form>
 
       <form action={suggestBuilderTitlesAction} className="flex justify-between items-center">
@@ -255,11 +279,11 @@ function StepTitle({ scriptId, state, fallback }: { scriptId: string; state: Bui
 }
 
 // ── Step 4 — Thumbnail ──────────────────────────────────────────────────
-function StepThumbnail({ scriptId: _, thumbnails }: { scriptId: string; thumbnails: { id: string; title: string | null; renderUrl: string | null; concepts: string }[] }) {
+function StepThumbnail({ scriptId: _, thumbnails, main }: { scriptId: string; thumbnails: { id: string; title: string | null; renderUrl: string | null; concepts: string }[]; main: string }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-[var(--mute)]">Build a thumbnail in the Thumbnail Studio, then come back.</p>
-      <Link href="/thumbnails" className="btn primary sm w-fit">Open Thumbnail Studio →</Link>
+      <p className="text-sm text-[var(--mute)]">Make a thumbnail under Thumbnails, then come back: the newest four show here.</p>
+      <Link href="/thumbnails" className={main + " w-fit"}>Open Thumbnails</Link>
       {thumbnails.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3">
           {thumbnails.map((t) => {
@@ -279,7 +303,7 @@ function StepThumbnail({ scriptId: _, thumbnails }: { scriptId: string; thumbnai
 }
 
 // ── Step 5 — Hook ───────────────────────────────────────────────────────
-function StepHook({ scriptId, state }: { scriptId: string; state: BuilderState }) {
+function StepHook({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
     <div className="flex flex-col gap-4 max-w-2xl">
       <p className="text-sm text-[var(--mute)]">Pick an opening hook that delivers on the title.</p>
@@ -290,7 +314,7 @@ function StepHook({ scriptId, state }: { scriptId: string; state: BuilderState }
           <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Selected hook</span>
           <textarea name="hook" defaultValue={state.hook} rows={3} className="border border-[var(--line-2)] rounded-lg p-2 text-sm" required />
         </label>
-        <div className="flex justify-end"><SubmitButton className="btn primary sm">Save hook</SubmitButton></div>
+        <div><SubmitButton className={main}>Save the hook</SubmitButton></div>
       </form>
 
       <form action={suggestBuilderHooksAction} className="flex justify-between items-center">
@@ -318,25 +342,25 @@ function StepHook({ scriptId, state }: { scriptId: string; state: BuilderState }
 }
 
 // ── Step 6 — Payoffs ────────────────────────────────────────────────────
-function StepPayoffs({ scriptId, state }: { scriptId: string; state: BuilderState }) {
+function StepPayoffs({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
     <form action={setBuilderPayoffsAction} className="flex flex-col gap-3 max-w-2xl">
       <input type="hidden" name="scriptId" value={scriptId} />
       <p className="text-sm text-[var(--mute)]">List the 3-8 key information payoffs your video will deliver, in order.</p>
       <textarea name="payoffs" rows={10} defaultValue={state.payoffs.join("\n")} placeholder="One payoff per line, e.g.\nWhy this approach typically fails\nThe 80/20 of what works\nA simple test you can run today" className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" />
-      <div className="flex justify-end"><SubmitButton className="btn primary sm">Save payoffs</SubmitButton></div>
+      <div><SubmitButton className={main}>Save the payoffs</SubmitButton></div>
     </form>
   );
 }
 
 // ── Step 7 — Draft ──────────────────────────────────────────────────────
-function StepDraft({ scriptId, state }: { scriptId: string; state: BuilderState }) {
+function StepDraft({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-[var(--mute)]">Generate the full script section-by-section. Regenerate any section without affecting the others.</p>
       <form action={generateBuilderDraftAction}>
         <input type="hidden" name="scriptId" value={scriptId} />
-        <SubmitButton className="btn primary">{state.sections.length > 0 ? "Regenerate full draft" : "Generate full draft"}</SubmitButton>
+        <SubmitButton className={main}>{state.sections.length > 0 ? "Regenerate full draft" : "Generate full draft"}</SubmitButton>
       </form>
 
       {state.sections.map((s, i) => (
@@ -358,11 +382,11 @@ function StepDraft({ scriptId, state }: { scriptId: string; state: BuilderState 
 }
 
 // ── Step 8 — Edit ───────────────────────────────────────────────────────
-function StepEdit({ scriptId }: { scriptId: string }) {
+function StepEdit({ scriptId, main }: { scriptId: string; main: string }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-[var(--mute)]">Polish the draft with the standard Canvas tools — Highlight-and-Improve, Humanize, autosave.</p>
-      <Link href={`/scripts/${scriptId}?tab=script`} className="btn primary w-fit">Open Canvas editor →</Link>
+      <p className="text-sm text-[var(--mute)]">Polish the words in the script&apos;s own editor: Improve, Humanize, find and replace, autosave.</p>
+      <Link href={`/scripts/${scriptId}?tab=script`} className={main + " w-fit"}>Open the script&apos;s editor</Link>
     </div>
   );
 }
@@ -383,13 +407,13 @@ function StepExport({ scriptId, body }: { scriptId: string; body: string }) {
 }
 
 // ── Step 10 — Publish ───────────────────────────────────────────────────
-function StepPublish({ scriptId, state }: { scriptId: string; state: BuilderState }) {
+function StepPublish({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
     <div className="flex flex-col gap-3 max-w-2xl">
       <p className="text-sm text-[var(--mute)]">Generate YouTube tags, description, and metadata.</p>
       <form action={generateBuilderPublishAction}>
         <input type="hidden" name="scriptId" value={scriptId} />
-        <SubmitButton className="btn primary">{state.publish?.description ? "Regenerate" : "Generate description, tags & metadata"}</SubmitButton>
+        <SubmitButton className={main}>{state.publish?.description ? "Regenerate" : "Generate description, tags & metadata"}</SubmitButton>
       </form>
       {state.publish?.description && (
         <>

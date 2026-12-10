@@ -1,3 +1,5 @@
+import { durationSeconds } from "@/lib/canvas/duration";
+import { spokenWords } from "@/lib/script-outline";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ArrowLeft, PenLine, FileText, ListTree, Bot, Clapperboard, ChevronDown, MessageCircle, History } from "lucide-react";
@@ -345,7 +347,7 @@ export default async function CanvasPage({
           <section aria-label="The script" className="card !p-0 min-w-0 flex flex-col" data-script-main>
             <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-[var(--line)]" data-script-toolbar>
               {picker}
-              <span className="text-xs font-semibold text-[var(--slate)]" data-words-line>{wordsLine(script.wordCount, script.durationSeconds)}</span>
+              <span className="text-xs font-semibold text-[var(--slate)]" data-words-line>{wordsLine(script.wordCount, durationSeconds(spokenWords(script.body ?? "")))}</span>
             </div>
             <div className="p-4 flex flex-col gap-3">
               {above}

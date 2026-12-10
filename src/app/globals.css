@@ -377,3 +377,13 @@ pre, code, kbd, samp, textarea.font-mono, .font-code { font-family: var(--font-c
   color: var(--mute);
   pointer-events: none;
 }
+
+/* A sticky box that sits just under the stage strip (2026-12-10). The strip is `sticky -top-6` inside <main>'s 24 px of
+   padding, and StageStrip writes its own height into --strip-h; 44 px is one row: the value before it is measured. */
+@utility under-strip {
+  top: calc(var(--strip-h, 44px) - 1.5rem);
+}
+/* The same, with 12 px of air under the strip (a report's Blocks column). */
+@utility under-strip-gap {
+  top: calc(var(--strip-h, 44px) - 0.75rem);
+}

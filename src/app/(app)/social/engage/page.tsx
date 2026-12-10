@@ -298,7 +298,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
 
       <div className="grid grid-cols-1 lg:grid-cols-[24rem_minmax(0,1fr)] gap-3 items-start">
         {/* The list. On a phone it follows the open item, as Approvals' does; from lg it stays in view and scrolls on
-            its own (top-8: 20 px under the tab row, which is `sticky -top-6`). */}
+            its own (top-8: 12 px under the 44 px tab row, which is `sticky -top-6`). */}
         <section aria-label="Conversations" className={`card !p-0 min-w-0 lg:sticky lg:top-8 lg:max-h-[calc(100vh/var(--ui-zoom,1)_-_9.5rem)] lg:overflow-y-auto ${open ? "order-2 lg:order-none" : ""}`} data-engage-list>
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2.5 border-b border-[var(--line)]">
             {SHOWS.map((s) => {

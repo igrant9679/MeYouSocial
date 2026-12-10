@@ -175,7 +175,7 @@ function Open({ m, editor, here, closed }: { m: MediaLike; editor: boolean; here
   const url = storage.url(m.key);
   const video = kindOf(m.contentType) === "video";
   return (
-    <aside aria-label="The picture open" className="card flex flex-col gap-3 order-1 lg:order-none lg:sticky lg:top-3 min-w-0" data-media-open={m.id}>
+    <aside aria-label="The picture open" className="card flex flex-col gap-3 order-1 lg:order-none lg:sticky lg:under-strip min-w-0" data-media-open={m.id}>
       <div className="flex items-center gap-2 min-w-0">
         <strong className={`flex-1 min-w-0 truncate text-sm ${name ? "" : "text-[var(--amber-on)]"}`}>{name ?? "No name yet"}</strong>
         <Link href={closed} scroll={false} aria-label="Close" className="btn sm !px-2"><X className="w-4 h-4" aria-hidden /></Link>

@@ -8,6 +8,7 @@ import { readJson, writeJson } from "@/lib/db/json";
 import { systemForScript } from "@/lib/canvas/prompts";
 import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
+import { spokenWords } from "@/lib/script-outline";
 import { RESEARCH_DEPTHS } from "@/lib/canvas/builder-const";
 import { cleanTitle } from "@/lib/list-marker";
 import { STUDIO_TIMEOUT_MS, placeholderProblem, templateBlock } from "@/lib/studio-ai";
@@ -234,7 +235,7 @@ export async function generateBuilderDraftAction(formData: FormData) {
   await snapshotScript(script, "before builder draft");
   await db.script.update({
     where: { id: scriptId },
-    data: { body, bodyBy: lastPass || null, wordCount: Math.min(words, MAX_WORDS), durationSeconds: durationSeconds(words) },
+    data: { body, bodyBy: lastPass || null, wordCount: Math.min(words, MAX_WORDS), durationSeconds: durationSeconds(spokenWords(body)) },
   });
   await save(scriptId, state);
 }
@@ -286,7 +287,7 @@ export async function regenerateBuilderSectionAction(formData: FormData) {
   await snapshotScript(script, "before regenerating a section");
   await db.script.update({
     where: { id: scriptId },
-    data: { body, bodyBy: passStamp(completion), wordCount: Math.min(words, MAX_WORDS), durationSeconds: durationSeconds(words) },
+    data: { body, bodyBy: passStamp(completion), wordCount: Math.min(words, MAX_WORDS), durationSeconds: durationSeconds(spokenWords(body)) },
   });
   await save(scriptId, state);
 }

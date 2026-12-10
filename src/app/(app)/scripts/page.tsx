@@ -2,8 +2,14 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getActiveChannel } from "@/lib/channel";
 
-export default async function ScriptsPage() {
+// `?ch=` is the Scripts tab's Channel picker (2026-12-10): it opens that channel's scripts when the channel is this
+// workspace's, and the channel in use otherwise. It changes nothing else — the channel in use stays as it was.
+export default async function ScriptsPage({ searchParams }: { searchParams: Promise<{ ch?: string | string[] }> }) {
+  const sp = await searchParams;
   const { active, channels } = await getActiveChannel();
+  const ch = Array.isArray(sp.ch) ? sp.ch[0] : sp.ch;
+  const picked = ch ? channels.find((c) => c.id === ch) : undefined;
+  if (picked) redirect(`/channels/${picked.id}/scripts`);
   if (active) redirect(`/channels/${active.id}/scripts`);
   // Channels exist but none is finished: an unfinished one is never the channel in use (pickActiveChannel).
   if (channels.length > 0) {

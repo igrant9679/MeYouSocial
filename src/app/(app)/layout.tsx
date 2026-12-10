@@ -223,8 +223,9 @@ html[data-theme="dark"] .ws-brand {
     <div className={"flex-1 flex min-h-screen @container" + (brandCss ? " ws-brand" : "")}>
       {brandCss && <style dangerouslySetInnerHTML={{ __html: brandCss }} />}
       {/* THE RAIL IS NARROW AT EVERY WIDTH (2026-12-05, the owner's "I love the
-          new design. Roll it out throughout the app"): 76 px, each entry an icon
-          with its name under it (LeftRailNav). The 256 px rail a wide window got
+          new design. Roll it out throughout the app"): 88 px (76 until 2026-12-10, when
+          the names went from 10 px to 12 px — the owner's "the left Navigation items
+          font look too small"), each entry an icon with its name under it (LeftRailNav). The 256 px rail a wide window got
           is gone, and so are the profile and Sign out links at its foot: both
           are behind the avatar in the header (AccountMenu), which shows at the
           same widths the rail does.
@@ -235,7 +236,7 @@ html[data-theme="dark"] .ws-brand {
           08-03). The shell's scroll container is <main>; the window must never
           scroll. 100vh is divided by --ui-zoom for the same reason
           .min-h-screen is (see globals.css). */}
-      <aside className="w-[76px] left-rail border-r border-[var(--line)] hidden md:flex flex-col gap-1 py-2 px-1 flex-shrink-0 sticky top-0 max-h-[calc(100vh/var(--ui-zoom))] overflow-y-auto overscroll-contain [scrollbar-width:thin] z-40" data-rail>
+      <aside className="w-[88px] left-rail border-r border-[var(--line)] hidden md:flex flex-col gap-1 py-2 px-1 flex-shrink-0 sticky top-0 max-h-[calc(100vh/var(--ui-zoom))] overflow-y-auto overscroll-contain [scrollbar-width:thin] z-40" data-rail>
         <Link
           href="/inbox"
           className="flex flex-col items-center gap-0.5 py-0.5 mb-0.5 rounded-xl"
@@ -250,7 +251,7 @@ html[data-theme="dark"] .ws-brand {
           <span className="flex-shrink-0 shadow-lg shadow-ink/25 rounded-xl">
             <BrandLogo size={32} />
           </span>
-          <span className="text-micro font-semibold text-[var(--mute)] leading-tight text-center break-words max-w-full" data-rail-byline>
+          <span className="text-2xs font-semibold text-[var(--mute)] leading-tight text-center break-words max-w-full" data-rail-byline>
             {byline}
           </span>
         </Link>

@@ -165,7 +165,18 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
             { href: "/thumbnails", label: "Thumbnails" },
             // "Renders", not "Videos": the stage is Video, and this page is the renders.
             { href: "/videos", label: "Renders" },
-            { href: "/production", label: "Production" },
+            // PRODUCTION IS A GROUP (2026-12-10, the "Video's tabs" mock-ups): its nine pages are the strip's second
+            // row, where they had their own tab bar under the page's head (ProductionSubNav, gone). Board keeps
+            // /production and lights for a project's own page too.
+            { href: "/production", label: "Board", group: "Production", also: ["/production/projects"] },
+            { href: "/production/writers-room", label: "Writer's Room", group: "Production" },
+            { href: "/production/film-queue", label: "Film Queue", group: "Production" },
+            { href: "/production/edit-bay", label: "Edit Bay", group: "Production" },
+            { href: "/production/calendar", label: "Calendar", group: "Production" },
+            { href: "/production/tasks", label: "Tasks", group: "Production" },
+            { href: "/production/assets", label: "Assets", group: "Production" },
+            { href: "/production/swipes", label: "Swipes", group: "Production" },
+            { href: "/production/wiki", label: "Wiki", group: "Production" },
           ]
         : [],
   },

@@ -406,7 +406,7 @@ export default async function BlogPostPage({
   return (
     <main className="p-6 w-full">
       {/* The head: back, and the page's ONE Save — kept in sight while the text scrolls. */}
-      <div className="sticky top-3 z-20 -mx-2 px-2 py-1.5 mb-2 flex flex-wrap items-center gap-2 rounded-lg" style={{ background: "var(--bg)" }} data-article-head>
+      <div className="sticky under-strip z-20 -mx-2 px-2 py-1.5 mb-2 flex flex-wrap items-center gap-2 rounded-lg" style={{ background: "var(--bg)" }} data-article-head>
         <Link href="/blog" className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)]">
           <ArrowLeft className="w-3.5 h-3.5" /> All articles
         </Link>

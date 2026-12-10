@@ -173,7 +173,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
         <>
         <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] gap-3 items-start">
           {/* The list. On a phone it follows the open post, as Ideas review's does. From lg it stays in view and scrolls
-              on its own: top-8 sits 20 px under the tab row (StageStrip is `sticky -top-6`, 36 px). */}
+              on its own: top-8 sits 12 px under the tab row (StageStrip is `sticky -top-6`, 44 px since 2026-12-10). */}
           <nav aria-label="Held posts" className="card !p-0 min-w-0 order-2 lg:order-none lg:sticky lg:top-8 lg:max-h-[calc(100vh/var(--ui-zoom,1)_-_9.5rem)] lg:overflow-y-auto" data-held-list>
             <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
               <h2 className="font-mono text-xs font-bold m-0 flex-1" data-group-head="pending">{GROUP_HEAD.pending(pending.length)}</h2>

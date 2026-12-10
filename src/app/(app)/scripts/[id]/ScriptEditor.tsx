@@ -4,8 +4,8 @@ import { useState, useEffect, useRef, useCallback, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Wand2, Sparkles, Save, Search } from "lucide-react";
 import { saveBodyAction, improveSelectionAction, humanizeAction } from "@/app/actions/canvas";
-import { countWords, durationSeconds, formatDuration, MAX_WORDS } from "@/lib/canvas/duration";
-import { findAll, replaceAll } from "@/lib/script-outline";
+import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
+import { findAll, mmss, replaceAll, spokenWords } from "@/lib/script-outline";
 import { ScriptOutline } from "./ScriptOutline";
 
 // + + + — editing surface.
@@ -151,7 +151,8 @@ export function ScriptEditor({ scriptId, initialBody, serverHash, picker, above,
   };
 
   const words = countWords(body);
-  const dur = formatDuration(durationSeconds(words));
+  // Timed like the outline beside it: the words read aloud, headings and stage cues left out.
+  const dur = mmss(durationSeconds(spokenWords(body)));
   const wordPct = Math.min(100, Math.round((words / MAX_WORDS) * 100));
 
   return (
@@ -165,7 +166,7 @@ export function ScriptEditor({ scriptId, initialBody, serverHash, picker, above,
             {/* suppressHydrationWarning on both counts: viewer-locale grouping,
                 intended, and a React #418 without it (audit A2). */}
             <b className={words >= MAX_WORDS ? "text-[var(--brand-on)]" : ""} suppressHydrationWarning>{words.toLocaleString()}</b> /{" "}
-            <span suppressHydrationWarning>{MAX_WORDS.toLocaleString()}</span> words · {dur}
+            <span suppressHydrationWarning>{MAX_WORDS.toLocaleString()}</span> words · about {dur} spoken
           </span>
           <div className="w-16 h-1.5 rounded-full bg-[var(--line)] overflow-hidden" aria-hidden>
             <div className="h-full rounded-full" style={{ width: wordPct + "%", background: wordPct > 90 ? "var(--brand)" : "var(--accent)" }} />

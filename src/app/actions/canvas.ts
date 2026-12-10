@@ -11,6 +11,7 @@ import { softLimitProblem } from "@/lib/soft-limits";
 import { passStamp } from "@/lib/provenance";
 import { STUDIO_TIMEOUT_MS, placeholderProblem, templateBlock } from "@/lib/studio-ai";
 import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
+import { spokenWords } from "@/lib/script-outline";
 import { systemForOutline, systemForScript, systemForImprove, HUMANIZE_SYSTEM } from "@/lib/canvas/prompts";
 import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 import { outlineForRestore, snapshotScript } from "@/lib/script-versions";
@@ -237,7 +238,7 @@ export async function generateScriptAction(formData: FormData) {
       body: result.content,
       bodyBy: passStamp(result),
       wordCount: Math.min(words, MAX_WORDS),
-      durationSeconds: durationSeconds(words),
+      durationSeconds: durationSeconds(spokenWords(result.content)),
       status: "draft",
     },
   });
@@ -283,7 +284,7 @@ export async function saveBodyAction(formData: FormData): Promise<SaveBodyResult
     data: {
       body,
       wordCount: Math.min(words, MAX_WORDS),
-      durationSeconds: durationSeconds(words),
+      durationSeconds: durationSeconds(spokenWords(body)),
     },
   });
   if (!r.count) {
@@ -328,7 +329,7 @@ export async function humanizeAction(formData: FormData) {
       body: result.content,
       bodyBy: passStamp(result),
       wordCount: Math.min(words, MAX_WORDS),
-      durationSeconds: durationSeconds(words),
+      durationSeconds: durationSeconds(spokenWords(result.content)),
     },
   });
   revalidatePath(`/scripts/${script.id}`);
@@ -366,7 +367,7 @@ export async function improveSelectionAction(formData: FormData) {
   });
   await db.script.update({
     where: { id: script.id },
-    data: { body: newBody, bodyBy: passStamp(result), wordCount: Math.min(words, MAX_WORDS), durationSeconds: durationSeconds(words) },
+    data: { body: newBody, bodyBy: passStamp(result), wordCount: Math.min(words, MAX_WORDS), durationSeconds: durationSeconds(spokenWords(newBody)) },
   });
   revalidatePath(`/scripts/${script.id}`);
 }
@@ -398,7 +399,7 @@ export async function restoreScriptVersionAction(formData: FormData) {
       ...(v.body != null ? { bodyBy: null } : {}),
       ...(v.outline != null ? { outlineBy: null } : {}),
       wordCount: Math.min(words, MAX_WORDS),
-      durationSeconds: durationSeconds(words),
+      durationSeconds: durationSeconds(spokenWords(body ?? "")),
     },
   });
   revalidatePath(`/scripts/${script.id}`);

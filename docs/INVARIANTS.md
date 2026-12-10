@@ -5006,9 +5006,9 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   evergreen) is gone before that, so the menu remembers a submit and closes when the row's new children arrive.
 - **The bulk bar** (`RememberTicks` `bar` prop: `role="toolbar"`, `data-ticked-bar=<n>`, hidden with `!hidden` at 0 —
   the off-page hidden inputs are always rendered) appears only once a post is ticked. The `<form id="bulk">` is
-  `display: contents`, so the sticky bar's box is the whole list; `md:sticky md:top-3` + `<main>`'s 24 px padding = the
-  stage strip's 36 px (measured; `top-9` until the strip went flush on 2026-12-08), so it rests under the strip while
-  the list scrolls. On a phone it wraps to three rows and stays put.
+  `display: contents`, so the sticky bar's box is the whole list; `md:sticky md:under-strip` (the strip's measured
+  `--strip-h` − `<main>`'s 24 px padding, since 2026-12-10; `md:top-3` for the 36 px strip before, `top-9` until the strip
+  went flush on 2026-12-08), so it rests under the strip while the list scrolls. On a phone it wraps to three rows and stays put.
 - **An empty list** (`emptyList`): the card says WHY it is empty ("A post added to the queue, by a person or by the
   engine, waits here until its time."), never the head line again, and has no button — New post is on the head line,
   Clear beside the filters. Until 2026-12-08 it said "No drafts." under a head saying "No drafts." and offered Compose a
@@ -5047,7 +5047,9 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   Research search box had made room for with `pt-1` / `mt-1` (gone now). The strip is **`sticky -top-6`**: flush with
   `<main>`'s top, scrolled or not — the same `-top-6` the Inbox's button row already used (`sm:-top-6`; the Inbox has
   no strip).
-- **A sticky box under the strip** clears it by its height MINUS `<main>`'s 24 px: one row is 36 px, so `top-3`. Moved
+- **A sticky box under the strip** clears it by its height MINUS `<main>`'s 24 px. ⚠ Since 2026-12-10 that height is
+  MEASURED — the strip writes `--strip-h` on `<html>` (a ResizeObserver on its `<nav>`) and such a box uses the
+  `under-strip` utility; the paragraph below is the 36 px strip of 2026-12-08, when one row was 36 px and the rule `top-3`. Moved
   24 px up with it: the ticked-posts bar on Queue / Drafts (`md:top-9` → `md:top-3`), Deep research's column
   (`lg:top-12` → `lg:top-6`, its max-height 1.5rem taller), Research's selected pane (`lg:top-14` → `lg:top-8`), the
   article editor's gates column (`top-14` → `top-8`), a report's Blocks column (`top-24` → `top-18`, the strip is two
@@ -5367,3 +5369,62 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   the editor only. The page scrolls with `<main>` instead of a fixed-height pane.
 - **Copy follows:** Help, What's new, Elsie's knowledge (`video`) and the first message of a new script's chat say
   "under Plan", "More → …", "Run the agent" — never "the Plan tab", "in the toolbar" or "Run Agent".
+
+## ⚠ Video's tabs are one screen each with ONE filled button; the strip, the Inbox's tabs and the rail read at the page's size (2026-12-10, the "Video's tabs" mock-ups; the owner's "Mock up the Video tabs and keep going until you're even done with the smaller fixes" and "Both the Top menus and the left Navigation items font look too small")
+
+- **The decisions are pure** in `src/lib/video-tabs-view.ts` (`npm run eval:video-tabs`, 197 checks on made-up data; 74
+  mutants, 72 caught — the other two are equivalent: Retry and Render now never apply to the same render, and Watch,
+  when it applies, is always the button. `VIDEO_TABS_VIEW_MODULE` points the eval at a mutated copy). The pages own no
+  data and use the actions that already existed.
+- **Scripts** `/channels/[id]/scripts` (Video → Scripts opens the channel in use; `/scripts?ch=<id>` opens one of the
+  workspace's channels, anything else the channel in use; the channel's own header keeps its Channel picker — the page
+  adds none): a head sentence counting the channel's scripts by status (`scriptsSentence`), **New script** the one filled
+  button (editors), one toolbar line (`SoftGetForm` `scripts-filters`: a title search `q`, a chip per status with its
+  count — All, In draft, Ready, Published, then any other by name, a zero left out, `statusChips`; `only`, read only when
+  the channel has that status, `shownStatus`; Order `order=title`, else last edited), the newest 50 (`scriptsFoot` says
+  when there are more). A row: its status chip (Agent writing while a run is queued or running), the title, `rowLine`
+  and ONE button (`rowNext` from `lib/video-view.ts`); Delete for editors only — ⚠ the old list showed Delete and New
+  script to everyone, but a script's delete needs EDITOR (`lib/deletable.ts`), so a viewer's button only ever failed.
+- **The builder** `/scripts/[id]/builder`: its ten steps a row at the top (`setBuilderStepAction`, a tick on each done —
+  `completedThrough`, the OLD sidebar's rule: the furthest fact in place marks every step up to it); two rows of five
+  below 1720 px, where ten columns cut the names. The step's own action (Save the frame, Save the hook…) is the filled
+  button until that step is done, then **Next** at the foot is (`builderPrimary`: on Export always Next, on Publish its
+  own; Back / Next are the same step change as the row). The old sticky sidebar is gone.
+- **Thumbnails** `/thumbnails`: the making form beside **Made so far** (the newest 12 in the workspace, as before); the
+  form's mode is a two-way switch inside it, each side the address it always was (`thumbHref`, `?mode=clone`), and its
+  submit — Make four ideas / Draw it in this style — is the one filled button (editors; a viewer reads a line instead).
+  The placeholder warning shows only while the provider resolving is the mock.
+- **Renders** `/videos`: a sentence (`rendersSentence`), Today against the cap with the provider in one line, chips by
+  status (`renderChips`, `?only=`), and each render's ONE button from `renderControls` — **Retry** (editor, failed) >
+  **Render now** (admin, waiting; shows the cost first) > **Watch** (done with a video; opens the cut under its row,
+  `?watch=<id>`) > **Storyboard** — with the rest under ⋯ (`RowMenu`): Open the storyboard, Cancel (editor, waiting or
+  rendering), Topic (editor, when Topics exist), Delete (admin). Those are the OLD row's buttons under the OLD conditions,
+  checked in the eval over every status × role × Topics × video. Google's ~2-day link warning sits on the row; the
+  Branded short form is a fold at the foot, open by itself when one failed.
+- **Production is a strip GROUP** of the Video stage (`lib/stages.ts`: Board `/production` — lit for a project's page too,
+  `also` — Writer's Room, Film Queue, Edit Bay, Calendar, Tasks, Assets, Swipes, Wiki); its own tab bar
+  (`ProductionSubNav`) is deleted and its hover explanations ride the strip's second row (`SUB_TIPS` ←
+  `PRODUCTION_TAB_TIPS`). `ProductionHead` draws the old "Production" head on every page but the board, which draws its
+  own: a sentence (`boardSentence`), **New project** the one filled button (editors with a channel) that opens the
+  quick-add (`?add=1`, `addOpen`; open by itself on an empty board), six columns, and on each card: the title (its script,
+  else the project), Upload N of 7, and **Move to <next stage>** (editors) as its button; ⋯ holds Open the project, Topic
+  (editors, when Topics exist) and Delete (editors, name typed to confirm) — `cardControls` = the old card's controls.
+- **⋯ opens rightward near the page's left edge** (`RowMenu`: a callback ref measures the menu as it mounts and, if it
+  would cross `<main>`'s left edge — a board card in the first column — sets `left: 0`). Never state in an effect for
+  this: lint's `set-state-in-effect` refuses it.
+- **One spoken time.** `spokenWords` (`lib/script-outline.ts`) counts the words read aloud — headings and whole-line cues
+  (`[B-ROLL …]`, `(pause)`) left out — and it is the ONE count behind the outline, the editor's "about M:SS spoken" and
+  the stored `durationSeconds` (every write in `actions/canvas.ts` and `actions/builder.ts`); the one-script page's
+  read-only line times the text itself. The editor said "33s" beside the outline's "0:30 spoken" before. A script
+  saved earlier keeps its old stored length in the lists until its next save — nothing rewrites stored rows.
+- **The strip, the Inbox's tabs and the rail** (the owner's two screenshots: 11 px tabs, ~10 px rail names): strip tabs
+  and the Inbox's two tabs `text-sm font-semibold` in 44 px rows (`h-11`), second-row pills `text-sm`, the stage label
+  `text-xs`, More's entries `text-sm`; rail names `text-xs` under a 20 px icon, the rail 88 px (76 before), its group
+  labels `text-2xs`. ⚠ The strip now MEASURES itself: a callback ref with a ResizeObserver writes `--strip-h` on `<html>`
+  (two rows measured 89 px) and removes it on unmount; a sticky box under it uses `under-strip`
+  (`top: calc(var(--strip-h, 44px) - 1.5rem)`) or `under-strip-gap` (12 px of air; a report's Blocks column) — never a
+  fixed `top-N` again. Moved to it: the article's SaveBar head, Media's open picture, `TickedBar`, the ticked-posts bar.
+  Boxes at `top-8` (Research, Approvals, Engage) and `top-6` (Deep research) still clear a one-row strip.
+- **Copy follows:** Help (the builder's step row, "How does the Production board work?", "How is the Renders page laid
+  out?", Retry on Renders, how to open a project, the spoken length), What's new (two entries), Elsie's knowledge
+  (`video-tabs`) and the operator skill.

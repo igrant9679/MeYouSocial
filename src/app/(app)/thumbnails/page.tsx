@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { canEdit } from "@/lib/acl";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Image as ImageIcon, Wand2, Copy, History, AlertTriangle } from "lucide-react";
+import { Image as ImageIcon, Wand2, Copy, AlertTriangle } from "lucide-react";
 import { getActiveChannel } from "@/lib/channel";
 import { db } from "@/lib/db";
 import { brainstormThumbnailsAction, cloneThumbnailAction } from "@/app/actions/thumbnails";
@@ -11,11 +11,14 @@ import { HelpTip } from "@/components/HelpTip";
 import { IMAGE_TIPS } from "@/lib/help-tips";
 import { resolveImageProviderName } from "@/lib/images";
 import { EmptyState } from "@/components/EmptyState";
+import { thumbHref, thumbMode, thumbSentence, tileLine } from "@/lib/video-tabs-view";
 
 // MU-08 — AI Thumbnail Studio. Brainstorm + Clone modes + history.
+// Since 2026-12-10 (the "Video's tabs" mock-ups): the making form and everything made sit side by side; the form's mode
+// is a two-way switch inside it (`?mode=clone`, as before) and its submit is the page's ONE filled button.
 
 export default async function ThumbnailsPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
-  const { mode = "brainstorm" } = await searchParams;
+  const mode = thumbMode((await searchParams).mode);
   const { active, workspace, membership, channels } = await getActiveChannel();
   // Viewers see the concepts already made; making new ones is an editor's (E-VID-12).
   const editor = canEdit(membership.role);
@@ -43,16 +46,20 @@ export default async function ThumbnailsPage({ searchParams }: { searchParams: P
   });
   const imageProviderName = await resolveImageProviderName(workspace.id);
 
+  const sentence = thumbSentence(history.length, active.name, history.length >= 12);
+  const clone = mode === "clone";
+  const field = "border border-[var(--line-2)] rounded-lg p-2.5 text-sm";
+  const label = "flex flex-col gap-1 text-sm font-semibold";
+
   return (
-    <div>
-      {/* Compact header: the blurb rides the h1's line and wraps under it on a narrow screen. */}
-      <div className="flex items-center gap-3 mb-4">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3" data-page-head>
         <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: "var(--pink-soft)", color: "var(--pink-on)" }}>
-          <ImageIcon className="w-5 h-5" strokeWidth={2.25} />
+          <ImageIcon className="w-5 h-5" strokeWidth={2.25} aria-hidden />
         </span>
         <div className="flex-1 min-w-0 flex items-baseline gap-x-3 flex-wrap">
-          <h1 className="font-mono font-bold text-xl leading-tight">Thumbnail Studio</h1>
-          <p className="text-xs text-[var(--mute)]">Channel: <b>{active.name}</b></p>
+          <h1 className="font-mono font-bold text-xl leading-tight m-0">Thumbnails</h1>
+          <p className="text-sm text-[var(--mute)] m-0" data-thumbs-sentence>{sentence}</p>
         </div>
       </div>
 
@@ -62,125 +69,126 @@ export default async function ThumbnailsPage({ searchParams }: { searchParams: P
           tooltip. Once a real provider resolves, the warning must disappear:
           a stale "this is fake" notice over genuine renders is its own lie. */}
       {imageProviderName === "mock" && (
-        <div className="card mb-4 flex items-start gap-2 text-sm" style={{ background: "var(--amber-soft)", borderColor: "var(--amber)" }}>
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "var(--amber-on)" }} />
-          <div>
-            <b>Images here are placeholders.</b> No image provider is active for this workspace, so every
-            render comes back as an unrelated stock photo. The written concepts below <i>are</i> generated
-            for real — use those; treat the pictures as layout stand-ins, not artwork to publish.{" "}
-            <Link href="/admin/api-keys" className="underline">Turn on a provider →</Link>
+        <div className="card flex flex-wrap items-start gap-2 text-sm" style={{ background: "var(--amber-soft)", borderColor: "var(--amber)" }} data-thumbs-mock>
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "var(--amber-on)" }} aria-hidden />
+          <div className="flex-[1_1_24rem]">
+            <b>The pictures are placeholders.</b> No image provider is on for this workspace, so each picture comes back
+            as an unrelated stock photo. The written ideas below <i>are</i> generated for real: use those, and treat the
+            pictures as layout stand-ins, not artwork to publish.
           </div>
+          <Link href="/admin/api-keys" className="btn sm">Turn on a provider</Link>
         </div>
       )}
 
-      {/* Mode tabs */}
-      <div className="flex gap-1 mb-4">
-        <TabLink href="/thumbnails?mode=brainstorm" active={mode !== "clone"} icon={<Wand2 className="w-3.5 h-3.5" />}>Brainstorm</TabLink>
-        <TabLink href="/thumbnails?mode=clone"      active={mode === "clone"}  icon={<Copy className="w-3.5 h-3.5" />}>Clone / Remix</TabLink>
-      </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <section aria-label="Make thumbnails" className="card flex-[1_1_22rem] max-w-xl flex flex-col gap-3" data-thumbs-make>
+          {/* The mode: a two-way switch, each side the address it always was. */}
+          <nav aria-label="How" className="inline-flex self-start p-0.5 rounded-xl border border-[var(--line-2)] bg-[var(--zebra)]" data-thumbs-mode>
+            <ModeLink href={thumbHref("brainstorm")} on={!clone} icon={<Wand2 className="w-4 h-4" aria-hidden />}>Four ideas from a title</ModeLink>
+            <ModeLink href={thumbHref("clone")} on={clone} icon={<Copy className="w-4 h-4" aria-hidden />}>Copy a thumbnail&apos;s style</ModeLink>
+          </nav>
+          {!editor ? (
+            <p className="text-sm text-[var(--mute)] m-0" data-read-only>Making thumbnails is for editors — the ones made so far are beside this.</p>
+          ) : clone ? (
+            <form action={cloneThumbnailAction} className="flex flex-col gap-3">
+              <input type="hidden" name="channelId" value={active.id} />
+              {/* Was: "We'll analyze palette, typography, composition, and render a
+                  new thumbnail." The analysis is real; the render is not, and
+                  promising both oversold the half that doesn't work. */}
+              <p className="text-sm text-[var(--mute)] m-0 flex items-start gap-1.5">
+                <span>
+                  Paste a YouTube link or a picture&apos;s address. Publisher fetches that picture and actually looks at it — its
+                  colours, the words on it, the crop — then draws your title in the same style. A bare <b>@handle</b>{" "}can&apos;t
+                  be opened; you&apos;ll be told plainly if it fell back to the title alone.
+                  {imageProviderName === "mock" && " The picture drawn is a placeholder until a provider is turned on."}
+                </span>
+                <HelpTip text={IMAGE_TIPS.clone} side="bottom" wide />
+              </p>
+              <label className={label}>
+                The thumbnail to copy
+                <input name="referenceUrl" required placeholder="https://… or @handle" className={field + " font-mono font-normal"} />
+              </label>
+              <label className={label}>
+                The new video&apos;s title
+                <input name="title" required className={field + " font-normal"} />
+              </label>
+              <div><SubmitButton className="btn primary">Draw it in this style</SubmitButton></div>
+            </form>
+          ) : (
+            <form action={brainstormThumbnailsAction} className="flex flex-col gap-3">
+              <input type="hidden" name="channelId" value={active.id} />
+              <p className="text-sm text-[var(--mute)] m-0 flex items-start gap-1.5">
+                <span>
+                  From a working title (and a topic if you like), four ideas in proven formats, each written out and drawn.
+                  {imageProviderName === "mock" && " The written ideas are the useful part until a provider is turned on — the pictures beside them are placeholders."}
+                </span>
+                <HelpTip text={IMAGE_TIPS.brainstorm} side="bottom" wide />
+              </p>
+              <label className={label}>
+                Video title
+                <input name="title" required placeholder="e.g. Why your morning routine is broken" className={field + " font-normal"} />
+              </label>
+              <label className={label}>
+                Topic (optional)
+                <input name="topic" className={field + " font-normal"} />
+              </label>
+              <div><SubmitButton className="btn primary">Make four ideas</SubmitButton></div>
+            </form>
+          )}
+        </section>
 
-      {!editor ? (
-        <p className="text-xs text-[var(--mute)] mb-6" data-read-only>Making thumbnails is for editors — the concepts made so far are below.</p>
-      ) : mode === "clone" ? (
-        <form action={cloneThumbnailAction} className="card flex flex-col gap-3 max-w-2xl mb-6">
-          <input type="hidden" name="channelId" value={active.id} />
-          <h2 className="font-mono font-bold text-sm flex items-center gap-2">
-            <Copy className="w-4 h-4" style={{ color: "var(--pink-on)" }} />{" "}Clone a thumbnail&apos;s style
-            <HelpTip text={IMAGE_TIPS.clone} side="bottom" wide />
-          </h2>
-          {/* Was: "We'll analyze palette, typography, composition, and render a
-              new thumbnail." The analysis is real; the render is not, and
-              promising both oversold the half that doesn't work. */}
-          <p className="text-xs text-[var(--mute)]">
-            Paste a YouTube link or a direct image URL. We fetch that picture and actually look at it — palette,
-            the words on screen, the crop — then render your title in the same style. A bare <b>@handle</b>{" "}can&apos;t
-            be opened; you&apos;ll be told plainly if it fell back to the title alone.
-            {imageProviderName === "mock" && " The rendered image is a placeholder until a provider is turned on."}
-          </p>
-          <label className="flex flex-col gap-1">
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Reference URL</span>
-            <input name="referenceUrl" required placeholder="https://… or @handle" className="border border-[var(--line-2)] rounded-lg p-2.5 text-sm font-mono" />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">New video title</span>
-            <input name="title" required className="border border-[var(--line-2)] rounded-lg p-2.5 text-sm" />
-          </label>
-          <div className="flex justify-end">
-            <SubmitButton className="btn primary">Render in this style →</SubmitButton>
+        <section aria-label="Made so far" className="card flex-[2_1_34rem] min-w-0 flex flex-col gap-3" data-thumbs-made>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h2 className="font-mono font-bold text-base m-0">Made so far</h2>
+            <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-[var(--zebra)] text-[var(--slate)]">{history.length}</span>
+            <span className="flex-1" />
+            <span className="text-xs text-[var(--mute)]">The newest 12, every channel</span>
           </div>
-        </form>
-      ) : (
-        <form action={brainstormThumbnailsAction} className="card flex flex-col gap-3 max-w-2xl mb-6">
-          <input type="hidden" name="channelId" value={active.id} />
-          <h2 className="font-mono font-bold text-sm flex items-center gap-2">
-            <Wand2 className="w-4 h-4" style={{ color: "var(--pink-on)" }} /> Brainstorm 4 concepts
-            <HelpTip text={IMAGE_TIPS.brainstorm} side="bottom" wide />
-          </h2>
-          <p className="text-xs text-[var(--mute)]">
-            From a working title (and optional topic), we&apos;ll write four concept directions across proven formats
-            and render each one.
-            {imageProviderName === "mock" && " The written directions are the useful part until a provider is turned on — the images beside them are placeholders."}
-          </p>
-          <label className="flex flex-col gap-1">
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Video title</span>
-            <input name="title" required placeholder="e.g. Why your morning routine is broken" className="border border-[var(--line-2)] rounded-lg p-2.5 text-sm" />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Topic (optional)</span>
-            <input name="topic" className="border border-[var(--line-2)] rounded-lg p-2.5 text-sm" />
-          </label>
-          <div className="flex justify-end">
-            <SubmitButton className="btn primary">Brainstorm 4 concepts →</SubmitButton>
-          </div>
-        </form>
-      )}
-
-      {/* History */}
-      <section className="card">
-        <h2 className="font-mono font-bold text-sm mb-3 flex items-center gap-2"><History className="w-4 h-4" style={{ color: "var(--pink-on)" }} /> History <span className="text-xs text-[var(--mute)] font-normal">({history.length})</span></h2>
-        {history.length === 0 ? (
-          <EmptyState variant="inline" line="No thumbnails yet — the generator above makes the first set." />
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {history.map((t) => {
-              const concepts = readJson<{ url: string; label: string }[]>(t.concepts, []);
-              const previewUrl = t.renderUrl ?? concepts[0]?.url;
-              return (
-                <div key={t.id} className="rounded-xl overflow-hidden border border-[var(--line)] hover:shadow-md transition">
-                  {/* Delete sits beside the Link, never inside it — a form
-                      nested in an anchor navigates instead of submitting. */}
-                  <Link href={`/thumbnails/${t.id}`} className="block">
-                    {previewUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={previewUrl} alt={t.title ?? ""} className="w-full aspect-video object-cover" />
-                    ) : (
-                      <div className="w-full aspect-video bg-[var(--zebra)] grid place-items-center text-xs text-[var(--mute)]">No preview</div>
+          {history.length === 0 ? (
+            <EmptyState variant="inline" line={editor ? "No thumbnails yet — the form beside this makes the first set." : "No thumbnails yet."} />
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+              {history.map((t) => {
+                const concepts = readJson<{ url: string; label: string }[]>(t.concepts, []);
+                const previewUrl = t.renderUrl ?? concepts[0]?.url;
+                return (
+                  <div key={t.id} className="rounded-xl overflow-hidden border border-[var(--line)] hover:shadow-md transition flex flex-col" data-thumb-tile>
+                    {/* Delete sits beside the Link, never inside it — a form
+                        nested in an anchor navigates instead of submitting. */}
+                    <Link href={`/thumbnails/${t.id}`} className="block">
+                      {previewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={previewUrl} alt={t.title ?? ""} className="w-full aspect-video object-cover" />
+                      ) : (
+                        <div className="w-full aspect-video bg-[var(--zebra)] grid place-items-center text-xs text-[var(--mute)]">No preview</div>
+                      )}
+                      <div className="px-2.5 pt-2 pb-1 flex flex-col gap-0.5">
+                        <div className="text-sm font-semibold truncate">{t.title ?? "Untitled"}</div>
+                        <div className="text-xs text-[var(--mute)]">{tileLine(t.mode, !!t.renderUrl)}</div>
+                      </div>
+                    </Link>
+                    {editor && (
+                      <div className="px-2 pb-2 mt-auto flex justify-end">
+                        <DeleteButton kind="thumbnail" id={t.id} name={t.title ?? "Untitled"} returnTo="/thumbnails" iconOnly />
+                      </div>
                     )}
-                    <div className="px-2 pt-2">
-                      <div className="text-xs font-semibold truncate">{t.title ?? "Untitled"}</div>
-                      <div className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">{t.mode}{t.renderUrl ? " · rendered" : ""}</div>
-                    </div>
-                  </Link>
-                  {editor && (
-                    <div className="px-2 pb-2 pt-1">
-                      <DeleteButton kind="thumbnail" id={t.id} name={t.title ?? "Untitled"} returnTo="/thumbnails" iconOnly />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
 
-function TabLink({ href, active, icon, children }: { href: string; active: boolean; icon: React.ReactNode; children: React.ReactNode }) {
+function ModeLink({ href, on, icon, children }: { href: string; on: boolean; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <Link
       href={href}
-      className={"flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono uppercase tracking-wider transition " + (active ? "bg-[var(--pink-soft)] text-[var(--pink-on)]" : "text-[var(--mute)] hover:bg-[var(--zebra)]")}
+      aria-current={on ? "true" : undefined}
+      className={"flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-sm font-semibold transition " + (on ? "bg-[var(--panel)] text-[var(--ink)] shadow-sm" : "text-[var(--slate)] hover:text-[var(--ink)]")}
     >
       {icon} {children}
     </Link>

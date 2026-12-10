@@ -27,7 +27,7 @@ export function TickedBar({ name = "ids", children }: { name?: string; children:
     setN(0);
   };
   return (
-    <div ref={ref} hidden={n === 0} className="sticky top-3 z-10 mb-3" data-ticked-bar={n}>
+    <div ref={ref} hidden={n === 0} className="sticky under-strip z-10 mb-3" data-ticked-bar={n}>
       <div className="flex flex-wrap items-center gap-2 p-2 rounded-lg border border-[var(--line)] bg-[var(--card)] shadow-md text-xs">
         <span className="font-semibold" data-ticked-count>{n} ticked</span>
         <button type="button" className="btn sm" onClick={clear}>Clear</button>

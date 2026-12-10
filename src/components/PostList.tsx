@@ -168,8 +168,8 @@ export async function PostList({
       ) : (
         <section aria-label={LIST_HEAD[tab].title} className="card !p-0" data-post-list>
           {/* The bar for ticked posts — its own form, drawn once something is ticked; the row boxes join it via form="bulk".
-              The form is `display: contents` so the sticky bar's box is the whole list, not the form. top-3 + <main>'s 24 px
-              padding = the stage strip's 36 px (measured 2026-12-08; the strip sticks at -top-6, flush with <main>'s top), so
+              The form is `display: contents` so the sticky bar's box is the whole list, not the form. `under-strip` is the stage
+              strip's measured height less <main>'s 24 px padding (the strip sticks at -top-6, flush with <main>'s top), so
               the bar rests just under it while the list scrolls — from md up: on a phone it wraps to three rows and stays at
               the top of the list. */}
           {ticks && (
@@ -183,7 +183,7 @@ export async function PostList({
                 inList={tickable}
                 onPage={ids}
                 bar={{
-                  className: "md:sticky md:top-3 z-20 flex flex-wrap items-center gap-2 m-2 mb-0 px-3 py-2 rounded-lg text-xs border border-[var(--line-2)] bg-[var(--panel)] shadow-md",
+                  className: "md:sticky md:under-strip z-20 flex flex-wrap items-center gap-2 m-2 mb-0 px-3 py-2 rounded-lg text-xs border border-[var(--line-2)] bg-[var(--panel)] shadow-md",
                   children: (
                     <>
                       {tab === "queue" && (

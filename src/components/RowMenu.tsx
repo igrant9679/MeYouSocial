@@ -37,6 +37,17 @@ export function RowMenu({ label, children }: { label: string; children: React.Re
   const button = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const submitted = useRef(false);
+  // The menu hangs left from its button. A button near the page's left edge (a board card in the first column,
+  // 2026-12-10) would push it past `<main>`, which clips it: then it hangs right instead. Measured as the menu mounts
+  // (a callback ref runs before paint); it mounts afresh on every open.
+  const place = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const edge = (el.closest("main") ?? document.body).getBoundingClientRect().left;
+    if (el.getBoundingClientRect().left < edge + 4) {
+      el.style.left = "0";
+      el.style.right = "auto";
+    }
+  }, []);
 
   // The server's answer to a submit from inside: a new render of this row, so new children. Close behind it.
   useEffect(() => {
@@ -78,9 +89,10 @@ export function RowMenu({ label, children }: { label: string; children: React.Re
         </button>
         {open && (
           <div
+            ref={place}
             role="menu"
             aria-label={label}
-            className="absolute right-0 top-full mt-1 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--line-2)] shadow-lg py-1 flex flex-col"
+            className={"absolute right-0 top-full mt-1 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--line-2)] shadow-lg py-1 flex flex-col"}
             style={{ background: "var(--bg)" }}
             // A link inside goes somewhere else: close behind it.
             onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}

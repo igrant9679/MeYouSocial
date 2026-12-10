@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore, type MouseEvent } from "react";
+import { PRODUCTION_TAB_TIPS } from "@/lib/help-tips";
+import { useCallback, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { STAGES, currentTab, stageEntries, stageFor, type StageEntry } from "@/lib/stages";
@@ -47,6 +48,10 @@ const INLINE = 6;
  * Renders nothing outside a stage (Inbox, Assistant, Setup, Help). Client-side
  * purely for usePathname; the stage data itself is plain and shared.
  */
+// What a second-row tab is for, as a native `title` (the row scrolls on a phone, and a CSS bubble would be clipped).
+// Production's came with its pages from their own tab bar (ProductionSubNav, gone 2026-12-10).
+const SUB_TIPS: Record<string, string | undefined> = { ...PRODUCTION_TAB_TIPS };
+
 export function StageStrip({
   activeChannelId,
   studio,
@@ -74,6 +79,17 @@ export function StageStrip({
   // the one it was clicked from, so it can never outlive the navigation.
   const [clicked, setClicked] = useState<{ href: string; from: string } | null>(null);
   const counts = live?.counts ?? serverCounts;
+  // The strip's height, for whatever sticks under it (the `under-strip` utility in globals.css): one row is 44 px, a
+  // group's second row adds to it, and a hard-coded offset was wrong the day the tabs grew (2026-12-10).
+  const measure = useCallback((el: HTMLElement | null) => {
+    const root = document.documentElement;
+    if (!el) { root.style.removeProperty("--strip-h"); return; }
+    const set = () => root.style.setProperty("--strip-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.removeProperty("--strip-h"); };
+  }, []);
   const key = stageFor(pathname);
   if (!key) return null;
   const stage = STAGES[key];
@@ -137,10 +153,12 @@ export function StageStrip({
   const alwaysUrgent = urgentOf(alwaysFolded);
   const midUrgent = urgentOf(midFolded);
 
-  const linkClass = "text-2xs font-semibold px-2.5 py-2 border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5";
+  // 14 px, the page's own text size, on a 44 px row (2026-12-10, the owner's "the menus at the top of the pages look a
+  // little squished and smaller font than the rest of the page"): the tabs were 11 px on 36 px, smaller than the words under them.
+  const linkClass = "text-sm font-semibold px-3.5 h-11 border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5 whitespace-nowrap";
   const lit = { borderColor: "var(--accent)", color: "var(--accent-on)" };
   const dim = { borderColor: "transparent", color: "var(--mute)" };
-  const subClass = "text-2xs font-semibold px-2.5 py-1 rounded-full transition-colors inline-flex items-center gap-1.5 hover:text-[var(--ink)]";
+  const subClass = "text-sm font-semibold px-3 py-1.5 rounded-full transition-colors inline-flex items-center gap-1.5 whitespace-nowrap hover:text-[var(--ink)]";
   const subLit = { background: "var(--accent-soft)", color: "var(--accent-on)" };
   const subDim = { color: "var(--mute)" };
 
@@ -152,15 +170,16 @@ export function StageStrip({
   // strip sat 24 px below <main>'s top whether or not the page had scrolled (the `-mt-6` that should have put it flush
   // was undone), so the page showed through a 24 px band above it while it scrolled, and its foot sat 4 px over the
   // page's first line (the `pt-1`s that made room are gone). Found on production 2026-12-08. A sticky box under the
-  // strip clears it at `top-3` (one row, 36 px: 24 px of padding + 12).
+  // strip uses `under-strip` (globals.css): top = the strip's measured height less <main>'s 24 px of padding.
   return (
     <nav
+      ref={measure}
       aria-label={`${stage.label} pages`}
       className="sticky -top-6 z-30 -mx-6 -mt-6 mb-5 border-b border-[var(--line)] bg-[var(--panel)]"
       data-stage-strip={key}
     >
       <div className="px-6 flex items-center gap-1 flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:whitespace-nowrap">
-        <span className="font-mono text-micro font-bold uppercase tracking-wider text-[var(--mute)] pr-2 py-2">{stage.label}</span>
+        <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--mute)] pr-2">{stage.label}</span>
         {!home && (
           <Link href={stage.href} aria-current={pathname === stage.href && !pendingHref ? "page" : undefined} className={linkClass} style={onOverview ? lit : dim} onClick={press(stage.href)} data-pending={onOverview ? pendingMark : undefined}>
             Overview{badge(stage.href)}
@@ -195,14 +214,14 @@ export function StageStrip({
               {alwaysUrgent + midUrgent > 0 && <span className="lg:hidden">{pill(alwaysUrgent + midUrgent, true, `${alwaysUrgent + midUrgent} waiting on a person`)}</span>}
               {alwaysUrgent > 0 && <span className="hidden lg:inline">{pill(alwaysUrgent, true, `${alwaysUrgent} waiting on a person`)}</span>}
             </summary>
-            <div className="absolute right-0 top-full mt-1 z-40 min-w-44 rounded-lg border border-[var(--line)] bg-[var(--panel)] shadow-lg py-1 flex flex-col">
+            <div className="absolute right-0 top-full mt-1 z-40 min-w-52 rounded-lg border border-[var(--line)] bg-[var(--panel)] shadow-lg py-1 flex flex-col">
               {midFolded.map((e) => (
-                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-xs px-3 py-1.5 hover:bg-[var(--zebra)] flex items-center justify-between gap-2 lg:hidden">
+                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-sm px-3 py-2 hover:bg-[var(--zebra)] flex items-center justify-between gap-2 lg:hidden">
                   {e.label}{entryBadge(e)}
                 </Link>
               ))}
               {alwaysFolded.map((e) => (
-                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-xs px-3 py-1.5 hover:bg-[var(--zebra)] flex items-center justify-between gap-2" data-strip-more-page>
+                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-sm px-3 py-2 hover:bg-[var(--zebra)] flex items-center justify-between gap-2" data-strip-more-page>
                   {e.label}{entryBadge(e)}
                 </Link>
               ))}
@@ -210,7 +229,7 @@ export function StageStrip({
           </details>
         )}
         {HELP_FOR[key] && (
-          <Link href={`/help?cat=${HELP_FOR[key]}`} className="ml-auto text-2xs font-mono font-bold w-6 h-6 grid place-items-center rounded-full border border-[var(--line)] text-[var(--mute)] hover:text-[var(--ink)] shrink-0" title={`Help with ${stage.label}`} aria-label={`Help with ${stage.label}`} data-strip-help>
+          <Link href={`/help?cat=${HELP_FOR[key]}`} className="ml-auto text-xs font-mono font-bold w-7 h-7 grid place-items-center rounded-full border border-[var(--line)] text-[var(--mute)] hover:text-[var(--ink)] shrink-0" title={`Help with ${stage.label}`} aria-label={`Help with ${stage.label}`} data-strip-help>
             ?
           </Link>
         )}
@@ -225,7 +244,7 @@ export function StageStrip({
           {sub.tabs.map((t) => {
             const on = subOn(t.href);
             return (
-              <Link key={t.href} href={t.href} aria-current={on && !pendingHref ? "page" : undefined} className={subClass} style={on ? subLit : subDim} onClick={press(t.href)} data-pending={on ? pendingMark : undefined}>
+              <Link key={t.href} href={t.href} title={SUB_TIPS[t.href]} aria-current={on && !pendingHref ? "page" : undefined} className={subClass} style={on ? subLit : subDim} onClick={press(t.href)} data-pending={on ? pendingMark : undefined}>
                 {t.label}{badge(t.href)}
               </Link>
             );

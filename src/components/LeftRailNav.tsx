@@ -86,13 +86,13 @@ export function LeftRailNav({ items }: { items: LeftRailItem[] }) {
         // scrolling, until this was found on 2026-12-05. A `title` belongs to the browser and can't be clipped.
         title={tip ? `${n.label} — ${tip}` : undefined}
         className={
-          "group flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 rounded-xl min-h-[44px] w-full text-micro font-semibold leading-tight text-center transition-colors " +
+          "group flex flex-col items-center justify-center gap-1 px-0.5 py-1.5 rounded-xl min-h-[52px] w-full text-xs font-semibold leading-tight text-center transition-colors " +
           (isActive ? "text-white" : "text-[var(--slate)] hover:bg-[var(--zebra)]")
         }
         style={isActive ? { background: n.color, boxShadow: `0 4px 12px color-mix(in srgb, ${n.color} 27%, transparent)` } : undefined}
       >
         <Icon
-          className="w-[18px] h-[18px] flex-shrink-0 transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transform-none"
+          className="w-5 h-5 flex-shrink-0 transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transform-none"
           strokeWidth={2.25}
           style={{ color: isActive ? "white" : n.color }}
         />
@@ -110,7 +110,7 @@ export function LeftRailNav({ items }: { items: LeftRailItem[] }) {
           renderItem(entry.item)
         ) : (
           <div key={entry.group} role="group" aria-label={entry.group} className="flex flex-col gap-0.5 mt-1.5 pt-1.5 border-t border-[var(--line)]">
-            <span className="font-mono text-micro font-bold uppercase tracking-wider text-[var(--mute)] text-center select-none" aria-hidden>
+            <span className="font-mono text-2xs font-bold uppercase tracking-wider text-[var(--mute)] text-center select-none" aria-hidden>
               {entry.group}
             </span>
             {entry.items.map((n) => renderItem(n))}

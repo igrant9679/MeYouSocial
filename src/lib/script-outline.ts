@@ -37,6 +37,17 @@ function lines(body: string) {
 
 const secondsFor = (words: number, wpm: number) => (words / wpm) * 60;
 
+/**
+ * The words read aloud — what the outline times. A script's stored length (`durationSeconds`), the editor's live
+ * count and the outline all come from this one count (2026-12-10: the editor said "33s" beside the outline's "0:30
+ * spoken", because it timed the headings and stage cues too).
+ */
+export function spokenWords(body: string): number {
+  let n = 0;
+  for (const l of lines(body)) if (l.spoken) n += countWords(l.text);
+  return n;
+}
+
 export function scriptSections(body: string, wpm = WORDS_PER_MINUTE): OutlineSection[] {
   const out: OutlineSection[] = [];
   let cur: OutlineSection = { title: "Opening", offset: 0, words: 0, seconds: 0, startsAt: 0 };

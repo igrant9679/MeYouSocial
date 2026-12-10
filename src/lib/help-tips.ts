@@ -101,6 +101,7 @@ export const CHANNEL_TIPS = {
  * The first four are the same projects at different stages, not four separate
  * tools, which is the thing that isn't obvious from the names.
  */
+// Read by the stage strip's second row (StageStrip `SUB_TIPS`) since Production became a group, 2026-12-10.
 export const PRODUCTION_TAB_TIPS: Record<string, string> = {
   "/production": "Every project on one board, arranged by the stage it's reached. Start here.",
   "/production/writers-room": "Just the projects being researched and written, with what's due soon and who has it.",

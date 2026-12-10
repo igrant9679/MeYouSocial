@@ -315,12 +315,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     entries: [
       {
         q: "Canvas or Script Builder — which one?",
-        a: "**Canvas** is the default — Plan → Outline → Script on one page, with autosave, Highlight-and-Improve and Humanize, and the outline, the chat and the versions beside the words. Faster.\n**Script Builder Classic** is the 10-step structured workflow (Research → Frame → Title → Thumbnail → Hook → Payoffs → Draft → Edit → Export → Publish). Use it when you want explicit steps.\nSwitch to the builder with **More → Builder mode** at the top of a script; the builder's **Canvas mode** link comes back.",
+        a: "**Canvas** is the default — Plan → Outline → Script on one page, with autosave, Highlight-and-Improve and Humanize, and the outline, the chat and the versions beside the words. Faster.\n**Script Builder Classic** is the 10-step structured workflow (Research → Frame → Title → Thumbnail → Hook → Payoffs → Draft → Edit → Export → Publish). Use it when you want explicit steps.\nSwitch to the builder with **More → Builder mode** at the top of a script; the builder's **Canvas mode** link comes back.\n\nThe builder shows its ten steps as a row at the top, a tick on each one done; press any step to go to it. The step's own button (Save the frame, Save the hook…) is the filled one until that step is done, then **Next** at the foot is.",
         tags: ["canvas", "builder", "writing"],
       },
       {
         q: "Where did a script's tabs, chat pane and history go?",
-        a: "Since 9 December 2026 a script is one page. **Plan · Script · Shots** is a switch above the words: a script with words opens on **Script**, one without on **Plan**. Beside the words sit the **Outline** (its sections and when each starts, and retention markers), then **Chat about this script** and **Versions** (compare any two, Restore), each folded — an old link to the Chat or History tab opens those. **Title and settings** (model, template, voice) is folded under the title. **Find and replace** is in the editor's toolbar, beside Improve and Humanize. **Cut a Short**, **Track in production**, **Builder mode** and **Start over…** are under **More**; **Publish** — or **Run the agent** before there are words — is the one filled button.\n\nThe **Video** overview lists the scripts in draft from every channel (a **Channel** picker appears when there are two or more) under **All**, **No words yet** and **Written**, each with one button — **Open**, or **Write it** for a script with no words yet — and the renders running below.",
+        a: "Since 9 December 2026 a script is one page. **Plan · Script · Shots** is a switch above the words: a script with words opens on **Script**, one without on **Plan**. Beside the words sit the **Outline** (its sections and when each starts, and retention markers), then **Chat about this script** and **Versions** (compare any two, Restore), each folded — an old link to the Chat or History tab opens those. **Title and settings** (model, template, voice) is folded under the title. **Find and replace** is in the editor's toolbar, beside Improve and Humanize. **Cut a Short**, **Track in production**, **Builder mode** and **Start over…** are under **More**; **Publish** — or **Run the agent** before there are words — is the one filled button.\n\nThe **Video** overview lists the scripts in draft from every channel (a **Channel** picker appears when there are two or more) under **All**, **No words yet** and **Written**, each with one button — **Open**, or **Write it** for a script with no words yet — and the renders running below.\n\nA script's length — in the editor's count, the outline and the lists — counts only the words read aloud: headings and stage cues on a line of their own take no time. (A script saved before 10 December 2026 shows its old length in the lists until it is saved again.)",
         tags: ["script", "tabs", "chat", "history", "versions", "outline", "more", "video overview", "where did it go"],
       },
       {
@@ -629,8 +629,14 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["storage", "gdrive", "google drive", "uploads", "railway", "persistence"],
       },
       {
+        q: "How is the Renders page laid out?",
+        a: "**Video → Renders** lists every render, newest first, with chips by status — All, Rendering, Waiting, Failed, Done — and today's renders against the daily cap beside the provider. Each render has one button for what it needs next: **Retry** when it failed (editors), **Render now** while it waits (admins — it shows the cost first), **Watch** once it's done (the cut opens under its row), otherwise **Storyboard**. **⋯** holds the rest: open the storyboard, **Cancel** a render that is waiting or running, the **Topic**, and **Delete** (admins). The **Branded short** form is folded at the foot.",
+        links: [{ label: "Renders →", href: "/videos" }],
+        tags: ["renders", "watch", "storyboard", "retry", "render now", "cancel"],
+      },
+      {
         q: "A render failed — now what?",
-        a: "The error is shown on the render (quota, key, or provider issues are the usual causes). Hit **Retry** to re-queue it — the daily cap still applies. Scenes that completed before a mid-storyboard failure are kept.",
+        a: "The error is shown on the render (quota, key, or provider issues are the usual causes). An editor presses **Retry** — the failed render's one button on **Renders** — to re-queue it; the daily cap still applies. Scenes that completed before a mid-storyboard failure are kept.",
         tags: ["retry", "failed", "render"],
       },
     ],
@@ -647,13 +653,19 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["promote", "project"],
       },
       {
+        q: "How does the Production board work?",
+        a: "**Video → Production** opens the board: six columns, Idea to Published, and a line saying how many videos are tracked and how many are being recorded, edited and scheduled. Production's other pages — Writer's Room, Film Queue, Edit Bay, Calendar, Tasks, Assets, Swipes and Wiki — are the second row of tabs under it.\n\nOn each card, **Move to** the next stage is its button (editors); **⋯** holds **Open the project**, the **Topic** and **Delete**. **New project** at the top opens the quick-add — a working title, the channel and a Topic — and the project starts in Idea. A viewer reads the board.",
+        links: [{ label: "Production →", href: "/production" }],
+        tags: ["board", "kanban", "move", "stage", "new project"],
+      },
+      {
         q: "Where do I see what's being filmed today?",
         a: "Production → **Film Queue**. Projects with status `recording` are grouped by shoot day, with shot-list panels per project.",
         tags: ["film queue", "shoot day"],
       },
       {
         q: "How do team members get assigned?",
-        a: "Open a Content Project (click any card) → status + dates + roles + assignees can all be set there. Every list view (Writer's Room, Film Queue, etc.) has a **My work** toggle that filters to projects assigned to you.",
+        a: "Open a project from the board — its card's ⋯ → **Open the project**, or the card's **Upload N of 7** line (the title opens its script when it has one) → status + dates + roles + assignees can all be set there. Every list view (Writer's Room, Film Queue, etc.) has a **My work** toggle that filters to projects assigned to you.",
         tags: ["assign", "team"],
       },
       {

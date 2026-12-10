@@ -90,7 +90,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   // SHL-12: say what's true — "The engine is running" showed while paused.
   const engineLine = paused ? " Everything is paused." : process.env.AUTOPILOT === "off" ? "" : " The engine is running.";
 
-  const tab = "text-2xs font-semibold px-2.5 py-2 border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5 hover:text-[var(--ink)]";
+  // The stage strip's size (14 px on 44 px) — the owner's "smaller font than the rest of the page", 2026-12-10.
+  const tab = "text-sm font-semibold px-3.5 h-11 border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5 whitespace-nowrap hover:text-[var(--ink)]";
   const lit = { borderColor: "var(--accent)", color: "var(--accent-on)" };
   const dim = { borderColor: "transparent", color: "var(--mute)" };
 

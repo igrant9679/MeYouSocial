@@ -41,6 +41,20 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10-video-tabs",
+    date: "2026-12-10",
+    title: "Video's tabs: one screen each, one filled button",
+    body: "Scripts has a search, a chip per status and one button a row. The script builder shows its ten steps as a row at the top, with Next at the foot. Thumbnails puts the form beside everything made so far. Renders has chips by status and one button a render — Retry, Render now, Watch or Storyboard — with the rest under ⋯. Production's pages are a second row of tabs, and each board card's button moves it to the next stage. A script's spoken length now leaves out headings and stage cues everywhere, so the editor and the outline agree.",
+    href: "/studio",
+    cta: "Open Video",
+  },
+  {
+    id: "2026-12-10-bigger-tabs",
+    date: "2026-12-10",
+    title: "Bigger tabs and rail names",
+    body: "The tabs along the top of each page, the Inbox's two tabs and the names in the left rail are now the size of the rest of the page, with more room around them.",
+  },
+  {
     id: "2026-12-09-video-two-screens",
     date: "2026-12-09",
     title: "Video: the scripts in draft with one next step, and a script on one page",
