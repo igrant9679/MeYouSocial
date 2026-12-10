@@ -5428,3 +5428,23 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
 - **Copy follows:** Help (the builder's step row, "How does the Production board work?", "How is the Renders page laid
   out?", Retry on Renders, how to open a project, the spoken length), What's new (two entries), Elsie's knowledge
   (`video-tabs`) and the operator skill.
+
+## ⚠ The header is one line from 900 px: the engine pill gives way, not the row (2026-12-10, the owner's "the menus at the top of the pages look a little squished" and "Yes, fix the header")
+- **What broke.** At a 1183 px window production's header put the bell and the avatar (and in CommunityForce "Resume
+  tour") on a second line: its items asked 105 px more than it had — before the rail went to 88 px, too. `flex-wrap`
+  breaks a line on each item's flex BASIS, before anything shrinks, so the pill's full sentence (277 px) pushed the
+  last items down although it could have been cut short.
+- **The rule.** The header pill (`EngineStatus`, not `inDrawer`) is placed at 8 rem (`basis-32`) and grows to 22 rem
+  (`grow-[100] max-w-[22rem] min-w-0`); its button is `w-fit max-w-full` and its sentence truncates. So a line counts
+  it small, it takes the room that's left, and the row stays one line. `flex-wrap` stays as the fallback (a very long
+  workspace name, a tablet in portrait): a `nowrap` header would push the avatar off the screen, and `overflow-hidden`
+  would clip the pill's and the avatar's menus.
+- **Widths** (container queries on the shell — effective width, so the larger content sizes count): gaps 8 px until
+  `@min-[84rem]`, then 12; "+ Channel" from `@6xl` (was `@4xl`); "Manage channels" from `@min-[100rem]` (was 88 rem;
+  the rail's Channels entry is the same page); the words Search and Tour from `@5xl` (was `@4xl` / `@md`), Ctrl K from
+  `@min-[84rem]` (was `@4xl`), Resume tour from `@min-[90rem]` (was `@md`) — below those the icon (and ▶ with the
+  step, `1/15`) says it, and each keeps its `title`.
+- **Measured** locally with production's longest header (CommunityForce: logo, name, "132 elsewhere", "Queued social
+  posts · yesterday 10:08", Resume tour showing): one line at 900, 1024, 1152, 1183, 1280, 1366, 1440, 1600 and 1920;
+  the pill whole from 1280, cut short at 1183 (231 px; 177 while an AI generation runs). Two lines at 834 (tablet in
+  portrait) — the fallback. Phones are unchanged (their header always wrapped the bell).

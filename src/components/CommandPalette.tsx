@@ -141,7 +141,7 @@ export function CommandPalette() {
 export function PaletteButton() {
   return (
     <button type="button" onClick={() => window.dispatchEvent(new Event("palette:open"))} className="btn sm items-center gap-1.5 !inline-flex" title="Search everything (Ctrl+K)" aria-label="Search" data-palette-button>
-      <Search className="w-3.5 h-3.5" /> <span className="hidden @4xl:inline">Search</span> <kbd className="hidden @4xl:inline font-mono text-micro text-[var(--mute)]">Ctrl K</kbd>
+      <Search className="w-3.5 h-3.5" /> <span className="hidden @5xl:inline">Search</span> <kbd className="hidden @min-[84rem]:inline font-mono text-micro text-[var(--mute)]">Ctrl K</kbd>
     </button>
   );
 }

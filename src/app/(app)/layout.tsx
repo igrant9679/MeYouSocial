@@ -260,7 +260,16 @@ html[data-theme="dark"] .ws-brand {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="min-h-[52px] border-b border-[var(--line)] app-header flex items-center gap-2 md:gap-3 px-3 md:px-5 py-1.5 flex-shrink-0 flex-wrap">
+        {/* ONE LINE from a tablet up (2026-12-10, the owner's "the menus at the top of the pages look a
+            little squished" and "Yes, fix the header"): at a 1183 px window the bell and the avatar
+            wrapped onto a second line — the items asked 105 px more than the header had. Now the
+            engine pill is the one that gives: it is placed at 8 rem and grows to 22 rem (EngineStatus),
+            so a wrapping line counts it small and the pill truncates instead of the row breaking.
+            8 px gaps until 84 rem; "+ Channel" from 72 rem, "Manage channels" from 100 rem; the words
+            Search and Tour from 64 rem, Ctrl K from 84, Resume tour from 90 — below those the icon
+            says it, with the title (CommandPalette, Elsie). flex-wrap stays as the fallback for a very
+            long workspace name — a nowrap header would push the avatar off the screen. */}
+        <header className="min-h-[52px] border-b border-[var(--line)] app-header flex items-center gap-2 @min-[84rem]:gap-3 px-3 md:px-5 py-1.5 flex-shrink-0 flex-wrap" data-app-header>
           <div className="md:hidden">
             <MobileNav items={navItems} userLabel={userLabel} signOutAction={signOutAction} logoUrl={logoUrl} brandName={brandName} coBranded={isBranded}
               // E-SHL-10: on a phone the header keeps Elsie, the bell and the avatar; the engine
@@ -319,16 +328,18 @@ html[data-theme="dark"] .ws-brand {
           {/* !hidden: .btn is unlayered CSS (display:inline-flex) and beats the
               layered hidden utility — these two buttons were visible at EVERY
               width since the header shipped, part of the reported crowding. */}
-          {/* Creating a channel is an editor's (onboarding/channel/new) — SHL-07. */}
+          {/* Creating a channel is an editor's (onboarding/channel/new) — SHL-07.
+              From @6xl (72 rem; @4xl until 2026-12-10): below that it was what pushed the
+              bell and the avatar onto a second line. /channels has New channel. */}
           {editorUp && studio.show && (
-            <Link href="/onboarding/channel/new" className="btn !hidden @4xl:!inline-flex items-center gap-1.5" title="Create a new YouTube channel">
+            <Link href="/onboarding/channel/new" className="btn !hidden @6xl:!inline-flex items-center gap-1.5" title="Create a new YouTube channel">
               <Layers className="w-4 h-4" /> + Channel
             </Link>
           )}
-          {/* @min-[88rem]: the 1024-1400 header is otherwise FULL — the ticker
-              (which the user wants wide) only gets space these two give up;
-              this link duplicates the workspace-name link anyway. */}
-          <Link href="/channels" className="btn !hidden @min-[88rem]:!inline-flex" title="Manage all channels">Manage channels</Link>
+          {/* @min-[100rem] (88 rem until 2026-12-10, when at 90 rem it left the ticker
+              166 px): the header is otherwise FULL — the ticker (which the user wants wide)
+              only gets space these two give up; the rail's Channels entry is the same page. */}
+          <Link href="/channels" className="btn !hidden @min-[100rem]:!inline-flex" title="Manage all channels">Manage channels</Link>
           {/* Keyed by workspace: a switch remounts it, so the last company's
               events don't linger until the next poll (ENG-19). */}
           <div className="hidden md:contents">

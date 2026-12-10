@@ -122,13 +122,16 @@ export function EngineStatus({
       : "Running with your approval at the checkpoints you set.";
 
   return (
-    <div ref={box} className={inDrawer ? "relative block" : "relative hidden @2xl:block"}>
+    // In the header the pill is the item that gives way (2026-12-10, the owner's "Yes, fix the
+    // header"): basis 8 rem, so the header's wrapping counts it small; it grows to 22 rem as room
+    // allows and its text truncates below that — the row stays one line instead of breaking.
+    <div ref={box} className={inDrawer ? "relative block" : "relative hidden @2xl:block basis-32 grow-[100] min-w-0 max-w-[22rem]"} data-engine-pill-box={inDrawer ? undefined : ""}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="flex items-center gap-2 max-w-[22rem] px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--zebra)] transition-colors text-left"
+        className={"flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--zebra)] transition-colors text-left " + (inDrawer ? "max-w-[22rem]" : "w-fit max-w-full")}
         title="What the engine has been doing"
       >
         <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: dot }} aria-hidden />

@@ -393,7 +393,7 @@ export function Elsie({
           style={enabled ? { background: "var(--accent-soft)", color: "var(--accent-on)" } : { color: "var(--mute)" }}
         >
           <Compass className="w-[19px] h-[19px]" strokeWidth={2.25} />
-          <span className="hidden @md:inline">Tour</span>
+          <span className="hidden @5xl:inline">Tour</span>
           {outstanding > 0 && (
             <span
               className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-micro font-mono font-bold grid place-items-center"
@@ -416,7 +416,8 @@ export function Elsie({
           className="shrink-0 hidden md:inline-flex items-center gap-1 h-8 px-2 rounded-lg text-2xs font-semibold hover:bg-[var(--zebra)]"
           style={{ color: "var(--accent-on)" }}
         >
-          <Play className="w-3.5 h-3.5" /> <span className="hidden @md:inline">Resume tour</span> <span className="font-mono text-micro text-[var(--mute)]">{index + 1}/{steps.length}</span>
+          {/* The words from 90 rem (2026-12-10): below that ▶ and the step say it, with the title above. */}
+          <Play className="w-3.5 h-3.5" /> <span className="hidden @min-[90rem]:inline">Resume tour</span> <span className="font-mono text-micro text-[var(--mute)]">{index + 1}/{steps.length}</span>
         </button>
       )}
 

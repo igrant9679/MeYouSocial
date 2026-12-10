@@ -37,7 +37,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
     entries: [
       {
         q: "I'm brand new — what do I do first?",
-        a: "Click **+ Channel** in the topbar. The onboarding wizard captures your niche, presentation style, optional YouTube link, competitors, and differentiation. When it finishes, voice + audience + 10 starter ideas have all been generated in the background. From there, click any idea → **Write** → you're in the Canvas.",
+        a: "Open **Channels** and press **New channel** (on a wide window the header's **+ Channel** does the same). The onboarding wizard captures your niche, presentation style, optional YouTube link, competitors, and differentiation. When it finishes, voice + audience + 10 starter ideas have all been generated in the background. From there, click any idea → **Write** → you're in the Canvas.",
         links: [{ label: "Create a channel →", href: "/onboarding/channel/new" }],
         tags: ["onboarding", "first time"],
       },
@@ -1266,7 +1266,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       ...APP_GUIDE.filter((t) => t.id !== "whats-new").map((t) => ({ q: t.title, a: t.body, tags: t.keywords })),
       {
         q: "What is the status pill in the header telling me?",
-        a: "It answers one question - is the engine working, and what did it last do? - in a sentence: **\"Published an article - 12:02\"**, or **\"Drafted an article\"**, or **\"Nothing has run yet\"**. The coloured dot is the tone of that last event: green done, amber in progress, red something failed.\n\nIf the global pause is on it says **Paused** and nothing else, because that is the only fact that matters until you resume it.\n\n**Click it** for the rest: the last dozen things the engine did, with their full titles, real times and links straight to what it made - plus whether it is running on its own (full autonomy) or waiting for you at the checkpoints you set.\n\n\"Nothing has run yet\" is not a failure. An idle autopilot writes no audit rows on purpose, so a quiet workspace genuinely has nothing to show.\n\nIt replaced a scrolling ticker of all-caps tokens that nobody could read: same information, fewer hieroglyphs.",
+        a: "It answers one question - is the engine working, and what did it last do? - in a sentence: **\"Published an article - 12:02\"**, or **\"Drafted an article\"**, or **\"Nothing has run yet\"**. The coloured dot is the tone of that last event: green done, amber in progress, red something failed.\n\nIf the global pause is on it says **Paused** and nothing else, because that is the only fact that matters until you resume it.\n\n**Click it** for the rest: the last dozen things the engine did, with their full titles, real times and links straight to what it made - plus whether it is running on its own (full autonomy) or waiting for you at the checkpoints you set.\n\n\"Nothing has run yet\" is not a failure. An idle autopilot writes no audit rows on purpose, so a quiet workspace genuinely has nothing to show.\n\nIt replaced a scrolling ticker of all-caps tokens that nobody could read: same information, fewer hieroglyphs.\n\nOn a narrower window the sentence is cut short with … so the header stays on one line — click it for the whole of it.",
         links: [{ label: "Change what runs by itself →", href: "/setup/automation" }],
         tags: ["status", "pill", "header", "ticker", "engine", "activity", "live"],
       },

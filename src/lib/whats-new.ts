@@ -51,8 +51,8 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-10-bigger-tabs",
     date: "2026-12-10",
-    title: "Bigger tabs and rail names",
-    body: "The tabs along the top of each page, the Inbox's two tabs and the names in the left rail are now the size of the rest of the page, with more room around them.",
+    title: "Bigger tabs and rail names, and a header on one line",
+    body: "The tabs along the top of each page, the Inbox's two tabs and the names in the left rail are now the size of the rest of the page, with more room around them. The header at the very top stays on one line on a laptop or a wider screen: on a narrower window the engine's sentence is cut short (click it for all of it), and Search, Tour and Resume tour show their icons without the words.",
   },
   {
     id: "2026-12-09-video-two-screens",
