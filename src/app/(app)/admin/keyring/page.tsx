@@ -113,7 +113,7 @@ export default async function KeyringPage() {
       <section className="card text-xs flex flex-col gap-1.5">
         <b>Replacing the key</b>
         <ol className="m-0 pl-4 flex flex-col gap-1">
-          <li>Make a new key: <code className="font-mono">node -e &quot;console.log(require(&apos;crypto&apos;).randomBytes(32).toString(&apos;base64&apos;))&quot;</code></li>
+          <li>Make a new key: <code className="font-mono break-all">node -e &quot;console.log(require(&apos;crypto&apos;).randomBytes(32).toString(&apos;base64&apos;))&quot;</code></li>
           <li>On Railway, put the current key into <code className="font-mono">TOKEN_ENCRYPTION_KEY_PREVIOUS</code> (comma-separated if it already holds one), then the new key into <code className="font-mono">TOKEN_ENCRYPTION_KEY</code>, and let it redeploy.</li>
           <li>Come back here: the new id is the current key and everything else is under an older key. Re-encrypt.</li>
           <li>When no row shows an older key, remove that key from <code className="font-mono">TOKEN_ENCRYPTION_KEY_PREVIOUS</code>.</li>

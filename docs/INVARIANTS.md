@@ -5687,7 +5687,12 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   `<th>` is `relative` now; don't make the scroll box itself `relative`, that would clip row menus). A dropdown holding
   a long channel name sizes to it: Assets' and Swipes' fields are `max-w-full min-w-0` and their labels
   `min-w-0 max-w-full`. Keys' masked key is one unbroken string (`break-all`, the column `min-w-0`). Tone & motifs'
-  Per network row wraps. An idea's video chip caps the channel name at 10 rem with … (`FormatChip`).
+  Per network row wraps. An idea's video chip caps the channel name at 10 rem with … (`FormatChip`), and its title
+  link is `min-w-0 wrap-anywhere` (a `flex-1` link with no `min-w-0` holds its longest word and pushes the ratio pill
+  out). The second pass found the rest: Keys' rows `flex-wrap` (the input `min-w-40`), Connections' and Keys' masked
+  keys `break-all`, Keyring's one-line command `break-all`, the model tiers one column under `md` with `w-full min-w-0`
+  selects, Workspace's logo row wraps, People's invite box is 320 px only from `sm`. ⚠ Check a phone width on
+  production's data, not only the local copy's: every one of these needed a long real name, key or model to show.
 - **Empty blocks don't add filled buttons** (found on production the same day: Reports showed New report AND Connect
   analytics filled; the Article report four filled empty-chart buttons): `EmptyState plain` draws its one step as a
   plain button — use it wherever the page already has its filled button or several empty blocks sit side by side

@@ -158,14 +158,14 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         <p className="text-2xs text-[var(--mute)] mb-2">
           Shown in the sidebar and menu instead of the MeYouSocial mark. Square works best (it renders at 38px, rounded). PNG, JPEG or WebP, max 2 MB.
         </p>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {workspace.logoKey ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={storage.url(workspace.logoKey)} alt={`${workspace.name} logo`} className="w-[38px] h-[38px] rounded-xl object-cover border border-[var(--line)]" />
           ) : (
             <span className="text-2xs font-mono text-[var(--mute)]">none set</span>
           )}
-          <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="text-xs flex-1" />
+          <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="text-xs flex-1 min-w-0" />
           <SubmitButton className="btn sm" pendingText="Uploading…">Upload</SubmitButton>
           {workspace.logoKey && (
             <button formAction={clearWorkspaceLogoAction} className="btn sm" formNoValidate>Remove</button>

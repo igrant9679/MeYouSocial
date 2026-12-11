@@ -311,7 +311,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
       <form action={saveWorkspaceZernioKeyAction} className="card mb-2 flex flex-col gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-            API key {ownZernioKey && <span className="text-[var(--green-on)]">· {mask(ownZernioKey)}</span>}
+            API key {ownZernioKey && <span className="text-[var(--green-on)] break-all">· {mask(ownZernioKey)}</span>}
           </span>
           <input
             name="apiKey"
@@ -367,7 +367,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           <form action={saveZernioConfigAction} className="card mb-2 flex flex-col gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-                API key {cfg.get("zernio:api_key") && <span className="text-[var(--green-on)]">· {mask(cfg.get("zernio:api_key")!)}</span>}
+                API key {cfg.get("zernio:api_key") && <span className="text-[var(--green-on)] break-all">· {mask(cfg.get("zernio:api_key")!)}</span>}
               </span>
               <input
                 name="apiKey"
@@ -433,7 +433,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">
-                API key {cfg.get("unipile:api_key") && <span className="text-[var(--green-on)]">· {mask(cfg.get("unipile:api_key")!)}</span>}
+                API key {cfg.get("unipile:api_key") && <span className="text-[var(--green-on)] break-all">· {mask(cfg.get("unipile:api_key")!)}</span>}
               </span>
               <input name="apiKey" type="password" placeholder={cfg.get("unipile:api_key") ? "Leave blank to keep the stored key" : "Paste your Unipile API key"} className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" autoComplete="off" />
             </label>

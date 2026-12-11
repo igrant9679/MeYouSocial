@@ -30,7 +30,8 @@ export async function ModelTiersCard({ workspaceId, timeZone }: { workspaceId: s
   const jobs = (tier: Tier) => Object.keys(PURPOSE_TIER).filter((p) => tierOf(p, s.elsie) === tier).map((p) => PURPOSE_LABEL[p] ?? p);
   const onOff = (v: string | null) => (v === "on" ? "on" : "off");
   const picked = (v: string | null) => (v ? modelLabel(v) : "automatic");
-  const select = "border border-[var(--line-2)] rounded-lg p-2 text-sm";
+  // w-full min-w-0: a long model name (Automatic (Claude Haiku)…) can't widen the tier's column on a phone (production, 12-11).
+  const select = "border border-[var(--line-2)] rounded-lg p-2 text-sm w-full min-w-0";
   const eyebrow = "text-micro font-mono uppercase tracking-wider text-[var(--mute)]";
 
   return (
@@ -56,9 +57,9 @@ export async function ModelTiersCard({ workspaceId, timeZone }: { workspaceId: s
         </span>
       </label>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {TIERS.map((tier) => (
-          <div key={tier} className="rounded-xl border border-[var(--line)] p-3 flex flex-col gap-2" data-tier={tier} data-tier-runs={runs[tier]}>
+          <div key={tier} className="rounded-xl border border-[var(--line)] p-3 flex flex-col gap-2 min-w-0" data-tier={tier} data-tier-runs={runs[tier]}>
             <div>
               <div className="font-mono font-bold text-sm">{TIER_LABEL[tier]}</div>
               <div className="text-2xs text-[var(--mute)]">{WHAT[tier]}</div>

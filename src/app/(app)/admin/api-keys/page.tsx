@@ -357,14 +357,14 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
                   Remove the shared OpenRouter key? Workspaces without an OpenRouter key of their own can no longer use
                   OpenRouter models{sharedOpenRouter.env ? " — except through the key set on the server" : ""}.
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button name="intent" value="remove-confirmed" className="btn sm" style={{ color: "var(--rose-on)" }}>Yes, remove it</button>
                   <Link href="/admin/api-keys#platform-openrouter" className="btn sm">Cancel</Link>
                 </div>
               </div>
             ) : (
-              <div className="flex gap-2">
-                <input name="value" type="password" autoComplete="off" placeholder={sharedOpenRouter.saved ? "Paste a new shared key to replace it" : "Paste the shared OpenRouter key"} className="flex-1 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" />
+              <div className="flex flex-wrap gap-2">
+                <input name="value" type="password" autoComplete="off" placeholder={sharedOpenRouter.saved ? "Paste a new shared key to replace it" : "Paste the shared OpenRouter key"} className="flex-1 min-w-40 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" />
                 <SubmitButton className="btn primary sm" pendingText="Checking…">Save</SubmitButton>
                 {sharedOpenRouter.saved && <button name="intent" value="remove" className="btn sm" style={{ color: "var(--rose-on)" }}>Remove</button>}
               </div>
@@ -407,7 +407,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
             <input type="hidden" name="provider" value={row.provider} />
             <div className="font-mono font-bold text-sm">{row.label}</div>
             <p className="text-2xs mt-0.5 mb-2" style={{ color: "var(--amber-on)" }}>
-              Nothing in the app calls {row.label} yet, so the key saved here ({mask(dbVal)}) does nothing. Remove it; a new one can&apos;t be saved.
+              Nothing in the app calls {row.label} yet, so the key saved here (<span className="break-all">{mask(dbVal)}</span>) does nothing. Remove it; a new one can&apos;t be saved.
             </p>
             {confirmRemove === row.provider ? (
               <div className="flex gap-2 items-center text-sm">
@@ -540,7 +540,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           pipeline can be exercised without spending. Naming a provider forces it and errors loudly without a key.
           {" "}Currently resolving to <b>{resolvedImageProvider}</b>.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["auto", "mock", "openai", "google"] as const).map((v) => (
             <form key={v} action={saveMediaSettingAction} className="flex-1">
               <input type="hidden" name="setting" value="image:provider" />
@@ -563,7 +563,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           set (renders cost money), otherwise the free mock. <b>Mock</b> never spends. <b>Google</b> forces the real
           provider and errors loudly without a key.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["auto", "mock", "google"] as const).map((v) => (
             <form key={v} action={saveMediaSettingAction} className="flex-1">
               <input type="hidden" name="setting" value="video:provider" />
@@ -585,7 +585,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           Mock stores the narration script as text (clearly labeled, no fake audio). ElevenLabs produces real audio
           once its key below is saved.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["mock", "elevenlabs"] as const).map((v) => (
             <form key={v} action={saveMediaSettingAction} className="flex-1">
               <input type="hidden" name="setting" value="tts:provider" />
@@ -727,7 +727,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           a service account has <b>zero</b>{" "}storage of its own and owns everything it uploads, so a My&nbsp;Drive folder
           can never work, however it is shared.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {([
             ["oauth", "Connect a Google account"],
             ["service_account", "Service account"],
@@ -858,12 +858,12 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           Create a folder in Drive and share it with the service account&apos;s email as <b>Editor</b>, then paste the
           folder&apos;s URL (or id) here. Saving runs a real write test into the folder and reports any problem.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
             name="value"
             type="text"
             placeholder={gdriveFolder ? "Paste a new folder URL/id to replace, or save empty to clear" : "https://drive.google.com/drive/folders/…"}
-            className="flex-1 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
+            className="flex-1 min-w-40 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
             autoComplete="off"
           />
           <SubmitButton className="btn sm" pendingText="Testing…">Save</SubmitButton>
@@ -935,7 +935,7 @@ function KeyField({ id, label, stored, platformHas, confirming, last, now, share
               : "Nothing else is set for it, so what uses it stops working until a key is added again."}
           {sharedWith > 0 && <b> It is shared with {sharedWith} other workspace{sharedWith === 1 ? "" : "s"}: {sharedWith === 1 ? "that share ends" : "those shares end"} too, and {sharedWith === 1 ? "its" : "their"} admins are told.</b>}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button name="intent" value="remove-confirmed" className="btn sm" style={{ color: "var(--rose-on)" }}>Yes, remove it</button>
           <Link href={`/admin/api-keys#key-${id}`} className="btn sm">Cancel</Link>
         </div>
@@ -944,12 +944,12 @@ function KeyField({ id, label, stored, platformHas, confirming, last, now, share
   }
   return (
     <div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
       <input
         name="value"
         type="password"
         placeholder={stored ? "Paste a new key to replace it" : sharedFrom?.state === "in_use" ? "Paste a key of your own to use it instead of the shared one" : "Paste your API key here"}
-        className="flex-1 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
+        className="flex-1 min-w-40 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
         autoComplete="off"
       />
       <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>

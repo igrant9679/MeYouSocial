@@ -66,7 +66,7 @@ export async function PeoplePanel({ workspaceId, workspaceName, returnTo }: { wo
         <form action={inviteAction} className="flex flex-wrap gap-2 items-end">
           <input type="hidden" name="returnTo" value={returnTo} />
           <label className="flex flex-col text-xs font-mono uppercase text-[var(--mute)]">Email — or several, separated by commas
-            <input name="email" type="email" multiple required placeholder="ana@acme.com, ben@acme.com" className="mt-1 border border-[var(--line-2)] rounded-lg px-3 py-2 text-sm min-w-[320px]" />
+            <input name="email" type="email" multiple required placeholder="ana@acme.com, ben@acme.com" className="mt-1 border border-[var(--line-2)] rounded-lg px-3 py-2 text-sm w-full sm:w-auto sm:min-w-[320px]" />
           </label>
           <label className="flex flex-col text-xs font-mono uppercase text-[var(--mute)]">Role
             <select name="role" defaultValue="EDITOR" className="mt-1 border border-[var(--line-2)] rounded-lg px-3 py-2 text-sm">

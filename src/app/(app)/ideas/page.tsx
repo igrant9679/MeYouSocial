@@ -771,7 +771,7 @@ function ArticleCard({ idea, editor, topics, select, rank, dup, back }: { idea: 
       <div className="flex items-start gap-1.5">
         {select && <SelectBox lane={select} value={`article:${idea.id}`} label={idea.title} />}
         <FormatChip format="article" />
-        <Link href={`/ideas/article/${idea.id}`} className="text-xs font-semibold leading-snug flex-1 hover:underline" data-idea-link>{idea.title}</Link>
+        <Link href={`/ideas/article/${idea.id}`} className="text-xs font-semibold leading-snug flex-1 min-w-0 wrap-anywhere hover:underline" data-idea-link>{idea.title}</Link>
         {idea.priority != null && <Tag title={idea.priorityReason ?? undefined}>{idea.priority}</Tag>}
       </div>
       {dup && <DupLine format="article" id={idea.id} dup={dup} canMerge={editor && (idea.status === "discovered" || idea.status === "approved")} back={back} />}
@@ -862,7 +862,7 @@ function VideoCard({ idea, editor, topics, select, dup, back }: { idea: VideoRow
       <div className="flex items-start gap-1.5">
         {select && <SelectBox lane={select} value={`video:${idea.id}`} label={idea.title} />}
         <FormatChip format="video" channel={idea.channel.name} />
-        <Link href={detail} className="text-xs font-semibold leading-snug flex-1 hover:underline">{idea.title}</Link>
+        <Link href={detail} className="text-xs font-semibold leading-snug flex-1 min-w-0 wrap-anywhere hover:underline">{idea.title}</Link>
         {idea.outlierScore != null && <OutlierChip score={idea.outlierScore} views={idea.sourceVideo?.views} size="xs" title={IDEA_TIPS.outlier} />}
       </div>
       {dup && <DupLine format="video" id={idea.id} dup={dup} canMerge={editor && (idea.status === "new" || idea.status === "approved")} back={back} />}
@@ -935,7 +935,7 @@ function SocialCard({ idea, editor, topics, select, dup, back }: { idea: SocialR
       <div className="flex items-start gap-1.5">
         {select && <SelectBox lane={select} value={`social:${idea.id}`} label={idea.hook} />}
         <FormatChip format="social" />
-        <Link href={`/ideas/social/${idea.id}`} className="text-xs font-semibold leading-snug flex-1 hover:underline" data-idea-link>{idea.hook}</Link>
+        <Link href={`/ideas/social/${idea.id}`} className="text-xs font-semibold leading-snug flex-1 min-w-0 wrap-anywhere hover:underline" data-idea-link>{idea.hook}</Link>
         {idea.priority != null && <Tag>{idea.priority}</Tag>}
         <SourcesChip raw={idea.evidence} />
         {idea.status === "rejected" && isRejectReason(idea.rejectReason) && <Tag hue="rose" title="Why it was rejected — discovery steers away from this">{REJECT_REASONS[idea.rejectReason]}</Tag>}
