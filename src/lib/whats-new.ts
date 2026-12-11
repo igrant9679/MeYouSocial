@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-smaller-leftovers",
+    date: "2026-12-11",
+    title: "Production, Tone & motifs and Settings' pages: one screen each",
+    body: "Production's Writer's Room, Film Queue, Edit Bay, Calendar, Tasks, Assets, Swipes and Wiki now open with a line naming the page and at most one filled button; Writer's Room and Film Queue open the project you press beside the list with its one next step. Tone & motifs shows one part at a time by chip. Settings' separate pages share the same head line, each with one filled button.",
+    href: "/production/writers-room",
+    cta: "Open Writer's Room",
+  },
+  {
     id: "2026-12-11-measure-tabs",
     date: "2026-12-11",
     title: "Measure's pages: one screen each",

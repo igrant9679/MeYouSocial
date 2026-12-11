@@ -5404,8 +5404,8 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
 - **Production is a strip GROUP** of the Video stage (`lib/stages.ts`: Board `/production` — lit for a project's page too,
   `also` — Writer's Room, Film Queue, Edit Bay, Calendar, Tasks, Assets, Swipes, Wiki); its own tab bar
   (`ProductionSubNav`) is deleted and its hover explanations ride the strip's second row (`SUB_TIPS` ←
-  `PRODUCTION_TAB_TIPS`). `ProductionHead` draws the old "Production" head on every page but the board, which draws its
-  own: a sentence (`boardSentence`), **New project** the one filled button (editors with a channel) that opens the
+  `PRODUCTION_TAB_TIPS`). Each page draws its own head line since 2026-12-11 (`ProductionHead` is deleted); the board's
+  is a sentence (`boardSentence`), **New project** the one filled button (editors with a channel) that opens the
   quick-add (`?add=1`, `addOpen`; open by itself on an empty board), six columns, and on each card: the title (its script,
   else the project), Upload N of 7, and **Move to <next stage>** (editors) as its button; ⋯ holds Open the project, Topic
   (editors, when Topics exist) and Delete (editors, name typed to confirm) — `cardControls` = the old card's controls.
@@ -5648,3 +5648,36 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - **By Topic**: a head line, Compare side by side as a button, chips All · Active · Archived only while an archived
   Topic is listed (`topicMeasure` lists one only once it made something).
 - **Article report**: the head line only; the report reads top to bottom as before.
+
+## ⚠ Production's pages, Tone & motifs and Settings' pages are one screen each (2026-12-11, the owner's "3. Smaller leftovers")
+- **Built from the code, no canvas**, like the two batches before; the decisions are pure in `lib/production-tabs-view.ts`
+  and `lib/tone-view.ts` (`npm run eval:production-tabs`; `PRODUCTION_TABS_MODULE` / `TONE_VIEW_MODULE` mutation hooks).
+- **Production's pages** sit straight in the shell's padding like the board (no `data-page-gutter`), each with its own
+  head line — the layout draws nothing. ⚠ Every control that calls an editor-only action shows to editors only (Move,
+  the Edit Bay arrows, Tasks' form and each card's drag, Move and Delete (`TaskBoard editor`), the Assets star and Delete, Swipes' Remove, Wiki's Delete) — they showed to viewers
+  and failed for them.
+  - **Writer's Room** and **Film Queue**: chips Everyone's · Mine with counts; the project pressed opens beside the list
+    (`queueOpen`: else the first); Writer's Room's pane has Edit script and Move to recording (filled, editors), Film
+    Queue's has the shot list and Move to Edit Bay. Film Queue groups by shoot day (a UTC day; no day last), each row with
+    its shots left to film (`shotsToFilm`); due in under five days reads amber (`dueSoon`).
+  - **Edit Bay**: the head line; the board as before. **Calendar**: the month in the h1, prev · Today · next in the head
+    (`monthHref`); a month in the address that isn't one opens this month (`readMonth`); a day's cell is `var(--bg)`, not
+    white.
+  - **Tasks**: New task the one filled button (editors) opens the form (`?add=1`; open by itself on an empty board —
+    `taskAddOpen`); chips Everyone's · Mine; Save rules is no longer filled.
+  - **Assets**: Add an asset (editors, `?add=1`; open by itself while the library is empty); one toolbar — search,
+    channel, chips All · Favourites with counts; Import a shot list folded under it. ⚠ `importMarkersAction` lands on
+    `?imported=N`, which the page never read: it says how many now.
+  - **Swipes**: Add a swipe opens Clip a URL (Clip filled) with adding by hand folded under it; chips by kind with
+    counts (`swipeCounts`: a swipe with no kind counts in All only); Remove also shows on keyboard focus.
+  - **Wiki**: New page the filled button; channel chips with counts once there are two choices.
+- **Tone & motifs** (`/blog/brand`): chips The 7 Motifs · Motif defaults · Per network · Brand kit · Article headings,
+  ONE section shown (`show`, The 7 Motifs by default), so its Save is the only filled button; a motif opens by `open`.
+  Every action lands on its OWN section through `toneDone` (the action names the section — nothing read from the form).
+  The ← Brand link is gone (the strip has Brand); the read-only note for non-admins is part of the sentence.
+- **Settings' separate pages** (the five under `/setup/*` and the eighteen under `/admin/*`): the same head line (h1 and
+  sentence on one line, no icon tile), later `<h1>`s are `<h2>`s, and ONE filled button a page — Automation: the global
+  Resume while paused, else the social queue's Resume while it alone is paused, else Turn full autonomy on; People: Send
+  invitation (the approval switch is plain); Analytics:
+  connect the Google account; Keys: saving an LLM key; Connections: connect the mailbox; Email: the workspace's own SMTP
+  Save; Workspace: Save settings (Save model choices and Branding's are plain); Sign-ups: the trial's Save (Make the signing secret is plain too). Bodies are unchanged.

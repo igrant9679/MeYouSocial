@@ -1,6 +1,6 @@
 import { stop } from "@/lib/sentence";
 import Link from "next/link";
-import { LineChart, CheckCircle2, AlertTriangle, CirclePlay, Search, BarChart3, RefreshCw, KeyRound, LogIn } from "lucide-react";
+import { CheckCircle2, AlertTriangle, CirclePlay, Search, BarChart3, RefreshCw, KeyRound, LogIn } from "lucide-react";
 import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -83,13 +83,10 @@ export default async function AnalyticsConnectionsPage({
 
   return (
     <main className="w-full">
-      <div className="flex items-center gap-3 mb-1.5">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>
-          <LineChart className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-mono font-bold text-xl leading-tight">Analytics connections</h1>
-          <p className="text-xs text-[var(--mute)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Analytics connections</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
             Real performance data for <b>{workspace.name}</b>{stop(workspace.name)} Each connection is verified live when you save — nothing here
             guesses. Provider API keys live under <Link href="/admin/api-keys" className="underline">API keys</Link>.
           </p>
@@ -242,7 +239,7 @@ export default async function AnalyticsConnectionsPage({
           <textarea name="service_account" rows={3} placeholder='{"client_email":"…","private_key":"…"}' className="w-full text-2xs font-mono mt-0.5" />
         </label>
         <div className="flex items-center gap-2">
-          <SubmitButton className="btn primary" pendingText="Verifying…">Save &amp; verify</SubmitButton>
+          <SubmitButton className="btn" pendingText="Verifying…">Save &amp; verify</SubmitButton>
           {gsc && (
             <SubmitButton className="btn" formAction={clearGscAction} pendingText="Clearing…">Disconnect</SubmitButton>
           )}
@@ -277,7 +274,7 @@ export default async function AnalyticsConnectionsPage({
           <textarea name="service_account" rows={3} placeholder='{"client_email":"…","private_key":"…"}' className="w-full text-2xs font-mono mt-0.5" />
         </label>
         <div className="flex items-center gap-2">
-          <SubmitButton className="btn primary" pendingText="Verifying…">Save &amp; verify</SubmitButton>
+          <SubmitButton className="btn" pendingText="Verifying…">Save &amp; verify</SubmitButton>
           {ga4 && (
             <SubmitButton className="btn" formAction={clearGa4Action} pendingText="Clearing…">Disconnect</SubmitButton>
           )}
@@ -306,7 +303,7 @@ export default async function AnalyticsConnectionsPage({
           </div>
         ) : (
           <form action={connectYoutubeAction}>
-            <SubmitButton className="btn primary" pendingText="Redirecting…" disabled={!ytCfg}>
+            <SubmitButton className="btn" pendingText="Redirecting…" disabled={!ytCfg}>
               <CirclePlay className="w-4 h-4" /> Connect YouTube
             </SubmitButton>
             {!ytCfg && <span className="text-2xs text-[var(--mute)] ml-2">Save the OAuth client at the top of the page first.</span>}

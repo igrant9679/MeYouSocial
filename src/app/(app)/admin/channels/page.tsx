@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Layers } from "lucide-react";
+
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { transferChannelOwnershipAction } from "@/app/actions/admin";
@@ -32,13 +32,10 @@ export default async function AdminChannelsPage() {
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-4">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
-          <Layers className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Channels admin</h1>
-          <p className="text-xs text-[var(--mute)]">{channels.length} channels. Click any to manage from the channel surface.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Channels admin</h1>
+          <p className="text-xs text-[var(--mute)] m-0">{channels.length} channels. Click any to manage from the channel surface.</p>
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 import { formatZonedMoment } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import Link from "next/link";
-import { BarChart3, Users, Sparkles, PenLine, Image as ImageIcon, Bot, FileText, Share2, Gauge } from "lucide-react";
+import { Users, Sparkles, PenLine, Image as ImageIcon, Bot, FileText, Share2, Gauge } from "lucide-react";
 import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { formatNum } from "@/lib/intel";
@@ -127,15 +127,12 @@ export default async function AdminUsagePage({ searchParams }: { searchParams: P
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-5">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>
-          <BarChart3 className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div className="flex-1">
-          <h1 className="font-mono font-bold text-lg leading-tight">Usage</h1>
-          <p className="text-xs text-[var(--mute)]">This month (UTC, from the 1st), what each AI provider was asked for, and the soft limits. Never paid.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Usage</h1>
+          <p className="text-xs text-[var(--mute)] m-0">This month (UTC, from the 1st), what each AI provider was asked for, and the soft limits. Never paid.</p>
         </div>
-        <Link href="/admin/limits" className="btn text-xs"><Gauge className="w-3.5 h-3.5" /> Soft limits</Link>
+        <Link href="/admin/limits" className="btn sm shrink-0"><Gauge className="w-3.5 h-3.5" /> Soft limits</Link>
       </div>
 
       {/* This month, workspace totals */}

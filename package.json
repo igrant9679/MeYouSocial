@@ -54,6 +54,7 @@
     "eval:social-more": "tsx scripts/social-more-eval.mts",
     "eval:research-tabs": "tsx scripts/research-tabs-eval.mts",
     "eval:measure-tabs": "tsx scripts/measure-tabs-eval.mts",
+    "eval:production-tabs": "tsx scripts/production-tabs-eval.mts",
     "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
     "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",

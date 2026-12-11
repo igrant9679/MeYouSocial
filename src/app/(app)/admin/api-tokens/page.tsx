@@ -1,4 +1,4 @@
-import { KeyRound } from "lucide-react";
+
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { getPostingTimeZone } from "@/lib/social/slots";
@@ -20,12 +20,9 @@ export default async function ApiTokensPage() {
   const nameOf = new Map(makers.map((u) => [u.id, u.name ?? u.email]));
   return (
     <main className="w-full max-w-4xl">
-      <div className="flex items-center gap-3 mb-3">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
-          <KeyRound className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-xl leading-tight">API tokens</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">API tokens</h1>
           <p className="text-xs text-[var(--mute)] m-0">For other tools calling {workspace.name}&apos;s API (/api/v1). A read token lists; a read-and-write token can also create drafts, as the admin who made it.</p>
         </div>
       </div>

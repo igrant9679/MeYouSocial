@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft, Palette, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { Banner } from "@/components/SocialPostCard";
+import { TONE_SECTIONS, readToneState, toneHref } from "@/lib/tone-view";
 import { requireMembership, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -39,14 +41,22 @@ import { getPostingTimeZone } from "@/lib/social/slots";
 
 // FR-2 — Brand, typography & the 7 Motifs tone engine. Everything on this page
 // steers generation: the directives are the actual prompt text, not decoration.
+//
+// One screen since 2026-12-11 (the owner's "3. Smaller leftovers"): a head line, chips The 7 Motifs · Motif defaults ·
+// Per network · Brand kit · Article headings with ONE section shown (`show`, The 7 Motifs by default — `readToneState`),
+// so that section's Save is the only filled button. A motif opens by `open`; every action lands back on its own section
+// (`toneDone` in actions/brand.ts — the action names it, nothing is read from the form). The ← Brand link went: the
+// strip has Brand.
 
-type SP = { ok?: string; err?: string };
+type SP = { ok?: string; err?: string; show?: string; open?: string };
 
 export default async function BrandPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { workspace, membership } = await requireMembership();
   const tz = await getPostingTimeZone(workspace.id).catch(() => "UTC");
   const admin = canAdmin(membership.role);
-  const { ok, err } = await searchParams;
+  const sp = await searchParams;
+  const { ok, err } = sp;
+  const view = readToneState(sp);
   const [brand, directives, defaults, platformMap] = await Promise.all([
     getBrandKit(workspace.id),
     ensureMotifDirectives(workspace.id),
@@ -61,46 +71,218 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
   });
 
   return (
-    <main className="p-6 w-full">
-      <Link href="/brand" className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
-        <ArrowLeft className="w-3.5 h-3.5" /> Brand
-      </Link>
-      <div className="flex items-center gap-3 mb-5">
-        <span className="w-12 h-12 rounded-2xl grid place-items-center" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
-          <Palette className="w-6 h-6" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-2xl leading-tight">Brand &amp; motifs</h1>
-          <p className="text-xs text-[var(--mute)]">
-            Brand kit, article typography, and the 7 Motifs tone engine that shapes every generation in this workspace.
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Tone &amp; motifs</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
+            The 7 Motifs tone engine, the brand kit and article typography that shape every generation in this workspace{admin ? "." : " — read-only for your role; an admin changes them."}
           </p>
         </div>
       </div>
 
-      {!admin && (
-        <div className="card mb-4">
-          <p className="text-xs text-[var(--mute)]">These settings are read-only for your role — an admin can change them.</p>
-        </div>
-      )}
+      {ok && <Banner kind="ok" text={ok} />}
+      {err && <Banner kind="err" text={err} />}
 
-      {ok && (
-        <div className="card mb-4" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>
-          <p className="text-xs">{ok}</p>
-        </div>
-      )}
-      {err && (
-        <div className="card mb-4" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
-          <p className="text-xs">{err}</p>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 mb-3" data-tone-chips>
+        {TONE_SECTIONS.map(([k, label]) => (
+          <Link key={k} href={toneHref({ show: k })} scroll={false} aria-current={view.show === k ? "true" : undefined}
+            className="btn sm !rounded-full" style={view.show === k ? { background: "var(--accent-soft)", color: "var(--accent-on)", borderColor: "var(--accent)" } : undefined} data-chip={k}>
+            {label}
+          </Link>
+        ))}
+      </div>
 
       {/* What makes the company different, its products and its documents moved
           to Brand → Overview (E-ART-20): one page for who the company is. */}
 
+      {view.show === "motifs" && (
+        <div className="max-w-5xl" data-tone-section="motifs">
+      {/* ---- The 7 Motifs ---- */}
+      <div className="card">
+        <h2 className="sr-only">The 7 Motifs</h2>
+        <p className="text-xs text-[var(--mute)] mb-3">
+          Each motif is an editable style directive injected into generation prompts — voice, rhythm, evidence and CTA
+          pattern. Every edit keeps the previous text as a version you can restore.
+        </p>
+        <div className="flex flex-col gap-3">
+          {directives.map((d, i) => {
+            const hue = motifHue(d.key);
+            const versions = history.filter((h) => h.directiveId === d.id).slice(0, 5);
+            return (
+              <details key={d.id} open={view.open === d.key} className="rounded-xl border border-[var(--line)] overflow-hidden" data-motif={d.key}>
+                <summary className="cursor-pointer px-3 py-2 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-2xs text-[var(--mute)]">{String(i + 1).padStart(2, "0")}</span>
+                  <span
+                    className="text-2xs font-mono font-semibold px-2 py-0.5 rounded-full"
+                    style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }}
+                  >
+                    {d.label}
+                  </span>
+                  <span className="text-xs text-[var(--mute)] flex-1 min-w-32 truncate">{d.summary}</span>
+                  <span className="font-mono text-micro text-[var(--mute)]">v{d.version}</span>
+                </summary>
+                <div className="px-3 pb-3 pt-1 border-t border-[var(--line)]">
+                  <form action={saveMotifDirectiveAction} className="flex flex-col gap-2">
+                    <input type="hidden" name="key" value={d.key} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="text-sm">
+                        <span className="block text-xs text-[var(--mute)] mb-1">Label</span>
+                        <input name="label" defaultValue={d.label} className="w-full text-xs" disabled={!admin} />
+                      </label>
+                      <label className="text-sm">
+                        <span className="block text-xs text-[var(--mute)] mb-1">Summary</span>
+                        <input name="summary" defaultValue={d.summary} className="w-full text-xs" disabled={!admin} />
+                      </label>
+                    </div>
+                    <label className="text-sm">
+                      <span className="block text-xs text-[var(--mute)] mb-1">Voice signature</span>
+                      <textarea name="voice" defaultValue={d.voice} rows={2} className="w-full text-xs" disabled={!admin} />
+                    </label>
+                    <label className="text-sm">
+                      <span className="block text-xs text-[var(--mute)] mb-1">Sentence rhythm &amp; structure</span>
+                      <textarea name="rhythm" defaultValue={d.rhythm} rows={2} className="w-full text-xs" disabled={!admin} />
+                    </label>
+                    <label className="text-sm">
+                      <span className="block text-xs text-[var(--mute)] mb-1">Evidence type</span>
+                      <textarea name="evidence" defaultValue={d.evidence} rows={2} className="w-full text-xs" disabled={!admin} />
+                    </label>
+                    <label className="text-sm">
+                      <span className="block text-xs text-[var(--mute)] mb-1">CTA pattern</span>
+                      <input name="cta" defaultValue={d.cta} className="w-full text-xs" disabled={!admin} />
+                    </label>
+                    {admin && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SubmitButton className="btn primary">Save directive</SubmitButton>
+                      </div>
+                    )}
+                  </form>
+                  {admin && (
+                    <form action={resetMotifDirectiveAction} className="mt-2">
+                      <input type="hidden" name="key" value={d.key} />
+                      <SubmitButton className="btn" pendingText="Resetting…">
+                        <RotateCcw className="w-3.5 h-3.5" /> Reset to framework default
+                      </SubmitButton>
+                    </form>
+                  )}
+                  {versions.length > 0 && (
+                    <div className="mt-3">
+                      <h4 className="text-xs font-semibold mb-1">Version history</h4>
+                      <ul className="text-xs flex flex-col gap-1">
+                        {versions.map((v) => (
+                          <li key={v.id} className="flex items-center gap-2 border-b border-[var(--line)] pb-1 last:border-0">
+                            <span className="font-mono text-micro text-[var(--mute)]">v{v.version}</span>
+                            <span className="flex-1 truncate">{v.label}</span>
+                            <span className="font-mono text-micro text-[var(--mute)]">
+                              {formatDay(v.createdAt, tz)}
+                            </span>
+                            {admin && (
+                              <form action={restoreMotifDirectiveAction}>
+                                <input type="hidden" name="versionId" value={v.id} />
+                                <button className="btn">Restore</button>
+                              </form>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      </div>
+        </div>
+      )}
+
+      {view.show === "defaults" && (
+        <div className="max-w-5xl" data-tone-section="defaults">
+      {/* ---- Workspace defaults ---- */}
+      <div className="card">
+        <h2 className="sr-only">Motif defaults</h2>
+        <p className="text-xs text-[var(--mute)] mb-3">
+          The blend a new post starts from when its author hasn&apos;t chosen one. The most specific rule wins:
+          tier + audience beats tier, which beats audience, which beats the catch-all.
+        </p>
+        {defaults.length === 0 ? (
+          <p className="text-xs text-[var(--mute)] mb-3">No defaults yet — posts without a motif selection generate without a motif block.</p>
+        ) : (
+          <ul className="text-xs flex flex-col gap-1 mb-3">
+            {defaults.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] pb-1 last:border-0">
+                <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--panel)", color: "var(--mute)" }}>
+                  {row.tier ? `Tier ${row.tier}` : "any tier"}
+                </span>
+                <span className="text-[var(--mute)]">{row.audience || "any audience"}</span>
+                <span className="flex-1 min-w-32">{motifSummaryLabel(parseMotifs(row.motifs))}</span>
+                {admin && (
+                  <form action={deleteMotifDefaultAction}>
+                    <input type="hidden" name="id" value={row.id} />
+                    <button className="btn">✕</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {admin && (
+          <form action={saveMotifDefaultAction} className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-sm">
+                <span className="block text-xs text-[var(--mute)] mb-1">Content tier</span>
+                <select name="tier" className="text-xs w-28" defaultValue="">
+                  <option value="">any</option>
+                  {[1, 2, 3, 4].map((t) => <option key={t} value={t}>Tier {t}</option>)}
+                </select>
+              </label>
+              <label className="text-sm flex-1 min-w-40">
+                <span className="block text-xs text-[var(--mute)] mb-1">Audience contains</span>
+                <input name="audience" placeholder="e.g. nonprofit" className="w-full text-xs" />
+              </label>
+            </div>
+            <MotifWeightFields options={directives.map((d) => ({ key: d.key, label: d.label }))} />
+            <div><SubmitButton className="btn primary">Add default</SubmitButton></div>
+          </form>
+        )}
+      </div>
+        </div>
+      )}
+
+      {view.show === "networks" && (
+        <div className="max-w-5xl" data-tone-section="networks">
+      {/* ---- Per-channel mapping ---- */}
+      <div className="card">
+        <h2 className="sr-only">Per-channel motif mapping</h2>
+        <p className="text-xs text-[var(--mute)] mb-3">
+          An article can be Informative while its LinkedIn variant leans Social. Unmapped channels inherit the
+          article&apos;s own blend.
+        </p>
+        <ul className="flex flex-col gap-2">
+          {MOTIF_PLATFORMS.map((p) => (
+            <li key={p} className="flex items-center gap-2">
+              <span className="text-xs w-36 shrink-0">{PLATFORM_LABELS[p]}</span>
+              <form action={setPlatformMotifAction} className="flex items-center gap-2">
+                <input type="hidden" name="platform" value={p} />
+                <select key={`motifKey:${platformMap[p] ?? ""}`} name="motifKey" defaultValue={platformMap[p] ?? ""} className="text-xs w-40" disabled={!admin}>
+                  <option value="">inherit from article</option>
+                  {directives.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+                </select>
+                {admin && <SubmitButton className="btn">Set</SubmitButton>}
+              </form>
+            </li>
+          ))}
+        </ul>
+      </div>
+        </div>
+      )}
+
+      {view.show === "kit" && (
+        <div className="max-w-5xl" data-tone-section="kit">
       {/* ---- Brand kit ---- */}
       <form action={saveBrandKitAction} className="card flex flex-col gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Brand kit</h2>
+          <h2 className="sr-only">Brand kit</h2>
           <p className="text-xs text-[var(--mute)]">
             This workspace&apos;s own brand — used for published output and image briefs, not for the app&apos;s own theme.
           </p>
@@ -211,11 +393,15 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
         </div>
         {admin && <div><SubmitButton className="btn primary">Save brand kit</SubmitButton></div>}
       </form>
+        </div>
+      )}
 
+      {view.show === "headings" && (
+        <div className="max-w-5xl" data-tone-section="headings">
       {/* ---- Heading spec ---- */}
-      <form action={saveHeadingSpecAction} className="card mt-5 flex flex-col gap-3">
+      <form action={saveHeadingSpecAction} className="card flex flex-col gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Article heading spec</h2>
+          <h2 className="sr-only">Article heading spec</h2>
           <p className="text-xs text-[var(--mute)]">
             Article-scoped H1–H6 sizes in pixels with top/bottom margins — set independently of the site theme&apos;s
             (usually oversized) hero headings. Semantic heading order is always preserved regardless of these sizes.
@@ -266,176 +452,10 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
         </div>
         {admin && <div><SubmitButton className="btn primary">Save heading spec</SubmitButton></div>}
       </form>
-
-      {/* ---- The 7 Motifs ---- */}
-      <div className="card mt-5">
-        <h2 className="text-sm font-semibold">The 7 Motifs</h2>
-        <p className="text-xs text-[var(--mute)] mb-3">
-          Each motif is an editable style directive injected into generation prompts — voice, rhythm, evidence and CTA
-          pattern. Every edit keeps the previous text as a version you can restore.
-        </p>
-        <div className="flex flex-col gap-3">
-          {directives.map((d, i) => {
-            const hue = motifHue(d.key);
-            const versions = history.filter((h) => h.directiveId === d.id).slice(0, 5);
-            return (
-              <details key={d.id} className="rounded-xl border border-[var(--line)] overflow-hidden">
-                <summary className="cursor-pointer px-3 py-2 flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-2xs text-[var(--mute)]">{String(i + 1).padStart(2, "0")}</span>
-                  <span
-                    className="text-2xs font-mono font-semibold px-2 py-0.5 rounded-full"
-                    style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }}
-                  >
-                    {d.label}
-                  </span>
-                  <span className="text-xs text-[var(--mute)] flex-1 min-w-32 truncate">{d.summary}</span>
-                  <span className="font-mono text-micro text-[var(--mute)]">v{d.version}</span>
-                </summary>
-                <div className="px-3 pb-3 pt-1 border-t border-[var(--line)]">
-                  <form action={saveMotifDirectiveAction} className="flex flex-col gap-2">
-                    <input type="hidden" name="key" value={d.key} />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <label className="text-sm">
-                        <span className="block text-xs text-[var(--mute)] mb-1">Label</span>
-                        <input name="label" defaultValue={d.label} className="w-full text-xs" disabled={!admin} />
-                      </label>
-                      <label className="text-sm">
-                        <span className="block text-xs text-[var(--mute)] mb-1">Summary</span>
-                        <input name="summary" defaultValue={d.summary} className="w-full text-xs" disabled={!admin} />
-                      </label>
-                    </div>
-                    <label className="text-sm">
-                      <span className="block text-xs text-[var(--mute)] mb-1">Voice signature</span>
-                      <textarea name="voice" defaultValue={d.voice} rows={2} className="w-full text-xs" disabled={!admin} />
-                    </label>
-                    <label className="text-sm">
-                      <span className="block text-xs text-[var(--mute)] mb-1">Sentence rhythm &amp; structure</span>
-                      <textarea name="rhythm" defaultValue={d.rhythm} rows={2} className="w-full text-xs" disabled={!admin} />
-                    </label>
-                    <label className="text-sm">
-                      <span className="block text-xs text-[var(--mute)] mb-1">Evidence type</span>
-                      <textarea name="evidence" defaultValue={d.evidence} rows={2} className="w-full text-xs" disabled={!admin} />
-                    </label>
-                    <label className="text-sm">
-                      <span className="block text-xs text-[var(--mute)] mb-1">CTA pattern</span>
-                      <input name="cta" defaultValue={d.cta} className="w-full text-xs" disabled={!admin} />
-                    </label>
-                    {admin && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <SubmitButton className="btn primary">Save directive</SubmitButton>
-                      </div>
-                    )}
-                  </form>
-                  {admin && (
-                    <form action={resetMotifDirectiveAction} className="mt-2">
-                      <input type="hidden" name="key" value={d.key} />
-                      <SubmitButton className="btn" pendingText="Resetting…">
-                        <RotateCcw className="w-3.5 h-3.5" /> Reset to framework default
-                      </SubmitButton>
-                    </form>
-                  )}
-                  {versions.length > 0 && (
-                    <div className="mt-3">
-                      <h4 className="text-xs font-semibold mb-1">Version history</h4>
-                      <ul className="text-xs flex flex-col gap-1">
-                        {versions.map((v) => (
-                          <li key={v.id} className="flex items-center gap-2 border-b border-[var(--line)] pb-1 last:border-0">
-                            <span className="font-mono text-micro text-[var(--mute)]">v{v.version}</span>
-                            <span className="flex-1 truncate">{v.label}</span>
-                            <span className="font-mono text-micro text-[var(--mute)]">
-                              {formatDay(v.createdAt, tz)}
-                            </span>
-                            {admin && (
-                              <form action={restoreMotifDirectiveAction}>
-                                <input type="hidden" name="versionId" value={v.id} />
-                                <button className="btn">Restore</button>
-                              </form>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              </details>
-            );
-          })}
         </div>
-      </div>
+      )}
 
-      {/* ---- Workspace defaults ---- */}
-      <div className="card mt-5">
-        <h2 className="text-sm font-semibold">Motif defaults</h2>
-        <p className="text-xs text-[var(--mute)] mb-3">
-          The blend a new post starts from when its author hasn&apos;t chosen one. The most specific rule wins:
-          tier + audience beats tier, which beats audience, which beats the catch-all.
-        </p>
-        {defaults.length === 0 ? (
-          <p className="text-xs text-[var(--mute)] mb-3">No defaults yet — posts without a motif selection generate without a motif block.</p>
-        ) : (
-          <ul className="text-xs flex flex-col gap-1 mb-3">
-            {defaults.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] pb-1 last:border-0">
-                <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: "var(--panel)", color: "var(--mute)" }}>
-                  {row.tier ? `Tier ${row.tier}` : "any tier"}
-                </span>
-                <span className="text-[var(--mute)]">{row.audience || "any audience"}</span>
-                <span className="flex-1 min-w-32">{motifSummaryLabel(parseMotifs(row.motifs))}</span>
-                {admin && (
-                  <form action={deleteMotifDefaultAction}>
-                    <input type="hidden" name="id" value={row.id} />
-                    <button className="btn">✕</button>
-                  </form>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {admin && (
-          <form action={saveMotifDefaultAction} className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="text-sm">
-                <span className="block text-xs text-[var(--mute)] mb-1">Content tier</span>
-                <select name="tier" className="text-xs w-28" defaultValue="">
-                  <option value="">any</option>
-                  {[1, 2, 3, 4].map((t) => <option key={t} value={t}>Tier {t}</option>)}
-                </select>
-              </label>
-              <label className="text-sm flex-1 min-w-40">
-                <span className="block text-xs text-[var(--mute)] mb-1">Audience contains</span>
-                <input name="audience" placeholder="e.g. nonprofit" className="w-full text-xs" />
-              </label>
-            </div>
-            <MotifWeightFields options={directives.map((d) => ({ key: d.key, label: d.label }))} />
-            <div><SubmitButton className="btn primary">Add default</SubmitButton></div>
-          </form>
-        )}
-      </div>
-
-      {/* ---- Per-channel mapping ---- */}
-      <div className="card mt-5 mb-8">
-        <h2 className="text-sm font-semibold">Per-channel motif mapping</h2>
-        <p className="text-xs text-[var(--mute)] mb-3">
-          An article can be Informative while its LinkedIn variant leans Social. Unmapped channels inherit the
-          article&apos;s own blend.
-        </p>
-        <ul className="flex flex-col gap-2">
-          {MOTIF_PLATFORMS.map((p) => (
-            <li key={p} className="flex items-center gap-2">
-              <span className="text-xs w-36 shrink-0">{PLATFORM_LABELS[p]}</span>
-              <form action={setPlatformMotifAction} className="flex items-center gap-2">
-                <input type="hidden" name="platform" value={p} />
-                <select key={`motifKey:${platformMap[p] ?? ""}`} name="motifKey" defaultValue={platformMap[p] ?? ""} className="text-xs w-40" disabled={!admin}>
-                  <option value="">inherit from article</option>
-                  {directives.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-                </select>
-                {admin && <SubmitButton className="btn">Set</SubmitButton>}
-              </form>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </main>
+    </div>
   );
 }
 

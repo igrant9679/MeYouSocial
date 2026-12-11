@@ -111,7 +111,8 @@ export async function ModelTiersCard({ workspaceId, timeZone }: { workspaceId: s
         </span>
       </label>
 
-      <div className="flex justify-end"><SubmitButton className="btn primary">Save model choices</SubmitButton></div>
+      {/* Plain (2026-12-11): Workspace settings' one filled button is its own Save settings. */}
+      <div className="flex justify-end"><SubmitButton className="btn">Save model choices</SubmitButton></div>
     </form>
   );
 }

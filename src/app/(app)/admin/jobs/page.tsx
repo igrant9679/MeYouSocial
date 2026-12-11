@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Cog } from "lucide-react";
+
 import { requireRole } from "@/lib/acl";
 import { SubmitButton } from "@/components/SubmitButton";
 import { retryJobAction, cancelJobAction } from "@/app/actions/jobs-admin";
@@ -31,13 +31,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-3 mb-4">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--slate-soft, var(--zebra))", color: "var(--slate)" }}>
-          <Cog className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Background jobs</h1>
-          <p className="text-xs text-[var(--mute)]">Work {workspace.name} handed to the queue — drafts finishing, images, channel training. A failed job retries on its own, waiting longer each time; after its last try it stops here and admins are told.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Background jobs</h1>
+          <p className="text-xs text-[var(--mute)] m-0">Work {workspace.name} handed to the queue — drafts finishing, images, channel training. A failed job retries on its own, waiting longer each time; after its last try it stops here and admins are told.</p>
         </div>
       </div>
 

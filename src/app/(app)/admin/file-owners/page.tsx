@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { FolderLock } from "lucide-react";
+
 import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { planOwnerBackfill } from "@/lib/storage/owner-backfill";
@@ -28,12 +28,9 @@ export default async function FileOwnersPage() {
 
   return (
     <main className="w-full max-w-3xl">
-      <div className="flex items-center gap-3 mb-3">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
-          <FolderLock className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-xl leading-tight">File owners</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">File owners</h1>
           <p className="text-xs text-[var(--mute)] m-0">
             Since 29 Oct every stored file records the workspace that owns it, and only that workspace&apos;s members can open it.
             Files stored before then have no owner, so any signed-in member of any workspace can open one if its link reaches them.

@@ -48,9 +48,11 @@ export default async function SetupSchedule({ searchParams }: { searchParams: Pr
 
   return (
     <div>
-      <div className="flex items-baseline gap-3 flex-wrap mb-4">
-        <h1 className="font-mono text-2xl font-bold m-0">Schedule</h1>
-        <p className="text-sm text-[var(--mute)] m-0">When things go out of {workspace.name}{stop(workspace.name)}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Schedule</h1>
+          <p className="text-xs text-[var(--mute)] m-0">When things go out of {workspace.name}{stop(workspace.name)}</p>
+        </div>
       </div>
       {ok && <Banner kind="ok" text={ok} />}
       {err && <Banner kind="err" text={err} />}

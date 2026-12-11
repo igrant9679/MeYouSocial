@@ -93,9 +93,11 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
 
   return (
     <div>
-      <div className="flex items-baseline gap-3 flex-wrap mb-4">
-        <h1 className="font-mono text-2xl font-bold m-0">Automation</h1>
-        <p className="text-sm text-[var(--mute)] m-0">What runs by itself in {workspace.name}{stop(workspace.name)} The global pause overrides everything.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Automation</h1>
+          <p className="text-xs text-[var(--mute)] m-0">What runs by itself in {workspace.name}{stop(workspace.name)} The global pause overrides everything.</p>
+        </div>
       </div>
       {ok && <Banner kind="ok" text={ok} />}
       {err && <Banner kind="err" text={err} />}
@@ -134,7 +136,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
           <form action={toggleFullAutonomyAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="intent" value={autonomy.on ? "off" : "on"} />
             {!autonomy.on && <input name="confirm" placeholder="Type AUTONOMOUS to confirm" className="text-xs" aria-label="Type AUTONOMOUS to confirm" />}
-            <SubmitButton className={autonomy.on ? "btn" : "btn primary"}>{autonomy.on ? "Turn full autonomy off" : "Turn full autonomy on"}</SubmitButton>
+            <SubmitButton className={autonomy.on || paused || queuePause ? "btn" : "btn primary"}>{autonomy.on ? "Turn full autonomy off" : "Turn full autonomy on"}</SubmitButton>
             <span className="text-micro text-[var(--mute)]">{autonomy.on ? "Switching off restores the exact settings you had before." : "Turning this on sets the four functions to auto and queues on approval."}</span>
           </form>
         ) : <p className="text-xs text-[var(--mute)] m-0">An admin can change this.</p>}
@@ -186,7 +188,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
               <div className="flex flex-wrap gap-2">
                 <form action={resumeSocialQueueAction}>
                   <input type="hidden" name="missed" value="reslot" />
-                  <SubmitButton className="btn primary" pendingText="Resuming…"><Play className="w-4 h-4" /> {missedCount > 0 ? "Resume — put them in the next free slots" : "Resume"}</SubmitButton>
+                  <SubmitButton className={paused ? "btn" : "btn primary"} pendingText="Resuming…"><Play className="w-4 h-4" /> {missedCount > 0 ? "Resume — put them in the next free slots" : "Resume"}</SubmitButton>
                 </form>
                 {missedCount > 0 && (
                   <form action={resumeSocialQueueAction}>
@@ -278,7 +280,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
           {admin ? (
             <form action={toggleAutoSeoAction}>
               <input type="hidden" name="enable" value={autoSeo ? "false" : "true"} />
-              <SubmitButton className={autoSeo ? "btn sm" : "btn sm primary"} pendingText="Saving…">{autoSeo ? "Turn off" : "Turn on"}</SubmitButton>
+              <SubmitButton className="btn sm" pendingText="Saving…">{autoSeo ? "Turn off" : "Turn on"}</SubmitButton>
             </form>
           ) : <span className="font-mono text-sm">{autoSeo ? "on" : "off"}</span>}
         </div>

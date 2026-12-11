@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatDay } from "@/lib/zoned-dates";
 import { redirect } from "next/navigation";
-import { Building2, LogIn, UserPlus, Trash2, Undo2, Download } from "lucide-react";
+import { LogIn, UserPlus, Trash2, Undo2, Download } from "lucide-react";
 import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { deletionImpact } from "@/lib/deletable";
@@ -64,13 +64,10 @@ export default async function PlatformWorkspacesPage() {
 
   return (
     <main className="w-full">
-      <div className="flex items-center gap-3 mb-1.5">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
-          <Building2 className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-mono font-bold text-xl leading-tight">Workspaces</h1>
-          <p className="text-xs text-[var(--mute)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Workspaces</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
             Platform-operator view of every tenant: create and delete workspaces, manage members and roles anywhere —
             no membership needed. &ldquo;Enter&rdquo; joins you as admin and switches in, so every per-workspace admin
             page works there too.
@@ -135,7 +132,8 @@ export default async function PlatformWorkspacesPage() {
 
             {/* Members */}
             {ws.memberships.length > 0 ? (
-              <table className="w-full text-sm mb-2">
+              <div className="overflow-x-auto mb-2">{/* a phone scrolls the members table, not the page (2026-12-11) */}
+              <table className="w-full text-sm">
                 <thead className="font-mono text-2xs text-[var(--mute)] uppercase">
                   <tr><th className="text-left py-1.5">Member</th><th className="text-left">Role</th><th className="text-left">Status</th><th></th></tr>
                 </thead>
@@ -182,6 +180,7 @@ export default async function PlatformWorkspacesPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             ) : (
               <p className="text-xs text-[var(--mute)] mb-2">No members yet — this workspace is unreachable until someone is added.</p>
             )}

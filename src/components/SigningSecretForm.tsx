@@ -16,7 +16,8 @@ export function SigningSecretForm({ hasSecret }: { hasSecret: boolean }) {
             <input type="checkbox" name="confirm" /> Replace it — the website must switch within a day
           </label>
         )}
-        <SubmitButton className={hasSecret ? "btn sm" : "btn sm primary"} pendingText="Making…">
+        {/* Plain, never filled (2026-12-11): the page's one filled button is the trial's Save. */}
+        <SubmitButton className="btn sm" pendingText="Making…">
           {hasSecret ? "Make a new secret" : "Make the signing secret"}
         </SubmitButton>
       </form>

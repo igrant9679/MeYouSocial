@@ -545,8 +545,8 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "What are the 7 Motifs?",
-        a: "The tone engine. Each motif (Visionary, Competitive, Succinct, Sincere, Exclusive, Social, Informative) is an editable, versioned style directive that steers every generation. Pick a single motif or a weighted blend per post — the strongest weight sets structure and voice, the rest color the intro and CTA. Configure directives, defaults by tier/audience, and per-channel mappings under **Brand → Tone & motifs**.",
-        links: [{ label: "Brand & motifs →", href: "/blog/brand" }],
+        a: "The tone engine. Each motif (Visionary, Competitive, Succinct, Sincere, Exclusive, Social, Informative) is an editable, versioned style directive that steers every generation. Pick a single motif or a weighted blend per post — the strongest weight sets structure and voice, the rest color the intro and CTA. Configure them under **Brand → Tone & motifs**: its chips show one part at a time — **The 7 Motifs** (each opens to its wording and history), **Motif defaults** by tier and audience, **Per network**, the **Brand kit** and **Article headings** — each with its own Save.",
+        links: [{ label: "Tone & motifs →", href: "/blog/brand" }],
         tags: ["motifs", "tone", "voice", "brand"],
       },
     ],
@@ -690,23 +690,23 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "How does the Production board work?",
-        a: "**Video → Production** opens the board: six columns, Idea to Published, and a line saying how many videos are tracked and how many are being recorded, edited and scheduled. Production's other pages — Writer's Room, Film Queue, Edit Bay, Calendar, Tasks, Assets, Swipes and Wiki — are the second row of tabs under it.\n\nOn each card, **Move to** the next stage is its button (editors); **⋯** holds **Open the project**, the **Topic** and **Delete**. **New project** at the top opens the quick-add — a working title, the channel and a Topic — and the project starts in Idea. A viewer reads the board.",
+        a: "**Video → Production** opens the board: six columns, Idea to Published, and a line saying how many videos are tracked and how many are being recorded, edited and scheduled. Production's other pages — Writer's Room, Film Queue, Edit Bay, Calendar, Tasks, Assets, Swipes and Wiki — are the second row of tabs under it, and each reads the same way: a line with the page's name and at most one filled button, chips that pick what is shown, and on Writer's Room and Film Queue the project you press opens beside the list with its one next step.\n\nOn each card, **Move to** the next stage is its button (editors); **⋯** holds **Open the project**, the **Topic** and **Delete**. **New project** at the top opens the quick-add — a working title, the channel and a Topic — and the project starts in Idea. A viewer reads the board.",
         links: [{ label: "Production →", href: "/production" }],
         tags: ["board", "kanban", "move", "stage", "new project"],
       },
       {
         q: "Where do I see what's being filmed today?",
-        a: "Production → **Film Queue**. Projects with status `recording` are grouped by shoot day, with shot-list panels per project.",
+        a: "Production → **Film Queue**. Projects being recorded are grouped by shoot day (soonest first, then the ones with no day), each with how many shots are left to film. Press one and its shot list opens beside the list, with **Move to Edit Bay** for editors once it's filmed. **Mine** shows only the projects you're on.",
         tags: ["film queue", "shoot day"],
       },
       {
         q: "How do team members get assigned?",
-        a: "Open a project from the board — its card's ⋯ → **Open the project**, or the card's **Upload N of 7** line (the title opens its script when it has one) → status + dates + roles + assignees can all be set there. Every list view (Writer's Room, Film Queue, etc.) has a **My work** toggle that filters to projects assigned to you.",
+        a: "Open a project from the board — its card's ⋯ → **Open the project**, or the card's **Upload N of 7** line (the title opens its script when it has one) → status + dates + roles + assignees can all be set there. Writer's Room, Film Queue and Tasks have chips **Everyone's · Mine** — Mine shows only what's assigned to you.",
         tags: ["assign", "team"],
       },
       {
         q: "How does the task board work?",
-        a: "Production → **Tasks** is a drag-and-drop kanban (To do / In progress / Done). Drag cards between columns, or use the dropdown on each card if you're on touch or keyboard. **In progress** carries a WIP limit — going over turns the counter red. Cards untouched for 3+ days get an amber \"stale\" spine, and overdue dates flag red. The capacity strip below shows open tasks per person.",
+        a: "Production → **Tasks** is a drag-and-drop kanban (To do / In progress / Done); **New task** at the top opens the form (editors). Drag cards between columns, or use the dropdown on each card if you're on touch or keyboard. **In progress** carries a WIP limit — going over turns the counter red. Cards untouched for 3+ days get an amber \"stale\" spine, and overdue dates flag red. The capacity strip below shows open tasks per person.",
         links: [{ label: "Task board →", href: "/production/tasks" }],
         tags: ["tasks", "kanban", "drag", "wip", "capacity"],
       },

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Gauge } from "lucide-react";
+
 import { SubmitButton } from "@/components/SubmitButton";
 import { requireRole } from "@/lib/acl";
 import { updateSoftLimitsAction } from "@/app/actions/admin";
@@ -11,13 +11,10 @@ export default async function AdminLimitsPage() {
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-3 mb-4">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-          <Gauge className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Soft limits</h1>
-          <p className="text-xs text-[var(--mute)]">Optional. <b>Never tied to payment.</b> These cap shared infrastructure cost. Leave blank or 0 for unlimited.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Soft limits</h1>
+          <p className="text-xs text-[var(--mute)] m-0">Optional. <b>Never tied to payment.</b> These cap shared infrastructure cost. Leave blank or 0 for unlimited.</p>
         </div>
       </div>
       <p className="text-xs text-[var(--mute)] mb-3">

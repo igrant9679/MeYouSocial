@@ -18,9 +18,11 @@ export default async function SetupPeople({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <div className="flex items-baseline gap-3 flex-wrap mb-4">
-        <h1 className="font-mono text-2xl font-bold m-0">People</h1>
-        <p className="text-sm text-[var(--mute)] m-0">Who can do what in {workspace.name}{stop(workspace.name)}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">People</h1>
+          <p className="text-xs text-[var(--mute)] m-0">Who can do what in {workspace.name}{stop(workspace.name)}</p>
+        </div>
       </div>
       {ok && <Banner kind="ok" text={ok} />}
       {err && <Banner kind="err" text={err} />}
@@ -37,7 +39,7 @@ export default async function SetupPeople({ searchParams }: { searchParams: Prom
         </div>
         <form action={setRequireApprovalAction}>
           <input type="hidden" name="enabled" value={requireApproval ? "false" : "true"} />
-          <SubmitButton className={requireApproval ? "btn" : "btn primary"} pendingText="Saving…">{requireApproval ? "Turn off" : "Turn on"}</SubmitButton>
+          <SubmitButton className="btn" pendingText="Saving…">{requireApproval ? "Turn off" : "Turn on"}</SubmitButton>
         </form>
       </section>
 

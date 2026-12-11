@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ScrollText, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { displayTimeZone } from "@/lib/display-zone";
@@ -45,12 +45,9 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="w-full">
-      <div className="flex items-center gap-3 mb-3 flex-wrap">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center" style={{ background: "var(--slate-soft, var(--zebra))", color: "var(--ink)" }}>
-          <ScrollText className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div className="flex-1 min-w-56">
-          <h1 className="font-mono font-bold text-xl leading-tight">Audit log</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Audit log</h1>
           <p className="text-xs text-[var(--mute)] m-0">Who did what in {workspace.name}, and when — times in {tz}. &ldquo;The engine&rdquo; is work no person started.</p>
         </div>
         <a href={`/admin/audit-log/export${qs.toString() ? `?${qs}` : ""}`} className="btn sm"><Download className="w-3.5 h-3.5" /> CSV of this view</a>

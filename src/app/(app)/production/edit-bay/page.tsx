@@ -1,10 +1,14 @@
 import Link from "next/link";
-import { Scissors, ArrowRight } from "lucide-react";
-import { requireMembership } from "@/lib/acl";
+import { ArrowRight } from "lucide-react";
+import { requireMembership, canEdit } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { setProjectEditStatusAction, setProjectStatusAction } from "@/app/actions/production";
 
 // Edit Bay: kanban on EditStatus.
+//
+// One screen since 2026-12-11 (the owner's "3. Smaller leftovers"): the head line every redesigned page has; the board
+// stays. The arrow that moves a project on shows to editors only — the actions need one (it showed to viewers and
+// failed for them).
 
 const COLUMNS = [
   { key: "assembly",    label: "Assembly",     color: "var(--amber-on)", soft: "var(--amber-soft)" },
@@ -15,7 +19,8 @@ const COLUMNS = [
 ] as const;
 
 export default async function EditBayPage() {
-  const { workspace } = await requireMembership();
+  const { workspace, membership } = await requireMembership();
+  const editor = canEdit(membership.role);
   const projects = await db.contentProject.findMany({
     where: { channel: { workspaceId: workspace.id }, status: "editing" },
     include: { channel: { select: { name: true, accentColor: true } }, script: { select: { id: true } } },
@@ -23,10 +28,16 @@ export default async function EditBayPage() {
   });
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <h2 className="font-mono font-bold text-lg flex items-center gap-2"><Scissors className="w-5 h-5" style={{ color: "var(--violet-on)" }} /> Edit Bay</h2>
-        <span className="text-xs text-[var(--mute)]">({projects.length} in editing)</span>
+    <div className="w-full">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Edit Bay</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
+            {projects.length === 0
+              ? "The projects being edited land here, on their own board."
+              : `${projects.length} project${projects.length === 1 ? "" : "s"} in editing, by stage. ${editor ? "The arrow moves one to the next stage; after Color grading it goes to Scheduled." : "An editor moves them on."}`}
+          </p>
+        </div>
       </div>
 
       {projects.length === 0 && <div className="card text-center py-12"><p className="text-sm text-[var(--mute)]">No projects in editing.</p></div>}
@@ -49,7 +60,7 @@ export default async function EditBayPage() {
                     <div className="flex items-center gap-1.5 mb-1">
                       <span className="w-6 h-6 rounded-md text-white grid place-items-center text-micro font-mono font-bold" style={{ background: p.channel.accentColor ?? "var(--accent)" }}>{p.channel.name.slice(0, 2).toUpperCase()}</span>
                       <span className="flex-1" />
-                      {next ? (
+                      {!editor ? null : next ? (
                         <form action={setProjectEditStatusAction} title={`Move to ${next.label}`}>
                           <input type="hidden" name="id" value={p.id} />
                           <input type="hidden" name="editStatus" value={next.key} />

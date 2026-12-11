@@ -33,10 +33,14 @@ export default async function RolesPage() {
   const mine = membership.role as Role;
   return (
     <main className="w-full max-w-4xl">
-      <h1 className="font-mono font-bold text-xl leading-tight mb-1">Roles</h1>
-      <p className="text-xs text-[var(--mute)] mb-4">
-        What each role can do in this workspace. You are <b className="text-[var(--ink)]">{LABEL[mine]}</b>; an admin changes roles under Settings → People.
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Roles</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
+            What each role can do in this workspace. You are <b className="text-[var(--ink)]">{LABEL[mine]}</b>; an admin changes roles under Settings → People.
+          </p>
+        </div>
+      </div>
 
       <div className="card !p-0 overflow-x-auto mb-5">
         <table className="w-full text-xs border-collapse">

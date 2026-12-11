@@ -1,4 +1,4 @@
-import { Mail, CheckCircle2, AlertCircle, Send } from "lucide-react";
+import { CheckCircle2, AlertCircle, Send } from "lucide-react";
 import { SubmitButton } from "@/components/SubmitButton";
 import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { getSmtpConfig } from "@/lib/email/config";
@@ -59,13 +59,10 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-3 mb-2">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }}>
-          <Mail className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Email (SMTP) settings</h1>
-          <p className="text-xs text-[var(--mute)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Email (SMTP) settings</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
             The account <b>{workspace.name}</b> sends its invitations and notification emails from.
             Saved for this workspace only — other companies on this install never see or use it.
           </p>
@@ -148,7 +145,7 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
             <span>A workspace with its own connected mailbox keeps sending from it</span>
           </label>
           <div className="flex justify-end">
-            <SubmitButton className="btn primary sm" pendingText="Saving…">Save</SubmitButton>
+            <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
           </div>
         </form>
       )}

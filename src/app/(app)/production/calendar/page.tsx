@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { monthHref, readMonth } from "@/lib/production-tabs-view";
 import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
 
 // Content Calendar: month view of content by publish date, colored by status.
+//
+// One screen since 2026-12-11 (the owner's "3. Smaller leftovers"): the head line every redesigned page has (the
+// month, what it holds, the stepper); the grid stays. A month in the address that isn't one (`?m=13`, `?y=abc`) opens
+// this month instead of failing (`readMonth`), and a day's cell is the theme's background, not white, in dark mode.
 
 const STATUS_COLOR: Record<string, string> = {
   idea: "var(--amber)",
@@ -18,8 +23,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const { workspace } = await requireMembership();
   const sp = await searchParams;
   const now = new Date();
-  const y = sp.y ? Number(sp.y) : now.getFullYear();
-  const m = sp.m ? Number(sp.m) : now.getMonth();
+  const { y, m } = readMonth(sp, now);
   const first = new Date(y, m, 1);
   const last = new Date(y, m + 1, 0);
 
@@ -52,19 +56,23 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const projectsForDay = (date: Date) => projects.filter((p) => p.publishDate && new Date(p.publishDate).toDateString() === date.toDateString());
   const postsForDay = (date: Date) => blogPosts.filter((p) => p.scheduledAt && new Date(p.scheduledAt).toDateString() === date.toDateString());
 
-  const prevM = m === 0 ? 11 : m - 1;
-  const prevY = m === 0 ? y - 1 : y;
-  const nextM = m === 11 ? 0 : m + 1;
-  const nextY = m === 11 ? y + 1 : y;
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <h2 className="font-mono font-bold text-lg flex items-center gap-2"><Calendar className="w-5 h-5" style={{ color: "var(--green-on)" }} /> {first.toLocaleString(undefined, { month: "long", year: "numeric" })}</h2>
-        <span className="flex-1" />
-        <Link href={`/production/calendar?y=${prevY}&m=${prevM}`} className="btn sm"><ChevronLeft className="w-4 h-4" /></Link>
-        <Link href="/production/calendar" className="btn sm">Today</Link>
-        <Link href={`/production/calendar?y=${nextY}&m=${nextM}`} className="btn sm"><ChevronRight className="w-4 h-4" /></Link>
+    <div className="w-full">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Calendar — {first.toLocaleString("en-GB", { month: "long", year: "numeric" })}</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
+            {projects.length + blogPosts.length === 0
+              ? "Nothing is due this month."
+              : `${projects.length} project${projects.length === 1 ? "" : "s"} and ${blogPosts.length} article${blogPosts.length === 1 ? "" : "s"} due this month, coloured by stage.`}
+          </p>
+        </div>
+        <div className="flex items-center gap-1 shrink-0" data-cal-stepper>
+          <Link href={monthHref(y, m, -1)} className="btn sm" aria-label="The month before"><ChevronLeft className="w-4 h-4" /></Link>
+          <Link href="/production/calendar" className="btn sm">Today</Link>
+          <Link href={monthHref(y, m, 1)} className="btn sm" aria-label="The month after"><ChevronRight className="w-4 h-4" /></Link>
+        </div>
       </div>
 
       <div className="card">
@@ -79,7 +87,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               <div
                 key={i}
                 className="aspect-[5/4] border border-[var(--line)] rounded-lg p-1.5 flex flex-col gap-1 overflow-hidden"
-                style={{ background: cell.date ? (isToday ? "var(--accent-soft)" : "white") : "var(--zebra)" }}
+                style={{ background: cell.date ? (isToday ? "var(--accent-soft)" : "var(--bg)") : "var(--zebra)" }}
               >
                 {cell.date && <div className={"text-2xs font-mono " + (isToday ? "font-bold text-[var(--accent-on)]" : "text-[var(--mute)]")}>{cell.date.getDate()}</div>}
                 {items.map((p) => (

@@ -1,5 +1,5 @@
 import { stop } from "@/lib/sentence";
-import { Settings, Palette, CheckCircle2, AlertTriangle, Download } from "lucide-react";
+import { Palette, CheckCircle2, AlertTriangle, Download } from "lucide-react";
 import { SubmitButton } from "@/components/SubmitButton";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
@@ -47,13 +47,10 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-3 mb-4">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }}>
-          <Settings className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Workspace settings</h1>
-          <p className="text-xs text-[var(--mute)]">Defaults applied to every new channel + script.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Workspace settings</h1>
+          <p className="text-xs text-[var(--mute)] m-0">Defaults applied to every new channel + script.</p>
         </div>
       </div>
 
@@ -105,7 +102,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           <Palette className="w-5 h-5" strokeWidth={2.25} />
         </span>
         <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Branding</h1>
+          <h2 className="font-mono font-bold text-lg leading-tight">Branding</h2>
           <p className="text-xs text-[var(--mute)]">
             Your company&apos;s accent color and logo, applied to the whole app for members of <b>{workspace.name}</b>{stop(workspace.name)}
             Other companies on this install keep their own look.
@@ -152,7 +149,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             className="w-28 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
             autoComplete="off"
           />
-          <SubmitButton className="btn primary sm" pendingText="Saving…">Save</SubmitButton>
+          <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
         </div>
       </form>
 
@@ -169,7 +166,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <span className="text-2xs font-mono text-[var(--mute)]">none set</span>
           )}
           <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="text-xs flex-1" />
-          <SubmitButton className="btn primary sm" pendingText="Uploading…">Upload</SubmitButton>
+          <SubmitButton className="btn sm" pendingText="Uploading…">Upload</SubmitButton>
           {workspace.logoKey && (
             <button formAction={clearWorkspaceLogoAction} className="btn sm" formNoValidate>Remove</button>
           )}

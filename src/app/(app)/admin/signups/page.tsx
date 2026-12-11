@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { UserPlus } from "lucide-react";
+
 import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -86,12 +86,9 @@ export default async function SignupsPage() {
 
   return (
     <main className="w-full max-w-4xl">
-      <div className="flex items-center gap-3 mb-3">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center shrink-0" style={{ background: "var(--accent-soft)", color: "var(--accent-on)" }}>
-          <UserPlus className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-xl leading-tight">Sign-ups</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Sign-ups</h1>
           <p className="text-xs text-[var(--mute)] m-0">
             Two ways a new workspace starts: anyone can begin a <b>free trial</b>{" "}from Publisher&apos;s own sign-up page, and a
             <b> meyousocial.com membership</b> makes one (or keeps a trial going) through signed calls from the website. When a trial
@@ -265,7 +262,7 @@ export default async function SignupsPage() {
             </select>
           </label>
           <div className="col-span-2 sm:col-span-6 flex justify-end">
-            <SubmitButton className="btn sm primary" pendingText="Saving…">Save the membership</SubmitButton>
+            <SubmitButton className="btn sm" pendingText="Saving…">Save the membership</SubmitButton>
           </div>
         </form>
       </section>

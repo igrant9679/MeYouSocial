@@ -148,15 +148,12 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-3 mb-2">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-          <KeyRound className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-lg leading-tight flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0 flex items-center gap-2">
             LLM API keys <HelpTip text={ADMIN_TIPS.apiKeys} side="bottom" wide />
           </h1>
-          <p className="text-xs text-[var(--mute)]">
+          <p className="text-xs text-[var(--mute)] m-0">
             Keys for <b>{workspace.name}</b>{" "}— saved per workspace, never visible to other companies on this
             install. Without your own key, calls use one another workspace shares with this one, or else the
             platform&apos;s key where one exists.
@@ -264,7 +261,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
                   {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
               </label>
-              <SubmitButton className="btn primary sm" pendingText="Sharing…">Share key</SubmitButton>
+              <SubmitButton className="btn sm" pendingText="Sharing…">Share key</SubmitButton>
             </form>
           )}
         </div>
@@ -431,7 +428,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           <KeyRound className="w-5 h-5" strokeWidth={2.25} />
         </span>
         <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Search API keys</h1>
+          <h2 className="font-mono font-bold text-lg leading-tight">Search API keys</h2>
           <p className="text-xs text-[var(--mute)]">
             A web-search key turns on live search: content-gap analysis, competitor comparison, research, sourcing claims
             (Tavily is checked first, then Serper). A search-data key puts real monthly volume, CPC and competition on the
@@ -527,7 +524,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           <KeyRound className="w-5 h-5" strokeWidth={2.25} />
         </span>
         <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Media &amp; video</h1>
+          <h2 className="font-mono font-bold text-lg leading-tight">Media &amp; video</h2>
           <p className="text-xs text-[var(--mute)]">
             Video rendering, YouTube data, and voiceovers — keys and provider switches, all in-app, no Railway needed.
           </p>
@@ -663,7 +660,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           <HardDrive className="w-5 h-5" strokeWidth={2.25} />
         </span>
         <div>
-          <h1 className="font-mono font-bold text-lg leading-tight">Storage</h1>
+          <h2 className="font-mono font-bold text-lg leading-tight">Storage</h2>
           <p className="text-xs text-[var(--mute)]">
             Where uploads, voiceovers and saved video renders are kept. <b>Local</b> disk is wiped on every
             Railway redeploy — Google Drive makes files survive.
@@ -807,7 +804,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
                 <SubmitButton className="btn sm" pendingText="Saving…">Save client</SubmitButton>
               </form>
               <form action={connectGdriveAction}>
-                <SubmitButton className="btn primary sm" pendingText="Redirecting…" disabled={!driveOauthClient}>
+                <SubmitButton className="btn sm" pendingText="Redirecting…" disabled={!driveOauthClient}>
                   <HardDrive className="w-4 h-4" /> Connect Google Drive
                 </SubmitButton>
                 {!driveOauthClient && <span className="text-2xs text-[var(--mute)] ml-2">Save a client ID and secret first.</span>}
@@ -842,7 +839,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
             autoComplete="off"
             spellCheck={false}
           />
-          <SubmitButton className="btn primary sm self-end" pendingText="Saving…">Save</SubmitButton>
+          <SubmitButton className="btn sm self-end" pendingText="Saving…">Save</SubmitButton>
         </div>
       </form>
 
@@ -869,7 +866,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
             className="flex-1 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
             autoComplete="off"
           />
-          <SubmitButton className="btn primary sm" pendingText="Testing…">Save</SubmitButton>
+          <SubmitButton className="btn sm" pendingText="Testing…">Save</SubmitButton>
         </div>
       </form>
       </>)}
@@ -955,7 +952,7 @@ function KeyField({ id, label, stored, platformHas, confirming, last, now, share
         className="flex-1 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
         autoComplete="off"
       />
-      <SubmitButton className="btn primary sm" pendingText="Saving…">Save</SubmitButton>
+      <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
       {stored && <button name="intent" value="remove" className="btn sm" style={{ color: "var(--rose-on)" }}>Remove key</button>}
       </div>
       {/* Who saved it, when, how old, and its fingerprint — never the key (E-SEC-03). */}

@@ -85,15 +85,12 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-3 mb-2">
-        <span className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "var(--purple-soft)", color: "var(--purple-on)" }}>
-          <Plug className="w-5 h-5" strokeWidth={2.25} />
-        </span>
-        <div>
-          <h1 className="font-mono font-bold text-lg leading-tight flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0 flex items-center gap-2">
             Connections <HelpTip text={ADMIN_TIPS.connections} side="bottom" wide />
           </h1>
-          <p className="text-xs text-[var(--mute)]">
+          <p className="text-xs text-[var(--mute)] m-0">
             Connect <b>{workspace.name}</b>&apos;s social profiles (via Zernio) and its mailbox (via Unipile, which is
             how email leaves this host at all — outbound SMTP is blocked here).
           </p>
@@ -340,7 +337,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           />
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <SubmitButton className="btn primary sm" pendingText="Verifying…">Verify &amp; save for {workspace.name}</SubmitButton>
+          <SubmitButton className="btn sm" pendingText="Verifying…">Verify &amp; save for {workspace.name}</SubmitButton>
           <label className="inline-flex items-center gap-1.5 text-2xs text-[var(--mute)]">
             <input type="checkbox" name="force" /> Save even if the check fails
           </label>
@@ -400,7 +397,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               closed rather than accepting unsigned posts.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <SubmitButton className="btn primary sm" pendingText="Verifying…">Verify &amp; save</SubmitButton>
+              <SubmitButton className="btn sm" pendingText="Verifying…">Verify &amp; save</SubmitButton>
               <label className="inline-flex items-center gap-1.5 text-2xs text-[var(--mute)]">
                 <input type="checkbox" name="force" /> Save even if the check fails
               </label>
@@ -442,7 +439,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             </label>
             <p className="text-2xs text-[var(--mute)]">Verified against Unipile before it&apos;s stored.</p>
             <div className="flex flex-wrap items-center gap-2">
-              <SubmitButton className="btn primary sm" pendingText="Verifying…">Verify &amp; save</SubmitButton>
+              <SubmitButton className="btn sm" pendingText="Verifying…">Verify &amp; save</SubmitButton>
               <label className="inline-flex items-center gap-1.5 text-2xs text-[var(--mute)]">
                 <input type="checkbox" name="force" /> Save even if the check fails
               </label>

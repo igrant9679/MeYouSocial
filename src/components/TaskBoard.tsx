@@ -30,7 +30,8 @@ const COLUMNS = [
 
 // The page keys this board on the tasks it was given, so a task added (or moved
 // elsewhere) on the server shows without a reload (VID-16).
-export function TaskBoard({ tasks: initial, wipLimit }: { tasks: BoardTask[]; wipLimit: number }) {
+/** `editor`: moving and deleting need an editor (the actions refuse anyone else), so a viewer reads the board. */
+export function TaskBoard({ tasks: initial, wipLimit, editor }: { tasks: BoardTask[]; wipLimit: number; editor: boolean }) {
   const [tasks, setTasks] = useState(initial);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<string | null>(null);
@@ -105,14 +106,14 @@ export function TaskBoard({ tasks: initial, wipLimit }: { tasks: BoardTask[]; wi
               {items.map((t) => (
                 <div
                   key={t.id}
-                  draggable
+                  draggable={editor}
                   onDragStart={(e) => {
                     e.dataTransfer.setData("text/plain", t.id);
                     e.dataTransfer.effectAllowed = "move";
                     setDragId(t.id);
                   }}
                   onDragEnd={() => setDragId(null)}
-                  className="card !p-2.5 cursor-grab active:cursor-grabbing lift"
+                  className={editor ? "card !p-2.5 cursor-grab active:cursor-grabbing lift" : "card !p-2.5"}
                   style={{
                     opacity: dragId === t.id ? 0.5 : 1,
                     borderLeft: t.aging && t.status !== "done" ? "3px solid var(--amber)" : undefined,
@@ -140,6 +141,7 @@ export function TaskBoard({ tasks: initial, wipLimit }: { tasks: BoardTask[]; wi
                     )}
                     {t.project && <span className="text-micro text-[var(--mute)] truncate">{t.project}</span>}
                     <span className="flex-1" />
+                    {editor && <>
                     <label className="sr-only" htmlFor={`mv-${t.id}`}>Move task</label>
                     <select
                       id={`mv-${t.id}`}
@@ -156,6 +158,7 @@ export function TaskBoard({ tasks: initial, wipLimit }: { tasks: BoardTask[]; wi
                     <span draggable={false} onDragStart={(e) => e.preventDefault()}>
                       <DeleteButton kind="task" id={t.id} name={t.title} returnTo="/production/tasks" iconOnly className="btn !px-1 !py-0.5" />
                     </span>
+                    </>}
                   </div>
                 </div>
               ))}

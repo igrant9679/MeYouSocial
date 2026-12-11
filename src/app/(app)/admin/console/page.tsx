@@ -32,12 +32,16 @@ export default async function OperatorConsolePage() {
 
   return (
     <div>
-      <h1 className="font-mono font-bold text-xl mb-1">Operator console</h1>
-      <p className="text-xs text-[var(--mute)] mb-3">
-        {rows.length} workspace{rows.length === 1 ? "" : "s"} · {attention}{" "}with something to look at. Every cell is a stored status — the engine&apos;s
-        last check-in, the last analytics sync, the last website probe, account states — so this page calls no provider.{" "}
-        <Link href="/admin/workspaces" className="underline">Members and roles →</Link>
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Operator console</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
+            {rows.length} workspace{rows.length === 1 ? "" : "s"} · {attention}{" "}with something to look at. Every cell is a stored status — the engine&apos;s
+            last check-in, the last analytics sync, the last website probe, account states — so this page calls no provider.{" "}
+            <Link href="/admin/workspaces" className="underline">Members and roles →</Link>
+          </p>
+        </div>
+      </div>
       <div className="card overflow-x-auto" data-console>
         <table className="w-full text-xs border-collapse max-md:block">
           <thead className="max-md:hidden">
