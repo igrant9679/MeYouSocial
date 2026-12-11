@@ -33,6 +33,8 @@ import { VIDEO_EXTEND_JOB, VIDEO_RENDER_JOB } from "@/lib/jobs/video-render";
 import { boardProgress, SCENE_STATE_LABEL, sceneState, type SceneState } from "@/lib/video-progress";
 import { estimate, monthSpend, perSecondUsd, scenesToPay, usd, videoPrices } from "@/lib/video-spend";
 import { PAID_VIDEO_PROVIDERS, VIDEO_MODEL } from "@/lib/video";
+import { renderVideoForPost } from "@/lib/video-to-post";
+import { UseInPostButton } from "@/components/UseInPostButton";
 
 const SCENE_STATE_COLOR: Record<SceneState, string> = { done: "var(--green-on)", rendering: "var(--blue-on)", extending: "var(--blue-on)", next: "var(--amber-on)", waiting: "var(--mute)", interrupted: "var(--rose-on)" };
 
@@ -72,6 +74,8 @@ export default async function StoryboardPage({
   const scenes = parseScenes(render.scenes);
   const renderedClips = scenes.filter((s) => s.outputUrl).length;
   const editable = editor && (render.status === "queued" || render.status === "failed");
+  // Use in a post (2026-12-11): offered beside the finished video when it is one stored file.
+  const postable = editor && renderVideoForPost(render).ok;
   const hue = STATUS_HUE[render.status] ?? "cyan";
   const post = render.blogPostId
     ? await db.blogPost.findUnique({ where: { id: render.blogPostId }, select: { id: true, title: true } })
@@ -488,6 +492,7 @@ export default async function StoryboardPage({
               )}
               <div className="flex flex-wrap items-center gap-2 mt-2">
                 <a href={render.assembledUrl} download className="btn sm"><Download className="w-3.5 h-3.5" /> Download</a>
+                {postable && <UseInPostButton kind="render" id={render.id} from="render" />}
                 {editor && (
                   <form action={assembleRenderAction} className="flex items-center gap-1.5" data-assemble-form="">
                     <input type="hidden" name="id" value={render.id} />
@@ -551,6 +556,11 @@ export default async function StoryboardPage({
                 ? "⚠ Provider URL only — Google's video links expire in ~2 days and this one couldn't be persisted."
                 : "Mock sample output (no cost)."}
           </p>
+          {postable && (
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <UseInPostButton kind="render" id={render.id} from="render" />
+            </div>
+          )}
           {rerenderable && (
             <form action={rerenderSceneAction} className="mt-2">
               <input type="hidden" name="id" value={render.id} />

@@ -227,20 +227,23 @@ export function rendersSentence(counts: Record<string, number>): string {
   return `${total} render${total === 1 ? "" : "s"}${total >= 50 ? " (the newest 50)" : ""}. ${bits.length ? bits.join(", ") + "." : "Nothing is running."}`;
 }
 
-export type RenderControl = "storyboard" | "retry" | "cancel" | "renderNow" | "delete" | "topic" | "watch";
+export type RenderControl = "storyboard" | "retry" | "cancel" | "renderNow" | "delete" | "topic" | "watch" | "post";
 
 /**
  * A render row's controls. The OLD row had, beside its title: Storyboard always; Retry (an editor, failed); Cancel (an
  * editor, waiting or rendering); Render now (an admin, waiting); Delete (an admin); a Topic picker (an editor, when
  * the workspace has topics); and the video itself when done. Now ONE of them is the row's button — the next step —
  * and the rest sit under ⋯, under the same conditions. `watch` opens the cut under the row, only when there is one.
+ * `post` (2026-12-11, Use in a post — new, not from the old row): an editor, when `renderVideoForPost` says the
+ * finished video is one stored file (`postable`); always under ⋯.
  */
-export function renderControls(r: { status: string; hasVideo: boolean }, who: { admin: boolean; editor: boolean }, hasTopics: boolean): { button: RenderControl; menu: RenderControl[] } {
+export function renderControls(r: { status: string; hasVideo: boolean; postable?: boolean }, who: { admin: boolean; editor: boolean }, hasTopics: boolean): { button: RenderControl; menu: RenderControl[] } {
   const all: RenderControl[] = ["storyboard"];
   if (who.editor && r.status === "failed") all.push("retry");
   if (who.editor && (r.status === "queued" || r.status === "rendering")) all.push("cancel");
   if (who.admin && r.status === "queued") all.push("renderNow");
   if (r.status === "done" && r.hasVideo) all.push("watch");
+  if (who.editor && r.status === "done" && r.postable) all.push("post");
   if (who.editor && hasTopics) all.push("topic");
   if (who.admin) all.push("delete");
   const button: RenderControl = all.includes("retry") ? "retry" : all.includes("renderNow") ? "renderNow" : all.includes("watch") ? "watch" : "storyboard";

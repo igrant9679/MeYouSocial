@@ -642,9 +642,9 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Can I post a video?",
-        a: "Yes — in **Social posts → Compose**, **Add image or video** takes an MP4, MOV or WebM up to 60 MB (one post's files together can come to 60 MB; an image can be up to 15 MB), or pick one kept in **Media**, which holds videos too. YouTube needs a video, and so does a Facebook or Instagram **Reel**. The app reads each video's length and frame size when it's stored — Media shows them — and checks the networks' rules before anything goes: **X** takes one video on its own, up to 2:20. The previews play the video as it will be attached.",
-        links: [{ label: "Compose →", href: "/social/compose" }, { label: "Media →", href: "/social/media" }],
-        tags: ["video", "upload", "youtube", "reel", "mp4", "mov", "webm", "x", "media"],
+        a: "Yes — in **Social posts → Compose**, **Add image or video** takes an MP4, MOV or WebM up to 60 MB (one post's files together can come to 60 MB; an image can be up to 15 MB), or pick one kept in **Media**, which holds videos too. YouTube needs a video, and so does a Facebook or Instagram **Reel**. The app reads each video's length and frame size when it's stored — Media shows them — and checks the networks' rules before anything goes: **X** takes one video on its own, up to 2:20. The previews play the video as it will be attached.\n\nA video made here goes in with one press: **Use in a post** sits beside a finished render (its page, or **⋯** on **Video → Renders**) and under a finished branded short (on Renders, or the article's **Going out** group). It keeps the video in **Media** — measured like any other — and opens Compose with it attached; for a Reel, choose **Reel** under Facebook, and Instagram makes a video a Reel by itself. A storyboard of several scenes needs **Assemble full video** first (the post takes the one file), and a video only at Google's or HeyGen's address — never stored here — can't be posted.",
+        links: [{ label: "Compose →", href: "/social/compose" }, { label: "Media →", href: "/social/media" }, { label: "Renders →", href: "/videos" }],
+        tags: ["video", "upload", "youtube", "reel", "mp4", "mov", "webm", "x", "media", "use in a post", "render", "branded short"],
       },
       {
         q: "Can I turn a long script into a Short?",
@@ -666,7 +666,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "How is the Renders page laid out?",
-        a: "**Video → Renders** lists every render, newest first, with chips by status — All, Rendering, Waiting, Failed, Done — and today's renders against the daily cap beside the provider. Each render has one button for what it needs next: **Retry** when it failed (editors), **Render now** while it waits (admins — it shows the cost first), **Watch** once it's done (the cut opens under its row), otherwise **Storyboard**. **⋯** holds the rest: open the storyboard, **Cancel** a render that is waiting or running, the **Topic**, and **Delete** (admins). The **Branded short** form is folded at the foot.",
+        a: "**Video → Renders** lists every render, newest first, with chips by status — All, Rendering, Waiting, Failed, Done — and today's renders against the daily cap beside the provider. Each render has one button for what it needs next: **Retry** when it failed (editors), **Render now** while it waits (admins — it shows the cost first), **Watch** once it's done (the cut opens under its row), otherwise **Storyboard**. **⋯** holds the rest: open the storyboard, **Use in a post** once it's finished as one stored file (editors — it keeps the video in Media and opens Compose with it attached), **Cancel** a render that is waiting or running, the **Topic**, and **Delete** (admins). The **Branded short** form is folded at the foot; a finished short has **Use in a post** under it too.",
         links: [{ label: "Renders →", href: "/videos" }],
         tags: ["renders", "watch", "storyboard", "retry", "render now", "cancel"],
       },

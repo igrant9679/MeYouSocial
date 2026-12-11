@@ -58,6 +58,7 @@
     "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
     "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
     "eval:intel-cadence": "tsx scripts/intel-cadence-eval.mts",
+    "eval:video-to-post": "tsx scripts/video-to-post-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
     "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },

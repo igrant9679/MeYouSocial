@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-use-video-in-post",
+    date: "2026-12-11",
+    title: "Use in a post: a video made here goes straight into a social post",
+    body: "A finished render (its page, or ⋯ on Video → Renders) and a finished branded short now have Use in a post. It keeps the video in Media and opens Compose with it attached, so it can go out as a Reel without downloading and uploading it again. A storyboard of several scenes needs Assemble full video first.",
+    href: "/videos",
+    cta: "Open Renders",
+  },
+  {
     id: "2026-12-11-intel-uploads-per-week",
     date: "2026-12-11",
     title: "Intel's uploads per week are counted up to the read",

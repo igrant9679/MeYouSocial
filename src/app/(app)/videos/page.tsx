@@ -17,6 +17,9 @@ import { parseScenes } from "@/lib/captions";
 import { boardProgress } from "@/lib/video-progress";
 import { RowMenu, RowMenuDone } from "@/components/RowMenu";
 import { readRendersQuery, renderChips, renderControls, renderLabel, rendersHref, rendersSentence } from "@/lib/video-tabs-view";
+import { brandedShortForPost, renderVideoForPost } from "@/lib/video-to-post";
+import { videoToPostAction } from "@/app/actions/video-to-post";
+import { UseInPostButton } from "@/components/UseInPostButton";
 
 const MENU_ITEM = "text-left px-3 py-2 text-sm hover:bg-[var(--zebra)] focus:bg-[var(--zebra)] outline-none flex flex-col min-w-0 w-full";
 
@@ -165,7 +168,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
             {shown.map((r) => {
               const hue = STATUS_HUE[r.status] ?? "cyan";
               const video = r.status === "done" ? videoOf(r) : null;
-              const ctl = renderControls({ status: r.status, hasVideo: !!video }, { admin, editor }, topics.length > 0);
+              const ctl = renderControls({ status: r.status, hasVideo: !!video, postable: editor && renderVideoForPost(r).ok }, { admin, editor }, topics.length > 0);
               const watching = view.watch === r.id && !!video;
               const progress = boardProgress(r.status, parseScenes(r.scenes)).line;
               const from = r.blogPostId ? posts.get(r.blogPostId) : undefined;
@@ -207,6 +210,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
                             case "retry": return <form key={k} action={retryRenderAction}><RowMenuDone />{hidden({ id: r.id })}<SubmitButton role="menuitem" className={MENU_ITEM} pendingText="Queuing…" data-menu-entry={k}>Retry</SubmitButton></form>;
                             case "renderNow": return <form key={k} action={processRenderNowAction}><RowMenuDone />{hidden({ id: r.id, back: "list" })}<SubmitButton role="menuitem" className={MENU_ITEM} pendingText="Starting…" data-menu-entry={k}>Render now<span className="text-xs text-[var(--mute)] font-normal">Shows what it costs first</span></SubmitButton></form>;
                             case "cancel": return <form key={k} action={cancelRenderAction}><RowMenuDone />{hidden({ id: r.id })}<SubmitButton role="menuitem" className={MENU_ITEM} pendingText="Cancelling…" data-menu-entry={k}>Cancel the render</SubmitButton></form>;
+                            case "post": return <form key={k} action={videoToPostAction}><RowMenuDone />{hidden({ kind: "render", id: r.id, from: "list" })}<SubmitButton role="menuitem" className={MENU_ITEM} pendingText="Opening Compose…" data-menu-entry={k}>Use in a post<span className="text-xs text-[var(--mute)]">Keep it in Media and open Compose with it attached</span></SubmitButton></form>;
                             case "topic": return (
                               <form key={k} action={setRenderTopicAction} className="px-3 py-2 flex flex-col gap-1" data-menu-entry={k}>
                                 <RowMenuDone />
@@ -314,6 +318,11 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
                     </form>
                   )}
                 </div>
+                {editor && brandedShortForPost(s).ok && (
+                  <div className="px-1.5 pb-1.5">
+                    <UseInPostButton kind="branded" id={s.id} from="list" className="text-micro underline inline-flex items-center gap-1" />
+                  </div>
+                )}
               </div>
             ))}
           </div>

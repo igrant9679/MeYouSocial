@@ -5701,3 +5701,23 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   analytics filled; the Article report four filled empty-chart buttons): `EmptyState plain` draws its one step as a
   plain button — use it wherever the page already has its filled button or several empty blocks sit side by side
   (`ReportBlocks`' empties are always plain).
+
+## ⚠ A video made here goes into a social post with one press: Use in a post (2026-12-11, the owner's "Yes, build it" after "where is the video reel or video generation capability for social posts?")
+
+- **Why**: Publisher made videos (Video → Renders, an article's video package, branded shorts, Cut a Short) and posts
+  took videos (Compose, Media, a Facebook Reel choice, Instagram's automatic Reel), but nothing joined them: a render
+  had to be downloaded and uploaded again.
+- **What**: `UseInPostButton` / `videoToPostAction` (`app/actions/video-to-post.ts`): the finished video joins Media
+  ONCE per file (`@@unique([workspaceId, key])`; a second press reuses the row), measured with `probeVideo` like any
+  video Media keeps (E-SOC-08, so `legProblem` can check X's 2:20 and a Reel's need for a video), typed from the bytes
+  (`videoKind` → `contentTypeFor`: Drive keys carry no extension, and only Media's type says "video"), then Compose
+  opens at `?media=<id>` with a note (`postNote`) saying how it becomes a Reel and warning a landscape video. Nothing is
+  sent: the post is written, checked and sent from Compose as ever. Editors only, like Compose.
+- **Which file** (`lib/video-to-post.ts`, pure, `npm run eval:video-to-post`): a board of several scenes posts ONLY its
+  assembled cut — ⚠ its `storedUrl` is the FIRST scene's clip and never stands in for the video (YouTube's upload
+  sources still label that clip "Rendered clip"); a one-scene render posts its cut else its stored clip; a branded
+  short its `storedUrl`. Never a provider's address (Google's, HeyGen's — they expire and aren't ours), never the
+  mock's sample film, never an unfinished render. A refusal comes back to where it was pressed with the reason
+  (`postBack`: the render page, the article's Going out group, else Renders).
+- **Where**: beside Download on a render's page (the cut or the one clip), under ⋯ on Renders (`renderControls` `post`,
+  new — not from the old row), under each finished branded short on Renders and in an article's Going out group.

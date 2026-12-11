@@ -69,6 +69,8 @@ import {
 import { FindingCards } from "@/components/FindingCards";
 import { getSearchProvider } from "@/lib/search";
 import { SubmitButton } from "@/components/SubmitButton";
+import { UseInPostButton } from "@/components/UseInPostButton";
+import { brandedShortForPost } from "@/lib/video-to-post";
 import { BlogBodyEditor } from "@/components/BlogBodyEditor";
 import { anchorPresent, mentionHandles, mentionSegments } from "@/lib/comment-anchors";
 import { stripExecutableHtml } from "@/lib/html-safety";
@@ -1388,6 +1390,7 @@ export default async function BlogPostPage({
                           <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={{ background: `var(--${s.status === "done" ? "green" : s.status === "failed" ? "rose" : "amber"}-soft)`, color: `var(--${s.status === "done" ? "green" : s.status === "failed" ? "rose" : "amber"}-on)` }}>{s.status}</span>
                           <span className="text-2xs text-[var(--mute)] flex-1 truncate" title={s.error ?? s.eyebrow ?? ""}>{s.error ? s.error : s.eyebrow}</span>
                           {s.status === "done" && (s.storedUrl || s.videoUrl) && <a href={s.storedUrl ?? s.videoUrl!} download className="text-2xs underline">Download</a>}
+                          {brandedShortForPost(s).ok && <UseInPostButton kind="branded" id={s.id} from="article" className="text-2xs underline inline-flex items-center gap-1" />}
                           <form action={deleteBrandedShortAction}>
                             <input type="hidden" name="id" value={s.id} />
                             <button className="text-2xs text-[var(--mute)] hover:text-[var(--rose-on)]" title="Delete" aria-label="Delete the branded short">✕</button>
