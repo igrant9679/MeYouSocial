@@ -319,7 +319,11 @@ before changing code in that area.
   `IntelVideo.measuredAt` (migration `20261028110000_intel_measured_api_cache`). The channel page has "Re-read from
   YouTube" (`reindexIntelChannelAction`, ~4 units). "Outlier videos" is published in the last 30 days.
 - **Unmeasured is a dash** (IDE-12): `formatNum(null)` is "—" everywhere; uploads/week is computed from upload dates at
-  index ((n−1)/span); velocity was never computed — its filter, "Hot new channels" and the stat box are gone (the
+  index — since 2026-12-11 `uploadsPerWeek` (`lib/intel-cadence.ts`, `npm run eval:intel-cadence`): the uploads listed
+  over the time from the oldest of them to the read, at least one day, null under two dated uploads. ⚠ Never divide by
+  the newest-to-oldest span again: uploads put up seconds apart showed 139,569.2 a week on CommunityForce's Intel; the
+  stored figures were worked out again by migration `20261211120000_intel_uploads_per_week` (checked against the
+  function on 70 made-up channels in a throwaway Postgres). Velocity was never computed — its filter, "Hot new channels" and the stat box are gone (the
   `velocity:` search token is ignored); comments are read (`commentCount`).
 - **YouTube quota** (IDE-13): every Intel action that calls YouTube is EDITOR+, the competitor search is editors-only;
   `ytGet` meters each call into `UsageLog` (`action: "youtube.api"`, `tokens` = units: search 100, else 1), shown on

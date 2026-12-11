@@ -1,5 +1,6 @@
 import { OUTLIER_MIN_VIEWS } from "@/lib/intel";
 import { db } from "@/lib/db";
+import { uploadsPerWeek } from "@/lib/intel-cadence";
 import { youtubeFor } from "@/lib/youtube";
 
 // Lives outside the "use server" actions file on purpose: every export there
@@ -76,12 +77,9 @@ export async function indexIntelChannel(
   };
   const now = Date.now();
   const measuredAt = new Date(now);
-  // Uploads per week, measured from the uploads just listed: (n − 1) gaps over
-  // the span between the newest and oldest. Null with fewer than two dated
-  // uploads — it was never computed at all and showed "0.0" (IDE-12).
-  const dates = videos.map((v) => Date.parse(v.publishedAt)).filter(Number.isFinite).sort((a, b) => b - a);
-  const spanWeeks = dates.length >= 2 ? (dates[0] - dates[dates.length - 1]) / (7 * 86_400_000) : 0;
-  const uploadFrequency = spanWeeks > 0 ? Math.round(((dates.length - 1) / spanWeeks) * 10) / 10 : null;
+  // Uploads per week, measured from the uploads just listed, counted up to now
+  // (lib/intel-cadence.ts says why — the old rule showed 139,569.2 a week).
+  const uploadFrequency = uploadsPerWeek(videos.map((v) => v.publishedAt), now);
   if (videos.length) {
     await db.intelChannel.update({ where: { id: upserted.id }, data: { uploadFrequency } });
   }

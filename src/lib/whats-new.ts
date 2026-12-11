@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-intel-uploads-per-week",
+    date: "2026-12-11",
+    title: "Intel's uploads per week are counted up to the read",
+    body: "A channel's uploads a week now count its latest uploads over the time from the oldest of them to when Intel read the channel. Before, a channel that put several videos up seconds apart could show a six-figure pace, and one that had stopped uploading kept the pace of its last burst.",
+    href: "/intel",
+    cta: "Open Intel",
+  },
+  {
     id: "2026-12-11-smaller-leftovers",
     date: "2026-12-11",
     title: "Production, Tone & motifs and Settings' pages: one screen each",
