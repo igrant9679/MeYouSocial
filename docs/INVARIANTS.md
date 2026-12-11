@@ -5585,3 +5585,15 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   `sm:max-xl:hidden` — the rail's lit entry names the stage.
 - **Copy follows:** Help ("How does the Social posts Overview work?" new; "What is Caption Studio?", "How do RSS feeds
   work?", "What does “evergreen” mean on a social post?" and the Socialmonials map reworded), What's new, the skill.
+
+## ⚠ A setting to change is a small header button, never a band across every page (2026-12-11, the owner's "make the Turn on two-factor notice less conspicuous and make it small and similiar to the Resume tour button (these type of config notices should all be like that)")
+- **`components/HeaderNudge.tsx`** is the one shape: a link 32 px high, `text-2xs font-semibold`, the accent's text, no fill until
+  hovered — Elsie's Resume tour's own classes. Its words show from 90 rem (`@min-[90rem]`, like Resume tour's); below that
+  the icon says it, with the whole sentence in `title` and `aria-label`. `hidden md:inline-flex`: on a phone the drawer
+  (`MobileNav` `extra`) carries the same link as a `btn sm`. It sits after the header's spacer, before Search.
+- **First user: two-factor.** The operator's account with no second factor (`twoFactorNudge` in `app/(app)/layout.tsx`,
+  E-SEC-07) was an amber band under the header on every page; it is now "Turn on two-factor" with an amber shield, to
+  `/account/two-factor`. Settings' Needs attention still lists "Your account signs in with a password alone" for anyone.
+- **Bands stay for STATES** that change what the app does for everyone looking: everything paused (E-ENG-14), a declared
+  incident, a support view (the operator's and the line its members see — they must be told), a free trial, a hold.
+  Never add a band to ask someone to set something up: add a `HeaderNudge` (and a Needs attention row on Settings).

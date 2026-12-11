@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Layers } from "lucide-react";
+import { Layers, ShieldAlert } from "lucide-react";
+import { HeaderNudge } from "@/components/HeaderNudge";
 import { unreadCount } from "@/lib/notify";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EngineStatus } from "@/components/EngineStatus";
@@ -49,6 +50,8 @@ import { endSupportViewAction } from "@/app/actions/platform-workspaces";
 
 
 /** Two letters for the avatar: "Idris Grant" → IG, "pat@x.com" → PA. */
+const TWO_FACTOR_SENTENCE = "Your platform-operator account signs in with a password alone. Turn on two-factor sign-in.";
+
 function initialsOf(nameOrEmail: string): string {
   const words = nameOrEmail.split("@")[0].split(/[\s._-]+/).filter(Boolean);
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
@@ -75,6 +78,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // operator's job, not a workspace admin's. Cosmetic only — the action
   // enforces the same check.
   const canCreateWorkspace = isPlatformOperator(user.email);
+  // A setting to change, said as a small header button (HeaderNudge), never a band.
+  const twoFactorNudge = canCreateWorkspace && !user.totpEnabledAt;
 
   // Per-company branding (multi-tenant): accent re-tints the chrome via CSS
   // token overrides; the logo/wordmark swap to the company's own. Hex is
@@ -278,6 +283,9 @@ html[data-theme="dark"] .ws-brand {
                 <div className="flex flex-col gap-2 mb-3" data-drawer-extra>
                   <EngineStatus key={`m-${workspace.id}`} initial={ticker} timeZone={tickerZone} state={engineState} inDrawer />
                   <div className="flex flex-wrap gap-1.5">
+                    {twoFactorNudge && (
+                      <Link href="/account/two-factor" className="btn sm" data-drawer-nudge="two-factor" title={TWO_FACTOR_SENTENCE}>Turn on two-factor sign-in</Link>
+                    )}
                     {guide.enabled && (
                       <button type="button" data-drawer-elsie className="btn sm" data-open-elsie>Open the guided tour</button>
                     )}
@@ -346,6 +354,13 @@ html[data-theme="dark"] .ws-brand {
             <EngineStatus key={workspace.id} initial={ticker} timeZone={tickerZone} state={engineState} />
           </div>
           <div className="flex-1" />
+          {/* The operator's account can reach every tenant; it should have two-factor on (E-SEC-07).
+              A small button like Resume tour since 2026-12-11 (the owner's "less conspicuous"): it was
+              an amber band across every page. Settings' Needs attention lists it too. */}
+          {twoFactorNudge && (
+            <HeaderNudge href="/account/two-factor" data="two-factor" label="Turn on two-factor" sentence={TWO_FACTOR_SENTENCE}
+              icon={<ShieldAlert className="w-3.5 h-3.5" style={{ color: "var(--amber-on)" }} aria-hidden />} />
+          )}
           {/* Viewers too — theirs only looks things up (E-ENG-15). */}
           {/* Ctrl+K: one box for pages, content and Help (E-SHL-06). */}
           <PaletteButton />
@@ -380,14 +395,6 @@ html[data-theme="dark"] .ws-brand {
             {membership.role === "ADMIN"
               ? <Link href="/setup/automation" className="underline">Resume on Automation</Link>
               : <span className="font-normal">An admin can resume it on Automation.</span>}
-          </div>
-        )}
-
-        {/* The operator's account can reach every tenant; it should have two-factor on (E-SEC-07). */}
-        {canCreateWorkspace && !user.totpEnabledAt && (
-          <div role="status" className="px-4 py-2 text-xs flex items-center gap-2 flex-wrap" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-            <b>Your platform-operator account signs in with a password alone.</b>
-            <Link href="/account/two-factor" className="underline">Turn on two-factor sign-in</Link>
           </div>
         )}
 
