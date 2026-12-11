@@ -2,7 +2,7 @@ import { zonedMonthStart } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { complianceFacts, overrideSentence, searchConsoleLine } from "@/lib/report-facts";
 import Link from "next/link";
-import { ArrowLeft, FileBarChart, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { hasSeriesData, postPerformance, unmeasuredWeeks, weeklySeries } from "@/lib/dashboard-data";
@@ -92,23 +92,17 @@ export default async function BlogReportPage() {
     .slice(0, 8);
 
   return (
-    <main className="p-6 w-full">
-      <Link href="/measure" className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
-        <ArrowLeft className="w-3.5 h-3.5" /> Measure
-      </Link>
-      <div className="flex flex-wrap items-center gap-3 mb-1">
-        <span className="w-12 h-12 rounded-2xl grid place-items-center" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }}>
-          <FileBarChart className="w-6 h-6" strokeWidth={2.25} />
-        </span>
-        <div className="min-w-40 flex-1">
-          <h1 className="font-mono font-bold text-2xl leading-tight">Content report — {monthName}</h1>
-          <p className="text-xs text-[var(--mute)]">
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Content report — {monthName}</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
             {workspace.name} · generated {now.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} ·
             {" "}data: app analytics{hasAnalytics ? "" : " (no snapshots yet)"} — {gscLine}
           </p>
         </div>
       </div>
-      <p className="text-sm text-[var(--mute)] mb-5">
+      <p className="text-sm text-[var(--mute)] mb-4" data-report-line>
         {publishedThisMonth} post{publishedThisMonth === 1 ? "" : "s"} published this month ·{" "}
         {citationsVerified}/{citationsTotal} citations verified · {overrideSentence(facts)}
       </p>
@@ -248,7 +242,7 @@ export default async function BlogReportPage() {
         Honest-data note: position and click figures come from snapshots recorded in this app and only cover posts
         published through it ({gscLine}). This report never estimates what it can&apos;t measure.
       </p>
-    </main>
+    </div>
   );
 }
 

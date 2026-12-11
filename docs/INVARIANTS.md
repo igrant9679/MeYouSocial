@@ -5621,3 +5621,30 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   (document listener). Every keyword action takes `back` and returns through `keywordsReturn` (only `q`, `only`, `all`
   survive; anything else → the bare page).
 - **Experts**: ONE Add an expert (`?add=1`; open by itself with no profiles), chips Experts · Audience personas.
+
+## ⚠ Measure's pages are one screen each (2026-12-11, the owner's "2. Measures")
+- **Built from the code, no canvas**, like the batch before; the decisions are pure in `lib/measure-tabs-view.ts`
+  (`npm run eval:measure-tabs`, a `MEASURE_TABS_MODULE` mutation hook). Every control is the old page's under the old
+  page's conditions (`recControls`, `perfPull`, `reportAddOpen`).
+- **Reports**: chips All · Stock · Your own over the tiles; New report (editors) opens the add form (`?add=1`).
+- **Insights**: ONE section at a time (`show`), Recommendations first while any is open (`insightsShow`); the one
+  pressed opens beside the list (`open`, else the first — `openRec`), its first control filled (Apply, else I'll handle
+  it). The recommendation actions still redirect to bare `/insights`, so deciding one opens the next.
+- **Article analytics**: chips All · Below 10th (recorded position worse than 10, worst first) · Most clicks (an
+  unmeasured clicks figure sorts after a measured 0) · Protected · No numbers yet, ONE table (the CSV), the article
+  pressed opens beside it with Record one day (Save filled) and Protect. Both actions take `back` and land through
+  `analyticsReturn` (only `only` and `open` survive) with `flash` / `flashErr` for the layout's FlashBanner — never
+  `ok` / `err`. ⚠ The old page never read `flashErr`, so a refused day looked like nothing happened, and Save with no
+  number returned without a word; both say so now. ⚠ A snapshot's `capturedAt` is a DAY at UTC midnight: show it with
+  `timeZone: "UTC"` (it read a day early on a server west of Greenwich).
+- **Social performance**: Pull engagement the filled button (editors, once something went out), each network's figures
+  over the range, the history with status chips and counts (a `groupBy`), 25 a page; the post pressed opens as its old
+  `PostCard` (`returnTo` = this view), an older one looked up on its own.
+- **YouTube audit**: chips What needs work · What to keep doing · Videos (`youtubeShow`: the first with anything in it);
+  `days` rides every chip.
+- **Site audit**: the run form in the head (Run audit filled), chips What it found · Pages · The site as a whole · Page
+  speed · Earlier audits (two or more finished — `siteSections`); a finding opens beside the list (`siteOpen`: the
+  pressed code while the audit has it, else the most severe) with up to 50 of its pages; `audit` picks an earlier one.
+- **By Topic**: a head line, Compare side by side as a button, chips All · Active · Archived only while an archived
+  Topic is listed (`topicMeasure` lists one only once it made something).
+- **Article report**: the head line only; the report reads top to bottom as before.

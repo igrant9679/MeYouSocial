@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { requireMembership, canEdit } from "@/lib/acl";
-import { StageHeader } from "@/components/StageShell";
 import { EmptyState } from "@/components/EmptyState";
 import { topicMeasure } from "@/lib/topic-measure";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { RangePicker } from "@/components/RangePicker";
 import { measureRange, type RangeInput } from "@/lib/measure-range";
 import { CsvButton } from "@/components/CsvButton";
+import { TOPIC_MEASURE_CHIPS, readTopicMeasureState, topicMeasureHref, topicMeasureShown } from "@/lib/measure-tabs-view";
 
 // Measure → Topics: what each Topic earned, per format. One row per Topic,
 // columns per format, every cell measured or a dash — and the page says why
 // a column is dashes, so a blank is never read as "nothing happened".
+//
+// One screen since 2026-12-11 (the owner's "2. Measures"): a head line (the old header's sentence; its four counts
+// as one line), Compare side by side as a button, chips All · Active · Archived over the one table while an archived
+// Topic is listed at all.
 
 const dash = <span className="text-[var(--mute)]" title="Not measured">—</span>;
 const th = "py-1.5 px-2 font-mono text-micro uppercase tracking-wider border-b-2 border-[var(--line)]";
@@ -18,44 +22,46 @@ const th = "py-1.5 px-2 font-mono text-micro uppercase tracking-wider border-b-2
 const td = "py-1.5 px-2 border-b border-[var(--line)] align-top max-md:flex max-md:justify-between max-md:gap-3 max-md:py-1 max-md:px-0 max-md:border-0 max-md:text-right max-md:before:content-[attr(data-label)] max-md:before:text-[var(--mute)] max-md:before:text-left max-md:before:font-mono max-md:before:text-micro max-md:before:uppercase";
 const n = (v: number | null, suffix = "") => (v == null ? dash : <span className="font-mono tabular-nums">{v.toLocaleString()}{suffix}</span>);
 
-export default async function MeasureTopicsPage({ searchParams }: { searchParams: Promise<RangeInput> }) {
+export default async function MeasureTopicsPage({ searchParams }: { searchParams: Promise<RangeInput & { only?: string }> }) {
   const { workspace, membership } = await requireMembership();
   const editor = canEdit(membership.role);
   // One range for all of Measure (E-MEA-01).
-  const range = await measureRange(await searchParams, await getPostingTimeZone(workspace.id).catch(() => "UTC"));
+  const sp = await searchParams;
+  const only = readTopicMeasureState(sp);
+  const range = await measureRange(sp, await getPostingTimeZone(workspace.id).catch(() => "UTC"));
   const m = await topicMeasure(workspace.id, range);
   const anyMeasured = m.rows.some((r) => r.articles.position != null || r.articles.clicks != null || r.video.views != null || r.social.engagement != null || r.social.impressions != null);
   const totals = m.rows.reduce(
     (a, r) => ({ made: a.made + r.articles.made + r.video.renders + r.social.posts, out: a.out + r.articles.published + r.social.posted, waiting: a.waiting + r.ideasWaiting }),
     { made: 0, out: 0, waiting: 0 },
   );
+  const chipCount = { all: m.rows.length, active: m.rows.filter((r) => r.status === "active").length, archived: m.rows.filter((r) => r.status !== "active").length };
+  const rows = m.rows.filter((r) => topicMeasureShown(r.status, only));
+  const compareHref = m.rows.length >= 2 ? `/measure/topics/compare?${m.rows.slice(0, 2).map((r) => `t=${r.id}`).join("&")}${range.preset ? `&range=${range.preset}` : ""}` : null;
 
   return (
-    <div>
-      <StageHeader
-        title="By Topic"
-        sentence={
-          m.rows.length === 0
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">By Topic</h1>
+          <p className="text-xs text-[var(--mute)] m-0">
+            {m.rows.length === 0
             ? "What each Topic earned, per format. There are no Topics yet, so there is nothing to measure against."
             : anyMeasured
               ? `What each Topic earned, per format — measured where a connected source reported it, a dash where none did. Counts (made, out, renders) are all time; clicks, views and engagement cover the ${m.range.label}; position is each article's latest.`
-              : `${m.rows.length} Topic${m.rows.length === 1 ? "" : "s"}, ${totals.made} thing${totals.made === 1 ? "" : "s"} made, ${totals.out} out — and nothing measured back yet. The dashes below are unmeasured, not zero.`
-        }
-        counts={[
-          { label: "topics", n: m.rows.length, href: "/ideas/topics", hue: "violet" },
-          { label: "made", n: totals.made },
-          { label: "out", n: totals.out, hue: "green" },
-          { label: "ideas waiting", n: totals.waiting, href: "/ideas", hue: totals.waiting > 0 ? "amber" : undefined },
-        ]}
-      />
-
-      <RangePicker range={range} path="/measure/topics" note="Counts are all time and YouTube views a fixed 90 days; clicks and engagement follow the range." />
-      {m.rows.length >= 2 && (
-        <p className="text-xs mb-3 -mt-1">
-          {/* E-MEA-12: side by side over the same weeks, item by item. */}
-          <Link href={`/measure/topics/compare?${m.rows.slice(0, 2).map((r) => `t=${r.id}`).join("&")}${range.preset ? `&range=${range.preset}` : ""}`} className="underline" data-compare-link>Compare Topics side by side, week by week →</Link>
+              : `${m.rows.length} Topic${m.rows.length === 1 ? "" : "s"}, ${totals.made} thing${totals.made === 1 ? "" : "s"} made, ${totals.out} out — and nothing measured back yet. The dashes below are unmeasured, not zero.`}
+          </p>
+        </div>
+        {compareHref && <Link href={compareHref} className="btn sm whitespace-nowrap" data-compare-link title="Two Topics over the same weeks, item by item">Compare side by side</Link>}
+      </div>
+      {m.rows.length > 0 && (
+        <p className="text-2xs text-[var(--mute)] mb-3 m-0" data-topic-counts>
+          <Link href="/ideas/topics" className="underline">{m.rows.length} Topic{m.rows.length === 1 ? "" : "s"}</Link> · {totals.made} made · {totals.out} out ·{" "}
+          {totals.waiting > 0 ? <Link href="/ideas" className="underline" style={{ color: "var(--amber-on)" }}>{totals.waiting} idea{totals.waiting === 1 ? "" : "s"} waiting</Link> : "no ideas waiting"}
         </p>
       )}
+
+      <RangePicker range={range} path="/measure/topics" note="Counts are all time and YouTube views a fixed 90 days; clicks and engagement follow the range." />
 
       {m.rows.length === 0 ? (
         <EmptyState
@@ -64,6 +70,18 @@ export default async function MeasureTopicsPage({ searchParams }: { searchParams
           action={editor ? { label: "Add a Topic", href: "/ideas/topics" } : null}
         />
       ) : (
+        <>
+        {/* An archived Topic is listed only once it made something (topicMeasure), so the chips show only then. */}
+        {chipCount.archived > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mb-3" data-topic-measure-chips>
+            {TOPIC_MEASURE_CHIPS.map(([k, label]) => (
+              <Link key={k} href={topicMeasureHref(k)} scroll={false} aria-current={only === k ? "true" : undefined}
+                className="btn sm !rounded-full" style={only === k ? { background: "var(--accent-soft)", color: "var(--accent-on)", borderColor: "var(--accent)" } : undefined} data-chip={k}>
+                {label} <span className="tabular-nums text-2xs font-bold">{chipCount[k]}</span>
+              </Link>
+            ))}
+          </div>
+        )}
         <section className="card">
           <div className="overflow-x-auto">
             <div className="flex justify-end mb-1"><CsvButton table="topics" filename="topics" /></div>
@@ -89,7 +107,10 @@ export default async function MeasureTopicsPage({ searchParams }: { searchParams
                 </tr>
               </thead>
               <tbody className="max-md:block">
-                {m.rows.map((r) => (
+                {rows.length === 0 && (
+                  <tr><td colSpan={11} className="py-3 text-xs text-[var(--mute)]">No {only === "archived" ? "archived" : "active"} Topic.</td></tr>
+                )}
+                {rows.map((r) => (
                   <tr key={r.id} className="max-md:block max-md:border-b max-md:border-[var(--line)] max-md:py-2" style={r.status !== "active" ? { opacity: 0.6 } : undefined}>
                     <td data-label="Topic" className={td}>
                       <Link href={`/ideas/topics/${r.id}`} className="font-semibold hover:underline">{r.name}</Link>
@@ -117,6 +138,7 @@ export default async function MeasureTopicsPage({ searchParams }: { searchParams
             {m.notes.social && <p className="m-0">Social: {m.notes.social}</p>}
           </div>
         </section>
+        </>
       )}
     </div>
   );

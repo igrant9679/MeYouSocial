@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-measure-tabs",
+    date: "2026-12-11",
+    title: "Measure's pages: one screen each",
+    body: "Reports, Insights, Article analytics, Social performance, YouTube audit, Site audit and By Topic now read the same way: a line with the page's name and at most one filled button, chips that pick what is shown, and the row you press opens beside the list. Insights opens on its recommendations while any is open. Article analytics opens an article to record a day's numbers or protect it from rewrites — and a refused day now says why. The Site audit opens a finding beside the list with the pages that have it.",
+    href: "/insights",
+    cta: "Open Insights",
+  },
+  {
     id: "2026-12-11-research-ideas-tabs",
     date: "2026-12-11",
     title: "Intel, Bookmarks, Topics, Keywords and Experts: one screen each",

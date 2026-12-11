@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ScanSearch, ExternalLink, Gauge, Check, X } from "lucide-react";
+import { ExternalLink, Gauge, Check, X } from "lucide-react";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Banner, SocialHeader } from "@/components/SocialPostCard";
+import { Banner } from "@/components/SocialPostCard";
+import { SITE_SECTIONS, readSiteState, siteHref, siteOpen, siteSections } from "@/lib/measure-tabs-view";
 import { EmptyState } from "@/components/EmptyState";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { CsvButton } from "@/components/CsvButton";
@@ -20,8 +21,13 @@ import { defaultAuditUrl, liveAuditJob, parseSummary } from "@/lib/site-audit/ru
 // rankings or clicks, and how fast the main pages are for real visitors. Every
 // figure is measured by the audit named in the header; a dash is "not
 // measured", never zero.
+//
+// One screen since 2026-12-11 (the owner's "2. Measures"): a head line with the run form (Run audit the one filled
+// button, editors), the figures, then chips What it found · Pages · The site as a whole · Page speed · Earlier audits
+// (two or more finished) with ONE shown (`show`); a finding pressed opens beside the list (`open`, the most severe
+// while none is pressed — `siteOpen`), its pages listed there. `audit` picks an earlier audit, as before.
 
-type SP = { ok?: string; err?: string; audit?: string };
+type SP = { ok?: string; err?: string; audit?: string; show?: string; open?: string };
 
 const HUE: Record<Severity, string> = { error: "rose", warning: "amber", notice: "blue" };
 const OK_TEXT: Record<string, string> = {
@@ -85,6 +91,7 @@ function FieldCell({ m, fmt }: { m: FieldMetric | null | undefined; fmt: (v: num
 export default async function SiteAuditPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { workspace, membership } = await requireMembership();
   const sp = await searchParams;
+  const view = readSiteState(sp);
   const tz = await getPostingTimeZone(workspace.id).catch(() => "UTC");
   const editor = canEdit(membership.role);
   const [audits, live, suggested] = await Promise.all([
@@ -97,7 +104,7 @@ export default async function SiteAuditPage({ searchParams }: { searchParams: Pr
   const running = inFlight && live ? inFlight : null;
   const stopped = inFlight && !live ? inFlight : null;
   const finished = audits.filter((a) => a.status === "done" || a.status === "failed");
-  const shown = (sp.audit ? finished.find((a) => a.id === sp.audit) : null) ?? finished[0] ?? null;
+  const shown = (view.audit ? finished.find((a) => a.id === view.audit) : null) ?? finished[0] ?? null;
   // The comparison is with the last finished audit of the SAME site — another site's numbers mean nothing here.
   const auditedSite = (a: { siteUrl: string; summary: string }) => siteOf(parseSummary(a.summary).start ?? a.siteUrl);
   const previous = shown ? finished.slice(finished.indexOf(shown) + 1).find((a) => a.status === "done" && auditedSite(a) === auditedSite(shown)) ?? null : null;
@@ -117,31 +124,36 @@ export default async function SiteAuditPage({ searchParams }: { searchParams: Pr
   const fixed = previous ? (Object.keys(prevCounts).filter((c) => isIssueCode(c) && !counts[c]) as IssueCode[]) : [];
   const crawl = summary.crawl;
   const speed = summary.pagespeed;
+  const sections = siteSections(finished.length);
+  const show = sections.includes(view.show) ? view.show : "found";
+  const openCode = siteOpen(codes, view.open) as IssueCode | null;
+  const auditKey = view.audit && shown?.id === view.audit ? view.audit : null;
 
   return (
-    <div className="p-6 w-full">
-      <SocialHeader
-        icon={<ScanSearch className="w-6 h-6" strokeWidth={2.25} />}
-        title="Site audit"
-        blurb="Your website read the way a search engine reads it: broken pages and links, titles and descriptions, canonicals, sitemap, robots.txt and HTTPS — and how fast the main pages are for real visitors."
-      />
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">Site audit</h1>
+          <p className="text-xs text-[var(--mute)] m-0">Your website read the way a search engine reads it — broken pages and links, titles, canonicals, sitemap, robots.txt, HTTPS — and how fast the main pages are for real visitors.</p>
+        </div>
+      </div>
 
       {sp.ok && OK_TEXT[sp.ok] && <Banner kind="ok" text={OK_TEXT[sp.ok]} />}
       {sp.err && <Banner kind="err" text={sp.err} />}
 
-      <div className="card mb-4" data-site-audit-form>
+      <div className="mb-3" data-site-audit-form>
         {editor ? (
           <form action={startSiteAuditAction} className="flex flex-wrap items-end gap-2">
-            <label className="text-sm flex-1 min-w-60">
-              <span className="block text-xs text-[var(--mute)] mb-1">Website to audit</span>
+            <label className="text-sm flex-[0_1_28rem] min-w-60">
+              <span className="sr-only">Website to audit</span>
               <input name="url" type="text" inputMode="url" required defaultValue={suggested} placeholder="https://example.com" className="w-full font-mono text-xs" />
             </label>
-            <SubmitButton className="btn primary" pendingText="Starting…" disabled={!!running}>{running ? "Audit running…" : "Run audit"}</SubmitButton>
+            <SubmitButton className="btn primary sm" pendingText="Starting…" disabled={!!running}>{running ? "Audit running…" : "Run audit"}</SubmitButton>
           </form>
         ) : (
-          <p className="text-xs m-0">An editor or admin can run an audit.</p>
+          <p className="text-xs text-[var(--mute)] m-0">An editor or admin can run an audit.</p>
         )}
-        <p className="text-2xs text-[var(--mute)] mt-2 mb-0">
+        <p className="text-micro text-[var(--mute)] mt-1.5 mb-0">
           Reads up to {MAX_PAGES} pages of this one site, starting from the address and following its links and sitemap; robots.txt is obeyed, and three pages are read at a time.
           Page speed comes from Google PageSpeed Insights for the start page and the four most linked-to pages. A few minutes; the last 12 audits are kept.
         </p>
@@ -195,9 +207,155 @@ export default async function SiteAuditPage({ searchParams }: { searchParams: Pr
             </p>
           )}
 
-          <div className="flex flex-col gap-3 mb-4">
+          {/* One section at a time (2026-12-11): the chip names it. */}
+          <div className="flex flex-wrap items-center gap-2 mb-3" data-site-chips>
+            {SITE_SECTIONS.filter(([k]) => sections.includes(k)).map(([k, label]) => {
+              const n = k === "found" ? codes.length : k === "pages" ? pages.length : k === "history" ? finished.length : null;
+              return (
+                <Link key={k} href={siteHref({ audit: auditKey, show: k })} scroll={false} aria-current={show === k ? "true" : undefined}
+                  className="btn sm !rounded-full" style={show === k ? { background: "var(--accent-soft)", color: "var(--accent-on)", borderColor: "var(--accent)" } : undefined} data-chip={k}>
+                  {label}{n != null && <span className="tabular-nums text-2xs font-bold">{n}</span>}
+                </Link>
+              );
+            })}
+          </div>
+
+          {show === "found" && <div data-site-section="found">
+          {codes.length === 0 ? (
+            <p className="card text-sm">Nothing — every check passed.</p>
+          ) : (
+            <div className="flex flex-wrap items-start gap-3 mb-3">
+              <div className="card !py-1.5 flex-[1_1_24rem] min-w-0" data-site-issues>
+                {codes.map((code) => {
+                  const def = ISSUES[code];
+                  const n = counts[code] ?? (byCode.get(code) ?? []).length;
+                  const before = previous ? prevCounts[code] ?? 0 : null;
+                  const on = openCode === code;
+                  return (
+                    <Link key={code} href={siteHref({ audit: auditKey, show: "found", open: code })} scroll={false} aria-current={on ? "true" : undefined}
+                      className="flex items-center gap-2 py-2 px-2 -mx-2 rounded-lg border-b border-[var(--line)] last:border-0 hover:bg-[var(--zebra)] text-sm"
+                      style={on ? { background: "var(--accent-soft)" } : undefined} data-issue={code}>
+                      <Chip sev={def.severity}>{def.severity}</Chip>
+                      <span className="flex-1 min-w-0 font-semibold truncate">{def.title}</span>
+                      {before !== null && before !== n && (
+                        <span className="font-mono text-micro text-[var(--mute)] shrink-0" title="vs the audit before">{before === 0 ? "new" : n > before ? `+${n - before}` : `−${before - n}`}</span>
+                      )}
+                      <span className="font-mono tabular-nums text-xs shrink-0">{n}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+              {openCode && (() => {
+                const def = ISSUES[openCode];
+                const rows = byCode.get(openCode) ?? [];
+                const n = counts[openCode] ?? rows.length;
+                return (
+                  <div className="card flex-[1_1_26rem] min-w-0 md:sticky md:under-strip text-xs flex flex-col gap-1.5" data-issue-open={openCode}>
+                    <div className="flex items-center gap-2">
+                      <Chip sev={def.severity}>{def.severity}</Chip>
+                      <h2 className="text-sm font-semibold flex-1 m-0">{def.title}</h2>
+                      <span className="font-mono tabular-nums shrink-0">{n}</span>
+                    </div>
+                    <p className="m-0"><b>Why it matters:</b> {def.why}</p>
+                    <p className="m-0"><b>Fix:</b> {def.fix}</p>
+                    <ul className="m-0 p-0 list-none flex flex-col gap-0.5">
+                      {rows.slice(0, 50).map((r) => (
+                        <li key={r.id} className="flex flex-wrap items-baseline gap-x-2 min-w-0">
+                          <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-mono hover:underline break-all inline-flex items-center gap-1">{shortUrl(r.url)} <ExternalLink className="w-3 h-3 shrink-0" /></a>
+                          {r.detail && <span className="text-[var(--mute)] break-all">{r.detail}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                    {n > Math.min(rows.length, 50) && (
+                      <p className="m-0 text-micro text-[var(--mute)]">
+                        Showing {Math.min(rows.length, 50)} of {n}.
+                        {rows.length > 50 && " The rest are in the table of every finding below, which downloads as CSV."}
+                        {rows.length < n && ` Only the first ${rows.length} are stored.`}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+          {fixed.length > 0 && (
+            <p className="text-xs mb-3" style={{ color: "var(--green-on)" }} data-site-fixed>
+              ✓ No longer found since the audit before: {fixed.map((c) => ISSUES[c].title.toLowerCase()).join("; ")}.
+            </p>
+          )}
+
+          {issues.length > 0 && (
+            <details className="card mb-4" data-site-issue-table>
+              <summary className="cursor-pointer text-sm font-semibold">Every finding as a table ({issues.length})</summary>
+              <div className="flex justify-end my-1"><CsvButton table="site-audit-findings" filename="site-audit-findings" /></div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse max-md:block" data-narrow-cards data-csv="site-audit-findings">
+                  <thead className="max-md:hidden">
+                    <tr className="text-left text-[var(--mute)]">
+                      <th className={th}>Severity</th><th className={th}>Finding</th><th className={th}>Page</th><th className={th}>Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody className="max-md:block">
+                    {[...issues].sort((a, b) => SEVERITY_ORDER[a.severity as Severity] - SEVERITY_ORDER[b.severity as Severity]).map((i) => (
+                      <tr key={i.id} className="odd:bg-[var(--zebra)] max-md:block max-md:py-2 max-md:px-2">
+                        <td data-label="Severity" className={cell}>{i.severity}</td>
+                        <td data-label="Finding" className={cell}>{isIssueCode(i.code) ? ISSUES[i.code].title : i.code}</td>
+                        <td data-label="Page" className={`${cell} font-mono break-all`}>{i.url}</td>
+                        <td data-label="Detail" className={`${cell} break-all`}>{i.detail ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+
+          </div>}
+
+          {show === "pages" && <div data-site-section="pages">
+          <div className="card overflow-x-auto mb-4">
+            <div className="flex justify-end mb-1"><CsvButton table="site-audit-pages" filename="site-audit-pages" /></div>
+            <table className="w-full text-xs border-collapse max-md:block" data-narrow-cards data-csv="site-audit-pages">
+              <thead className="max-md:hidden">
+                <tr className="text-left text-[var(--mute)]">
+                  <th className={th}>Page</th>
+                  <th className={`${th} text-right`}>Answer</th>
+                  <th className={`${th} text-right`} title="Clicks from the start page; — = not reached by a link (found in the sitemap or as a language version)">Clicks</th>
+                  <th className={th}>Title</th>
+                  <th className={`${th} text-right`}>Words</th>
+                  <th className={`${th} text-right`} title="Time to deliver the page">Load</th>
+                  <th className={`${th} text-right`} title="Pages on the site linking to it">Links in</th>
+                  <th className={`${th} text-right`}>Errors</th>
+                  <th className={`${th} text-right`}>Warnings</th>
+                  <th className={`${th} text-right`}>Notices</th>
+                </tr>
+              </thead>
+              <tbody className="max-md:block">
+                {pages.map((p) => (
+                  <tr key={p.id} className="odd:bg-[var(--zebra)] max-md:block max-md:py-2 max-md:px-2">
+                    <td data-label="Page" className={`${cell} max-w-[300px]`}>
+                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-mono hover:underline line-clamp-1 break-all">{shortUrl(p.url)}</a>
+                      {p.redirectTo && <span className="block text-micro text-[var(--mute)] break-all">→ {shortUrl(p.redirectTo)}</span>}
+                    </td>
+                    <td data-label="Answer" className={num} style={p.status === 0 || p.status >= 400 ? { color: "var(--rose-on)" } : undefined}>{p.status || "none"}{p.redirectTo ? " (redirect)" : ""}{!p.indexable && p.status === 200 && !p.redirectTo ? " · not indexed" : ""}</td>
+                    <td data-label="Clicks" className={num}>{p.depth ?? "—"}</td>
+                    <td data-label="Title" className={`${cell} max-w-[260px]`}><span className="line-clamp-1">{p.title ?? "—"}</span></td>
+                    <td data-label="Words" className={num}>{p.title || p.words ? p.words : "—"}</td>
+                    <td data-label="Load" className={num}>{fmtS(p.ms)}</td>
+                    <td data-label="Links in" className={num}>{p.inLinks}</td>
+                    <td data-label="Errors" className={num} style={p.errors ? { color: "var(--rose-on)" } : undefined}>{p.errors}</td>
+                    <td data-label="Warnings" className={num}>{p.warnings}</td>
+                    <td data-label="Notices" className={num}>{p.notices}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          </div>}
+
+          {show === "site" && <div className="mb-4 max-w-3xl" data-site-section="site">
             <section className="card text-xs" data-site-facts>
-              <h2 className="text-sm font-semibold mb-2">The site as a whole</h2>
+              <h2 className="sr-only">The site as a whole</h2>
               <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
                 {summary.https && (
                   <Fact
@@ -219,6 +377,9 @@ export default async function SiteAuditPage({ searchParams }: { searchParams: Pr
               </ul>
             </section>
 
+          </div>}
+
+          {show === "speed" && <div className="mb-4" data-site-section="speed">
             <section className="card text-xs" data-site-speed={speed?.state ?? "none"}>
               <h2 className="text-sm font-semibold mb-1 flex items-center gap-1.5"><Gauge className="w-4 h-4" style={{ color: "var(--teal-on)" }} /> Page speed</h2>
               {!speed || speed.state !== "ok" ? (
@@ -265,133 +426,37 @@ export default async function SiteAuditPage({ searchParams }: { searchParams: Pr
                 </>
               )}
             </section>
-          </div>
+          </div>}
 
-          <h2 className="font-mono text-sm font-bold mb-2">What it found</h2>
-          {codes.length === 0 ? (
-            <p className="card text-sm">Nothing — every check passed.</p>
-          ) : (
-            <div className="flex flex-col gap-1.5 mb-3" data-site-issues>
-              {codes.map((code) => {
-                const def = ISSUES[code];
-                const rows = byCode.get(code) ?? [];
-                const n = counts[code] ?? rows.length;
-                const before = previous ? prevCounts[code] ?? 0 : null;
-                return (
-                  <details key={code} className="card !py-2" data-issue={code}>
-                    <summary className="flex items-center gap-2 cursor-pointer text-sm">
-                      <Chip sev={def.severity}>{def.severity}</Chip>
-                      <span className="flex-1 min-w-0 font-semibold">{def.title}</span>
-                      {before !== null && before !== n && (
-                        <span className="font-mono text-micro text-[var(--mute)] shrink-0" title="vs the audit before">{before === 0 ? "new" : n > before ? `+${n - before}` : `−${before - n}`}</span>
-                      )}
-                      <span className="font-mono tabular-nums text-xs shrink-0">{n}</span>
-                    </summary>
-                    <div className="text-xs mt-2 flex flex-col gap-1.5">
-                      <p className="m-0"><b>Why it matters:</b> {def.why}</p>
-                      <p className="m-0"><b>Fix:</b> {def.fix}</p>
-                      <ul className="m-0 p-0 list-none flex flex-col gap-0.5">
-                        {rows.slice(0, 50).map((r) => (
-                          <li key={r.id} className="flex flex-wrap items-baseline gap-x-2 min-w-0">
-                            <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-mono hover:underline break-all inline-flex items-center gap-1">{shortUrl(r.url)} <ExternalLink className="w-3 h-3 shrink-0" /></a>
-                            {r.detail && <span className="text-[var(--mute)] break-all">{r.detail}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                      {n > Math.min(rows.length, 50) && (
-                        <p className="m-0 text-micro text-[var(--mute)]">
-                          Showing {Math.min(rows.length, 50)} of {n}.
-                          {rows.length > 50 && " The rest are in the table of every finding below, which downloads as CSV."}
-                          {rows.length < n && ` Only the first ${rows.length} are stored.`}
-                        </p>
-                      )}
-                    </div>
-                  </details>
-                );
-              })}
-            </div>
-          )}
-          {fixed.length > 0 && (
-            <p className="text-xs mb-3" style={{ color: "var(--green-on)" }} data-site-fixed>
-              ✓ No longer found since the audit before: {fixed.map((c) => ISSUES[c].title.toLowerCase()).join("; ")}.
-            </p>
-          )}
-
-          {issues.length > 0 && (
-            <details className="card mb-4" data-site-issue-table>
-              <summary className="cursor-pointer text-sm font-semibold">Every finding as a table ({issues.length})</summary>
-              <div className="flex justify-end my-1"><CsvButton table="site-audit-findings" filename="site-audit-findings" /></div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs border-collapse max-md:block" data-narrow-cards data-csv="site-audit-findings">
-                  <thead className="max-md:hidden">
-                    <tr className="text-left text-[var(--mute)]">
-                      <th className={th}>Severity</th><th className={th}>Finding</th><th className={th}>Page</th><th className={th}>Detail</th>
-                    </tr>
-                  </thead>
-                  <tbody className="max-md:block">
-                    {[...issues].sort((a, b) => SEVERITY_ORDER[a.severity as Severity] - SEVERITY_ORDER[b.severity as Severity]).map((i) => (
-                      <tr key={i.id} className="odd:bg-[var(--zebra)] max-md:block max-md:py-2 max-md:px-2">
-                        <td data-label="Severity" className={cell}>{i.severity}</td>
-                        <td data-label="Finding" className={cell}>{isIssueCode(i.code) ? ISSUES[i.code].title : i.code}</td>
-                        <td data-label="Page" className={`${cell} font-mono break-all`}>{i.url}</td>
-                        <td data-label="Detail" className={`${cell} break-all`}>{i.detail ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          )}
-
-          <h2 className="font-mono text-sm font-bold mb-2">Pages <span className="text-[var(--mute)] font-normal">({pages.length})</span></h2>
-          <div className="card overflow-x-auto mb-4">
-            <div className="flex justify-end mb-1"><CsvButton table="site-audit-pages" filename="site-audit-pages" /></div>
-            <table className="w-full text-xs border-collapse max-md:block" data-narrow-cards data-csv="site-audit-pages">
-              <thead className="max-md:hidden">
-                <tr className="text-left text-[var(--mute)]">
-                  <th className={th}>Page</th>
-                  <th className={`${th} text-right`}>Answer</th>
-                  <th className={`${th} text-right`} title="Clicks from the start page; — = not reached by a link (found in the sitemap or as a language version)">Clicks</th>
-                  <th className={th}>Title</th>
-                  <th className={`${th} text-right`}>Words</th>
-                  <th className={`${th} text-right`} title="Time to deliver the page">Load</th>
-                  <th className={`${th} text-right`} title="Pages on the site linking to it">Links in</th>
-                  <th className={`${th} text-right`}>Errors</th>
-                  <th className={`${th} text-right`}>Warnings</th>
-                  <th className={`${th} text-right`}>Notices</th>
-                </tr>
-              </thead>
-              <tbody className="max-md:block">
-                {pages.map((p) => (
-                  <tr key={p.id} className="odd:bg-[var(--zebra)] max-md:block max-md:py-2 max-md:px-2">
-                    <td data-label="Page" className={`${cell} max-w-[300px]`}>
-                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-mono hover:underline line-clamp-1 break-all">{shortUrl(p.url)}</a>
-                      {p.redirectTo && <span className="block text-micro text-[var(--mute)] break-all">→ {shortUrl(p.redirectTo)}</span>}
-                    </td>
-                    <td data-label="Answer" className={num} style={p.status === 0 || p.status >= 400 ? { color: "var(--rose-on)" } : undefined}>{p.status || "none"}{p.redirectTo ? " (redirect)" : ""}{!p.indexable && p.status === 200 && !p.redirectTo ? " · not indexed" : ""}</td>
-                    <td data-label="Clicks" className={num}>{p.depth ?? "—"}</td>
-                    <td data-label="Title" className={`${cell} max-w-[260px]`}><span className="line-clamp-1">{p.title ?? "—"}</span></td>
-                    <td data-label="Words" className={num}>{p.title || p.words ? p.words : "—"}</td>
-                    <td data-label="Load" className={num}>{fmtS(p.ms)}</td>
-                    <td data-label="Links in" className={num}>{p.inLinks}</td>
-                    <td data-label="Errors" className={num} style={p.errors ? { color: "var(--rose-on)" } : undefined}>{p.errors}</td>
-                    <td data-label="Warnings" className={num}>{p.warnings}</td>
-                    <td data-label="Notices" className={num}>{p.notices}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {finished.length > 1 && (
+          {show === "history" && <div className="mb-4" data-site-section="history">
+          {(finished.length > 1) && (
         <section className="card text-xs" data-site-audit-history>
           <h2 className="text-sm font-semibold mb-2">Earlier audits</h2>
           <ul className="m-0 p-0 list-none flex flex-col gap-1">
             {finished.slice(0, 12).map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                {a.id === shown?.id ? <b>{formatZonedMoment(a.finishedAt ?? a.createdAt, tz)}</b> : <Link href={`/measure/site-audit?audit=${a.id}`} className="underline">{formatZonedMoment(a.finishedAt ?? a.createdAt, tz)}</Link>}
+                {a.id === shown?.id ? <b>{formatZonedMoment(a.finishedAt ?? a.createdAt, tz)}</b> : <Link href={siteHref({ audit: a.id })} className="underline">{formatZonedMoment(a.finishedAt ?? a.createdAt, tz)}</Link>}
+                <span className="font-mono text-[var(--mute)]">{shortUrl(a.siteUrl)}</span>
+                {a.status === "failed" ? <span style={{ color: "var(--rose-on)" }}>failed</span> : (
+                  <span className="font-mono">health {a.health == null ? "—" : `${a.health}%`} · {a.pagesChecked} page{a.pagesChecked === 1 ? "" : "s"} · <Chip sev="error">{a.errors}</Chip> <Chip sev="warning">{a.warnings}</Chip> <Chip sev="notice">{a.notices}</Chip></span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-micro text-[var(--mute)] mt-2 mb-0">{SEVERITY_LABEL.error}, {SEVERITY_LABEL.warning.toLowerCase()} and {SEVERITY_LABEL.notice.toLowerCase()} per audit. The last 12 are kept.</p>
+        </section>
+      )}
+          </div>}
+        </div>
+      )}
+
+      {finished.length > 1 && shown?.status !== "done" && (
+        <section className="card text-xs" data-site-audit-history>
+          <h2 className="text-sm font-semibold mb-2">Earlier audits</h2>
+          <ul className="m-0 p-0 list-none flex flex-col gap-1">
+            {finished.slice(0, 12).map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                {a.id === shown?.id ? <b>{formatZonedMoment(a.finishedAt ?? a.createdAt, tz)}</b> : <Link href={siteHref({ audit: a.id })} className="underline">{formatZonedMoment(a.finishedAt ?? a.createdAt, tz)}</Link>}
                 <span className="font-mono text-[var(--mute)]">{shortUrl(a.siteUrl)}</span>
                 {a.status === "failed" ? <span style={{ color: "var(--rose-on)" }}>failed</span> : (
                   <span className="font-mono">health {a.health == null ? "—" : `${a.health}%`} · {a.pagesChecked} page{a.pagesChecked === 1 ? "" : "s"} · <Chip sev="error">{a.errors}</Chip> <Chip sev="warning">{a.warnings}</Chip> <Chip sev="notice">{a.notices}</Chip></span>

@@ -1,10 +1,11 @@
 import { stop } from "@/lib/sentence";
 import Link from "next/link";
-import { ArrowUpRight, MonitorPlay, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowUpRight, RefreshCw, Sparkles } from "lucide-react";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AreaChart } from "@/components/charts";
-import { Banner, SocialHeader } from "@/components/SocialPostCard";
+import { Banner } from "@/components/SocialPostCard";
+import { YT_SECTIONS, readYoutubeState, youtubeHref, youtubeShow } from "@/lib/measure-tabs-view";
 import { AUDIT_WINDOWS, youtubeAuditFindings, youtubeAuditFor, type AuditFinding, type AuditWindow } from "@/lib/youtube/analytics";
 import { refreshYoutubeAuditAction } from "@/app/actions/youtube-audit";
 import { EmptyState } from "@/components/EmptyState";
@@ -18,8 +19,12 @@ import { CsvButton } from "@/components/CsvButton";
 // over the window, from the YouTube Analytics API, and what to do about it.
 // Every figure is measured; the one metric people expect and the API does
 // not expose (impressions / CTR) is named as such rather than left blank.
+//
+// One screen since 2026-12-11 (the owner's "2. Measures"): a head line (Refresh for editors, Ask for a plan), the
+// range, the channel line, the six figures and the daily chart, then chips What needs work · What to keep doing ·
+// Videos with ONE shown (`show`; the first with anything in it, else Videos — `youtubeShow`). `days` rides every chip.
 
-type SP = { days?: string; ok?: string; err?: string } & RangeInput;
+type SP = { days?: string; ok?: string; err?: string; show?: string } & RangeInput;
 
 const KIND: Record<AuditFinding["kind"], { label: string; hue: string }> = {
   win: { label: "keep doing", hue: "green" },
@@ -69,13 +74,13 @@ export default async function YoutubeAuditPage({ searchParams }: { searchParams:
   const res = await youtubeAuditFor(workspace.id, days);
 
   return (
-    <div className="p-6 w-full">
-      <SocialHeader
-        icon={<MonitorPlay className="w-6 h-6" strokeWidth={2.25} />}
-        title="YouTube audit"
-        blurb="Your own channel over the window: what pulled views, what held attention, what fell flat — from the YouTube Analytics API."
-      >
-        <div className="flex items-center gap-1">
+    <div className="p-4 md:p-6 w-full" data-page-gutter>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
+        <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+          <h1 className="font-mono text-xl font-bold leading-tight m-0">YouTube audit</h1>
+          <p className="text-xs text-[var(--mute)] m-0">Your own channel over the window: what pulled views, what held attention, what fell flat — from the YouTube Analytics API.</p>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
           {editor && res.state !== "not_connected" && (
             <form action={refreshYoutubeAuditAction}>
               <input type="hidden" name="days" value={days} />
@@ -90,7 +95,7 @@ export default async function YoutubeAuditPage({ searchParams }: { searchParams:
             </Link>
           )}
         </div>
-      </SocialHeader>
+      </div>
 
       <RangePicker range={range} path="/youtube" note={days === range.days ? "The audit compares each window with the one before it." : `YouTube reports trailing windows only, so this shows the last ${days} days — the nearest to the range.`} />
 
@@ -122,6 +127,7 @@ export default async function YoutubeAuditPage({ searchParams }: { searchParams:
         const wins = findings.filter((f) => f.kind === "win");
         const fixes = findings.filter((f) => f.kind === "fix");
         const infos = findings.filter((f) => f.kind === "info");
+        const show = youtubeShow(readYoutubeState(sp), { fix: fixes.length, keep: wins.length + infos.length });
         const subsNet = t.subsGained - t.subsLost;
         const engagement = t.views > 0 ? ((t.likes + t.comments + t.shares) / t.views) * 100 : null;
         const shown = a.videos.slice(0, 25);
@@ -160,10 +166,23 @@ export default async function YoutubeAuditPage({ searchParams }: { searchParams:
                   </div>
                 )}
 
-                <div className="grid gap-3 lg:grid-cols-2 mb-4">
-                  {[{ title: "What needs work", list: fixes, empty: "Nothing measured in this window fell below the channel's own bar — findings need enough videos and a previous window to compare against, so a young channel shows none either way." }, { title: "What to keep doing", list: [...wins, ...infos], empty: "Not enough measured videos yet to say what is working." }].map((col) => (
+                {/* One section at a time (2026-12-11): the chip names it. */}
+                <div className="flex flex-wrap items-center gap-2 mb-3" data-yt-chips>
+                  {YT_SECTIONS.map(([k, label]) => {
+                    const n = k === "fix" ? fixes.length : k === "keep" ? wins.length + infos.length : a.videos.length;
+                    return (
+                      <Link key={k} href={youtubeHref({ days: sp.days ? days : null, show: k })} scroll={false} aria-current={show === k ? "true" : undefined}
+                        className="btn sm !rounded-full" style={show === k ? { background: "var(--accent-soft)", color: "var(--accent-on)", borderColor: "var(--accent)" } : undefined} data-chip={k}>
+                        {label} <span className="tabular-nums text-2xs font-bold">{n}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {show !== "videos" && <div className="mb-4 max-w-4xl" data-yt-section={show}>
+                  {[{ key: "fix", title: "What needs work", list: fixes, empty: "Nothing measured in this window fell below the channel's own bar — findings need enough videos and a previous window to compare against, so a young channel shows none either way." }, { key: "keep", title: "What to keep doing", list: [...wins, ...infos], empty: "Not enough measured videos yet to say what is working." }].filter((col) => col.key === show).map((col) => (
                     <section key={col.title}>
-                      <h2 className="font-mono text-sm font-bold mb-2">{col.title}</h2>
+                      <h2 className="sr-only">{col.title}</h2>
                       {col.list.length === 0 ? (
                         <div className="card text-xs text-[var(--mute)]">{col.empty}</div>
                       ) : (
@@ -194,8 +213,9 @@ export default async function YoutubeAuditPage({ searchParams }: { searchParams:
                       )}
                     </section>
                   ))}
-                </div>
+                </div>}
 
+                {show === "videos" && <>
                 <h2 className="font-mono text-sm font-bold mb-2">Videos in the window <span className="text-[var(--mute)] font-normal">({a.videos.length}{a.videos.length === 200 ? ", API cap" : ""})</span></h2>
                 <div className="card overflow-x-auto mb-3">
                   <div className="flex justify-end mb-1"><CsvButton table="youtube-videos" filename="youtube-videos" /></div>
@@ -226,6 +246,7 @@ export default async function YoutubeAuditPage({ searchParams }: { searchParams:
                   </table>
                   {a.videos.length > shown.length && <p className="text-2xs text-[var(--mute)] mt-2 mb-0">Top {shown.length} of {a.videos.length} by views. Ask the assistant for the rest.</p>}
                 </div>
+                </>}
                 <p className="text-2xs text-[var(--mute)]">
                   Not on this page because YouTube doesn&apos;t expose them: impressions and impressions click-through rate (YouTube Studio only), and estimated revenue (a separate monetary consent the connection doesn&apos;t ask for). Everything above is measured; a dash means YouTube reported no figure, not zero.
                 </p>
