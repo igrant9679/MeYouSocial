@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { writeJson } from "@/lib/db/json";
 import { applyBrandSave } from "@/lib/brand-save";
 import { parseBrandSave, type GroupKey } from "@/lib/brand-summary";
+import { topicsReturn, withMessage } from "@/lib/research-tabs-view";
 
 // Actions for the workspace Brand hub (/brand). Everything here is
 // workspace-scoped — each company's identity is its own.
@@ -57,6 +58,9 @@ function topicRevalidate() {
 }
 function topicBack(formData: FormData, msg: string, kind: "ok" | "err" = "ok", opts?: { deleted?: boolean }): never {
   const raw = String(formData.get("back") ?? "/ideas/topics");
+  // The Topics tab comes back to its chip and the Topic opened (2026-12-11); a Topic gone is simply not opened.
+  const tab = topicsReturn(raw);
+  if (tab) redirect(withMessage(tab, kind, msg));
   // The places a Topic form can be: the Topics tab and page, Brand's
   // pointer, and the two Research surfaces that suggest one.
   let to = /^\/(ideas|brand|blog\/keywords|research)(\/|$)/.test(raw) ? raw.split("?")[0] : "/ideas/topics";

@@ -14,6 +14,7 @@ import { isIdeaFormat } from "@/lib/ideas-board";
 import { writeAudit } from "@/lib/governance";
 import { softLimitProblem } from "@/lib/soft-limits";
 import { researchReturn } from "@/lib/research-search";
+import { topicsReturn, withMessage } from "@/lib/research-tabs-view";
 
 registerOnboardingJobs();
 
@@ -237,8 +238,9 @@ export async function discoverIdeasAction(formData?: FormData) {
   const topicId = await ownTopicId(workspace.id, formData?.get("topicId"));
   const formats = String(formData?.get("formats") ?? "article").split(",").map((s) => s.trim()).filter(isIdeaFormat);
   const rawBack = String(formData?.get("back") ?? "/ideas");
-  // The Ideas board, or Articles' own Discover buttons (IDE-03).
-  const back = /^\/ideas(\/|$)/.test(rawBack) || rawBack === "/blog" ? rawBack.split("?")[0] : "/ideas";
+  // The Ideas board, or Articles' own Discover buttons (IDE-03). The Topics tab comes back to its chip and the Topic
+  // it was opened on (2026-12-11, `topicsReturn`); everywhere else without a query.
+  const back = topicsReturn(rawBack) ?? (/^\/ideas(\/|$)/.test(rawBack) || rawBack === "/blog" ? rawBack.split("?")[0] : "/ideas");
   const { runIdeation, MANUAL_CEILING, PER_CELL } = await import("@/lib/ideation");
   const run = await runIdeation(workspace.id, {
     formats: formats.length ? formats : ["article"],
@@ -253,20 +255,20 @@ export async function discoverIdeasAction(formData?: FormData) {
   const n = (v: number, w: string) => `${v} ${w}${v === 1 ? "" : "s"}`;
   if (run.saturated) {
     const names = run.skipped.map((c) => `“${c.topicName}” (${c.open})`).join(", ");
-    redirect(`${back}?err=${encodeURIComponent(
+    redirect(withMessage(back, "err", (
       run.skipped.length === 1
         ? `${names} already has ${run.skipped[0].open} open ideas — approve or reject some before discovering more.`
-        : `Every Topic already has ${MANUAL_CEILING}+ open ideas — ${names}. Approve or reject some before discovering more.`,
-    )}`);
+        : `Every Topic already has ${MANUAL_CEILING}+ open ideas — ${names}. Approve or reject some before discovering more.`
+    )));
   }
   if (!run.created) {
-    redirect(`${back}?err=${encodeURIComponent(run.untargeted ? "Nothing came back — no Topics exist, and the untargeted run returned no usable ideas. Add a Topic first." : "Nothing came back — the model returned no usable ideas, or generation is paused.")}`);
+    redirect(withMessage(back, "err", run.untargeted ? "Nothing came back — no Topics exist, and the untargeted run returned no usable ideas. Add a Topic first." : "Nothing came back — the model returned no usable ideas, or generation is paused."));
   }
   const per = run.cells.filter((c) => c.created).map((c) => `${c.created} for “${c.topicName}”`).join(", ");
   const skipped = run.skipped.length ? ` Skipped ${run.skipped.map((c) => `“${c.topicName}” (${c.open} open)`).join(", ")} — at the ${MANUAL_CEILING}-idea ceiling.` : "";
   // A count its approval rate changed is said, so a smaller run isn't a mystery (E-IDE-19).
   const tuned = run.cells.filter((c) => c.asked !== PER_CELL).map((c) => ` “${c.topicName}” asked for ${c.asked}, not ${PER_CELL}: ${c.tuning}.`).join("");
-  redirect(`${back}?ok=${encodeURIComponent(`Discovered ${n(run.created, "idea")}${per ? ` — ${per}` : run.untargeted ? " (untagged: no Topics yet)" : ""}.${skipped}${tuned}`)}`);
+  redirect(withMessage(back, "ok", `Discovered ${n(run.created, "idea")}${per ? ` — ${per}` : run.untargeted ? " (untagged: no Topics yet)" : ""}.${skipped}${tuned}`));
 }
 
 /** Write action: create a Script with the idea's context pre-loaded; open Canvas. */

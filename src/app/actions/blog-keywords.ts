@@ -11,6 +11,7 @@ import { setWorkspaceSetting } from "@/lib/settings";
 import { isSearchDataCountry, searchDataVendorLabel } from "@/lib/search-data";
 import { keywordCountry, syncKeywordVolumes, syncNewPhrases } from "@/lib/keyword-volumes";
 import { stripListMarker } from "@/lib/list-marker";
+import { keywordsReturn, withMessage } from "@/lib/research-tabs-view";
 
 /**
  * Keyword strategy (Wave A′). Honesty rule: tier is editorial priority (1 head
@@ -77,7 +78,8 @@ export async function updateKeywordAction(formData: FormData) {
   // the editor one row at a time, opened by ?edit=).
   const paused = String(formData.get("status")) === "paused";
   const what = paused !== (kw.status === "paused") ? (paused ? "Paused" : "Resumed") : "Saved";
-  redirect(`/blog/keywords?ok=${encodeURIComponent(`${what} “${kw.phrase}”.`)}#kw-${id}`);
+  // The same search and chip (2026-12-11, `keywordsReturn`), with the editor closed.
+  redirect(`${withMessage(keywordsReturn(String(formData.get("back") ?? "")), "ok", `${what} “${kw.phrase}”.`)}#kw-${id}`);
 }
 
 export async function deleteKeywordAction(formData: FormData) {
@@ -86,7 +88,8 @@ export async function deleteKeywordAction(formData: FormData) {
   const kw = await db.keyword.findFirst({ where: { id, workspaceId: workspace.id }, select: { phrase: true } });
   await db.keyword.deleteMany({ where: { id, workspaceId: workspace.id } });
   revalidatePath("/blog/keywords");
-  redirect(`/blog/keywords?${kw ? `ok=${encodeURIComponent(`Deleted “${kw.phrase}”.`)}` : `err=${encodeURIComponent("That keyword was already gone.")}`}`);
+  const to = keywordsReturn(String(formData.get("back") ?? ""));
+  redirect(kw ? withMessage(to, "ok", `Deleted “${kw.phrase}”.`) : withMessage(to, "err", "That keyword was already gone."));
 }
 
 /** AI keyword discovery grounded in the org profile; dedupes against existing. */
@@ -265,7 +268,8 @@ export async function classifyIntentsAction() {
 export async function ideaFromKeywordAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { workspace } = await requireRole("EDITOR");
-  const back = (key: "ok" | "err", text: string) => redirect(`/blog/keywords?${key}=${encodeURIComponent(text)}`);
+  // The same search and chip it was pressed in (2026-12-11, `keywordsReturn`).
+  const back = (key: "ok" | "err", text: string) => redirect(withMessage(keywordsReturn(String(formData.get("back") ?? "")), key, text));
   const kw = await db.keyword.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!kw) back("err", "That keyword isn't in this workspace.");
   // An open idea already aimed at this keyword is the idea — don't make a second.
@@ -305,7 +309,8 @@ export async function ideaFromKeywordAction(formData: FormData) {
  */
 export async function bulkKeywordsAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
-  const back = (key: "ok" | "err", text: string) => redirect(`/blog/keywords?${key}=${encodeURIComponent(text)}`);
+  // The same search and chip it was pressed in (2026-12-11, `keywordsReturn`).
+  const back = (key: "ok" | "err", text: string) => redirect(withMessage(keywordsReturn(String(formData.get("back") ?? "")), key, text));
   const ids = [...new Set(formData.getAll("ids").map(String))].slice(0, 500);
   if (!ids.length) back("err", "Tick at least one keyword first.");
   const where = { id: { in: ids }, workspaceId: workspace.id };

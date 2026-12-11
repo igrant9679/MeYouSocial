@@ -5597,3 +5597,27 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - **Bands stay for STATES** that change what the app does for everyone looking: everything paused (E-ENG-14), a declared
   incident, a support view (the operator's and the line its members see — they must be told), a free trial, a hold.
   Never add a band to ask someone to set something up: add a `HeaderNudge` (and a Needs attention row on Settings).
+
+## ⚠ Intel, Bookmarks, Topics, Keywords and Experts are one screen each (2026-12-11, the owner's "start with 1. Research and Ideas remaining tabs … all the way through without needing intervention from me")
+- **Built from the code, no canvas** — the owner asked for the batches without stopping; the decisions are pure in
+  `lib/research-tabs-view.ts` (`npm run eval:research-tabs`, a `RESEARCH_TABS_MODULE` mutation hook). A redesign moves
+  functions: every control is the old page's, under the old page's conditions (`bookmarkParts`, `topicParts`,
+  `keywordsMenu`, `keywordsPrimary`).
+- **Intel** (`/intel`): one search line, Filters folded under it (open while one is set — `intelFiltersOpen`), the
+  curated modules while nothing is searched, ONE list with Videos / Channels chips (`show`; `intelShow` — asked, else
+  Channels when the query names channels, as the old page put its Channels section first, else whichever has rows). A
+  miss offers to index from YouTube (`intelOffer`: @handle → index it, else search YouTube) and that becomes the filled
+  button. The header's Bookmarks button went: the strip has the tab.
+- **Bookmarks**: chips All / Videos / Channels; the one pressed opens beside the list, the FIRST while none is pressed
+  (`openOrFirst` — the item is the point of the page). Viewers keep Save and Remove: the old page and
+  `actions/bookmarks.ts` let any member do both.
+- **Topics** (`/ideas/topics`): New Topic is the filled button unless a Topic is open (then the pane's Save is); the
+  form opens by itself while there is none. Chips Active · Suggested (editors only) · Archived. Every Topic action
+  and Discover return to the same chip and Topic: `topicBack` (`actions/brand-hub.ts`) and `discoverIdeasAction` read
+  `topicsReturn` FIRST (`only` and `open` kept, nothing else) and add the message with `withMessage`; other pages
+  keep their old return.
+- **Keywords**: rows sit in one table per cluster, each row's editor is its own form, so the bulk form can't hold the
+  rows — the boxes join `#kw-bulk` by `form=`, and `TickedBar` now counts and clears boxes that join its form by id
+  (document listener). Every keyword action takes `back` and returns through `keywordsReturn` (only `q`, `only`, `all`
+  survive; anything else → the bare page).
+- **Experts**: ONE Add an expert (`?add=1`; open by itself with no profiles), chips Experts · Audience personas.

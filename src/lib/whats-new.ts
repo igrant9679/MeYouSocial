@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-research-ideas-tabs",
+    date: "2026-12-11",
+    title: "Intel, Bookmarks, Topics, Keywords and Experts: one screen each",
+    body: "Intel is one search line with its filters folded under it, and one list with Videos and Channels chips. Bookmarks opens the one you press beside the list. Topics opens a Topic beside the list to change, discover, archive or merge it, and keeps your place after each. Keywords has one filled button for the next step, the rest under More, a search and chips, and a bar that appears when you tick rows. Experts is one list with an Add an expert button.",
+    href: "/ideas/topics",
+    cta: "Open Topics",
+  },
+  {
     id: "2026-12-11-social-more-tabs",
     date: "2026-12-11",
     title: "Social posts' Overview, Captions, Evergreen and RSS: one screen each",

@@ -8,6 +8,9 @@ import { useEffect, useRef, useState } from "react";
  * says how many, and Clear unticks them. The bar's buttons are plain fields of that form, so nothing else needs the
  * browser. "Select all on this page" (SelectAllBox) ticks boxes without firing their change events, so the count is
  * taken after any change in the form has run.
+ *
+ * Boxes OUTSIDE the form that join it by `form="<its id>"` count too (Keywords' tables, 2026-12-11: a row holds its
+ * own edit form, so the tables can't sit inside the bulk form) — so the count listens on the document.
  */
 export function TickedBar({ name = "ids", children }: { name?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -15,15 +18,16 @@ export function TickedBar({ name = "ids", children }: { name?: string; children:
   useEffect(() => {
     const form = ref.current?.closest("form");
     if (!form) return;
-    const count = () => setN(form.querySelectorAll(`input[type=checkbox][name="${name}"]:checked`).length);
+    const count = () => setN(boxes(form, name).filter((b) => b.checked).length);
     const later = () => setTimeout(count, 0);
-    form.addEventListener("change", later);
+    document.addEventListener("change", later);
     count();
-    return () => form.removeEventListener("change", later);
+    return () => document.removeEventListener("change", later);
   }, [name]);
   const clear = () => {
     const form = ref.current?.closest("form");
-    form?.querySelectorAll<HTMLInputElement>(`input[type=checkbox][name="${name}"], input[type=checkbox][data-select-all]`).forEach((b) => { b.checked = false; });
+    if (!form) return;
+    [...boxes(form, name), ...form.querySelectorAll<HTMLInputElement>("input[type=checkbox][data-select-all]")].forEach((b) => { b.checked = false; });
     setN(0);
   };
   return (
@@ -35,4 +39,12 @@ export function TickedBar({ name = "ids", children }: { name?: string; children:
       </div>
     </div>
   );
+}
+
+/** The form's own boxes, and any outside it that join it by its id. */
+function boxes(form: HTMLFormElement, name: string): HTMLInputElement[] {
+  const sel = `input[type=checkbox][name="${name}"]`;
+  const inside = [...form.querySelectorAll<HTMLInputElement>(sel)];
+  const outside = form.id ? [...document.querySelectorAll<HTMLInputElement>(`${sel}[form="${CSS.escape(form.id)}"]`)] : [];
+  return [...inside, ...outside];
 }
