@@ -311,14 +311,14 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           <form key={row.provider} action={saveApiKeyAction} id={`key-${row.provider}`} className="card mb-3 scroll-mt-20">
             <input type="hidden" name="provider" value={row.provider} />
             <div className="flex items-start gap-3 mb-2">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <div className="font-mono font-bold text-sm flex items-center gap-2">
                   {row.label}
                   <SourceChip own={Boolean(dbVal)} shared={takenByKey.get(`api_key:${row.provider}`)} platformHas={platformHas} />
                 </div>
                 <div className="text-2xs text-[var(--mute)] font-mono mt-0.5">{row.envVar}</div>
                 <div className="text-2xs text-[var(--mute)] mt-0.5" data-key-use={row.provider}>Used for: {row.use}</div>
-                {dbVal && <div className="text-2xs font-mono text-[var(--mute)] mt-0.5">Current: {mask(dbVal)}</div>}
+                {dbVal && <div className="text-2xs font-mono text-[var(--mute)] mt-0.5 break-all">Current: {mask(dbVal)}</div>}
                 <StoredKeyWarning provider={row.provider} value={dbVal} />
                 <Link href={row.helpUrl} target="_blank" rel="noopener noreferrer" className="text-2xs inline-flex items-center gap-1 mt-1" style={{ color: "var(--accent-on)" }}>
                   Get a key from {row.helpText} <ExternalLink className="w-3 h-3" />
@@ -453,14 +453,14 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           <form key={row.vendor} action={saveSearchKeyAction} id={`key-${row.vendor}`} className="card mb-3 scroll-mt-20">
             <input type="hidden" name="vendor" value={row.vendor} />
             <div className="flex items-start gap-3 mb-2">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <div className="font-mono font-bold text-sm flex items-center gap-2">
                   {row.label}
                   <SourceChip own={Boolean(dbVal)} shared={takenByKey.get(`api_key:${row.vendor}`)} platformHas={platformHas} />
                 </div>
                 <div className="text-2xs text-[var(--mute)] font-mono mt-0.5">{row.envVar}</div>
                 <div className="text-2xs text-[var(--mute)] mt-0.5">{row.note}</div>
-                {dbVal && <div className="text-2xs font-mono text-[var(--mute)] mt-0.5">Current: {mask(dbVal)}</div>}
+                {dbVal && <div className="text-2xs font-mono text-[var(--mute)] mt-0.5 break-all">Current: {mask(dbVal)}</div>}
                 <StoredKeyWarning provider={row.vendor} value={dbVal} />
                 <Link href={row.helpUrl} target="_blank" rel="noopener noreferrer" className="text-2xs inline-flex items-center gap-1 mt-1" style={{ color: "var(--accent-on)" }}>
                   Get a key from {row.helpText} <ExternalLink className="w-3 h-3" />
@@ -618,7 +618,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           <form key={row.provider} action={saveApiKeyAction} id={`key-${row.provider}`} className="card mb-3 scroll-mt-20">
             <input type="hidden" name="provider" value={row.provider} />
             <div className="flex items-start gap-3 mb-2">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <div className="font-mono font-bold text-sm flex items-center gap-2">
                   {row.label}
                   {managed ? (
@@ -636,7 +636,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
                       : "Provided by the platform and shared with every workspace — there's nothing to set up here. Your own channel's analytics and uploads are a separate connection under Settings → Analytics."}
                   </div>
                 )}
-                {dbVal && editable && <div className="text-2xs font-mono text-[var(--mute)] mt-0.5">Current: {mask(dbVal)}</div>}
+                {dbVal && editable && <div className="text-2xs font-mono text-[var(--mute)] mt-0.5 break-all">Current: {mask(dbVal)}</div>}
                 {editable && <StoredKeyWarning provider={row.provider} value={dbVal} />}
                 {editable && (
                   <Link href={row.helpUrl} target="_blank" rel="noopener noreferrer" className="text-2xs inline-flex items-center gap-1 mt-1" style={{ color: "var(--accent-on)" }}>

@@ -179,7 +179,7 @@ export default async function BlogReportPage() {
           <section className="card anim-rise ad-4">
             <h2 className="font-mono text-sm font-bold mb-2">Keyword positions</h2>
             {positions.length === 0 ? (
-              <EmptyState variant="inline" line="No post has a recorded search position yet." action={{ label: "Add this week's numbers", href: "/blog/analytics" }} />
+              <EmptyState variant="inline" plain line="No post has a recorded search position yet." action={{ label: "Add this week's numbers", href: "/blog/analytics" }} />
             ) : (
               <HBars rows={buckets} />
             )}
@@ -229,6 +229,7 @@ export default async function BlogReportPage() {
             // this chart sends them somewhere that cannot fix it.
             note={motifUnset > 0 ? NO_BLEND_NOTE : undefined}
             action={motifUnset > 0 ? { label: "Open Articles", href: "/blog?view=list" } : { label: "See what's waiting", href: "/publish" }}
+            plain
           />
         ) : (
           <div className="max-w-lg">
@@ -266,6 +267,7 @@ function EmptyChart({ editor }: { editor: boolean }) {
       // with nothing to press.
       note={editor ? "A blank chart means not measured, never zero." : "A blank chart means not measured, never zero. An editor records the weekly numbers."}
       action={editor ? { label: "Add this week's numbers", href: "/blog/analytics" } : null}
+      plain
     />
   );
 }

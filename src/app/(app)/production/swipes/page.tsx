@@ -14,7 +14,8 @@ import { SWIPE_CHIPS, readSwipesState, swipeCounts, swipesHref } from "@/lib/pro
 // folded under it, chips All · Thumbnails · Sets · Landing pages with counts, then the pictures. Remove shows to
 // editors only (the action needs one) and also on keyboard focus, not only on hover.
 
-const field = "border border-[var(--line-2)] rounded-lg p-2 text-sm";
+// max-w-full + min-w-0: a long channel name in a dropdown can't widen the page on a phone (found on production, 12-11).
+const field = "border border-[var(--line-2)] rounded-lg p-2 text-sm max-w-full min-w-0";
 const label = "text-micro font-mono uppercase tracking-wider text-[var(--mute)]";
 
 export default async function SwipesPage({ searchParams }: { searchParams: Promise<{ kind?: string; add?: string }> }) {
@@ -65,15 +66,15 @@ export default async function SwipesPage({ searchParams }: { searchParams: Promi
           <details className="text-xs">
             <summary className="cursor-pointer text-[var(--mute)]">Or add one by hand — a picture&apos;s own address, a title and where it came from</summary>
             <form action={createSwipeAction} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-end mt-2">
-              <label className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 min-w-0 max-w-full">
                 <span className={label}>Image URL</span>
                 <input name="imageUrl" required className={`${field} font-mono`} />
               </label>
-              <label className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 min-w-0 max-w-full">
                 <span className={label}>Title</span>
                 <input name="title" className={field} />
               </label>
-              <label className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 min-w-0 max-w-full">
                 <span className={label}>Source URL</span>
                 <input name="sourceUrl" className={`${field} font-mono`} />
               </label>

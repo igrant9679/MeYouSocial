@@ -260,7 +260,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
         </p>
         <ul className="flex flex-col gap-2">
           {MOTIF_PLATFORMS.map((p) => (
-            <li key={p} className="flex items-center gap-2">
+            <li key={p} className="flex flex-wrap items-center gap-2">
               <span className="text-xs w-36 shrink-0">{PLATFORM_LABELS[p]}</span>
               <form action={setPlatformMotifAction} className="flex items-center gap-2">
                 <input type="hidden" name="platform" value={p} />

@@ -10,7 +10,7 @@ export function FormatChip({ format, channel }: { format: IdeaFormat; channel?: 
   const hue = format === "article" ? "rose" : format === "video" ? "violet" : "blue";
   const label = format === "article" ? "Article" : format === "video" ? `Video${channel ? ` · ${channel}` : ""}` : "Post";
   return (
-    <span className="font-mono text-micro font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0" style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }} title={format === "video" ? `Video idea${channel ? ` on ${channel}` : ""}` : format === "article" ? "Article idea" : "Social post idea"}>
+    <span className="font-mono text-micro font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 inline-block max-w-[10rem] truncate align-middle" style={{ background: `var(--${hue}-soft)`, color: `var(--${hue}-on)` }} title={format === "video" ? `Video idea${channel ? ` on ${channel}` : ""}` : format === "article" ? "Article idea" : "Social post idea"}>
       {label}
     </span>
   );

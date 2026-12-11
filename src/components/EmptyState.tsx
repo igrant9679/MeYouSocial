@@ -41,6 +41,7 @@ export function EmptyState({
   tone = "quiet",
   icon,
   variant = "card",
+  plain = false,
 }: {
   /** One sentence. Says WHY it is empty, not just that it is. */
   line: React.ReactNode;
@@ -53,7 +54,11 @@ export function EmptyState({
   icon?: React.ReactNode;
   /** "inline" drops the card chrome, for use inside a .card that already exists. */
   variant?: "card" | "inline";
+  /** A plain button, not a filled one: the page already has its ONE filled button, or several empty blocks sit side
+   *  by side (Reports, the Article report — found on production 2026-12-11, four filled buttons on one screen). */
+  plain?: boolean;
 }) {
+  const btn = plain ? "btn" : "btn primary";
   const framed = variant === "card";
   const style =
     tone === "attention"
@@ -76,13 +81,13 @@ export function EmptyState({
       </div>
       {action &&
         ("href" in action ? (
-          <Link href={action.href} className="btn primary shrink-0">{action.label}</Link>
+          <Link href={action.href} className={`${btn} shrink-0`}>{action.label}</Link>
         ) : (
           <form action={action.run} className="shrink-0">
             {Object.entries(action.fields ?? {}).map(([k, v]) => (
               <input key={k} type="hidden" name={k} value={v} />
             ))}
-            <SubmitButton className="btn primary" pendingText={action.pendingText}>{action.label}</SubmitButton>
+            <SubmitButton className={btn} pendingText={action.pendingText}>{action.label}</SubmitButton>
           </form>
         ))}
     </div>

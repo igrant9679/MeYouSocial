@@ -375,7 +375,9 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                         <th className="py-1.5 pr-3 font-semibold" title="The provider's paid-competition index, 0–100">Competition</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Cost per click, USD">CPC</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Google's average position for the phrase over the last 28 days of Search Console, weighted by impressions, and the page that did best">Google</th>
-                        {editor && <th className="py-1.5 font-semibold"><span className="sr-only">Make an idea</span></th>}
+                        {/* `relative`: the hidden label's box stays inside the table's scroll box — without it the label sat
+                            outside and a phone scrolled the whole page sideways (found on production, 2026-12-11). */}
+                        {editor && <th className="py-1.5 font-semibold relative"><span className="sr-only">Make an idea</span></th>}
                       </tr>
                     </thead>
                     <tbody>

@@ -170,7 +170,8 @@ check("all answered is green", answeredHue(7, 7) === "green");
 check("some answered is amber", answeredHue(3, 7) === "amber");
 check("none answered is rose", answeredHue(0, 7) === "rose");
 check("Experts' sentence with nobody", expertsSentence(0, 0).startsWith("Real people whose knowledge"));
-check("Experts' sentence", expertsSentence(2, 1) === "2 experts drafts can speak as; 1 audience persona, who never speak.", expertsSentence(2, 1));
+check("Experts' sentence", expertsSentence(2, 1) === "2 experts a draft can speak as, and 1 audience persona (they describe readers and never speak).", expertsSentence(2, 1));
+check("Experts' sentence: none says no", expertsSentence(11, 0) === "11 experts a draft can speak as, and no audience personas (they describe readers and never speak).", expertsSentence(11, 0));
 
 console.log(`\nresearch tabs: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

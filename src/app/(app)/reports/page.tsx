@@ -74,6 +74,7 @@ export default async function ReportsHubPage({ searchParams }: { searchParams: P
           line="No search or click numbers have been recorded for this workspace yet, so the traffic and ranking panels in these reports will read as dashes."
           note={admin ? "A dash means not measured, never zero. Connecting Search Console and GA4 also needs someone to grant access on Google's side." : "A dash means not measured, never zero. An admin connects the analytics accounts."}
           action={admin ? { label: "Connect analytics", href: "/admin/analytics" } : editor ? { label: "Enter numbers by hand", href: "/blog/analytics" } : null}
+          plain
         />
       )}
 

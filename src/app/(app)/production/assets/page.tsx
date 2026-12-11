@@ -17,7 +17,8 @@ import { ASSET_CHIPS, assetsHref, readAssetsState } from "@/lib/production-tabs-
 // only — their actions need one (they showed to viewers and failed for them). An import now says how many it added
 // (`imported`, which the page never read).
 
-const field = "border border-[var(--line-2)] rounded-lg p-2 text-sm";
+// max-w-full + min-w-0: a long channel name in a dropdown can't widen the page on a phone (found on production, 12-11).
+const field = "border border-[var(--line-2)] rounded-lg p-2 text-sm max-w-full min-w-0";
 const label = "text-micro font-mono uppercase tracking-wider text-[var(--mute)]";
 
 export default async function AssetsPage({ searchParams }: { searchParams: Promise<{ q?: string; favs?: string; channelId?: string; add?: string; imported?: string }> }) {
@@ -67,7 +68,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
 
       {addOpen && (
         <form action={createAssetAction} className="card flex flex-wrap items-end gap-2 mb-3" data-asset-add>
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1 min-w-0 max-w-full">
             <span className={label}>Kind</span>
             <select name="kind" className={field}>
               <option value="broll">B-roll</option>
@@ -85,7 +86,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
             <span className={label}>URL (optional)</span>
             <input name="url" className={`${field} font-mono`} />
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1 min-w-0 max-w-full">
             <span className={label}>Channel</span>
             <select name="channelId" className={field}>
               <option value="">All channels</option>
@@ -131,7 +132,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
           <summary className="cursor-pointer text-[var(--mute)] inline-flex items-center gap-1.5"><Upload className="w-3.5 h-3.5" /> Import a shot list or markers (Premiere Pro, Frame.io, CSV)</summary>
           <form action={importMarkersAction} className="card flex flex-col gap-2 mt-2">
             <div className="flex flex-wrap items-end gap-2">
-              <label className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 min-w-0 max-w-full">
                 <span className={label}>Source</span>
                 <select name="source" className={field}>
                   <option value="premiere_marker">Premiere Pro markers</option>
@@ -139,7 +140,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                   <option value="csv">Generic CSV</option>
                 </select>
               </label>
-              <label className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 min-w-0 max-w-full">
                 <span className={label}>Channel scope (optional)</span>
                 <select name="channelId" className={field}>
                   <option value="">All channels</option>
@@ -147,7 +148,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                 </select>
               </label>
             </div>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 min-w-0 max-w-full">
               <span className={label}>Paste markers (one per line, optional comma-separated `timecode, name, note`)</span>
               <textarea name="raw" required rows={6} placeholder={"00:01:23, Establishing wide, Cold open\n00:04:05, B-roll laptop close-up"} className={`${field} font-mono`} />
             </label>

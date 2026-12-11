@@ -288,5 +288,7 @@ export function answeredHue(answered: number, total: number): "green" | "amber" 
 
 export function expertsSentence(experts: number, personas: number): string {
   if (experts === 0 && personas === 0) return "Real people whose knowledge drafts speak in, and the audiences the content is for.";
-  return `${plural(experts, "expert")} drafts can speak as; ${plural(personas, "audience persona")}, who never speak.`;
+  // "no" for a zero, and the clause reads on its own (it was "11 experts drafts can speak as; 0 audience personas").
+  const n = (k: number, word: string) => (k === 0 ? `no ${word}s` : plural(k, word));
+  return `${n(experts, "expert")} a draft can speak as, and ${n(personas, "audience persona")} (they describe readers and never speak).`;
 }

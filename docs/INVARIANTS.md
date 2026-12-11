@@ -5681,3 +5681,14 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   invitation (the approval switch is plain); Analytics:
   connect the Google account; Keys: saving an LLM key; Connections: connect the mailbox; Email: the workspace's own SMTP
   Save; Workspace: Save settings (Save model choices and Branding's are plain); Sign-ups: the trial's Save (Make the signing secret is plain too). Bodies are unchanged.
+- **Phone width, found on production 2026-12-11 with real data** (none showed on the local copy's short names): ⚠ a
+  `sr-only` label is `position: absolute`, so inside a table's `overflow-x-auto` box it ESCAPES the box unless an
+  ancestor inside the box is positioned — Keywords' header label sat at x≈550 and the whole page scrolled sideways (its
+  `<th>` is `relative` now; don't make the scroll box itself `relative`, that would clip row menus). A dropdown holding
+  a long channel name sizes to it: Assets' and Swipes' fields are `max-w-full min-w-0` and their labels
+  `min-w-0 max-w-full`. Keys' masked key is one unbroken string (`break-all`, the column `min-w-0`). Tone & motifs'
+  Per network row wraps. An idea's video chip caps the channel name at 10 rem with … (`FormatChip`).
+- **Empty blocks don't add filled buttons** (found on production the same day: Reports showed New report AND Connect
+  analytics filled; the Article report four filled empty-chart buttons): `EmptyState plain` draws its one step as a
+  plain button — use it wherever the page already has its filled button or several empty blocks sit side by side
+  (`ReportBlocks`' empties are always plain).

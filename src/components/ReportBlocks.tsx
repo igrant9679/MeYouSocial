@@ -49,6 +49,7 @@ function Empty({ children, to, cta, canAct = true }: { children: React.ReactNode
   return (
     <EmptyState
       variant="inline"
+      plain
       line={<span className="text-xs text-[var(--mute)]">{children}</span>}
       // ⚠ `canAct` is not decoration. Reports are the one surface a VIEWER is
       // expected to live on, and every action these blocks offer needs EDITOR:
