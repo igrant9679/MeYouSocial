@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 
 const CloseCtx = createContext<() => void>(() => {});
 
@@ -31,7 +31,12 @@ export function RowMenuDone() {
  * the action replaces — Let go becomes Hold — is gone before its pending ends, so RowMenuDone never fires; for that
  * the menu remembers a submit and closes when the page's answer arrives (new children from the server).
  */
-export function RowMenu({ label, children }: { label: string; children: React.ReactNode }) {
+export function RowMenu({ label, text, children }: {
+  label: string;
+  /** Words on the button (Captions' "Add days", 2026-12-11), with a down arrow; without them it is the row's ⋯. */
+  text?: string;
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -77,15 +82,15 @@ export function RowMenu({ label, children }: { label: string; children: React.Re
         <button
           ref={button}
           type="button"
-          className="btn sm !px-2 !min-h-9"
+          className={text ? "btn sm whitespace-nowrap" : "btn sm !px-2 !min-h-9"}
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={label}
-          title={label}
+          aria-label={text ? undefined : label}
+          title={text ? undefined : label}
           onClick={() => setOpen((o) => !o)}
           data-row-menu-toggle
         >
-          <MoreHorizontal className="w-4 h-4" />
+          {text ? <>{text} <ChevronDown className="w-3.5 h-3.5" aria-hidden /></> : <MoreHorizontal className="w-4 h-4" />}
         </button>
         {open && (
           <div

@@ -5531,3 +5531,50 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - What each plugin opens to REST (their source, 2026-12-10) is in `seo-plugins.ts`'s header: Yoast ≤27 nothing, 28 title
   / description / focus keyword, 29 all (social ones need Yoast's advanced-settings permission); Rank Math nothing
   through core REST — its own `rankmath/v1/updateMeta` is not called yet.
+
+## ⚠ Social posts' Overview, Captions, Evergreen and RSS are one screen each with ONE filled button (2026-12-11, the "Social posts' last four" mock-ups; the owner's "Social posts' last four")
+
+- **The decisions are pure** in `src/lib/social/more-tabs-view.ts` (`npm run eval:social-more`, 152 checks on made-up
+  data; 30 mutants, all caught — `SOCIAL_MORE_VIEW_MODULE` points the eval at a mutated copy). The pages own no data and
+  use the actions that already existed; each control keeps the OLD page's condition. A redesign moves functions; it adds
+  and removes none. The eval reads `lib/social/overview.ts` so every attention kind has a tag (`attentionTag`), checks
+  every caption scenario against `caption-studio/prompts`, and every Evergreen address against `safeListBack`.
+- **Overview** `/distribute`: one head line — the sentence (`overviewSentence`: the next send in the posting zone, the
+  queue's size) and **New post** for whoever may follow `/social/compose`, filled ONLY when `primaryFix` is null. Five
+  figures (`overviewFigures`: scheduled → Queue, drafts → Drafts, replies waiting → Engage, published in 30 days →
+  Social performance, free slots in the next 7 days → Settings → Schedule; a dash with no slots set, amber at 0 free),
+  each a link only if `canFollow`. **Needs you**: the warn items with a tag and their own button — the first one the role
+  can follow is the page's one filled button (`primaryFix`) — then **Worth knowing**; with nothing waiting it says so.
+  **Next in the queue**: the next `OVERVIEW_QUEUE_ROWS` (5; it was 10) with **All N in Queue** and the old three empty
+  states; a row's Open goes to the editor when the role can follow it, else the post's page. Beside: Accounts (red = can't
+  post now, the reason on hover; Manage for admins), Recently published (5, Sent), Replies (always shown now).
+- **Captions** `/social/captions` (h1 "Captions", was "Caption Studio"; the Help's question keeps the old name): chips
+  per scenario are links. Special days, editors only: a month card (← →, a count line), **Add days** — a `RowMenu`
+  with `text` (a labelled button instead of ⋯) — holding One day…, Paste a list…, From the holiday library (`?add=`)
+  and Copy from <last year> (`rollForwardAction`); days are rows with **Pick** (`updateSpecialDayAction` with
+  `pickToggleFields`: flips `selected`, keeps verified, note and day) and **Edit** (`?edit=<cuid>`: date, Date checked,
+  note, Save — a picked day posts `selected=on` so Save never un-picks it — and DeleteButton). The library shows when
+  the month has no days or `add=library` (`libraryShown`). `add` and `edit` apply to special days only and `edit` must
+  be a cuid (`readCaptionsState`). Write is the primary button, disabled at 0 picked (`writeDaysButton`). Campaign,
+  images and countdown keep their forms; Previous captions and notes fold. Batches beside (`batchLine`: "in review"
+  while any caption is unposted or flagged). Viewers read "Writing captions needs an editor." and see the batches.
+  `flashErr` is shown now — the delete action's refusal was never displayed.
+- **Evergreen** `/social/evergreen`: chips All · Due · Cooling down · A copy queued · Not sent yet · Done (`chipOf`:
+  finished, ended and off are Done; `evergreenCounts`), `only` and `open` in the address (`evergreenHref`, which
+  `safeListBack` accepts), the post pressed opens beside the list (`pickOpen`): its settings form (`key` = the post, so
+  a second post never shows the first one's values; `back` = this view) and **Stop recycling** as its OWN form (two
+  submit buttons in one form share one pending state), **Open the post**; editors only (`evergreenControls`). **Why
+  due posts wait** (`slotWait`, read in the module-level `whyDueWait` — `Date.now()` stays out of render): with fill on
+  and posts due, the page says so when posting is paused, no slots are set, or the next 7 days have no free slot
+  (`getQueue`'s free slots within the recycler's own `FILL_HORIZON_DAYS`), and each due post reads
+  "Due — waiting for a free slot" (`evergreenStateLabel`). LSI Media had five due posts and no free slot that week.
+- **RSS** `/social/rss`: **Follow a feed** (editors, while the form is shut) unfolds the form (`?add=1`; open by itself
+  with no feeds — `rssFormOpen`); the feeds list with a state (`feedState`: Paused / Last read failed / Following); the
+  feed pressed opens beside it with Check now, Pause / Resume, Delete (editors, `rssControls`), its address and last
+  error, its rules, the update form (`key` = the feed) and **Its latest items** with each item's fate. Every action in
+  `actions/social-rss.ts` returns to the feed it acted on (`rssBack`, which drops an `open` that isn't a cuid); a
+  refused add returns with the form open, adding an existing feed opens that feed.
+- **On a phone** no page is wider than the screen: the long "New items become" choice is `w-full` in a `min-w-0`
+  label, and the Captions file pickers are capped at the column (`min-w-0 max-w-full`).
+- **Copy follows:** Help ("How does the Social posts Overview work?" new; "What is Caption Studio?", "How do RSS feeds
+  work?", "What does “evergreen” mean on a social post?" and the Socialmonials map reworded), What's new, the skill.

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-social-more-tabs",
+    date: "2026-12-11",
+    title: "Social posts' Overview, Captions, Evergreen and RSS: one screen each",
+    body: "The Overview puts what needs you first, with one filled button for the first fix, then the next five sends and your accounts. Captions shows a month's special days as rows you Pick or Edit, with Add days holding the holiday library and last year's copy. Evergreen and RSS open the post or feed you press beside the list, and Evergreen says when due posts wait for a free slot, and why.",
+    href: "/distribute",
+    cta: "Open Social posts",
+  },
+  {
     id: "2026-12-10-seo-plugin-check",
     date: "2026-12-10",
     title: "Website checks which SEO plugin your site really runs",

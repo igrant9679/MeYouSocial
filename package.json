@@ -51,6 +51,7 @@
     "eval:video": "tsx scripts/video-eval.mts",
     "eval:video-tabs": "tsx scripts/video-tabs-eval.mts",
     "eval:articles-tabs": "tsx scripts/articles-tabs-eval.mts",
+    "eval:social-more": "tsx scripts/social-more-eval.mts",
     "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
     "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
