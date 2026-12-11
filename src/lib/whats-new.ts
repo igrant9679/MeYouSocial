@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-forgot-password-clearer",
+    date: "2026-12-11",
+    title: "Forgot password? is easier to find on the sign-in page",
+    body: "It now sits at the right of the Password label instead of in small grey type at the foot of the card, and a wrong password's message offers Reset your password too. Help has an answer for it: signed out, signed in, and for a teammate.",
+    href: "/help?q=password",
+    cta: "Read the answer",
+  },
+  {
     id: "2026-12-11-use-video-in-post",
     date: "2026-12-11",
     title: "Use in a post: a video made here goes straight into a social post",

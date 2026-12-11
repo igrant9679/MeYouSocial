@@ -741,6 +741,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["invite", "team"],
       },
       {
+        q: "How do I reset a forgotten password if I can't sign in?",
+        a: "**Signed out:** on the sign-in page, press **Forgot password?** at the right of the Password label (or **Reset your password** in the message after a wrong password). Enter your email and press **Send reset link**; the link works once, for an hour. It's sent from your workspace's mailbox, so if nothing arrives, ask one of its admins.\n\n**Signed in:** your avatar → **Your settings** → **Change password**.\n\n**For a teammate (admins):** Settings → **People** → their row → **Reset link** makes a one-hour, single-use link to give them directly — for when the reset email can't arrive.",
+        tags: ["password", "forgot password", "reset password", "reset link", "sign in", "can't sign in", "change password"],
+        links: [{ label: "Change password →", href: "/settings#password" }],
+      },
+      {
         q: "What can each role do?",
         a: "**Admin** = everything, including user management and workspace settings.\n**Editor** = create/edit scripts, run AI, manage channels, voice, audience, ideas, research.\n**Viewer** = read-only — sees scripts and research but can't generate or edit.",
         tags: ["roles", "permissions"],

@@ -115,12 +115,15 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <p className="text-sm text-[var(--mute)] mb-5">to {PRODUCT}</p>
         {error === "use_google" ? <p className="text-sm text-[var(--brand-on)] mb-3">Your company signs in with Google — use Continue with Google below.</p>
           : error === "expired" ? <p className="text-sm text-[var(--brand-on)] mb-3">That sign-in took more than five minutes — enter your password again.</p>
-          : error && <p className="text-sm text-[var(--brand-on)] mb-3">Invalid email or password.</p>}
+          : error && <p className="text-sm text-[var(--brand-on)] mb-3">Invalid email or password. <Link href="/forgot" className="font-semibold underline" data-testid="forgot-after-error">Reset your password</Link> if you&apos;ve forgotten it.</p>}
         {reset === "1" && <p className="text-sm bg-[var(--green-soft)] text-[var(--green-on)] rounded-md px-3 py-2 mb-3">Password updated. Sign in with your new password.</p>}
         <form action={signinAction} className="flex flex-col gap-3">
           {next && <input type="hidden" name="next" value={next} />}
           <ValidatedInput label="Email" name="email" type="email" required autoComplete="email" className="w-full border border-[var(--line-2)] rounded-lg px-3 py-2 text-sm" />
-          <ValidatedInput label="Password" name="password" type="password" required minLength={8} autoComplete="current-password" className="w-full border border-[var(--line-2)] rounded-lg px-3 py-2 text-sm" />
+          {/* "Forgot password?" sits on the Password label's line, where people look for it — it was a grey
+              text-xs link at the card's foot that the owner couldn't find (2026-12-11). */}
+          <ValidatedInput label="Password" name="password" type="password" required minLength={8} autoComplete="current-password" className="w-full border border-[var(--line-2)] rounded-lg px-3 py-2 text-sm"
+            labelAside={<Link href="/forgot" className="text-sm font-semibold text-[var(--accent-on)] hover:underline" data-testid="forgot-password">Forgot password?</Link>} />
           <SubmitButton className="btn primary mt-2" pendingText="Signing in…">Sign in</SubmitButton>
         </form>
         {env.ENABLE_GOOGLE_SSO && (
@@ -129,8 +132,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <SubmitButton className="btn w-full" pendingText="Redirecting…">Continue with Google</SubmitButton>
           </form>
         )}
-        <p className="text-xs text-[var(--mute)] mt-4 text-center flex items-center justify-between">
-          <Link href="/forgot" className="text-[var(--mute)] hover:text-[var(--accent-on)]">Forgot password?</Link>
+        <p className="text-xs text-[var(--mute)] mt-4 text-center">
           {/* An invitee bounced here from /invitations/<token> keeps the token:
               the token is what lets them in, so they get "Create one". Everyone
               else is sent to the membership website to join. */}
@@ -143,7 +145,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           )}
         </p>
         {!inviteToken && ownSignupOpen && (
-          <p className="text-xs text-[var(--mute)] mt-2 text-right">or <a href={joinUrl} className="text-[var(--accent-on)] font-semibold" data-testid="join-meyousocial">join through MeYouSocial</a></p>
+          <p className="text-xs text-[var(--mute)] mt-2 text-center">or <a href={joinUrl} className="text-[var(--accent-on)] font-semibold" data-testid="join-meyousocial">join through MeYouSocial</a></p>
         )}
       </div>
     </div>
