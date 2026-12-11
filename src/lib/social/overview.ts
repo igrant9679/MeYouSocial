@@ -147,12 +147,12 @@ export async function getSocialOverview(workspaceId: string): Promise<SocialOver
     db.socialPost.count({ where: { workspaceId, status: { in: ["posted", "partial"] } } }),
     db.socialPost.count({ where: { workspaceId, status: { in: ["posted", "partial"] }, publishedAt: { gte: last30 } } }),
   ]);
-  const [accountRows, posts, queue, zernioReady, requireApproval] = await Promise.all([
+  const [accountRows, posts, queue, zernioReady, requireApproval, legsAhead] = await Promise.all([
     db.zernioAccount.findMany({
       where: { workspaceId },
       orderBy: { createdAt: "asc" },
       select: {
-        id: true, platform: true, displayName: true, username: true, status: true,
+        id: true, accountId: true, platform: true, displayName: true, username: true, status: true,
         needsReconnection: true, platformStatus: true, platformStatusReason: true,
         tokenExpiresAt: true, intentionalDisconnectAt: true, healthCheckedAt: true,
       },
@@ -170,18 +170,19 @@ export async function getSocialOverview(workspaceId: string): Promise<SocialOver
     getQueue(workspaceId),
     zernioConfigured(workspaceId),
     getSetting("social:require_approval", workspaceId).catch(() => "").then((v) => v === "true"),
+    // Unsent legs of posts scheduled in the next 7 days, per account — the definition the health sweep's
+    // alert uses (account-health.ts). COUNTED, not read off the 300-post sample, like the headline counts.
+    db.socialPostTarget.groupBy({
+      by: ["accountId"],
+      where: { status: { not: "posted" }, post: { workspaceId, status: "scheduled", scheduledAt: { gte: now, lte: in7 } } },
+      _count: { _all: true },
+    }),
   ]);
 
   // ── Accounts ──────────────────────────────────────────────────────────────
-  const scheduledSoon = posts.filter(
-    (p) => p.status === "scheduled" && p.scheduledAt && p.scheduledAt >= now && p.scheduledAt <= in7,
-  );
-  const perAccountAhead = new Map<string, number>();
-  for (const p of scheduledSoon) {
-    for (const t of p.targets) {
-      perAccountAhead.set(t.accountId, (perAccountAhead.get(t.accountId) ?? 0) + 1);
-    }
-  }
+  // ⚠ A leg's accountId is ZERNIO's account id (ZernioAccount.accountId), never the row's own id: keyed by
+  // `a.id`, every account read 0 and a broken one said "Nothing is scheduled against it yet" (found 2026-12-11).
+  const perAccountAhead = new Map(legsAhead.map((g) => [g.accountId, g._count._all]));
 
   const accounts: AccountHealth[] = accountRows.map((a) => {
     const net = networkFor(a.platform);
@@ -192,7 +193,7 @@ export async function getSocialOverview(workspaceId: string): Promise<SocialOver
       name: a.displayName ?? a.username ?? net?.label ?? a.platform,
       color: net?.color ?? "var(--mute)",
       status: a.status,
-      scheduledAhead: perAccountAhead.get(a.id) ?? 0,
+      scheduledAhead: perAccountAhead.get(a.accountId) ?? 0,
       trouble: troubleWith(a),
       tokenExpiresAt: a.tokenExpiresAt,
       healthCheckedAt: a.healthCheckedAt,

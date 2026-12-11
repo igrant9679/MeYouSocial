@@ -137,13 +137,16 @@ export function StageStrip({
     return n > 0 ? pill(n, true, `${n} waiting on a person`) : null;
   };
 
-  // Two ways into More, and never for the entry you're in:
-  //  · a `more` page (Social posts' Captions, Evergreen, RSS) at every width above a phone;
-  //  · past INLINE, an entry of the row between phone and laptop widths (E-SHL-13).
+  // Two ways into More:
+  //  · a `more` page (Social posts' Captions, Evergreen, RSS) at every width above a phone — the one you're on too:
+  //    More then wears its name, lit ("Evergreen ▾"). Shown as a tab of its own it cost the row ~100 px, and at
+  //    1,180 px (the owner's window) More dropped to a line of its own (found on production 2026-12-11);
+  //  · past INLINE, an entry of the row between phone and laptop widths (E-SHL-13), never the one you're in.
   // The rail is 76 px at every width since 2026-12-05, so the row has its room from `lg` up (it was `xl`).
   const row = entries.filter((e) => !e.more);
   const overflow = row.length > INLINE + 1;
-  const foldsAlways = (e: StageEntry) => e.more && !isOn(e);
+  const foldsAlways = (e: StageEntry) => !!e.more;
+  const moreOn = entries.find((e) => e.more && isOn(e)) ?? null;
   const foldsMid = (e: StageEntry) => !e.more && overflow && row.indexOf(e) >= INLINE && !isOn(e);
   const alwaysFolded = entries.filter(foldsAlways);
   const midFolded = entries.filter(foldsMid);
@@ -179,7 +182,8 @@ export function StageStrip({
       data-stage-strip={key}
     >
       <div className="px-6 flex items-center gap-1 flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:whitespace-nowrap">
-        <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--mute)] pr-2">{stage.label}</span>
+        {/* Between a phone and 1,280 px the rail's lit entry already names the stage, and the row needs the ~110 px. */}
+        <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--mute)] pr-2 sm:max-xl:hidden">{stage.label}</span>
         {!home && (
           <Link href={stage.href} aria-current={pathname === stage.href && !pendingHref ? "page" : undefined} className={linkClass} style={onOverview ? lit : dim} onClick={press(stage.href)} data-pending={onOverview ? pendingMark : undefined}>
             Overview{badge(stage.href)}
@@ -209,8 +213,13 @@ export function StageStrip({
         {(alwaysFolded.length > 0 || midFolded.length > 0) && (
           // Keyed on the clicked tab too, so picking one from More closes the menu at once.
           <details key={`${pathname}|${pendingHref ?? ""}`} className={"relative hidden sm:block" + (alwaysFolded.length ? "" : " lg:hidden")} data-strip-more>
-            <summary className={`${linkClass} cursor-pointer list-none hover:text-[var(--ink)]`} style={dim}>
-              More ▾
+            <summary
+              className={`${linkClass} cursor-pointer list-none hover:text-[var(--ink)]`}
+              style={moreOn ? lit : dim}
+              data-pending={moreOn ? pendingMark : undefined}
+              title={alwaysFolded.length ? `Under More: ${alwaysFolded.map((e) => e.label).join(" · ")}` : undefined}
+            >
+              {moreOn ? moreOn.label : "More"} ▾
               {alwaysUrgent + midUrgent > 0 && <span className="lg:hidden">{pill(alwaysUrgent + midUrgent, true, `${alwaysUrgent + midUrgent} waiting on a person`)}</span>}
               {alwaysUrgent > 0 && <span className="hidden lg:inline">{pill(alwaysUrgent, true, `${alwaysUrgent} waiting on a person`)}</span>}
             </summary>
@@ -221,7 +230,15 @@ export function StageStrip({
                 </Link>
               ))}
               {alwaysFolded.map((e) => (
-                <Link key={e.key} href={e.href} onClick={press(e.href)} className="text-sm px-3 py-2 hover:bg-[var(--zebra)] flex items-center justify-between gap-2" data-strip-more-page>
+                <Link
+                  key={e.key}
+                  href={e.href}
+                  onClick={press(e.href)}
+                  aria-current={isOn(e) && !pendingHref ? "page" : undefined}
+                  className={`text-sm px-3 py-2 hover:bg-[var(--zebra)] flex items-center justify-between gap-2${isOn(e) ? " font-semibold" : ""}`}
+                  style={isOn(e) ? { color: "var(--accent-on)" } : undefined}
+                  data-strip-more-page
+                >
                   {e.label}{entryBadge(e)}
                 </Link>
               ))}

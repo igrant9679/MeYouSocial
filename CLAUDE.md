@@ -233,7 +233,7 @@ but it means **bad output can look like real output**. Rules learned the hard wa
   recently". ⚠ A change people will notice adds its entry there in the same commit, beside the Help and Elsie's knowledge.
 - **Stage strip** `src/lib/stages.ts` + `src/components/StageStrip.tsx` — each stage's tabs, as data. Since 2026-11-17
   Settings and Measure are GROUPED (Production too since 2026-12-10, under Video; Social posts was too, until 2026-12-05: it is ONE row again, and a tab marked
-  `more` sits under the strip's More menu at every width above a phone): a tab may carry `group`, `stageEntries()` folds the list into the
+  `more` sits under the strip's More menu at every width above a phone — on one, More wears its name, since 2026-12-11): a tab may carry `group`, `stageEntries()` folds the list into the
   first row, and the second row lists the pages of the group you are in. ⚠ Pages kept their names and URLs — a new
   page goes into a group (or stands alone) in `stages.ts` and appears in the strip, Ctrl+K, the Help map and the
   Settings index by itself; never render `group` by hand, and never give a tab a name a stage or group already has.

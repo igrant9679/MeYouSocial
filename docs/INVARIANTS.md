@@ -3936,7 +3936,7 @@ eye lands first.
 - **Social posts is one row of tabs** (`lib/stages.ts`): Compose · Queue · Sent · Drafts · Approvals · Calendar ·
   Engage · Media, then **More ▾** holding Captions · Evergreen · RSS. `StageTab.more` marks a page kept under More at
   every width above a phone (`StageEntry.more`; never on a tab that has a `group`). The page you are on always shows on
-  the row. A row of more than seven still folds everything after its sixth entry into the same menu below `lg`. More's
+  the row — a More page as More itself, lit and wearing its name ("Evergreen ▾", since 2026-12-11). A row of more than seven still folds everything after its sixth entry into the same menu below `lg`. More's
   badge counts only what waits on a person. Settings and Measure KEEP their groups: this supersedes the 2026-11-17
   section for Social posts alone. `stripPhrase` says the menu as `More [Captions, Evergreen, RSS]`. "Media & feeds" and
   "Social posts → Posts →" are retired names (`scripts/check-retired-names.mts`).
@@ -5576,5 +5576,12 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   refused add returns with the form open, adding an existing feed opens that feed.
 - **On a phone** no page is wider than the screen: the long "New items become" choice is `w-full` in a `min-w-0`
   label, and the Captions file pickers are capped at the column (`min-w-0 max-w-full`).
+- **Found on production the same day, fixed:** (1) `getSocialOverview` keyed each account's legs by the leg's
+  `accountId` (Zernio's id) but read them by `ZernioAccount.id`, so `scheduledAhead` was always 0 — the chip's hover
+  said "0 scheduled legs" and a broken account's warning said "Nothing is scheduled against it yet"; it is now an exact
+  `groupBy` count with the health sweep's definition (unsent legs of posts scheduled in the next 7 days), read by
+  `a.accountId`. (2) At ~1,180 px the strip's row overflowed by ~105 px on a More page (the page you're on was added as
+  a tab) and by 4 px even on LSI's Overview: a More page now names More itself (`moreOn`), and the stage label is
+  `sm:max-xl:hidden` — the rail's lit entry names the stage.
 - **Copy follows:** Help ("How does the Social posts Overview work?" new; "What is Caption Studio?", "How do RSS feeds
   work?", "What does “evergreen” mean on a social post?" and the Socialmonials map reworded), What's new, the skill.
