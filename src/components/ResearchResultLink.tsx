@@ -9,8 +9,8 @@ import { SELECTED_PANE } from "@/lib/research-search";
 // different components.
 let wanted = false;
 
-function showPane() {
-  const el = document.getElementById(SELECTED_PANE);
+function showPane(pane: string) {
+  const el = document.getElementById(pane);
   if (!el) return;
   const r = el.getBoundingClientRect();
   // Already on screen (side by side on a wide window, where the pane sticks): leave the page where it is.
@@ -24,9 +24,11 @@ function showPane() {
  * under the list, brings that pane into view once it has the result. Only a
  * press does that: a new search must leave a phone at the top of its results.
  */
-export function ResearchResultLink({ href, current, className, style, children, ...rest }: {
+export function ResearchResultLink({ href, current, className, style, children, pane = SELECTED_PANE, ...rest }: {
   href: string;
   current: boolean;
+  /** The id of the pane to bring into view. Research's own by default; the content audit passes its post pane (2026-12-10). */
+  pane?: string;
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;
@@ -38,7 +40,7 @@ export function ResearchResultLink({ href, current, className, style, children, 
       aria-current={current ? "true" : undefined}
       className={className}
       style={style}
-      onClick={() => { if (current) showPane(); else wanted = true; }}
+      onClick={() => { if (current) showPane(pane); else wanted = true; }}
       {...rest}
     >
       {children}
@@ -47,11 +49,11 @@ export function ResearchResultLink({ href, current, className, style, children, 
 }
 
 /** Rendered inside the pane with the selected result's key: after a row press lands, shows the pane. */
-export function ShowSelected({ at }: { at: string }) {
+export function ShowSelected({ at, pane = SELECTED_PANE }: { at: string; pane?: string }) {
   useEffect(() => {
     if (!wanted) return;
     wanted = false;
-    showPane();
-  }, [at]);
+    showPane(pane);
+  }, [at, pane]);
   return null;
 }

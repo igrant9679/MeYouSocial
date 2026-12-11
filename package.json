@@ -50,8 +50,11 @@
     "eval:articles": "tsx scripts/articles-eval.mts",
     "eval:video": "tsx scripts/video-eval.mts",
     "eval:video-tabs": "tsx scripts/video-tabs-eval.mts",
+    "eval:articles-tabs": "tsx scripts/articles-tabs-eval.mts",
+    "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
     "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
-    "make:icons": "tsx scripts/make-icons.mts"
+    "make:icons": "tsx scripts/make-icons.mts",
+    "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

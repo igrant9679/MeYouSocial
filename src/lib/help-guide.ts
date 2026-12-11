@@ -115,7 +115,7 @@ export const GUIDE_PARTS: GuidePart[] = [
       step("Tell the writing what changed", "Put away Topics that ran dry, add what the numbers say works, and adjust the tone.", "Open Brand", "/brand"),
       step("Raise or lower the targets", "Raise them if review has been easy; lower anything you can’t honestly review.", "Open Settings", "/setup"),
       step("Check the connections and the people", "Accounts close to needing a reconnect, key billing, analytics, anyone who joined or left.", "Settings → Connections", "/setup/connections"),
-      step("Tidy old articles", "Act on the refresh, merge and retire suggestions.", "Articles → Audit", "/blog/audit"),
+      step("Tidy old articles", "Act on the rewrite, merge and retire suggestions.", "Articles → Audit", "/blog/audit"),
     ],
   },
   {

@@ -1,15 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { isGloballyPaused } from "@/lib/governance";
 import { runContentAuditCore } from "@/lib/content-audit";
+import { auditReturn } from "@/lib/articles-tabs-view";
 
 /**
  * FR-15 actions. Nothing here changes the live site — the strongest action is
  * turning a finding into an idea for a human to pick up.
  */
+
+/** The redesigned page (2026-12-10) sends `back` = the view with the NEXT row open; only /blog/audit is accepted. */
+function backTo(formData: FormData): void {
+  const back = formData.get("back");
+  if (typeof back === "string" && back) redirect(auditReturn(back));
+}
 
 export async function runContentAuditAction() {
   const { workspace } = await requireRole("EDITOR");
@@ -25,6 +33,7 @@ export async function setAuditItemStatusAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   await db.contentAuditItem.updateMany({ where: { id, workspaceId: workspace.id }, data: { status } });
   revalidatePath("/blog/audit");
+  backTo(formData);
 }
 
 /** Turn an audit finding into a tracked idea so the fix enters the pipeline. */
@@ -63,6 +72,7 @@ export async function auditItemToIdeaAction(formData: FormData) {
   await db.contentAuditItem.update({ where: { id }, data: { status: "actioned" } });
   revalidatePath("/blog/audit");
   revalidatePath("/ideas");
+  backTo(formData);
 }
 
 export async function clearContentAuditAction() {

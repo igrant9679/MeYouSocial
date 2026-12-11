@@ -41,6 +41,23 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10-seo-plugin-check",
+    date: "2026-12-10",
+    title: "Website checks which SEO plugin your site really runs",
+    body: "How articles land now says when the SEO plugin chosen isn't the one on your site — then WordPress drops the SEO fields Publisher sends. A site on Squirrly SEO gets a small helper plugin to download and install, so the SEO title, description and share card reach the page.",
+    href: "/website?open=landing",
+    cta: "Open How articles land",
+    admin: true,
+  },
+  {
+    id: "2026-12-10-articles-tabs",
+    date: "2026-12-10",
+    title: "Articles' Audit, Website and Calendar: one screen each",
+    body: "Audit lists the posts that need something done, with chips for each kind; press one and it opens beside the list, where Make a rewrite idea puts it on the Ideas board and opens the next. Website is five folded groups — Connection, How articles land, Internal links, Site pages, Download as HTML — with the last publish beside them. On the Calendar, press an article to see when it goes out and why it might not, and pick its day there or drag it.",
+    href: "/blog/audit",
+    cta: "Open the Audit",
+  },
+  {
     id: "2026-12-10-video-tabs",
     date: "2026-12-10",
     title: "Video's tabs: one screen each, one filled button",

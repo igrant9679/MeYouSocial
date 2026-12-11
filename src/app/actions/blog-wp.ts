@@ -9,7 +9,7 @@ import { wpTestConnection, type WpCredentials } from "@/lib/wordpress";
 import { publishCore } from "@/lib/blog-autopilot";
 import { blockingChecks } from "@/lib/blog-gates";
 import { writeAudit } from "@/lib/governance";
-import { DEFAULT_SLUG_RULES, SEO_FIELDS, defaultFieldMap, isSeoPlugin } from "@/lib/seo-plugins";
+import { DEFAULT_SLUG_RULES, SEO_FIELDS, isSeoPlugin, overridesFromForm, type SeoField } from "@/lib/seo-plugins";
 
 /**
  * WordPress publishing (Spark FR-11 port). The application password is stored
@@ -56,6 +56,8 @@ export async function connectWordPressAction(formData: FormData) {
       status: test.ok ? "connected" : "error",
     },
   });
+  // Which SEO plugin it runs, so How articles land can say so from the first look.
+  if (test.ok) await (await import("@/lib/wp-health")).refreshSeoDetection(workspace.id);
   revalidatePath("/website");
 }
 
@@ -71,7 +73,9 @@ export async function testWordPressAction() {
   const p = await probeWordPress(workspace.id);
   revalidatePath("/website");
   const msg = !p ? "No WordPress connection to test." : p.ok ? `Connected — ${p.detail}.` : `WordPress didn't answer: ${p.detail}`;
-  redirect(`/website?${p?.ok ? "flash" : "flashErr"}=${encodeURIComponent(msg)}#health`);
+  // `ok` / `err`: the names the Website page reads. It said `flash` / `flashErr`, which that page never read, so the
+  // answer to Test now was never shown (found 2026-12-10).
+  redirect(`/website?${p?.ok ? "ok" : "err"}=${encodeURIComponent(msg)}#health`);
 }
 
 export async function savePublishSettingsAction(formData: FormData) {
@@ -83,13 +87,11 @@ export async function savePublishSettingsAction(formData: FormData) {
   const seoPlugin = isSeoPlugin(plugin) ? plugin : "none";
 
   // Only store keys that differ from the built-in map, so a plugin's defaults
-  // keep improving without every workspace pinning an old copy.
-  const builtIn = defaultFieldMap(seoPlugin);
-  const overrides: Record<string, string> = {};
-  for (const field of SEO_FIELDS) {
-    const v = String(formData.get(`seo_${field}`) ?? "").trim();
-    if (v && v !== builtIn[field]) overrides[field] = v.slice(0, 120);
-  }
+  // keep improving without every workspace pinning an old copy — and a name the
+  // form still showed from the plugin chosen before is that plugin's, not kept.
+  const posted: Partial<Record<SeoField, string>> = {};
+  for (const field of SEO_FIELDS) posted[field] = String(formData.get(`seo_${field}`) ?? "");
+  const overrides = overridesFromForm(seoPlugin, { plugin: isSeoPlugin(conn.seoPlugin) ? conn.seoPlugin : "none", overrides: conn.seoFieldMap }, posted);
 
   const list = (name: string) =>
     JSON.stringify(
@@ -132,7 +134,14 @@ export async function savePublishSettingsAction(formData: FormData) {
     entityType: "wordpress_connection",
     meta: { seoPlugin, overrides: Object.keys(overrides) },
   });
+  // Look at the site again, so the group says at once whether the plugin chosen is the one it runs.
+  const { refreshSeoDetection } = await import("@/lib/wp-health");
+  const { seoPluginAdvice } = await import("@/lib/wp-seo-detect");
+  const advice = seoPluginAdvice(seoPlugin, await refreshSeoDetection(workspace.id));
   revalidatePath("/website");
+  // Said, not silent (2026-12-10): the group stays open and the page reads `ok`.
+  const said = advice?.tone === "warn" ? "Saved, but the SEO plugin needs a look (below)." : "Saved. The next article lands this way.";
+  redirect(`/website?open=landing&ok=${encodeURIComponent(said)}`);
 }
 
 export async function disconnectWordPressAction() {

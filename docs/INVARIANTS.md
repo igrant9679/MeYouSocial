@@ -5448,3 +5448,86 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   posts · yesterday 10:08", Resume tour showing): one line at 900, 1024, 1152, 1183, 1280, 1366, 1440, 1600 and 1920;
   the pill whole from 1280, cut short at 1183 (231 px; 177 while an AI generation runs). Two lines at 834 (tablet in
   portrait) — the fallback. Phones are unchanged (their header always wrapped the bell).
+
+## ⚠ Articles' Audit, Website and Calendar are one screen each with ONE filled button (2026-12-10, the "Articles' tabs" mock-ups; the owner's "Articles' three tabs")
+
+- **The decisions are pure** in `src/lib/articles-tabs-view.ts` (`npm run eval:articles-tabs`, 214 checks on made-up
+  data; 38 mutants, all caught — `ARTICLES_TABS_VIEW_MODULE` points the eval at a mutated copy). The pages own no data
+  and use the actions that already existed; each control is checked in the eval against the OLD page's condition over
+  every role × state. A redesign moves functions; it adds and removes none.
+- **Audit** `/blog/audit`: one head line — a sentence, then ONE button (`auditHeadButton`): **Connect a website** (a link
+  to `/website`, to anyone) when there is nothing to read, else **Run it again** / **Run the audit** for editors, none for
+  viewers; **More → Clear results** for admins with results (`canClearAudit`). The old page offered Run audit with nothing
+  to read. One toolbar: a title search `q` and chips Needs doing (open, not keep) · Rewrite · Merge · Retire · Fine as is
+  · Done or set aside (`inShow`, `auditCounts`; `show`). A row pressed opens beside the list (`open`, `pickAuditOpen` —
+  an id from another list still opens; on a phone the press brings it into view with Research's `ResearchResultLink` /
+  `ShowSelected`, which take a `pane` id now). Its controls are the old row's (`auditControls`): **Make a rewrite /
+  merge / retire idea** (`ideaLabel`, editor, open, not keep), **Set aside** (editor, open — was Dismiss), **Bring it
+  back** (editor, not open — was Reopen); viewers read "An editor acts on these". The forms carry `back` = the view with
+  the NEXT row open (`nextAfter`) plus `ok=`; `setAuditItemStatusAction` and `auditItemToIdeaAction` redirect there only
+  through `auditReturn` (exactly `/blog/audit` or `/blog/audit?…`, no CR/LF/backslash). Stored titles are decoded
+  (`decodeEntities`, exported from `lib/html-safety.ts`, which now knows the curly quotes, … and the dashes) and
+  `wpListPosts` decodes them as it reads — production showed `&#8217;` and `&amp;`. The false static "Search Console
+  isn't connected" note is gone: a ranking is known only for articles published from Publisher.
+- **Website** `/website`: five groups as cards, ONE open at a time (`?open=connection|landing|links|pages|export`,
+  `readWebsiteOpen`; the header a Link with `aria-expanded`; content drawn only when open), each closed group a line and
+  a tag; **How articles land** only with a connection (`groupsShown` — it was the form under `{conn && …}`). Controls
+  = the old page's (`websiteControls`): connect admin; disconnect, test, the landing form's Save admin with a connection;
+  Read links editor with a connection; site pages editor; downloads everyone. **Connect WordPress** is the head's button
+  for an admin with no connection. Beside the groups, **The last publish** (`#health`): Test the connection, the probe
+  line, the last report as lines (`reportRows`). Old anchors stay: `#internal-links` (the links card; the article's
+  Improve link and `link-inventory`'s redirects now add `?open=links`) and `#health`. Fixed in passing:
+  `testWordPressAction` redirected with `flash`/`flashErr`, which the page never read — it uses `ok`/`err`; the landing
+  Save said nothing — it redirects with "Saved."; the report printed "0 uploaded,  failed" because blog-autopilot stores
+  `inlineImages.failed` as a LIST (`wp-health` counts it); the connection's tag follows the last probe. The page lost
+  its own `p-6` (the shell pads it; it sat 24 px further in than its sibling tabs).
+- **Calendar** `/blog/calendar`: one head line (title, `ArticleMonthNav`, the zone named once — "UTC (UTC)" before —,
+  the publish day, Social posts' calendar). Articles at final approval with no time are ONE line above the month
+  (`trayLine`), a drop target that unschedules. A chip is a button: pressed, the article opens beside the month
+  (`?open=<id>` opens one from a link) with `whenLine`, every "Won't publish" reason, **Give it a day** / **Move to**
+  (the chip's old date box) and **Take it off the calendar** (its old ✕), and **Open the article** (the old title link).
+  `calendarControls` = the old chip's: movable = canSchedule && not published; take off only when scheduled. The chip's
+  border is four longhand colours — a `borderLeft` shorthand beside `borderColor` made React warn and could leave the
+  wrong edge colour after a press. Social posts → Calendar's Show: Articles draws the same body (`ArticleCalendarBody`).
+- **Copy follows:** Help ("How does the content audit work?", "What is on the Website page?", "How do I schedule an
+  article on the publishing calendar?", and two answers pointing at them), What's new, Elsie's knowledge and the guide
+  say rewrite (not refresh), the operator skill.
+
+## ⚠ The site's SEO plugin is checked, and Squirrly sites get Publisher's helper plugin (2026-12-10, the owner's "Yes, build both" after LSI Media's "0 of 6 arrived")
+
+LSI's How articles land said **Yoast SEO**; its site runs **Squirrly SEO 14.2.15**. Every publish sent `_yoast_wpseo_*`
+meta, WordPress dropped every key nobody had registered with `show_in_rest`, and the report said "0 of 6 arrived" with
+no reason. Nothing ever compared the plugin chosen with the plugin on the site.
+
+- **The site is looked at** (`lib/wp-seo-detect.ts`, pure, `npm run eval:seo-detect`): `GET /wp-json/?_fields=namespaces`
+  signed in as the connection (an index closed to strangers still answers) — `yoast/v1`, `rankmath/v1`,
+  `squirrly`/`squirrly/v1`, `aioseo/v1`, `seopress/v1`, and the helper's `publisher-seo/v1` (then its `/status` for the
+  version). Read on every successful probe (`probeWordPress` → `refreshSeoDetection`, the sweep and Test the
+  connection), on connecting, and on the landing Save; kept in `wordpress:seo_detected` (`lastSeoDetection`). A failing
+  connection never overwrites it with "can't see".
+- **Told, not guessed** (`seoPluginAdvice`): a chosen plugin the site doesn't run is a warning naming what it runs and
+  which to choose; Squirrly without the helper is a warning with **Download the helper plugin**; a plugin Publisher can't
+  write to (AIOSEO, SEOPress) is named as such; an unreadable index is a note, never a warning. How articles land's tag
+  reads **Check the SEO plugin**, the advice sits above its form with when the site was checked, the landing Save says
+  "Saved, but the SEO plugin needs a look", and The last publish's SEO line points at How articles land.
+- **The helper plugin** `wordpress/publisher-seo-fields/publisher-seo-fields.php` (GPL, no settings): registers seven
+  `_publisher_seo_*` post meta keys for REST, read and written only by someone who may `edit_post` (and stripped from REST
+  answers to anyone else — the focus keyword is never printed), and hooks Squirrly's `sq_title`, `sq_description`,
+  `sq_canonical`, `sq_open_graph`, `sq_twitter_card` at priority **50** (Squirrly's own value is 10, its cleaning 98, its
+  HTML 99). It replaces only a value that is already there — a string or the array of tags; `false` means Squirrly is set
+  not to print that part, and it stays false. og:title/description fall back to the SEO title/description; a new
+  og:image drops the size/type Squirrly printed for its own picture and takes the media library's. Posts without the
+  fields are untouched. Publisher's Squirrly map (`seo-plugins.ts`) IS these keys — change both together; the eval
+  compares them, the header's Version with the constant, and the zip with the source.
+- **The download** `public/downloads/publisher-seo-fields.zip` (`HELPER_DOWNLOAD`) is built by `npm run make:wp-helper`
+  (stored, fixed date: the same source gives the same bytes). ⚠ Rerun it in the same commit as any change to the plugin.
+- **A plugin switch keeps no old names** (`overridesFromForm`): the form shows the field names of the plugin chosen
+  BEFORE the save, so a posted name equal to the old plugin's is not kept as an override of the new one (switching Yoast
+  → Squirrly used to pin Yoast's keys under Squirrly). A name the person edited carries over.
+- **Proven** against a local WordPress (Playground, Squirrly 14.2.15 with its head tags on, the helper mounted) with
+  Publisher's own `wpCreatePost` / `wpReadPost` / `verifySeoMeta`: Squirrly map 7 of 7 kept, Yoast's names 0 of 7 (LSI's
+  case), a subscriber's write refused (403), anonymous REST answers without the fields, and the page's head printing
+  Publisher's title, description, canonical, og and twitter tags.
+- What each plugin opens to REST (their source, 2026-12-10) is in `seo-plugins.ts`'s header: Yoast ≤27 nothing, 28 title
+  / description / focus keyword, 29 all (social ones need Yoast's advanced-settings permission); Rank Math nothing
+  through core REST — its own `rankmath/v1/updateMeta` is not called yet.

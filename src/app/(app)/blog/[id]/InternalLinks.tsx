@@ -134,7 +134,7 @@ export async function InternalLinks({
       )}
       <p className="text-micro text-[var(--mute)] m-0">
         Mentions are matched on focus keywords (and recorded pages&apos; topics) as whole words outside existing links.{" "}
-        <Link href="/website#internal-links" className="underline">{orphans} page{orphans === 1 ? "" : "s"} on the site nobody links to →</Link>
+        <Link href="/website?open=links#internal-links" className="underline">{orphans} page{orphans === 1 ? "" : "s"} on the site nobody links to →</Link>
       </p>
     </section>
   );

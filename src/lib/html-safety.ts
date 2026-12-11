@@ -48,10 +48,16 @@ const NAME_OK = /^[a-zA-Z_:][-a-zA-Z0-9_:.]*$/;
 const NAMED: Record<string, string> = {
   colon: ":", tab: "\t", newline: "\n", lpar: "(", rpar: ")", sol: "/", bsol: "\\",
   quot: '"', apos: "'", amp: "&", lt: "<", gt: ">", nbsp: " ", semi: ";", comma: ",", period: ".",
+  // Typographic names WordPress writes into titles (`title.rendered`).
+  rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", hellip: "…", ndash: "–", mdash: "—",
 };
 
-/** Decode entities the way an attribute value is decoded before the browser uses it. */
-function decodeEntities(value: string): string {
+/**
+ * Decode entities the way an attribute value is decoded before the browser uses it.
+ * Also how a title read from WordPress becomes plain text: its `title.rendered`
+ * carries `&#8217;` and `&amp;`, which React prints as written.
+ */
+export function decodeEntities(value: string): string {
   return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (whole, body: string) => {
     if (body[0] === "#") {
       const code = body[1] === "x" || body[1] === "X" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);

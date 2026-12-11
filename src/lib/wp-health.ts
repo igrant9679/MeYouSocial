@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getSetting, setWorkspaceSetting } from "@/lib/settings";
+import { parseSeoDetection, readSeoDetection, type SeoDetection } from "@/lib/wp-seo-detect";
 
 /**
  * Website connection health (E-ART-16): the WordPress connection is tested on
@@ -23,6 +24,31 @@ export async function lastProbe(workspaceId: string): Promise<WpProbe | null> {
   }
 }
 
+/**
+ * Which SEO plugin the site was last seen running (`lib/wp-seo-detect.ts`):
+ * read with every probe, on Save in How articles land and on connecting.
+ */
+export const SEO_DETECT_SETTING = "wordpress:seo_detected";
+
+export async function lastSeoDetection(workspaceId: string): Promise<SeoDetection | null> {
+  return parseSeoDetection(await getSetting(SEO_DETECT_SETTING, workspaceId).catch(() => null));
+}
+
+/** Read the site's SEO plugin now and keep the answer. Never throws; null without a readable connection. */
+export async function refreshSeoDetection(workspaceId: string): Promise<SeoDetection | null> {
+  try {
+    const conn = await db.wordPressConnection.findUnique({ where: { workspaceId } });
+    if (!conn) return null;
+    const { decryptSecret } = await import("@/lib/blog-crypto");
+    const d = await readSeoDetection({ baseUrl: conn.baseUrl, username: conn.username, appPassword: decryptSecret(JSON.parse(conn.encAppPassword)) });
+    await setWorkspaceSetting(workspaceId, SEO_DETECT_SETTING, JSON.stringify(d));
+    return d;
+  } catch (e) {
+    console.warn(`[website] SEO plugin check failed for ${workspaceId}:`, e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 export async function probeWordPress(workspaceId: string): Promise<WpProbe | null> {
   const conn = await db.wordPressConnection.findUnique({ where: { workspaceId } });
   if (!conn) return null;
@@ -33,6 +59,8 @@ export async function probeWordPress(workspaceId: string): Promise<WpProbe | nul
   } catch (e) {
     result = { ok: false, detail: e instanceof Error ? e.message : "the stored password can't be read" };
   }
+  // Only from a site that answered: a failing connection would store its error as "can't see the plugin".
+  if (result.ok) await refreshSeoDetection(workspaceId);
   const before = await lastProbe(workspaceId);
   const probe: WpProbe = { at: new Date().toISOString(), ok: result.ok, detail: result.detail.slice(0, 300), fails: result.ok ? 0 : (before?.fails ?? 0) + 1 };
   await setWorkspaceSetting(workspaceId, PROBE_SETTING, JSON.stringify(probe));
@@ -106,7 +134,15 @@ export async function latestPublishReport(workspaceId: string): Promise<PublishR
     seoUnverified: r.seoUnverified === true,
     featured: r.featuredUploadFailed ? "upload failed" : fm ? (fm.applied === false ? "not applied" : "applied") : "none",
     featuredError: typeof r.featuredUploadError === "string" ? r.featuredUploadError : null,
-    inline: (r.inlineImages as { uploaded: number; failed: number } | undefined) ?? null,
+    // ⚠ The publish stores `failed` as the LIST of failed pictures (blog-autopilot
+    // `inlineImages`), not a count: an empty list is truthy and printed as
+    // nothing, so the page said "0 uploaded,  failed". Count it here.
+    inline: (() => {
+      const i = r.inlineImages as { uploaded?: unknown; failed?: unknown } | undefined;
+      if (!i) return null;
+      const count = (v: unknown) => (Array.isArray(v) ? v.length : typeof v === "number" && Number.isFinite(v) ? v : 0);
+      return { uploaded: count(i.uploaded), failed: count(i.failed) };
+    })(),
     missedTerms: [...(cats?.missed ?? []), ...(tags?.missed ?? [])].slice(0, 6),
     live: (() => {
       const l = r.liveHead as { error?: string; checks?: { tag: string; state: string }[] } | null | undefined;

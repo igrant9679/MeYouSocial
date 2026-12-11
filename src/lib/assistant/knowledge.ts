@@ -59,7 +59,7 @@ Ask me "what needs my attention?" and I will read the same data and can do the n
 3. Settings → Automation: raise the weekly article and social targets if review has been consistently easy; lower anything producing more than can be honestly reviewed; consider evergreen recycling once there is a body of posts worth resurfacing.
 4. Settings → Connections: everything the loop needs still connected; provider billing; analytics still pointing at the right properties.
 5. Settings → People: joiners, leavers, pending invitations.
-6. Articles → Audit: run a content audit and act on the refresh / merge / retire recommendations.`,
+6. Articles → Audit: run a content audit and act on the rewrite / merge / retire recommendations (press a post; Make a … idea puts it on the Ideas board).`,
   },
   {
     id: "autopilot",

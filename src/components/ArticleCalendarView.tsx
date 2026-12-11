@@ -21,18 +21,18 @@ export function ArticleMonthNav({ m }: { m: ArticleMonth }) {
   );
 }
 
-export function ArticleCalendarBody({ m, admin }: { m: ArticleMonth; admin: boolean }) {
+export function ArticleCalendarBody({ m, admin, open = null }: { m: ArticleMonth; admin: boolean; open?: string | null }) {
   return (
-    <>
+    <div className="flex flex-col gap-3">
       {!m.hasSite && m.pending > 0 && (
-        <div className="card mb-3 text-xs" style={{ borderColor: "var(--rose)", background: "var(--rose-soft)", color: "var(--rose-on)" }}>
+        <div className="card text-xs" style={{ borderColor: "var(--rose)", background: "var(--rose-soft)", color: "var(--rose-on)" }}>
           No website is connected, so nothing here can publish when it falls due.{" "}
           {admin ? <Link href="/admin/connections" className="underline">Connect WordPress</Link> : "An admin connects WordPress under Settings → Connections."}
           {" "}Or publish by hand from each article.
         </div>
       )}
-      {m.publishDay === null && <p className="text-2xs text-[var(--mute)] mb-2">No publish day is set, so the autopilot publishes on any day; set one under Settings → Automation.</p>}
-      <ArticleCalendar key={m.label} cells={m.cells} blanks={m.blanks} articles={m.articles} canSchedule={admin} />
-    </>
+      {m.publishDay === null && <p className="text-2xs text-[var(--mute)] m-0">No publish day is set, so the autopilot publishes on any day; set one under Settings → Automation.</p>}
+      <ArticleCalendar key={m.label} cells={m.cells} blanks={m.blanks} articles={m.articles} canSchedule={admin} initialOpen={open} />
+    </div>
   );
 }

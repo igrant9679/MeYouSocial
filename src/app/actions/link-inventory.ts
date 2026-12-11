@@ -11,7 +11,7 @@ import { hrefs, linkPhrase, normalizeUrl } from "@/lib/link-inventory";
 import { returnToReviewAfterEdit } from "@/lib/blog-gates";
 import { snapshotBlogVersion } from "@/lib/blog-versions";
 
-const toWebsite = (kind: "ok" | "err", text: string): never => redirect(`/website?${kind}=${encodeURIComponent(text)}#internal-links`);
+const toWebsite = (kind: "ok" | "err", text: string): never => redirect(`/website?open=links&${kind}=${encodeURIComponent(text)}#internal-links`);
 const toOptimize = (id: string, kind: "ok" | "err", text: string): never =>
   redirect(`/blog/${encodeURIComponent(id)}?open=improve&${kind === "ok" ? "flash" : "flashErr"}=${encodeURIComponent(text)}#internal-links`);
 

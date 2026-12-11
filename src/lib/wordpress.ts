@@ -4,6 +4,8 @@
 // resolve-or-create, author lookup, draft handoff, and a read-back of the
 // created post so we can report what WordPress actually stored.
 
+import { decodeEntities } from "@/lib/html-safety";
+
 export type WpCredentials = { baseUrl: string; username: string; appPassword: string };
 
 function authHeader(c: WpCredentials): string {
@@ -267,7 +269,8 @@ export async function wpListPosts(c: WpCredentials, maxPosts = 200): Promise<WpE
       out.push({
         id: p.id,
         link: p.link,
-        title: (p.title?.rendered ?? "").replace(/<[^>]+>/g, "").trim() || p.link,
+        // Decoded: `title.rendered` says &#8217; and &amp;, which a page prints as written.
+        title: decodeEntities((p.title?.rendered ?? "").replace(/<[^>]+>/g, "")).trim() || p.link,
         content: p.content?.rendered ?? "",
         modified: p.modified ?? null,
       });

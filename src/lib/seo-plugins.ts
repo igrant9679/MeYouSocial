@@ -7,10 +7,20 @@
  * post back after publishing and report which fields actually landed.
  *
  * Honesty note carried into the UI: WordPress only accepts `meta` over the REST
- * API for keys registered with `show_in_rest`. Yoast and Rank Math register
- * theirs in current versions; Squirrly keeps its SEO data in its own tables and
- * its REST-writable keys vary by version, so its map ships empty and must be
- * filled in per install. The read-back is what tells you whether it worked.
+ * API for keys registered with `show_in_rest`, and drops the rest without an
+ * error. What each plugin opens (checked in their source, 2026-12-10):
+ * - Yoast SEO: none up to 27.x; 28.x the title, description and focus keyword;
+ *   29.0 all of them, the social ones only for a user allowed Yoast's advanced
+ *   settings.
+ * - Rank Math: none through core REST (it has its own `rankmath/v1/updateMeta`
+ *   route, which Publisher doesn't call yet).
+ * - Squirrly SEO: none — it keeps its fields in its own table. Its map points at
+ *   Publisher's helper plugin (`wordpress/publisher-seo-fields`, downloaded from
+ *   the Website page), which registers these seven keys and has Squirrly print
+ *   them. ⚠ Change a key in both places together; `npm run eval:seo-detect`
+ *   compares them.
+ * The read-back is what tells you whether it worked, and `lib/wp-seo-detect.ts`
+ * says which plugin the site really runs.
  */
 
 export const SEO_PLUGINS = ["none", "yoast", "rankmath", "squirrly"] as const;
@@ -71,9 +81,16 @@ const DEFAULT_MAPS: Record<SeoPlugin, FieldMap> = {
     ogDescription: "rank_math_facebook_description",
     ogImage: "rank_math_facebook_image",
   },
-  // Squirrly's REST-writable keys differ per install — fill these in on the
-  // settings page and confirm with the publish read-back.
-  squirrly: {},
+  // Publisher's helper plugin (wordpress/publisher-seo-fields): Squirrly itself opens nothing.
+  squirrly: {
+    title: "_publisher_seo_title",
+    description: "_publisher_seo_description",
+    focusKeyword: "_publisher_seo_focus_keyword",
+    canonical: "_publisher_seo_canonical",
+    ogTitle: "_publisher_seo_og_title",
+    ogDescription: "_publisher_seo_og_description",
+    ogImage: "_publisher_seo_og_image",
+  },
 };
 
 /** Parse the per-install override JSON, keeping only known fields. */
@@ -101,6 +118,31 @@ export function effectiveFieldMap(plugin: SeoPlugin, overrides: string | null | 
 
 export function defaultFieldMap(plugin: SeoPlugin): FieldMap {
   return { ...DEFAULT_MAPS[plugin] };
+}
+
+/**
+ * The field names to store from the Website form: only those that differ from
+ * the chosen plugin's built-in keys. ⚠ The form shows the names of the plugin
+ * chosen BEFORE this save, so when the plugin changes, a name still equal to
+ * the old plugin's is the old plugin's, not a person's choice — kept, it would
+ * pin Yoast's keys under Squirrly (found 2026-12-10: switching plugin kept the
+ * old keys). Only a name the person edited carries over.
+ */
+export function overridesFromForm(
+  chosen: SeoPlugin,
+  before: { plugin: SeoPlugin; overrides: string | null | undefined },
+  posted: Partial<Record<SeoField, string>>,
+): FieldMap {
+  const builtIn = DEFAULT_MAPS[chosen];
+  const shown = chosen === before.plugin ? null : effectiveFieldMap(before.plugin, before.overrides);
+  const out: FieldMap = {};
+  for (const field of SEO_FIELDS) {
+    const v = (posted[field] ?? "").trim().slice(0, 120);
+    if (!v || v === builtIn[field]) continue;
+    if (shown && v === shown[field]) continue;
+    out[field] = v;
+  }
+  return out;
 }
 
 export type SeoValues = Partial<Record<SeoField, string>>;
