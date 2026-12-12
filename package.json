@@ -63,6 +63,7 @@
     "eval:send-notice": "tsx scripts/send-notice-eval.mts",
     "eval:producer-intake": "tsx scripts/producer-intake-eval.mts",
     "eval:mcp": "tsx scripts/mcp-eval.mts",
+    "eval:mcp-signin": "tsx scripts/mcp-signin-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
     "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },

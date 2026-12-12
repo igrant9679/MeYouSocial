@@ -16,7 +16,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 const STEP_LABEL: Record<IncidentStep, string> = {
   sessions: "Sign everyone out",
   invitations: "Void open invitations",
-  tokens: "Revoke every API token",
+  tokens: "Revoke every API token and sign out every AI app",
   oauth: "Disconnect YouTube and Analytics sign-ins",
 };
 
@@ -37,7 +37,7 @@ export default async function IncidentPage() {
   const counts: Record<IncidentStep, string> = {
     sessions: `every signed-in person (${users} accounts), you included — within about 30 seconds`,
     invitations: `${invites} open invitation${invites === 1 ? "" : "s"} — expired, kept as the record`,
-    tokens: `${tokens} live token${tokens === 1 ? "" : "s"} — anything calling /api/v1 stops`,
+    tokens: `${tokens} live token${tokens === 1 ? "" : "s"}, signed-in AI apps included — every AI app stops, and anything calling /api/v1`,
     oauth: `${oauthRows.length} connection${oauthRows.length === 1 ? "" : "s"} in ${oauthWorkspaces} workspace${oauthWorkspaces === 1 ? "" : "s"} — each must be reconnected; Drive storage is left alone`,
   };
 

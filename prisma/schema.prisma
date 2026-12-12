@@ -81,6 +81,7 @@ model Workspace {
   inboxAssignments InboxAssignment[]
   elsieDismissals  ElsieDismissal[]
   apiTokens        ApiToken[]
+  mcpSignInCodes   McpSignInCode[]
   storedObjects    StoredObject[]
   socialSnippets   SocialSnippet[]
   topics          Topic[]
@@ -2555,17 +2556,68 @@ model ApiToken {
   id          String    @id @default(cuid())
   workspaceId String
   name        String
-  prefix      String    // the token's first characters, to tell tokens apart
-  tokenHash   String    @unique
+  prefix      String    // the token's first characters, to tell tokens apart; "" for an app that signed in
+  tokenHash   String?   @unique // null for an app that signed in: its tokens are McpSignInToken rows
   scope       String    @default("read") // read | write
   createdById String?
+  // An AI app a person signed in (2026-12-12, lib/mcp/signin.ts): who it says it is, and the site it goes back to.
+  clientId    String?
+  clientHost  String?
   lastUsedAt  DateTime?
   revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tokens    McpSignInToken[]
+
+  @@index([workspaceId])
+}
+
+// Signing in an AI app (2026-12-12, lib/mcp/signin.ts). Only hashes of codes and tokens are kept.
+
+/// An AI app that registered itself (RFC 7591); one that is a public document (ChatGPT, Claude) has no row.
+model McpClient {
+  id           String    @id
+  name         String
+  redirectUris String[]
+  usedAt       DateTime? // null until someone said yes to it; those go after a day
+  createdAt    DateTime  @default(now())
+}
+
+/// A person's yes on its way to the app: works once, for five minutes.
+model McpSignInCode {
+  hash        String    @id
+  clientId    String
+  clientName  String
+  clientHost  String
+  redirectUri String
+  challenge   String
+  userId      String
+  workspaceId String
+  scope       String // read | write
+  expiresAt   DateTime
+  usedAt      DateTime?
+  apiTokenId  String? // what it opened, so a second use of the code can close it
   createdAt   DateTime  @default(now())
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
+  @@index([expiresAt])
+}
+
+/// An app's short-lived token, or the one it renews with.
+model McpSignInToken {
+  hash       String    @id
+  apiTokenId String
+  kind       String // access | refresh
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  apiToken ApiToken @relation(fields: [apiTokenId], references: [id], onDelete: Cascade)
+
+  @@index([apiTokenId])
 }
 
 model InboxSnooze {

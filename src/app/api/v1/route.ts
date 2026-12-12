@@ -23,7 +23,7 @@ const CATALOG = {
   ],
   mcp: {
     path: "/api/mcp",
-    note: "For AI apps: an MCP server over HTTP, with the same token. A read token looks things up; a write token also adds ideas and drafts, which wait for a person.",
+    note: "For AI apps: an MCP server over HTTP. Sign in (OAuth) or send the same token. Read looks things up; write also adds ideas and drafts, which wait for a person.",
   },
 };
 

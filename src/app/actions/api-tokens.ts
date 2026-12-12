@@ -16,7 +16,8 @@ export async function createApiTokenAction(_prev: CreateTokenState, formData: Fo
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   const scope = formData.get("scope") === "write" ? "write" : "read";
   if (!name) return { error: "Name the token after what will use it." };
-  const live = await db.apiToken.count({ where: { workspaceId: workspace.id, revokedAt: null } });
+  // Apps that signed in have their own limit (lib/mcp/signin.ts).
+  const live = await db.apiToken.count({ where: { workspaceId: workspace.id, revokedAt: null, clientId: null } });
   if (live >= 20) return { error: "This workspace has 20 live tokens — revoke one first." };
   const t = newApiToken();
   const row = await db.apiToken.create({ data: { workspaceId: workspace.id, name, prefix: t.prefix, tokenHash: t.hash, scope, createdById: user.id } });
@@ -25,12 +26,18 @@ export async function createApiTokenAction(_prev: CreateTokenState, formData: Fo
   return { token: t.raw, name };
 }
 
+/** Revoke a token, or sign an AI app out: one row either way, and it stops at its next call. */
 export async function revokeApiTokenAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
   const id = String(formData.get("id") ?? "");
   const token = await db.apiToken.findFirst({ where: { id, workspaceId: workspace.id, revokedAt: null } });
   if (!token) return;
   await db.apiToken.update({ where: { id: token.id }, data: { revokedAt: new Date() } });
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "api_token.revoked", entityType: "api_token", entityId: token.id, meta: { name: token.name, prefix: token.prefix } });
+  if (token.clientId) {
+    await db.mcpSignInToken.deleteMany({ where: { apiTokenId: token.id } });
+    await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "ai_app.signed_out", entityType: "api_token", entityId: token.id, meta: { name: token.name, host: token.clientHost, why: "person" } });
+  } else {
+    await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "api_token.revoked", entityType: "api_token", entityId: token.id, meta: { name: token.name, prefix: token.prefix } });
+  }
   revalidatePath("/admin/api-tokens");
 }

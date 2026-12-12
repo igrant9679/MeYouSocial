@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { activeWorkspaceIdFor } from "@/lib/acl";
+import { activeWorkspaceIdFor, isPlatformOperator } from "@/lib/acl";
 import { hit, tooMany } from "@/lib/rate-limit";
+import { ACCESS_PREFIX, connectionOf } from "@/lib/mcp/signin";
 import type { Role } from "@prisma/client";
 
 /**
@@ -66,12 +67,14 @@ export async function apiCaller(req: Request, need: "read" | "write"): Promise<{
   return { caller: { workspaceId, userId, via: "session" } };
 }
 
-/** An AI app calling /api/mcp: the workspace its token is for, and the person who made it, whose rights it has. */
+/** An AI app calling /api/mcp: the workspace its token is for, and the person who made it or signed the app in, whose rights it has. */
 export type AgentCaller = {
   workspaceId: string; workspaceName: string; userId: string; userName: string; role: Role;
   /** What the token may do now: "write" only while its maker can still edit. */
   access: "read" | "write";
   tokenId: string; tokenName: string;
+  /** The app was signed in on /connect (lib/mcp/signin.ts), rather than given a token someone made. */
+  signedIn: boolean;
 };
 
 /** The token an AI app sent, in either header apps let people fill in, with or without "Bearer". Never from the address. */
@@ -83,27 +86,42 @@ export function agentToken(headers: Headers): string | null {
 /**
  * Who is calling /api/mcp (2026-12-12). ⚠ A token and nothing else: never the session cookie, or any page a signed-in
  * person opens could work in their workspace. It acts as the person who made it, as they are NOW — it stops when they
- * leave the workspace or delete their account, and only reads once they only view.
+ * leave the workspace or delete their account, and only reads once they only view. An app someone signed in comes with a
+ * token of its own (`mysa_…`, an hour) that stands for a row of the same table, so everything here holds for it too.
+ * A workspace on hold is closed to it, as it is to its people (the operator excepted, as in requireMembership).
  */
-export async function agentCaller(headers: Headers): Promise<{ caller: AgentCaller } | { status: 401 | 429; error: string; retryAfter?: number }> {
+export async function agentCaller(headers: Headers): Promise<{ caller: AgentCaller } | { status: 401 | 403 | 429; error: string; retryAfter?: number }> {
   const raw = agentToken(headers);
-  if (!raw) return { status: 401, error: "Send a Publisher API token: “Authorization: Bearer mys_…”. An admin makes one in Publisher under Settings → API tokens." };
-  const gone = { status: 401 as const, error: "That isn't a Publisher token that works: it may have been revoked, or its maker has left the workspace. An admin makes a new one under Settings → API tokens." };
-  if (!raw.startsWith(TOKEN_PREFIX)) return gone;
-  const token = await db.apiToken.findUnique({ where: { tokenHash: hashApiToken(raw) }, include: { workspace: { select: { name: true, deletedAt: true } } } });
+  if (!raw) return { status: 401, error: "Sign in to Publisher, or send a Publisher API token: “Authorization: Bearer mys_…”. An admin makes one in Publisher under Settings → API tokens." };
+  const signedIn = raw.startsWith(ACCESS_PREFIX);
+  const gone = {
+    status: 401 as const,
+    error: signedIn
+      ? "This sign-in to Publisher has run out or was ended. Connect again."
+      : "That isn't a Publisher token that works: it may have been revoked, or its maker has left the workspace. An admin makes a new one under Settings → API tokens.",
+  };
+  if (!signedIn && !raw.startsWith(TOKEN_PREFIX)) return gone;
+  const token = signedIn
+    ? await connectionOf(raw)
+    : await db.apiToken.findUnique({ where: { tokenHash: hashApiToken(raw) }, include: { workspace: { select: { name: true, deletedAt: true } } } });
   if (!token || token.revokedAt || token.workspace.deletedAt || !token.createdById) return gone;
   const member = await db.membership.findFirst({
     where: { userId: token.createdById, workspaceId: token.workspaceId, status: "active", user: { deletedAt: null } },
     select: { role: true, user: { select: { name: true, email: true } } },
   });
   if (!member) return gone;
+  if (!isPlatformOperator(member.user.email)) {
+    const { holdSentence, workspaceHold } = await import("@/lib/workspace-hold");
+    const hold = await workspaceHold(token.workspaceId);
+    if (hold) return { status: 403, error: `${holdSentence(hold.reason)} Publisher is closed to AI apps until it opens again. Nothing has been deleted.` };
+  }
   const limited = await hit("apiPerUser", `token:${token.id}`);
-  if (!limited.ok) return { status: 429, error: "Too many calls on this token in a minute. Wait a moment, then carry on.", retryAfter: limited.retryAfter };
+  if (!limited.ok) return { status: 429, error: `Too many calls ${signedIn ? "from this app" : "on this token"} in a minute. Wait a moment, then carry on.`, retryAfter: limited.retryAfter };
   await touch(token);
   return {
     caller: {
       workspaceId: token.workspaceId, workspaceName: token.workspace.name, userId: token.createdById, userName: member.user.name ?? member.user.email, role: member.role,
-      access: token.scope === "write" && member.role !== "VIEWER" ? "write" : "read", tokenId: token.id, tokenName: token.name,
+      access: token.scope === "write" && member.role !== "VIEWER" ? "write" : "read", tokenId: token.id, tokenName: token.name, signedIn,
     },
   };
 }

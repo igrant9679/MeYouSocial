@@ -46,6 +46,8 @@ export async function declareIncidentAction(formData: FormData) {
     const live = await db.apiToken.findMany({ where: { revokedAt: null }, select: { id: true, workspaceId: true } });
     await db.apiToken.updateMany({ where: { id: { in: live.map((t) => t.id) } }, data: { revokedAt: now } });
     for (const t of live) bump(t.workspaceId, "tokens", 1);
+    // An AI app's sign-in is one of those rows; a yes still on its way to an app would open another (lib/mcp/signin.ts).
+    await db.mcpSignInCode.deleteMany({ where: { usedAt: null } });
   }
   if (steps.includes("oauth")) {
     // YouTube and Analytics sign-ins, per workspace — each must be reconnected.

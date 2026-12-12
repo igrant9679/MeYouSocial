@@ -5771,11 +5771,11 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - **What it is**: `POST /api/mcp` (`src/app/api/mcp/route.ts`), an MCP server over Streamable HTTP, stateless, plain JSON.
   Both protocol eras on one address (`lib/mcp/protocol.ts`, pure): revision 2026-07-28 (`server/discover`, `_meta`, the
   `Mcp-Method` / `Mcp-Name` headers) and the `initialize` ones from 2024-11-05 to 2025-11-25. `npm run eval:mcp`.
-- **Who**: a workspace API token only (`agentCaller`, `lib/api-auth.ts`), as `Authorization: Bearer` (or without the word)
-  or `x-api-key`. ⚠ Never the session cookie and never a token in the address: a page a signed-in person visits must not be
+- **Who**: a workspace API token, or the token of an app an admin signed in (next section) — `agentCaller`,
+  `lib/api-auth.ts` — as `Authorization: Bearer` (or without the word) or `x-api-key`. ⚠ Never the session cookie and never a token in the address: a page a signed-in person visits must not be
   able to call it. It works as the admin who made the token, with their role NOW: gone from the workspace, or the workspace
-  deleted → 401; a viewer → read only. Calls share the token's 60-a-minute bucket with `/api/v1`. No OAuth: Claude and
-  Claude Code take a fixed token; **ChatGPT's own app doesn't** (OAuth or nothing), and the page and the Help say so.
+  deleted → 401; a viewer → read only; a workspace on hold → 403 (the operator excepted, as for people). Calls share the
+  token's 60-a-minute bucket with `/api/v1`.
 - **What it offers** (`lib/mcp/offer.ts`): every tool of Elsie's is on exactly ONE of three lists — `LOOK_UPS` (any token),
   `MAKES` (read-and-write) and `KEPT_BACK` (with the reason). ⚠ A new tool of Elsie's fails the eval until it is put on one.
   A tool Elsie asks the person about (`confirm`), or only an admin may use, is never offered. No description may name a tool
@@ -5794,3 +5794,33 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - ⚠ **A tool never runs a page's action** (`@/app/actions/…`): its last step is a redirect, and it asks who is signed in.
   `discover_keywords` did, so Elsie answered "error: NEXT_REDIRECT" even when the keywords had been added; the work is
   `lib/keyword-discovery.ts` now, shared with the Keywords page. The eval fails on another one.
+
+## ⚠ An AI app signs in: an admin says yes to a site, for one workspace (2026-12-12, the owner's "Yes, build it")
+
+- **Why**: ChatGPT's own app takes OAuth or nothing; Claude and Claude Code prefer it. The design is Producer Studio's
+  (its `docs/integrations/agents.md`): OAuth 2.1 with public apps only, PKCE S256, opaque tokens kept as hashes.
+- **How an app finds it**: `/api/mcp`'s 401 names `/.well-known/oauth-protected-resource/api/mcp`, which names
+  `/.well-known/oauth-authorization-server`, which names `/connect` and `/api/mcp/oauth/{token,revoke,register}`
+  (`lib/mcp/metadata.ts`, pure). ⚠ Every address is on the host the app called: apps compare them letter for letter.
+  `offline_access` is in the sign-in's document only, never in the server's or the 401.
+- **Who is asking** (`lib/mcp/clients.ts`): a public document at the app's id (ChatGPT, Claude, Claude Code), read with
+  `safeFetch` — no redirects, 5 s, 32 KB, kept 1 minute to 24 hours — or an app registered here (RFC 7591; unused for a
+  day, it goes). ⚠ Anyone can write either, under any name: all they decide is where a person may be sent back to. So
+  `/connect` leads with the SITE, known only by host (`KNOWN`), and warns about the rest. An app that can't be checked,
+  or an address it never gave, is told to the person and never sent anywhere.
+- **The yes** (`allowAppAction`): `requireRole("ADMIN", picked)` first, then the app's request is read again from its own
+  query — never from fields of the form. No workspace is picked for them when they have several. `?stopped=` carries a
+  code, never a sentence: anyone can write the address of a page that asks for a decision.
+- ⚠ **What they said yes to is an `ApiToken` row** (`tokenHash` null, `clientId` / `clientHost` set), so rights, the list,
+  Revoke, rate limits and the Audit log are the ones tokens have. A query that counts or lists tokens must say which it
+  means (`clientId`): the 20-token limit and the 20-app limit are separate.
+- **How long**: the code works once, for 5 minutes; the access token (`mysa_`) an hour; the renewal (`mysr_`) 90 days,
+  new at each use. A renewal may be repeated for 60 s (an answer got lost); later, or a code used twice, it was copied and
+  the connection ENDS, with a notice to the admins. Nobody using it for 90 days ends it too.
+- **Never**: a `mysa_` token at `/api/v1` (it takes `mys_` only); a connection made by someone who isn't an admin when the
+  code is traded; more than the app asked for (it asked to read → read).
+- **Incident mode**'s token step ends these as well and clears codes not yet used.
+- **Verified** 2026-12-12 on a throwaway local copy: the official MCP clients 1.32 and 2.5 from nothing but the address,
+  real Claude Code (`claude mcp login`), ChatGPT's and Claude's real documents; 86 checks in `npm run eval:mcp-signin`
+  (the second half needs a throwaway schema ending in "verify"), 27 deliberate breaks all caught. ⚠ ChatGPT itself can
+  only be tried against the live site.

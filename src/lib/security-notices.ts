@@ -31,6 +31,11 @@ export function securityTitle(action: string, entityId: string | null | undefine
         : `The ${entityId ?? "API"} key is no longer shared with ${str(meta.withWorkspace) ?? "another workspace"}`;
     case "api_token.created": return `An API token “${str(meta.name) ?? "unnamed"}” (${meta.scope === "write" ? "read and write" : "read"}) was made`;
     case "api_token.revoked": return `The API token “${str(meta.name) ?? "unnamed"}” was revoked`;
+    // An AI app an admin signed in (lib/mcp/signin.ts). Its own name is only what it says; the site is where it runs.
+    case "ai_app.connected": return `An AI app, “${str(meta.name) ?? "unnamed"}” (${str(meta.host) ?? "unknown site"}), was connected: ${meta.scope === "write" ? "read and write" : "read only"}`;
+    case "ai_app.signed_out":
+      return meta.why === "copied" ? `The AI app “${str(meta.name) ?? "unnamed"}” was signed out: its sign-in was used from two places, so someone may have copied it`
+        : meta.why === "person" ? `The AI app “${str(meta.name) ?? "unnamed"}” was signed out` : null;
     case "security.access_policy_changed": {
       const d = Array.isArray(meta.domains) && meta.domains.length ? `only ${(meta.domains as string[]).map((x) => `@${x}`).join(", ")}` : "any email domain";
       return `Access rules changed: ${d}; ${meta.googleOnly ? "Google sign-in only" : "passwords allowed"}; ${meta.expireDays ? `idle editors and viewers lose access after ${meta.expireDays} days` : "no automatic expiry"}`;
@@ -56,12 +61,13 @@ export function securityTitle(action: string, entityId: string | null | undefine
 export async function sendSecurityNotice(p: { workspaceId: string; actorId?: string | null; action: string; entityId?: string | null; meta?: Record<string, unknown> }): Promise<void> {
   const title = securityTitle(p.action, p.entityId, p.meta ?? {});
   if (!title) return;
+  const aiApp = p.action.startsWith("ai_app.");
   await notify({
     workspaceId: p.workspaceId,
     kind: "security",
     title,
-    body: "If you didn't expect this, look at Settings → People and Keys, and the audit log.",
-    path: "/admin/audit-log",
+    body: aiApp ? "The AI apps connected here are under Settings → API tokens, where you can sign one out." : "If you didn't expect this, look at Settings → People and Keys, and the audit log.",
+    path: aiApp ? "/admin/api-tokens" : "/admin/audit-log",
     entityType: "security",
     entityId: p.entityId ?? null,
     excludeUserId: p.actorId ?? null,

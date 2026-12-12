@@ -12,7 +12,7 @@ import { inTime, workKey } from "@/lib/mcp/patience";
  */
 
 export function instructionsFor(c: AgentCaller, base: string): string {
-  return `${PRODUCT} turns research into ideas, articles, social posts and videos for a company, publishes them and measures what happened. You are connected to the workspace "${c.workspaceName}" with the token "${c.tokenName}", made by ${c.userName}${c.access === "write" ? ", and can look things up, add ideas and draft." : ", and can only look things up: a read-and-write token adds ideas and drafts."}
+  return `${PRODUCT} turns research into ideas, articles, social posts and videos for a company, publishes them and measures what happened. You are connected to the workspace "${c.workspaceName}" ${c.signedIn ? `by ${c.userName}, who signed you in` : `with the token "${c.tokenName}", made by ${c.userName}`}${c.access === "write" ? ", and can look things up, add ideas and draft." : `, and can only look things up: ${c.signedIn ? "to add ideas and draft, an admin connects you again and chooses read and write." : "a read-and-write token adds ideas and drafts."}`}
 
 How to work:
 - For an overview or "what next?", call next_steps. Otherwise start with the list_… tool for real ids. Never invent an id.
@@ -57,7 +57,7 @@ export function mcpServerFor(c: AgentCaller, base: string): McpServer {
     async callTool(name, given) {
       if (!offered(name, c.access)) {
         // A tool the token doesn't reach, rather than one that isn't there: say which it is.
-        if (c.access === "read" && Object.hasOwn(MAKES, name)) return { text: `This token can only read, so ${name} isn't available. An admin makes a read-and-write token under Settings → API tokens: ${base}/admin/api-tokens`, isError: true };
+        if (c.access === "read" && Object.hasOwn(MAKES, name)) return { text: c.signedIn ? `This connection can only read, so ${name} isn't available. An admin can connect this app again and choose read and write.` : `This token can only read, so ${name} isn't available. An admin makes a read-and-write token under Settings → API tokens: ${base}/admin/api-tokens`, isError: true };
         return null;
       }
       const clean = cleanArgs(name, c.access, given);

@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12-sign-in-ai-apps",
+    date: "2026-12-12",
+    title: "ChatGPT can connect to Publisher too",
+    body: "AI apps can now sign in instead of taking a token: give ChatGPT, Claude or Claude Code the address in Settings → API tokens, and Publisher asks you which workspace it may work in and whether it may write. The same page lists every app signed in, and signs one out.",
+    href: "/admin/api-tokens",
+    cta: "Connect an AI app",
+    admin: true,
+  },
+  {
     id: "2026-12-12-connect-ai-apps",
     date: "2026-12-12",
     title: "Claude and other AI apps can work in Publisher",

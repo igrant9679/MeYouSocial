@@ -36,6 +36,12 @@ export const LIMITS = {
   membershipPerIp: { limit: 120, windowSec: 60 },
   // Free trials started from one address (2026-11-26): each is a workspace on the platform's keys.
   trialSignupPerIp: { limit: 3, windowSec: 86_400 },
+  // Signing in an AI app (2026-12-12). Every person's ChatGPT calls from the same few addresses, so these are roomy;
+  // what protects a code or a token is its 256 bits, not the count.
+  appSignInPerIp: { limit: 600, windowSec: 60 },
+  appRegisterPerIp: { limit: 60, windowSec: 3600 },
+  // Opening /connect makes this server read the app's own document: not endlessly, for one person.
+  appAsksPerUser: { limit: 60, windowSec: 600 },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 

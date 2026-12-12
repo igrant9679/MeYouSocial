@@ -91,7 +91,7 @@ export const SETTINGS: readonly SettingDef[] = [
   },
   { id: "signin", group: "who", kind: "page", name: "Your sign-in", note: "For your own account, not the workspace", href: "/account/two-factor", who: "anyone", words: "two-factor 2fa code password security phone authenticator" },
   { id: "roles", group: "who", kind: "page", name: "Roles", note: "What an admin, an editor and a viewer can each do", href: "/setup/roles", who: "anyone", words: "admin editor viewer permissions access" },
-  { id: "tokens", group: "who", kind: "page", name: "API tokens", note: "For AI apps like Claude, and other programs, that work in this workspace", href: "/admin/api-tokens", who: "admin", words: "api tokens programs integrations ai app claude chatgpt mcp connect connector" },
+  { id: "tokens", group: "who", kind: "page", name: "API tokens", note: "The AI apps signed in to this workspace, like ChatGPT or Claude, and tokens for other programs", href: "/admin/api-tokens", who: "admin", words: "api tokens programs integrations ai app claude chatgpt mcp connect connector" },
 
   // ── What runs by itself ────────────────────────────────────────────────────
   {

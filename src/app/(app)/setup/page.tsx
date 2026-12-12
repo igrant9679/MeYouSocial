@@ -75,7 +75,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
     isPauseSwitchOn(ws),
     studioState(ws),
     db.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, totpEnabledAt: true } }),
-    db.apiToken.findMany({ where: { workspaceId: ws, revokedAt: null }, select: { lastUsedAt: true } }),
+    db.apiToken.findMany({ where: { workspaceId: ws, revokedAt: null }, select: { lastUsedAt: true, clientId: true } }),
     db.job.count({ where: { workspaceId: ws, state: "failed", updatedAt: { gte: weekAgo } } }),
     getSetting(BUDGET_KEY, ws).catch(() => ""),
     db.usageLog.aggregate({ where: { workspaceId: ws, action: "ai.text", createdAt: { gte: monthStartUtc(now) } }, _sum: { tokens: true } }),
@@ -135,7 +135,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
       detail: me?.totpEnabledAt ? `A code from your phone since ${formatShortDay(me.totpEnabledAt, tz)}` : undefined,
     },
     roles: { label: `You are ${role === "ADMIN" ? "an admin" : role === "EDITOR" ? "an editor" : "a viewer"}`, detail: "Three roles: admin, editor and viewer" },
-    tokens: { label: tokens.length ? `${plural(tokens.length, "token")}, ${lastToken ? `last used ${formatShortDay(lastToken, tz)}` : "never used"}` : "No tokens" },
+    tokens: { label: tokens.length ? `${[plural(tokens.filter((t) => t.clientId).length, "AI app"), plural(tokens.filter((t) => !t.clientId).length, "token")].filter((s) => !s.startsWith("0 ")).join(" and ")}, ${lastToken ? `last used ${formatShortDay(lastToken, tz)}` : "never used"}` : "Nothing connected" },
     slots: { label: `${plural(o.schedule.slotsPerWeek, "slot")} a week`, detail: o.schedule.nextFree ? `Next free ${o.schedule.nextFree}` : "No free slot ahead" },
     connections: {
       label: `${requiredRows.filter((c) => c.state === "ok").length} of ${requiredRows.length} the daily work needs are working`,
