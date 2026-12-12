@@ -2494,6 +2494,9 @@ model SocialPost {
   // slot and Queue all leaves it; a person queueing or scheduling it lets go.
   heldAt             DateTime?
   heldById           String?
+  // Producer Studio's export this post was sent from (`producer:<exportId>`, 2026-12-11): a second send of the
+  // same export answers with this post instead of making another (lib/producer-intake.ts).
+  externalId         String?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -2519,6 +2522,7 @@ model SocialPost {
   @@index([workspaceId, campaignId])
   @@index([workspaceId, evergreen])
   @@index([workspaceId, approval])
+  @@unique([workspaceId, externalId])
 }
 
 // A note on a social post, from its author or a reviewer (E-SOC-02). Kept as the

@@ -17,6 +17,8 @@ const CATALOG = {
     { method: "GET", path: "/api/v1/scripts",      description: "List scripts (optional ?channelId)." },
     { method: "GET", path: "/api/v1/ideas",        description: "List ideas (optional ?channelId)." },
     { method: "POST", path: "/api/v1/scripts",     description: "Create a draft script with title + channelId (write scope)." },
+    { method: "GET", path: "/api/v1/social-posts",  description: "With a write token: the workspace's name and how many connected accounts a post from Producer Studio would go to." },
+    { method: "POST", path: "/api/v1/social-posts", description: "From Producer Studio: {externalId, title, text, captions?, videoUrl}. Publisher fetches the video from Producer's address and makes a post that waits for approval (write scope)." },
     { method: "GET", path: "/api/scripts/[id]/export?format=docx|pdf", description: "Export script (auth required)." },
     { method: "GET", path: "/api/scripts/[id]/generate?stage=outline|script", description: "Server-Sent Events streaming generation." },
   ],

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-from-producer-studio",
+    date: "2026-12-11",
+    title: "Videos from Producer Studio arrive as posts waiting for approval",
+    body: "Producer Studio can send a finished video here with its words for each network. Publisher fetches the video from Producer, keeps it in Media and makes a social post that always waits for a person on Approvals before it goes anywhere. Connect it with a write token from Settings → API tokens.",
+    href: "/social/approvals",
+    cta: "Open Approvals",
+  },
+  {
     id: "2026-12-11-forgot-password-clearer",
     date: "2026-12-11",
     title: "Forgot password? is easier to find on the sign-in page",

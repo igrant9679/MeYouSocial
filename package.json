@@ -59,6 +59,7 @@
     "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
     "eval:intel-cadence": "tsx scripts/intel-cadence-eval.mts",
     "eval:video-to-post": "tsx scripts/video-to-post-eval.mts",
+    "eval:producer-intake": "tsx scripts/producer-intake-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
     "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },

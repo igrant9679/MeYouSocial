@@ -5721,3 +5721,18 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   (`postBack`: the render page, the article's Going out group, else Renders).
 - **Where**: beside Download on a render's page (the cut or the one clip), under ⋯ on Renders (`renderControls` `post`,
   new — not from the old row), under each finished branded short on Renders and in an article's Going out group.
+
+## ⚠ Videos from Producer Studio arrive as posts that wait for approval (2026-12-11, Producer's roadmap step 12, built under the owner's standing yes to that roadmap)
+
+- **Where**: `POST /api/v1/social-posts` (`app/api/v1/social-posts/route.ts`), a **write** token (`apiCaller(req, "write")`);
+  the decisions are pure in `lib/producer-intake.ts` (`npm run eval:producer-intake`).
+- **Fetched only from Producer**: `videoUrl` must be https on one of `producerOrigins` (Producer's own address, plus
+  `PRODUCER_ORIGINS`), no user or password; the fetch refuses redirects (`redirect: "error"` — the address was checked,
+  not where it leads), stops at 4 minutes and at **60 MB** (`MAX_PRODUCER_VIDEO_BYTES` = `VIDEO_BYTES`, the limit every
+  other video upload has), and keeps only what reads as MP4 or WebM (`videoKind`). Never widen this to any address.
+- **Always held**: the post is `approval: "pending"` whatever `social:require_approval` says, `source: "producer"`, a
+  target per connected account with the caption Producer wrote for that network (Instagram's also for Facebook and
+  Threads), else the post's text. Producer never posts by itself.
+- **Once per export**: `SocialPost.externalId` (`@@unique([workspaceId, externalId])`, migration
+  `20261211230000_social_post_external_id`); a repeat send, or two at once, answers with the post already made.
+- **Media**: the video is stored with the workspace as owner and measured (`probeVideo`) like any Media video.

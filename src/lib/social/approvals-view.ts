@@ -53,6 +53,7 @@ export function byWho(source: SourceValue, name: string | null): string {
     case "engine": return "the engine";
     case "evergreen": return "an evergreen repost";
     case "rss": return "an RSS feed";
+    case "producer": return "Producer Studio";
     case "captions": return "Caption Studio";
     case "assistant": return "Elsie";
     case "import": return "a CSV import";

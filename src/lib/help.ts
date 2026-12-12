@@ -647,6 +647,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["video", "upload", "youtube", "reel", "mp4", "mov", "webm", "x", "media", "use in a post", "render", "branded short"],
       },
       {
+        q: "Can Producer Studio send its videos here?",
+        a: "Yes. In **Settings → API tokens**, an admin makes a token with **write** scope and pastes it, with this site's address, into Producer Studio's **Settings → Publisher**. Then **Send to Publisher** on a finished export in Producer (in Ready to post) sends it here with its words: the description as the post's text, and the caption Producer wrote for YouTube, TikTok, Instagram (also used for Facebook and Threads) and LinkedIn on those networks. Publisher fetches the video from Producer itself, only from Producer's own address, keeps it in **Media**, and makes a post to every connected account that **always waits on Approvals** for a person, whatever Require approval says. Sending the same export again opens the post already made. A video over 60 MB, the most any upload here takes, is refused with what to do: export it smaller.",
+        links: [{ label: "Approvals →", href: "/social/approvals" }, { label: "API tokens →", href: "/admin/api-tokens" }],
+        tags: ["producer", "producer studio", "send to publisher", "video", "api", "token", "integration", "approval"],
+      },
+      {
         q: "Can I turn a long script into a Short?",
         a: "Yes — open the script and choose **More → Cut a Short**. The AI writes a 30–60 second vertical version from that script alone (no new facts or numbers): 75–150 spoken words with a hook and a call to action, saved as its own script beside the original (each links to the other), plus a 9:16 storyboard of 4–8 scenes in **Videos**. The storyboard renders like any other — with the video queue when video rendering is on (Settings → Automation), or with **Render now** — so check it before it spends anything. If no AI model answers, or what comes back is the wrong length, nothing is made and you're told why. The script needs at least 150 words.",
         links: [{ label: "Videos →", href: "/videos" }],
