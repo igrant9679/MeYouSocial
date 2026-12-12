@@ -26,7 +26,11 @@ import { softLimitProblem } from "@/lib/soft-limits";
  */
 
 /** `threadId` is recorded on each run, so the run history links back to the conversation (E-ENG-10). */
-export type ToolContext = { workspaceId: string; userId: string; role: string; page?: string | null; channelId?: string | null; threadId?: string | null };
+export type ToolContext = {
+  workspaceId: string; userId: string; role: string; page?: string | null; channelId?: string | null; threadId?: string | null;
+  /** Set when an AI app outside Publisher is asking over MCP (lib/mcp/server.ts) and not Elsie: the token it came with. */
+  agent?: { tokenId: string; tokenName: string };
+};
 
 export type Tool = {
   name: string;
@@ -676,10 +680,12 @@ export const TOOLS: Tool[] = [
     args: {},
     async run(_a, ctx) {
       const before = await db.keyword.count({ where: { workspaceId: ctx.workspaceId } });
-      const { discoverKeywordsAction } = await import("@/app/actions/blog-keywords");
-      await discoverKeywordsAction();
+      // ⚠ Never a page's action from here: its last step is a redirect, which a tool can only report as an error.
+      const { discoverKeywords } = await import("@/lib/keyword-discovery");
+      const { ok, said } = await discoverKeywords(ctx.workspaceId);
+      if (!ok) return `not added: ${said}`;
       const after = await db.keyword.count({ where: { workspaceId: ctx.workspaceId } });
-      return `keywords: ${before} → ${after} (list_keywords to see them; /blog/keywords)`;
+      return `${said} Keywords: ${before} → ${after} (list_keywords to see them; /blog/keywords)`;
     },
   },
   {
@@ -1060,6 +1066,8 @@ export const TOOLS: Tool[] = [
     description: "Write a social post as a draft (from an article or a brief), optionally aimed at networks by name (default: every connected account). Lands as a draft; queue_social_post, schedule_social_post or send_social_post_now moves it. Under full autonomy the engine queues an unscheduled draft into the next free slot by itself, so it is proposed first.",
     args: { text: "the post text (write it yourself, in the brand's voice)", networks: "optional comma-separated network names the workspace has connected (e.g. linkedin, x, facebook)" },
     async confirmWhen(a, ctx) {
+      // An AI app's post always waits on Approvals, so the engine can't queue it.
+      if (ctx.agent) return null;
       const { isFullyAutonomous } = await import("@/lib/autonomy");
       if (!(await isFullyAutonomous(ctx.workspaceId))) return null;
       const { getSetting } = await import("@/lib/settings");
@@ -1079,12 +1087,14 @@ export const TOOLS: Tool[] = [
         .map((x) => ({ provider: x.platform, accountId: x.accountId, accountName: x.displayName ?? x.username ?? x.platform }));
       const { getSetting } = await import("@/lib/settings");
       const requireApproval = (await getSetting("social:require_approval", ctx.workspaceId).catch(() => "")) === "true";
-      const held = requireApproval && ctx.role !== "ADMIN";
-      const post = await db.socialPost.create({ data: { workspaceId: ctx.workspaceId, text, status: "draft", source: "assistant", approval: requireApproval ? (held ? "pending" : "approved") : null, createdById: ctx.userId, targets: { create: targets } } });
-      await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "social.drafted", entityType: "social_post", entityId: post.id, meta: { via: "assistant", networks: targets.map((t) => t.provider) } });
+      // ⚠ A post an AI app wrote waits for a person whatever Require approval says (as Producer Studio's do): the token
+      // is an admin's, and their rights are not their yes.
+      const held = !!ctx.agent || (requireApproval && ctx.role !== "ADMIN");
+      const post = await db.socialPost.create({ data: { workspaceId: ctx.workspaceId, text, status: "draft", source: ctx.agent ? "agent" : "assistant", approval: held ? "pending" : requireApproval ? "approved" : null, createdById: ctx.userId, targets: { create: targets } } });
+      await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "social.drafted", entityType: "social_post", entityId: post.id, meta: { via: ctx.agent ? "agent" : "assistant", ...(ctx.agent ? { token: ctx.agent.tokenName } : {}), networks: targets.map((t) => t.provider) } });
       const { isFullyAutonomous } = await import("@/lib/autonomy");
       const autoQueued = !held && (await isFullyAutonomous(ctx.workspaceId));
-      return `drafted social post ${post.id} for ${targets.map((t) => t.provider).join(", ") || "no network yet (connect accounts)"}${held ? " — held for an admin's approval" : autoQueued ? " — full autonomy will queue it into the next free slot and send it" : ""}. /social/${post.id}/edit`;
+      return `drafted social post ${post.id} for ${targets.map((t) => t.provider).join(", ") || "no network yet (connect accounts)"}${ctx.agent ? " — waiting for a person on /social/approvals; nothing is sent until they approve it" : held ? " — held for an admin's approval" : autoQueued ? " — full autonomy will queue it into the next free slot and send it" : ""}. /social/${post.id}/edit`;
     },
   },
   {
@@ -1541,6 +1551,9 @@ export function toolAllowedFor(tool: Tool, role: string): boolean {
   return role !== "VIEWER" || (tool.readOnly === true && VIEWER_TOOLS.has(tool.name));
 }
 
+/** Tools say what went wrong in words; these openings are the ones that mean nothing was done. */
+export const NOT_DONE = /^(?:refused|error|unknown tool|not drafted|not applied|not added|no such|nothing to set)\b/i;
+
 /**
  * Execute one tool for the assistant. Role-gated, audited, and errors are
  * returned as text (the model reads them) rather than thrown.
@@ -1563,17 +1576,20 @@ export async function runTool(
     const { isGloballyPaused } = await import("@/lib/governance");
     if (await isGloballyPaused(ctx.workspaceId) && !tool.deescalates?.(args)) return { ok: false, output: "refused: the workspace is globally paused (Settings → Automation) — only calming actions run (unschedule, switch autonomy or a function off, reject an idea, resume)" };
   }
+  // What an AI app did is its own line in the Audit log, under the token it came with — never among Elsie's runs.
+  const record = (meta: Record<string, unknown>) => writeAudit(ctx.agent
+    ? { workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "mcp.tool_run", entityType: "api_token", entityId: ctx.agent.tokenId, meta: { tool: name, args, ...meta, token: ctx.agent.tokenName } }
+    : { workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "assistant.tool_run", entityType: "assistant", entityId: ctx.threadId ?? null, meta: { tool: name, args, ...meta, threadId: ctx.threadId ?? null } });
   try {
     // A write with an undoer is read before and after, so its step can offer Undo (E-ENG-09).
     const { withUndo } = await import("@/lib/assistant/undo");
     const result = await withUndo(name, args, ctx, async () => ({ ok: true, output: await tool.run(args, ctx) }));
-    if (!tool.readOnly) {
-      await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "assistant.tool_run", entityType: "assistant", entityId: ctx.threadId ?? null, meta: { tool: name, args, ok: true, threadId: ctx.threadId ?? null } });
-    }
+    // An AI app's refused change is on record as refused: an admin reading the log wasn't in the conversation.
+    if (!tool.readOnly) await record({ ok: !ctx.agent || !NOT_DONE.test(result.output) });
     return result;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (!tool.readOnly) await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "assistant.tool_run", entityType: "assistant", entityId: ctx.threadId ?? null, meta: { tool: name, args, ok: false, error: msg.slice(0, 200), threadId: ctx.threadId ?? null } });
+    if (!tool.readOnly) await record({ ok: false, error: msg.slice(0, 200) });
     return { ok: false, output: `error: ${msg.slice(0, 300)}` };
   }
 }

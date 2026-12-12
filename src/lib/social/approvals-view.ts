@@ -46,8 +46,10 @@ export function heldTitle(text: string): string {
   return run.length > 90 ? `${run.slice(0, 89).trimEnd()}…` : run;
 }
 
-/** Who a post is by: the person's name when one is known, else what made it. */
+/** Who a post is by: the person's name when one is known, else what made it. An AI app's post says so either way: the
+ *  person whose token it used didn't write it. */
 export function byWho(source: SourceValue, name: string | null): string {
+  if (source === "agent") return name ? `an AI app, for ${name}` : "an AI app";
   if (name) return name;
   switch (source) {
     case "engine": return "the engine";

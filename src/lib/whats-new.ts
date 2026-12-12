@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12-connect-ai-apps",
+    date: "2026-12-12",
+    title: "Claude and other AI apps can work in Publisher",
+    body: "Settings → API tokens now has the address and the steps. An AI app can look things up, add ideas and draft articles, posts and scripts; what it makes waits for a person, and it can't approve, publish or send.",
+    href: "/admin/api-tokens",
+    cta: "Connect an AI app",
+    admin: true,
+  },
+  {
     id: "2026-12-12-variant-once",
     date: "2026-12-12",
     title: "An article's social variant can't be posted twice",

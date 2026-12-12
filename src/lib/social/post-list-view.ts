@@ -26,6 +26,7 @@ export const SOURCES = [
   { value: "captions", label: "Caption Studio" },
   { value: "rss", label: "RSS" },
   { value: "producer", label: "Producer Studio" },
+  { value: "agent", label: "AI app" },
 ] as const;
 export type SourceValue = (typeof SOURCES)[number]["value"];
 

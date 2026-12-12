@@ -145,8 +145,8 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
 
       {!requireApproval && (
         <div className="card mb-3 text-xs text-[var(--mute)]" data-workflow-off>
-          The approval workflow is <b>off</b>, so new posts {autoqueue ? "go straight to the queue" : "stay as drafts until someone queues them (auto-queue is off)"}. Anything listed below was held
-          while it was on.{" "}
+          The approval workflow is <b>off</b>, so new posts {autoqueue ? "go straight to the queue" : "stay as drafts until someone queues them (auto-queue is off)"}. Posts from an AI app or
+          Producer Studio wait here all the same; any other listed below was held while it was on.{" "}
           {isAdmin && <Link href="/setup/people" className="underline">Turn it on under Settings → People</Link>}
         </div>
       )}
@@ -163,7 +163,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
           tone="clear"
           icon={<Check className="w-5 h-5" style={{ color: "var(--green-on)" }} />}
           line="No post is waiting for review."
-          note="Posts land here only while the approval workflow is on and something is pending."
+          note="Posts wait here while the approval workflow is on; the ones an AI app or Producer Studio makes always do."
           action={{ label: "Compose a post", href: "/social/compose" }}
         />
         {/* The record of links sent to clients stays reachable with nothing held, as the old card's was. */}

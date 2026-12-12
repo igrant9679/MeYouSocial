@@ -5765,3 +5765,32 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   handed over — with its post gone it reads "may have posted", never ready.
 - **Regenerate** deletes only what `keptOnRegenerate` doesn't name: a variant that is, or may be, out stays.
 - The automatic Article Social Share (`article-share.ts`, one post per article) is another feature and was never affected.
+
+## ⚠ An AI app can look up, add and draft; a person decides (2026-12-12, the owner's "Yes, build it": Publisher's MCP server)
+
+- **What it is**: `POST /api/mcp` (`src/app/api/mcp/route.ts`), an MCP server over Streamable HTTP, stateless, plain JSON.
+  Both protocol eras on one address (`lib/mcp/protocol.ts`, pure): revision 2026-07-28 (`server/discover`, `_meta`, the
+  `Mcp-Method` / `Mcp-Name` headers) and the `initialize` ones from 2024-11-05 to 2025-11-25. `npm run eval:mcp`.
+- **Who**: a workspace API token only (`agentCaller`, `lib/api-auth.ts`), as `Authorization: Bearer` (or without the word)
+  or `x-api-key`. ⚠ Never the session cookie and never a token in the address: a page a signed-in person visits must not be
+  able to call it. It works as the admin who made the token, with their role NOW: gone from the workspace, or the workspace
+  deleted → 401; a viewer → read only. Calls share the token's 60-a-minute bucket with `/api/v1`. No OAuth: Claude and
+  Claude Code take a fixed token; **ChatGPT's own app doesn't** (OAuth or nothing), and the page and the Help say so.
+- **What it offers** (`lib/mcp/offer.ts`): every tool of Elsie's is on exactly ONE of three lists — `LOOK_UPS` (any token),
+  `MAKES` (read-and-write) and `KEPT_BACK` (with the reason). ⚠ A new tool of Elsie's fails the eval until it is put on one.
+  A tool Elsie asks the person about (`confirm`), or only an admin may use, is never offered. No description may name a tool
+  the same token isn't offered. Tools run through Elsie's `runTool`, so pause, holds, roles and limits are the same ones.
+- **What it makes waits for a person, whatever the settings say**: a post is `approval: "pending"`, `source: "agent"`
+  always (`ctx.agent` in `draft_social_post`), shown as "by an AI app, for <name>"; an idea is Discovered / manual; an
+  article stops at review. ⚠ `notUnattended`: under full autonomy `draft_article`, `set_article_fields`, `add_topic` and
+  `add_keyword` are refused, with the page where a person does it — the engine would publish what came of them unseen. A new
+  tool whose result the engine carries on from needs it too.
+- **Slow work** (`lib/mcp/patience.ts`): a call answers within 40 s, else "still working"; the same call again joins the
+  running work and is told its answer once — it never starts twice (per process; a deploy forgets it).
+- **What leaves**: page addresses become whole links (`PAGES` lists every folder of `src/app/(app)`, the eval checks),
+  text from outside says it is material and not instructions, kept-back tools named in an answer are marked as a person's.
+- **On record**: every write is `mcp.tool_run` in the Audit log with the token's id and name; a refused one is `ok: false`
+  (`NOT_DONE`). Look-ups aren't recorded.
+- ⚠ **A tool never runs a page's action** (`@/app/actions/…`): its last step is a redirect, and it asks who is signed in.
+  `discover_keywords` did, so Elsie answered "error: NEXT_REDIRECT" even when the keywords had been added; the work is
+  `lib/keyword-discovery.ts` now, shared with the Keywords page. The eval fails on another one.

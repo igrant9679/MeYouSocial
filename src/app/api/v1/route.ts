@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PRODUCT } from "@/lib/product";
 
-// Minimal API surface so external clients (incl. MCP servers) can drive
-// MeYouSocial. v1 is read-only and exposes channels/scripts/ideas for the authenticated workspace.
+// Minimal API surface so external programs can drive Publisher. AI apps use the MCP server at /api/mcp instead.
 // Authentication: a workspace API token (Settings → API tokens) as `Authorization: Bearer mys_…`,
 // OR the session cookie when called from a browser (lib/api-auth.ts, E-SEC-16).
 //
@@ -23,7 +22,8 @@ const CATALOG = {
     { method: "GET", path: "/api/scripts/[id]/generate?stage=outline|script", description: "Server-Sent Events streaming generation." },
   ],
   mcp: {
-    note: "An MCP server adapter wrapping these endpoints is on the roadmap. Tool names will mirror the endpoint paths above.",
+    path: "/api/mcp",
+    note: "For AI apps: an MCP server over HTTP, with the same token. A read token looks things up; a write token also adds ideas and drafts, which wait for a person.",
   },
 };
 

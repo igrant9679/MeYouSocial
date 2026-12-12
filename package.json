@@ -62,6 +62,7 @@
     "eval:variant-share": "tsx scripts/variant-share-eval.mts",
     "eval:send-notice": "tsx scripts/send-notice-eval.mts",
     "eval:producer-intake": "tsx scripts/producer-intake-eval.mts",
+    "eval:mcp": "tsx scripts/mcp-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
     "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },
