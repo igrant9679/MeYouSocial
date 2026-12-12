@@ -5,6 +5,11 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { generateVariantsCore } from "@/lib/blog-autopilot";
+import { canMarkPosted, canPost, shareKey, shareNote, shareProvider, shareState, shareText } from "@/lib/social/variant-share";
+import { variantShares } from "@/lib/social/variant-share-data";
+import { sendNotice } from "@/lib/social/send-notice";
+
+const BEING_SENT = "That share is already being sent. Look again in a moment.";
 
 /**
  * Social variants (Spark FR-12 port): per-platform copy for a post, generated
@@ -29,10 +34,16 @@ export async function setSocialVariantStatusAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const variant = await db.socialVariant.findFirst({
     where: { id, post: { workspaceId: workspace.id } },
+    include: { post: { select: { publishedUrl: true } } },
   });
   if (!variant) return;
-  // Queue discipline: drafts must be approved before they can be marked posted.
-  if (status === "posted" && variant.status !== "approved") return;
+  // Queue discipline: drafts must be approved before they can be marked posted,
+  // and what is out or on its way is never put back to approved.
+  if (status === "approved" && variant.status !== "draft") return;
+  if (status === "posted") {
+    const share = (await variantShares(workspace.id, variant.post.publishedUrl, [variant])).get(id);
+    if (!share || !canMarkPosted(share.state)) return;
+  }
   await db.socialVariant.update({ where: { id }, data: { status } });
   revalidatePath(`/blog/${variant.postId}`);
 }
@@ -47,6 +58,11 @@ export async function setSocialVariantStatusAction(formData: FormData) {
  * approval workflow and its admin rule, with {{URL}} blank when the article
  * wasn't live yet (a post with no link), and without UTM or watermark. Now:
  * ADMIN, and the article must be published with its URL.
+ *
+ * ⚠ One share, one social post (2026-12-12): the post carries the share's key in
+ * `externalId`, so a share that is out, on its way or unanswered is never sent
+ * again from here, and one that was refused goes again as the SAME post — the
+ * one Retry under Sent sends (lib/social/variant-share.ts).
  */
 export async function postSocialVariantAction(formData: FormData) {
   const id = String(formData.get("id"));
@@ -56,9 +72,9 @@ export async function postSocialVariantAction(formData: FormData) {
     include: { post: { select: { status: true, publishedUrl: true, topicId: true } } },
   });
   if (!variant) return;
-  if (variant.status !== "approved") return; // must be approved first
+  if (variant.status === "draft") return; // must be approved first
 
-  const [{ zernioConfigured, platformFor }, { resolveSocialAccount }] = await Promise.all([
+  const [{ zernioConfigured }, { resolveSocialAccount }] = await Promise.all([
     import("@/lib/zernio"),
     import("@/lib/zernio/accounts"),
   ]);
@@ -70,41 +86,67 @@ export async function postSocialVariantAction(formData: FormData) {
   if (variant.post.status !== "published" || !variant.post.publishedUrl) {
     return revalidate("The article isn't live yet, so this post would have no link. Post it once the article is published.");
   }
+  const share = (await variantShares(workspace.id, variant.post.publishedUrl, [variant])).get(id)!;
+  if (!canPost(share.state)) return revalidate(shareNote(share) ?? "That share is already posted.");
   if (!(await zernioConfigured(workspace.id))) return revalidate("Zernio isn't configured — add the API key under Settings → Connections.");
   // Blog variants store their own platform label; normalise it to a Zernio slug.
-  const platform = platformFor(variant.platform)?.slug ?? variant.platform.toLowerCase();
+  const platform = shareProvider(variant.platform);
   const account = await resolveSocialAccount(workspace.id, platform);
   if (!account) return revalidate(`No ${variant.platform} account connected. Connect one under Settings → Connections.`);
 
-  // A second click finds the variant already claimed and stops; the post
-  // below has the one send claim, so nothing here can go out twice.
-  const claim = await db.socialVariant.updateMany({ where: { id, status: "approved" }, data: { status: "posting" } });
-  if (claim.count !== 1) return revalidate();
-
   const { getSetting } = await import("@/lib/settings");
   const requireApproval = (await getSetting("social:require_approval", workspace.id).catch(() => "")) === "true";
-  const post = await db.socialPost.create({
-    data: {
-      workspaceId: workspace.id,
-      createdById: user.id,
-      source: "manual",
-      topicId: variant.post.topicId,
-      text: variant.content.replaceAll("{{URL}}", variant.post.publishedUrl),
-      status: "draft",
-      // An admin's own post, stamped the way Compose stamps one.
-      approval: requireApproval ? "approved" : null,
-      targets: { create: [{ provider: platform, accountId: account.accountId, accountName: account.name }] },
-    },
-  });
+  // What this share says now: its link, the account as connected, and an admin's
+  // own approval, stamped the way Compose stamps one.
+  const text = shareText(variant.content, variant.post.publishedUrl);
+  const approval = requireApproval ? "approved" : null;
+  let postId = share.post?.id ?? null;
+  if (postId) {
+    const same = await db.socialPost.updateMany({
+      where: { id: postId, workspaceId: workspace.id, status: { in: ["draft", "failed", "partial"] } },
+      data: { text, approval, externalId: shareKey(id) },
+    });
+    if (same.count !== 1) return revalidate(BEING_SENT);
+    await db.socialPostTarget.updateMany({
+      where: { postId, provider: platform, status: { not: "posted" } },
+      data: { accountId: account.accountId, accountName: account.name },
+    });
+  } else {
+    postId = await db.socialPost.create({
+      data: {
+        workspaceId: workspace.id,
+        createdById: user.id,
+        source: "manual",
+        topicId: variant.post.topicId,
+        text,
+        status: "draft",
+        approval,
+        externalId: shareKey(id),
+        targets: { create: [{ provider: platform, accountId: account.accountId, accountName: account.name }] },
+      },
+      select: { id: true },
+    }).then((p) => p.id, (e: unknown) => {
+      // A second press at the same moment: the first one made the post and is sending it.
+      if ((e as { code?: string }).code === "P2002") return null;
+      throw e;
+    });
+    if (!postId) return revalidate(BEING_SENT);
+  }
+  // Handed over: from here the post says where the share stands, and a share
+  // whose post is gone reads as "may have posted", never as ready to send.
+  await db.socialVariant.update({ where: { id }, data: { status: "posting" } });
   const { publishSocialPost } = await import("@/lib/social/publish");
-  await publishSocialPost(post.id).catch(() => undefined);
-  const sent = await db.socialPost.findUnique({ where: { id: post.id }, include: { targets: { select: { status: true, error: true } } } });
-  const out = sent?.status === "posted" || sent?.status === "partial";
-  await db.socialVariant.update({ where: { id }, data: { status: out ? "posted" : "approved" } });
+  await publishSocialPost(postId).catch(() => undefined);
+  const sent = await db.socialPost.findUnique({
+    where: { id: postId },
+    select: { status: true, targets: { select: { provider: true, accountName: true, status: true, error: true, providerPostId: true } } },
+  });
+  const now = shareState("posting", sent);
+  await db.socialVariant.update({ where: { id }, data: { status: now === "posted" ? "posted" : canPost(now) ? "approved" : "posting" } });
   revalidatePath(`/blog/${variant.postId}`);
   revalidatePath("/social", "layout");
-  if (!out) return revalidate(sent?.targets[0]?.error ?? "Posting failed — the post is in Social posts → Queue with what went wrong.");
-  redirect(`/blog/${variant.postId}?open=going&social_ok=1`);
+  const said = sendNotice(sent?.status ?? "", sent?.targets ?? []);
+  redirect(`/blog/${variant.postId}?open=going&${said.kind === "ok" ? "social_ok" : "social_err"}=${encodeURIComponent(said.text)}`);
 }
 
 export async function deleteSocialVariantAction(formData: FormData) {

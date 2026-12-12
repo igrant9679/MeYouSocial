@@ -54,6 +54,8 @@ import { articleCompanyLine } from "@/lib/brand-context-text";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { isFullyAutonomous } from "@/lib/autonomy";
 import { claimsFromMarkers } from "@/lib/citations-extract";
+import { keptOnRegenerate } from "@/lib/social/variant-share";
+import { variantShares } from "@/lib/social/variant-share-data";
 
 /**
  * Autopilot cores + the Phase-3 scheduler cycle. Every function here is
@@ -669,7 +671,11 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
   } catch {
     parsed = {};
   }
-  await db.socialVariant.deleteMany({ where: { postId: post.id, status: { not: "posted" } } });
+  // New copy replaces what nobody sent. ⚠ A share that is out, on its way or unanswered stays: deleting it would lose the
+  // only sign on the article that it may be live.
+  const old = await db.socialVariant.findMany({ where: { postId: post.id } });
+  const shares = await variantShares(workspaceId, post.publishedUrl, old);
+  await db.socialVariant.deleteMany({ where: { postId: post.id, id: { in: old.filter((v) => !keptOnRegenerate(shares.get(v.id)!.state)).map((v) => v.id) } } });
   const platforms = ["linkedin", "x", "instagram", "facebook"] as const;
   const rows = platforms
     .filter((p) => typeof parsed[p] === "string" && (parsed[p] as string).trim())

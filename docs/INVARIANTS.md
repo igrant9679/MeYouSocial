@@ -176,7 +176,8 @@ before changing code in that area.
   sets aside day-held claims before taking three, and the publish step runs `blockingChecks` before picking
   two (skips workspaces with no WordPress); /publish and the Inbox show the failing check at final approval.
 - **Article variants post through the social pipeline** (ART-11): ADMIN, article published with its URL;
-  `postSocialVariantAction` creates a SocialPost and calls `publishSocialPost` (claim, UTM, guards).
+  `postSocialVariantAction` creates a SocialPost and calls `publishSocialPost` (claim, UTM, guards). One variant, one
+  post since 2026-12-12 — "An article's social variant goes out once".
 
 ## ⚠ Times, mail and the engine's failures (2026-10-27, audit Phase 2, first part)
 - **A typed date-time is wall clock in the POSTING timezone** (`social:timezone`), never the server's UTC:
@@ -5749,3 +5750,18 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - **One message, once**: `?flash=` / `?flashErr=` belong to the layout's `FlashBanner`. An article, a render's page,
   Renders, Captions and RSS drew them a second time; the eval fails if a page reads them again. A page's own answer is
   `ok` / `err`.
+
+## ⚠ An article's social variant goes out once (2026-12-12, the owner's "Yes, fix it")
+
+- **Why**: Post now on a `SocialVariant` made a `SocialPost` and kept no link to it. A send with no answer, one a network
+  was still taking in, or one that failed and was then retried under Sent all left the variant "approved", with Post now
+  offered — and that made a second post.
+- **The link**: the post's `externalId` is `social-variant:<variantId>` (`shareKey`), unique per workspace, so two presses
+  at once can't make two posts. No migration. A post made before the link is found by its words: same text, that one
+  network, really sent.
+- **The state is the post's** (`shareState`, `lib/social/variant-share.ts`, pure; queries in `variant-share-data.ts`;
+  `npm run eval:variant-share`): draft · approved · scheduled · sending · unknown · failed · posted. ⚠ Post now only where
+  `canPost` (approved, failed); a refused variant goes again as the SAME post. `SocialVariant.status` "posting" means
+  handed over — with its post gone it reads "may have posted", never ready.
+- **Regenerate** deletes only what `keptOnRegenerate` doesn't name: a variant that is, or may be, out stays.
+- The automatic Article Social Share (`article-share.ts`, one post per article) is another feature and was never affected.

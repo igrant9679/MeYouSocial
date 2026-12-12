@@ -94,6 +94,8 @@ import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { AddLiveLink } from "@/components/AddLiveLink";
 import { shareArticleNowAction, skipArticleShareAction, unskipArticleShareAction } from "@/app/actions/article-share";
 import { shareStateFor } from "@/lib/social/article-share";
+import { SHARE_LABEL, canMarkPosted, canPost, shareNote, shareState, type ShareState } from "@/lib/social/variant-share";
+import { variantShares } from "@/lib/social/variant-share-data";
 import { ARTICLE_SHARE_KEY, AUTO_SHARE_WINDOW_DAYS, parseShareMode, shareModeLabel } from "@/lib/social/article-share-options";
 import { getSetting as readSetting } from "@/lib/settings";
 import { getModes } from "@/lib/governance";
@@ -147,6 +149,16 @@ function parseCsvJson(json: string): string[] {
 }
 
 /** The form every field on the page belongs to — the text's, with the settings beside it joined by `form=`. */
+/** A Social variant's chip: green only when it is out. */
+const SHARE_STYLE: Record<ShareState, { background: string; color: string }> = {
+  draft: { background: "var(--panel)", color: "var(--mute)" },
+  approved: { background: "var(--blue-soft)", color: "var(--blue-on)" },
+  scheduled: { background: "var(--blue-soft)", color: "var(--blue-on)" },
+  sending: { background: "var(--blue-soft)", color: "var(--blue-on)" },
+  unknown: { background: "var(--amber-soft)", color: "var(--amber-on)" },
+  failed: { background: "var(--rose-soft)", color: "var(--rose-on)" },
+  posted: { background: "var(--green-soft)", color: "var(--green-on)" },
+};
 const FORM = "article-form";
 const lab = "text-xs flex flex-col gap-1";
 const inp = "w-full text-xs";
@@ -195,6 +207,8 @@ export default async function BlogPostPage({
   ]);
 
   const imageProviderName = await resolveImageProviderName(workspace.id);
+  // Where each Social variant stands, read from the social post it became (lib/social/variant-share.ts).
+  const shares = await variantShares(workspace.id, post.publishedUrl, post.variants);
 
   const editor = canEdit(membership.role);
   const admin = canAdmin(membership.role);
@@ -465,7 +479,7 @@ export default async function BlogPostPage({
 
       {sp.social_ok && (
         <div className="card mb-4 flex items-center gap-2 text-sm" style={{ background: "var(--green-soft)", borderColor: "var(--green)" }}>
-          <Check className="w-4 h-4" style={{ color: "var(--green-on)" }} /> Posted to the connected account.
+          <Check className="w-4 h-4" style={{ color: "var(--green-on)" }} /> {sp.social_ok === "1" ? "Posted to the connected account." : sp.social_ok}
         </div>
       )}
       {sp.social_err && (
@@ -1416,7 +1430,7 @@ export default async function BlogPostPage({
             {(post.status === "final_approval" || post.status === "published") && (
               <details className="text-xs border-t border-[var(--line)] pt-2" data-social-variants>
                 <summary className="cursor-pointer select-none font-semibold">
-                  Social variants <span className="font-mono font-normal text-[var(--mute)]">{post.variants.filter((v) => v.status === "posted").length}/{post.variants.length} posted</span>
+                  Social variants <span className="font-mono font-normal text-[var(--mute)]">{post.variants.filter((v) => shares.get(v.id)?.state === "posted").length}/{post.variants.length} posted</span>
                 </summary>
                 {editor && (
                   <form action={generateSocialVariantsAction} className="mt-2">
@@ -1428,48 +1442,56 @@ export default async function BlogPostPage({
                   <p className="text-[var(--mute)] mt-2 mb-0">Generate LinkedIn / X / Instagram / Facebook copy from the article. {"{{URL}}"} becomes the published link.</p>
                 ) : (
                   <ul className="flex flex-col gap-2 mt-2 p-0 list-none">
-                    {post.variants.map((v) => (
-                      <li key={v.id} className="border-b border-[var(--line)] pb-2 last:border-0">
+                    {post.variants.map((v) => {
+                      const sent = shares.get(v.id) ?? { state: shareState(v.status, null), post: null };
+                      const note = shareNote(sent);
+                      return (
+                      <li key={v.id} data-variant={sent.state} className="border-b border-[var(--line)] pb-2 last:border-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span className="font-mono font-semibold uppercase">{v.platform}</span>
-                          <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={v.status === "posted" ? { background: "var(--green-soft)", color: "var(--green-on)" } : v.status === "approved" ? { background: "var(--blue-soft)", color: "var(--blue-on)" } : { background: "var(--panel)", color: "var(--mute)" }}>{v.status}</span>
+                          <span className="font-mono text-micro px-1.5 py-0.5 rounded-full" style={SHARE_STYLE[sent.state]}>{SHARE_LABEL[sent.state]}</span>
                           <span className="flex-1" />
-                          {editor && v.status === "draft" && (
+                          {editor && sent.state === "draft" && (
                             <form action={setSocialVariantStatusAction}>
                               <input type="hidden" name="id" value={v.id} />
                               <input type="hidden" name="status" value="approved" />
                               <button className="btn sm">Approve</button>
                             </form>
                           )}
-                          {editor && v.status === "approved" && (
+                          {sent.post && <Link href={`/social/${sent.post.id}`} className="btn sm">Open the post</Link>}
+                          {editor && canPost(sent.state) && (
                             <>
                               {/* Sending is an admin act, and only once the article is
                                   live — before that {{URL}} has nothing to point at (ART-11). */}
                               {admin && post.status === "published" && post.publishedUrl ? (
                                 <form action={postSocialVariantAction}>
                                   <input type="hidden" name="id" value={v.id} />
-                                  <SubmitButton className="btn sm" pendingText="Posting…"><Send className="w-3.5 h-3.5" /> Post now</SubmitButton>
+                                  <SubmitButton className="btn sm" pendingText="Posting…"><Send className="w-3.5 h-3.5" /> {sent.state === "failed" ? "Try again" : "Post now"}</SubmitButton>
                                 </form>
                               ) : (
                                 <span className="text-micro text-[var(--mute)]">{admin ? "Post now opens once the article is live with its link" : "An admin posts it once the article is live"}</span>
                               )}
+                            </>
+                          )}
+                          {editor && canMarkPosted(sent.state) && (
                               <form action={setSocialVariantStatusAction}>
                                 <input type="hidden" name="id" value={v.id} />
                                 <input type="hidden" name="status" value="posted" />
                                 <button className="btn sm" title="Mark posted without publishing through a connected account">Mark posted</button>
                               </form>
-                            </>
                           )}
-                          {editor && v.status !== "posted" && (
+                          {editor && sent.state !== "posted" && (
                             <form action={deleteSocialVariantAction}>
                               <input type="hidden" name="id" value={v.id} />
                               <button className="btn sm" title="Delete" aria-label="Delete the variant"><Trash2 className="w-3.5 h-3.5" /></button>
                             </form>
                           )}
                         </div>
+                        {note && <p className="m-0 mb-1" style={{ color: sent.state === "failed" ? "var(--rose-on)" : sent.state === "unknown" ? "var(--amber-on)" : "var(--mute)" }}>{note}</p>}
                         <p className="whitespace-pre-wrap text-[var(--slate)] m-0">{v.content.replaceAll("{{URL}}", post.publishedUrl ?? "{{URL}}")}</p>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
               </details>

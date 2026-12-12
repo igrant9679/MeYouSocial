@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12-variant-once",
+    date: "2026-12-12",
+    title: "An article's social variant can't be posted twice",
+    body: "Each variant in an article's Going out group now follows the post it became: being sent, posted, not posted and why, or may have posted. Post now is offered only when nothing can be out yet, and a retry under Sent shows on the article.",
+    href: "/blog",
+    cta: "Open All articles",
+  },
+  {
     id: "2026-12-12-send-says-what-happened",
     date: "2026-12-12",
     title: "Sending a post now tells you what each network answered",

@@ -783,7 +783,8 @@ model SocialVariant {
   postId    String
   platform  String   // linkedin | x | instagram | facebook
   content   String
-  status    String   @default("draft") // draft | approved | posting (being sent) | posted
+  // draft | approved | posting (handed over: its SocialPost says the rest, lib/social/variant-share.ts) | posted
+  status    String   @default("draft")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2495,7 +2496,8 @@ model SocialPost {
   heldAt             DateTime?
   heldById           String?
   // Producer Studio's export this post was sent from (`producer:<exportId>`, 2026-12-11): a second send of the
-  // same export answers with this post instead of making another (lib/producer-intake.ts).
+  // same export answers with this post instead of making another (lib/producer-intake.ts). An article's Social variant is
+  // `social-variant:<variantId>` (2026-12-12): one variant, one post (lib/social/variant-share.ts).
   externalId         String?
 
   createdAt   DateTime @default(now())
