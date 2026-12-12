@@ -27,7 +27,6 @@ import {
   extendSceneAction,
 } from "@/app/actions/videos";
 import { AiAssist } from "@/components/AiAssist";
-import { Banner } from "@/components/SocialPostCard";
 import { jobs } from "@/lib/jobs";
 import { VIDEO_EXTEND_JOB, VIDEO_RENDER_JOB } from "@/lib/jobs/video-render";
 import { boardProgress, SCENE_STATE_LABEL, sceneState, type SceneState } from "@/lib/video-progress";
@@ -62,7 +61,7 @@ export default async function StoryboardPage({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ flash?: string; flashErr?: string; confirmRender?: string; confirmExtend?: string; s?: string; d?: string }>;
+  searchParams: Promise<{ confirmRender?: string; confirmExtend?: string; s?: string; d?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -136,8 +135,6 @@ export default async function StoryboardPage({
           {render.status}
         </span>
       </div>
-      {sp.flash && <Banner kind="ok" text={sp.flash} />}
-      {sp.flashErr && <Banner kind="err" text={sp.flashErr} />}
       {(progress.line || jobActive) && (
         <p className="font-mono text-2xs mb-2" style={{ color: `var(--${hue}-on)` }} data-render-progress>
           {progress.line || "Starting…"}

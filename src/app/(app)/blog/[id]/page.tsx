@@ -7,7 +7,6 @@ import { db } from "@/lib/db";
 import { runBlogChecks } from "@/lib/blog-checks";
 import { bodyHash, gatesSatisfied, overrideHolds } from "@/lib/blog-gates";
 import { formatInZone, getPostingTimeZone, toZonedInput } from "@/lib/social/slots";
-import { Banner } from "@/components/SocialPostCard";
 import { contentScore } from "@/lib/blog-score";
 import { BLOG_TEMPLATES } from "@/lib/blog-templates";
 import {
@@ -157,7 +156,7 @@ export default async function BlogPostPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ open?: string; tab?: string; social_ok?: string; social_err?: string; flash?: string; flashErr?: string; pv?: string }>;
+  searchParams: Promise<{ open?: string; tab?: string; social_ok?: string; social_err?: string; pv?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -464,8 +463,6 @@ export default async function BlogPostPage({
         </div>
       </div>
 
-      {sp.flash && <Banner kind="ok" text={sp.flash} />}
-      {sp.flashErr && <Banner kind="err" text={sp.flashErr} />}
       {sp.social_ok && (
         <div className="card mb-4 flex items-center gap-2 text-sm" style={{ background: "var(--green-soft)", borderColor: "var(--green)" }}>
           <Check className="w-4 h-4" style={{ color: "var(--green-on)" }} /> Posted to the connected account.

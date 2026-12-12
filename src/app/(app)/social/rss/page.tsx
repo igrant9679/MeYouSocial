@@ -18,7 +18,7 @@ import { addFeedAction, checkFeedNowAction, toggleFeedAction, updateFeedAction }
 // a list, and the feed pressed opened beside it with its buttons, settings and latest items. The view is the address
 // (`open`, `add` — lib/social/more-tabs-view.ts); the actions come back to the feed they acted on (`rssBack`).
 
-type SP = { ok?: string; err?: string; flash?: string; flashErr?: string; open?: string; add?: string };
+type SP = { ok?: string; err?: string; open?: string; add?: string };
 const inputCls = "border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-xs min-h-9";
 const lbl = "block text-2xs font-semibold text-[var(--mute)] mb-1";
 
@@ -71,8 +71,6 @@ export default async function RssPage({ searchParams }: { searchParams: Promise<
       </div>
       {sp.ok && <Banner kind="ok" text={sp.ok} />}
       {sp.err && <Banner kind="err" text={sp.err} />}
-      {sp.flash && <Banner kind="ok" text={sp.flash} />}
-      {sp.flashErr && <Banner kind="err" text={sp.flashErr} />}
 
       {formOpen && (
         <form action={addFeedAction} className="card mb-4 flex flex-wrap items-end gap-2" data-follow-form>

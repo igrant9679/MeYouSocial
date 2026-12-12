@@ -1143,8 +1143,8 @@ export const TOOLS: Tool[] = [
       const { publishSocialPost } = await import("@/lib/social/publish");
       await publishSocialPost(post.id);
       // A leg a network was certain to reject fails before sending, with why.
-      const after = await db.socialPost.findUnique({ where: { id: post.id }, include: { targets: { select: { provider: true, status: true, error: true } } } });
-      return `sent — ${after?.targets.map((t) => `${t.provider}: ${t.status}${t.status === "failed" && t.error ? ` (${t.error.slice(0, 120)})` : ""}`).join(", ")}`;
+      const after = await db.socialPost.findUnique({ where: { id: post.id }, include: { targets: { select: { provider: true, accountName: true, status: true, error: true } } } });
+      return (await import("@/lib/social/send-notice")).sendNotice(after?.status ?? "", after?.targets ?? []).text;
     },
   },
   {

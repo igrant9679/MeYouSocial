@@ -9,6 +9,7 @@ import { storage } from "@/lib/storage";
 import { writeJson, readJson } from "@/lib/db/json";
 import { publishSocialPost } from "@/lib/social/publish";
 import { legProblem, scheduleRefusal, videosAmong } from "@/lib/social/validate";
+import { sendNotice } from "@/lib/social/send-notice";
 import { probeVideo, VIDEO_BYTES, VIDEO_TYPES, videoKind, type VideoFacts } from "@/lib/media-probe";
 import { networkFor } from "@/lib/social/networks";
 import { normaliseSubFormat, subFormatsFor } from "@/lib/social/sub-formats";
@@ -466,7 +467,8 @@ export async function createSocialPostAction(formData: FormData) {
     // nothing, and the reconciler failed it as "interrupted" 15 minutes later.
     await publishSocialPost(post.id, { claimed: true });
     revalidatePath("/social", "layout");
-    backTo("Post sent — check the queue for per-network status.", "ok");
+    const said = await whatWasSent(post.id);
+    backTo(said.text, said.kind);
   }
   revalidatePath("/social", "layout");
   backTo(
@@ -502,6 +504,16 @@ async function assertApprovedForSend(
   }
 }
 
+/** The post read back after a send, as the sentence for whoever pressed it (lib/social/send-notice.ts). */
+async function whatWasSent(postId: string) {
+  const after = await db.socialPost.findUnique({
+    where: { id: postId },
+    select: { status: true, targets: { select: { provider: true, accountName: true, status: true, error: true } } },
+  });
+  if (!after) return { kind: "err" as const, text: "Nothing was sent: that post isn't here any more." };
+  return sendNotice(after.status, after.targets);
+}
+
 export async function publishNowAction(formData: FormData) {
   const backTo: Flash = listBack(formData);
   const { workspace, membership } = await requireRole("EDITOR");
@@ -511,7 +523,8 @@ export async function publishNowAction(formData: FormData) {
   await assertApprovedForSend(workspace.id, membership.role, post!);
   await publishSocialPost(post!.id);
   revalidatePath("/social", "layout");
-  backTo("Published — see per-network status below.", "ok");
+  const said = await whatWasSent(post!.id);
+  backTo(said.text, said.kind);
 }
 
 /** Scheduled → draft, so it can be edited/rescheduled instead of firing. */

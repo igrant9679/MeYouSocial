@@ -12,7 +12,6 @@ import { brandedShortReadiness } from "@/lib/branded-video";
 import { HelpTip } from "@/components/HelpTip";
 import { VIDEO_TIPS } from "@/lib/help-tips";
 import { EmptyState } from "@/components/EmptyState";
-import { Banner } from "@/components/SocialPostCard";
 import { parseScenes } from "@/lib/captions";
 import { boardProgress } from "@/lib/video-progress";
 import { RowMenu, RowMenuDone } from "@/components/RowMenu";
@@ -39,8 +38,6 @@ const STATUS_HUE: Record<string, string> = {
 export default async function VideosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const view = readRendersQuery(sp);
-  const flash = typeof sp.flash === "string" ? sp.flash : undefined;
-  const flashErr = typeof sp.flashErr === "string" ? sp.flashErr : undefined;
   const { workspace, membership } = await requireMembership();
   const admin = canAdmin(membership.role);
   const editor = canEdit(membership.role);
@@ -104,10 +101,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
         </div>
       </div>
 
-      {/* What an action just did: right under the header, above everything else. */}
       {renders.some((r) => r.status === "queued" || r.status === "rendering") && <AutoRefresh />}
-      {flash && <Banner kind="ok" text={flash} />}
-      {flashErr && <Banner kind="err" text={flashErr} />}
 
       {/* Today and the provider, one line: a fact to glance at before Render now (the bar turns rose at the cap). */}
       <div className="card !py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm" data-renders-today>

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12-send-says-what-happened",
+    date: "2026-12-12",
+    title: "Sending a post now tells you what each network answered",
+    body: "Post now, Publish now and Retry used to say Published even when a network refused the post. The message now names where it posted, what is still being sent, and what didn't post and why. Messages on an article, a video render, Renders, Captions and RSS feeds also appear once instead of twice.",
+    href: "/social/sent",
+    cta: "Open Sent",
+  },
+  {
     id: "2026-12-11-from-producer-studio",
     date: "2026-12-11",
     title: "Videos from Producer Studio arrive as posts waiting for approval",

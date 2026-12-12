@@ -5736,3 +5736,16 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - **Once per export**: `SocialPost.externalId` (`@@unique([workspaceId, externalId])`, migration
   `20261211230000_social_post_external_id`); a repeat send, or two at once, answers with the post already made.
 - **Media**: the video is stored with the workspace as owner and measured (`probeVideo`) like any Media video.
+
+## ⚠ Sending a post says what each network answered; one message is drawn once (2026-12-12, the owner's "Fix the messages")
+
+- **Why**: `publishSocialPost` returns nothing and never throws for a refused leg — it records the outcome on the legs.
+  Publish now and Retry answered "Published — see per-network status below" with a green tick whatever was recorded, and
+  Compose's Post now "Post sent". Found by pressing Publish now where every send is refused.
+- **The rule**: whoever calls `publishSocialPost` for a person reads the post back and shows `sendNotice(status, legs)`
+  (`lib/social/send-notice.ts`, pure; `npm run eval:send-notice`). Posted, still being sent, no answer and not posted
+  are four different sentences; green only when nothing failed. ⚠ A pending leg is never "not posted", and a leg whose
+  error `mayHavePosted` is sent to the network to look, never to Retry. Elsie's `send_social_post_now` says the same.
+- **One message, once**: `?flash=` / `?flashErr=` belong to the layout's `FlashBanner`. An article, a render's page,
+  Renders, Captions and RSS drew them a second time; the eval fails if a page reads them again. A page's own answer is
+  `ok` / `err`.

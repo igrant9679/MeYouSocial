@@ -33,7 +33,7 @@ import {
 // behind one Add days menu (the library unfolds by itself while the month is empty), ONE filled write button, and the
 // batches beside. The view is the address (`s`, `month`, `lib`, `add`, `edit` — lib/social/more-tabs-view.ts).
 
-type SP = { s?: string; month?: string; lib?: string; add?: string; edit?: string; ok?: string; err?: string; flash?: string; flashErr?: string };
+type SP = { s?: string; month?: string; lib?: string; add?: string; edit?: string; ok?: string; err?: string };
 const ICONS: Record<Scenario, React.ReactNode> = {
   special_days: <CalendarDays className="w-4 h-4" />,
   campaign: <Megaphone className="w-4 h-4" />,
@@ -84,9 +84,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
         <p className="text-xs text-[var(--mute)] m-0">Written to the house rules (a header, the caption, exactly two hashtags) for {workspace.name}{stop(workspace.name)} Each run is a batch you review before anything reaches the queue.</p>
       </div>
       {sp.ok && <Banner kind="ok" text={sp.ok} />}
-      {sp.flash && <Banner kind="ok" text={sp.flash} />}
       {sp.err && <Banner kind="err" text={sp.err} />}
-      {sp.flashErr && <Banner kind="err" text={sp.flashErr} />}
 
       <div className="flex flex-wrap items-center gap-2 mb-3" role="tablist" aria-label="What to write" data-scenarios>
         {(Object.keys(SCENARIOS) as Scenario[]).map((k) => (
