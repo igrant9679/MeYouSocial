@@ -720,7 +720,11 @@ before changing code in that area.
   shown once, in the form's answer. Every v1 route asks `apiCaller(req, "read" | "write")` (`lib/api-auth.ts`) — a token acts
   as the admin who made it, a revoked one is a 401 at once, a read token writing is a 403, `lastUsedAt` is written at most
   once a minute; a signed-in session still works (write needs an editor). Made and revoked tokens are audited and tell the
-  other admins (`securityTitle`). A new v1 route must go through `apiCaller`, never `auth()` alone.
+  other admins (`securityTitle`). A new v1 route must go through `apiCaller`, never `auth()` alone (`eval:mcp-signin` checks each).
+  ⚠ **A workspace on hold answers 423** (2026-12-12, the owner's "Yes, fix it"; `closedTo`, shared with `/api/mcp`) with the
+  hold's own sentence, to its tokens and its signed-in members — the operator's excepted, as on the pages. Until then a token
+  went on reading a paused workspace, and Producer Studio could still send it videos. ⚠ Not 403: Producer reads a 401 or 403 as a bad token and tells
+  its person to make a new one; any other 4xx it shows in our words.
 - **Each key shows its history** (E-SEC-03, `lib/key-history.ts` from the `api_key.saved`/`removed` audit rows): who saved it,
   when, its age and fingerprint — never the key; over 180 days it says to consider replacing it; a key saved before key
   changes were recorded says so. **Rotation checklist** (`rotationChecklistAction`, `security:rotation_since`): after a leak,

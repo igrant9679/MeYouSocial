@@ -14,7 +14,7 @@ import type { Role } from "@prisma/client";
  * Tokens are 24 random bytes, kept only as a sha256; `scope` read allows GET,
  * write allows GET and POST. A session reads as any member and writes as an
  * editor. Every caller is rate-limited (E-SEC-10): a token by itself, a
- * session by its person.
+ * session by its person. A workspace on hold is closed to all of them (`closedTo`).
  */
 export const TOKEN_PREFIX = "mys_";
 
@@ -33,6 +33,22 @@ function deny(status: number, error: string): { denied: Response } {
   return { denied: Response.json({ error }, { status }) };
 }
 
+/**
+ * Why a workspace on hold turns a program away, or null while it is open (2026-12-12). Its people are sent to /on-hold
+ * (`requireMembership`); what they connected stops with them, except what the operator connected — they can look in.
+ */
+async function closedTo(who: "AI apps" | "other programs", workspaceId: string, userId: string | null): Promise<string | null> {
+  const { holdSentence, workspaceHold } = await import("@/lib/workspace-hold");
+  const hold = await workspaceHold(workspaceId);
+  if (!hold) return null;
+  const person = userId ? await db.user.findUnique({ where: { id: userId }, select: { email: true } }) : null;
+  if (isPlatformOperator(person?.email)) return null;
+  return `${holdSentence(hold.reason)} Publisher is closed to ${who} until it opens again. Nothing has been deleted.`;
+}
+
+/** ⚠ 423, not 403: Producer Studio reads a 401 or 403 as a bad token and says to make a new one; any other 4xx it shows in our words. */
+const ON_HOLD = 423;
+
 /** When the token was last used, written at most once a minute. */
 async function touch(token: { id: string; lastUsedAt: Date | null }): Promise<void> {
   if (token.lastUsedAt && Date.now() - token.lastUsedAt.getTime() <= 60_000) return;
@@ -47,6 +63,8 @@ export async function apiCaller(req: Request, need: "read" | "write"): Promise<{
     const token = await db.apiToken.findUnique({ where: { tokenHash: hashApiToken(bearer) }, include: { workspace: { select: { deletedAt: true } } } });
     // A deleted workspace's tokens stop with it (E-SEC-14) — and work again if it's restored.
     if (!token || token.revokedAt || token.workspace.deletedAt) return deny(401, "That token isn't valid — it may have been revoked.");
+    const closed = await closedTo("other programs", token.workspaceId, token.createdById);
+    if (closed) return deny(ON_HOLD, closed);
     if (need === "write" && token.scope !== "write") return deny(403, "This token can only read.");
     const limited = await hit("apiPerUser", `token:${token.id}`);
     if (!limited.ok) return { denied: tooMany(limited.retryAfter) };
@@ -61,6 +79,8 @@ export async function apiCaller(req: Request, need: "read" | "write"): Promise<{
   if (!workspaceId) return deny(403, "You aren't a member of a workspace.");
   const membership = await db.membership.findFirst({ where: { userId, workspaceId, status: "active" }, select: { role: true } });
   if (!membership) return deny(403, "You aren't a member of this workspace.");
+  const closed = await closedTo("other programs", workspaceId, userId);
+  if (closed) return deny(ON_HOLD, closed);
   if (need === "write" && membership.role === "VIEWER") return deny(403, "Writing needs an editor or an admin.");
   const limited = await hit("apiPerUser", userId);
   if (!limited.ok) return { denied: tooMany(limited.retryAfter) };
@@ -110,11 +130,8 @@ export async function agentCaller(headers: Headers): Promise<{ caller: AgentCall
     select: { role: true, user: { select: { name: true, email: true } } },
   });
   if (!member) return gone;
-  if (!isPlatformOperator(member.user.email)) {
-    const { holdSentence, workspaceHold } = await import("@/lib/workspace-hold");
-    const hold = await workspaceHold(token.workspaceId);
-    if (hold) return { status: 403, error: `${holdSentence(hold.reason)} Publisher is closed to AI apps until it opens again. Nothing has been deleted.` };
-  }
+  const closed = await closedTo("AI apps", token.workspaceId, token.createdById);
+  if (closed) return { status: 403, error: closed };
   const limited = await hit("apiPerUser", `token:${token.id}`);
   if (!limited.ok) return { status: 429, error: `Too many calls ${signedIn ? "from this app" : "on this token"} in a minute. Wait a moment, then carry on.`, retryAfter: limited.retryAfter };
   await touch(token);

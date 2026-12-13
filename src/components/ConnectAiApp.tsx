@@ -18,7 +18,7 @@ export function ConnectAiApp({ address, workspace }: { address: string; workspac
       <div>
         <h2 className="font-mono text-base font-bold m-0">Connect an AI app</h2>
         <p className="text-xs text-[var(--mute)] m-0 mt-0.5">
-          ChatGPT, Claude, Claude Code and other AI apps can work in {workspace}. Give the app this address and sign in when it asks. <b>Read only</b> looks things up; <b>read and write</b> also adds ideas and drafts.
+          ChatGPT, Claude, Claude Code and other AI apps can work in {workspace}: give the app this address and sign in when it asks. <b>Read only</b> looks things up; <b>read and write</b> also adds ideas and drafts.
         </p>
       </div>
       <div className="flex items-center gap-2" data-mcp-address>

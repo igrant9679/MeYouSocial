@@ -10,7 +10,7 @@ import { PRODUCT } from "@/lib/product";
 const CATALOG = {
   name: `${PRODUCT} API`,
   version: "1.0",
-  authentication: "Authorization: Bearer <workspace API token from Settings → API tokens> (read or write scope), or the session cookie from a browser.",
+  authentication: "Authorization: Bearer <workspace API token from Settings → API tokens> (read or write scope), or the session cookie from a browser. A workspace on hold answers 423 and says why.",
   endpoints: [
     { method: "GET", path: "/api/v1/channels",     description: "List channels in the caller's workspace." },
     { method: "GET", path: "/api/v1/scripts",      description: "List scripts (optional ?channelId)." },

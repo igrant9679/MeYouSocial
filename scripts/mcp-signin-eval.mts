@@ -1,5 +1,5 @@
 // Signing an AI app in to Publisher (2026-12-12, the owner's "Yes, build it"): who may be let in, for how long, and what
-// ends it. src/lib/mcp/{clients,signin,metadata}.ts and `agentCaller`.
+// ends it. src/lib/mcp/{clients,signin,metadata}.ts and `agentCaller`. Also: a workspace on hold is closed to /api/v1.
 //
 //   npx tsx scripts/mcp-signin-eval.mts        (npm run eval:mcp-signin)
 //
@@ -7,7 +7,11 @@
 // (DATABASE_URL="…?schema=signinverify"), and says so when it didn't run. Exit 1 on any failure. Made-up data.
 
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+
+// The platform operator, who may look in to a workspace on hold. Set before anything reads the environment.
+const OPERATOR = "operator@verify.test";
+process.env.BOOTSTRAP_ADMIN_EMAIL = OPERATOR;
 
 const C: typeof import("../src/lib/mcp/clients") = await import(process.env.MCP_CLIENTS_MODULE ?? "../src/lib/mcp/clients");
 const S: typeof import("../src/lib/mcp/signin") = await import(process.env.MCP_SIGNIN_MODULE ?? "../src/lib/mcp/signin");
@@ -95,6 +99,11 @@ check("the yes asks who may say it, for the workspace picked, before anything is
 check("…and reads the app's request again itself", act.indexOf("await readAsk(") < act.indexOf("sayYes(ask,") && !/formData\.get\("(redirect_uri|client_id|code_challenge)"\)/.test(act));
 check("the page leads with the site for an app it doesn't know", page.includes("who.known ?? (who.local ? \"an app on this computer\" : who.host)"));
 check("/api/v1 takes workspace tokens only", /apiCaller[\s\S]{0,900}TOKEN_PREFIX|apiCaller[\s\S]{0,900}hashApiToken/.test(api) && !/export async function apiCaller[\s\S]*?\n}\n/.exec(api)![0].includes("connectionOf"));
+const v1Routes = readdirSync(new URL("../src/app/api/v1/", import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => src(`src/app/api/v1/${d.name}/route.ts`));
+check("every address under /api/v1 asks apiCaller, in every method", v1Routes.length >= 4 && v1Routes.every((r) => (r.match(/export async function (GET|POST|PUT|PATCH|DELETE)/g) ?? []).length === (r.match(/await apiCaller\(/g) ?? []).length));
+// A browser's session can't be made here: its half is read. The token's half is run below.
+const bySession = (/export async function apiCaller[\s\S]*?\n}\n/.exec(api)?.[0] ?? "").split("const session = await auth();")[1] ?? "";
+check("a browser on a workspace on hold is turned away too, before anything is answered", /const closed = await closedTo\("other programs", workspaceId, userId\);\s+if \(closed\) return deny\(ON_HOLD, closed\);/.test(bySession) && bySession.indexOf("closedTo(") < bySession.indexOf("return { caller:"));
 
 // ── Codes, tokens and what ends them: rows ──────────────────────────────────
 const schema = /[?&]schema=([^&]+)/.exec(process.env.DATABASE_URL ?? "")?.[1] ?? "";
@@ -103,7 +112,7 @@ if (!schema.endsWith("verify")) {
   process.exit(fail ? 1 : 0);
 }
 const { db } = await import("../src/lib/db");
-const { agentCaller, apiCaller } = await import("../src/lib/api-auth");
+const { agentCaller, apiCaller, hashApiToken, newApiToken } = await import("../src/lib/api-auth");
 const { forgetHold } = await import("../src/lib/workspace-hold");
 const tag = Math.random().toString(36).slice(2, 8);
 const person = async (n: string) => db.user.create({ data: { email: `${n}-${tag}@verify.test`, name: n } });
@@ -177,11 +186,37 @@ check("gone from the workspace, so is the app", (await calls(bobs.access_token))
 await member(bob.id, "ADMIN");
 
 const mine = await redeem(await yes());
-await db.workspace.update({ where: { id: ws.id }, data: { heldAt: new Date(), holdReason: "membership_lapsed" } });
-forgetHold(ws.id);
+// A workspace on hold is closed to programs, as it is to its people: AI apps at /api/mcp, tokens at /api/v1.
+const oscar = await db.user.upsert({ where: { email: OPERATOR }, create: { email: OPERATOR, name: "oscar" }, update: {} });
+await member(oscar.id, "ADMIN");
+const token = async (scope: "read" | "write", createdById: string | null) => {
+  const t = newApiToken();
+  await db.apiToken.create({ data: { workspaceId: ws.id, name: `v1 ${scope}`, prefix: t.prefix, tokenHash: t.hash, scope, createdById } });
+  return t.raw;
+};
+/** What /api/v1 answers a token with: 200 and whose it is, or the refusal and its words. */
+const v1As = async (raw: string, need: "read" | "write") => {
+  const r = await apiCaller(new Request("https://publisher.test/api/v1/social-posts", { headers: { authorization: `Bearer ${raw}` } }), need);
+  return "caller" in r ? { status: 200, said: r.caller.workspaceId } : { status: r.denied.status, said: String(((await r.denied.json()) as { error: string }).error) };
+};
+const hold = async (data: { heldAt: Date | null; holdReason: string | null; trialEndsAt?: Date | null }) => { await db.workspace.update({ where: { id: ws.id }, data }); forgetHold(ws.id); };
+const [readOnly, writes, orphan, operators] = [await token("read", ann.id), await token("write", ann.id), await token("write", null), await token("write", oscar.id)];
+check("/api/v1 takes a token while the workspace is open", (await v1As(writes, "write")).status === 200 && (await v1As(readOnly, "read")).status === 200 && (await v1As(readOnly, "write")).status === 403 && (await v1As(orphan, "read")).status === 200);
+await db.apiToken.updateMany({ where: { workspaceId: ws.id }, data: { lastUsedAt: null } });
+await hold({ heldAt: new Date(), holdReason: "membership_lapsed" });
 check("a workspace on hold is closed to it: 403, not a new sign-in", (await calls(mine.access_token)) === 403);
-await db.workspace.update({ where: { id: ws.id }, data: { heldAt: null, holdReason: null } });
-forgetHold(ws.id);
+const heldWrite = await v1As(writes, "write");
+check("…and to tokens at /api/v1: 423, which Producer Studio shows in our words (a 401 or 403 it calls a bad token)", heldWrite.status === 423 && (await v1As(writes, "read")).status === 423 && (await v1As(readOnly, "read")).status === 423 && (await v1As(orphan, "write")).status === 423, heldWrite);
+check("…saying why, that nothing is lost, in the 300 characters Producer keeps", heldWrite.said.startsWith("The meyousocial.com membership behind this workspace has ended.") && heldWrite.said.endsWith("Nothing has been deleted.") && heldWrite.said.length <= 300, heldWrite.said);
+check("…before it says a token may only read", (await v1As(readOnly, "write")).status === 423);
+check("…and a refused call isn't a use", (await db.apiToken.count({ where: { workspaceId: ws.id, lastUsedAt: { not: null } } })) === 0);
+check("the operator may still look in", (await v1As(operators, "read")).status === 200 && typeof (await calls(operators)) !== "number");
+await hold({ heldAt: null, holdReason: null, trialEndsAt: new Date(Date.now() - DAY) });
+const overTrial = await v1As(writes, "write");
+check("a trial that ended closes it too, in its own words", overTrial.status === 423 && overTrial.said.startsWith("This workspace's free trial has ended.") && (await calls(writes)) === 403, overTrial);
+await hold({ heldAt: null, holdReason: null, trialEndsAt: null });
+check("open again, the same tokens work", (await v1As(writes, "write")).status === 200 && (await v1As(readOnly, "read")).status === 200 && typeof (await calls(mine.access_token)) !== "number");
+await db.apiToken.deleteMany({ where: { workspaceId: ws.id, tokenHash: { in: [readOnly, writes, orphan, operators].map(hashApiToken) } } });
 await S.signOutApp(new URLSearchParams({ token: mine.access_token, client_id: "https://evil.test/c.json" }));
 check("another app can't sign it out", (await db.apiToken.count({ where: { workspaceId: ws.id, revokedAt: null, createdById: ann.id } })) >= 1 && (await S.connectionOf(mine.access_token))?.revokedAt === null);
 await S.signOutApp(new URLSearchParams({ token: mine.refresh_token, client_id: CHATGPT }));
@@ -204,6 +239,6 @@ check("…and forgets old codes", (await db.mcpSignInCode.count({ where: { works
 
 await db.mcpClient.deleteMany({ where: { id: kept.id } });
 await db.workspace.delete({ where: { id: ws.id } });
-await db.user.deleteMany({ where: { email: { endsWith: `-${tag}@verify.test` } } });
+await db.user.deleteMany({ where: { OR: [{ email: { endsWith: `-${tag}@verify.test` } }, { id: oscar.id }] } });
 console.log(`\n${pass} passed, ${fail} failed.`);
 process.exit(fail ? 1 : 0);
