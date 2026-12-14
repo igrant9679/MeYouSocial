@@ -138,7 +138,21 @@ function mediaCount(raw: string): number {
 const REPLACED_KINDS = new Set(["awaiting-approval", "blog-review"]);
 
 export async function getInboxData(workspaceId: string, opts: { admin: boolean; editor?: boolean; userId?: string }): Promise<InboxData> {
-  const [home, autonomous] = await Promise.all([getHomeData(workspaceId), isFullyAutonomous(workspaceId)]);
+  const [home, lists] = await Promise.all([getHomeData(workspaceId), getInboxLists(workspaceId, opts)]);
+  return { home, conditions: home.decisions.filter((d) => !REPLACED_KINDS.has(d.kind)), ...lists };
+}
+
+/** What waits on people, without the rest of the page: the lists, their true counts, what is set aside and who took what. */
+export type InboxLists = Omit<InboxData, "home" | "conditions">;
+
+/**
+ * The Inbox's lists alone (2026-12-14). The page adds Home's content to them;
+ * the workspace menu and the operator console only count them
+ * (`inboxNumber`, lib/inbox-queue.ts), so "4 need you" there is the number the
+ * Inbox shows: the same reading, never a second count kept in step by hand.
+ */
+export async function getInboxLists(workspaceId: string, opts: { admin: boolean; editor?: boolean; userId?: string }): Promise<InboxLists> {
+  const autonomous = await isFullyAutonomous(workspaceId);
 
   // ── Social posts awaiting approval — each one, with its targets ─────────
   const pendingPosts = await db.socialPost.findMany({
@@ -340,7 +354,6 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   const awakeCitations = allCitations.filter((x) => !asleep.has(inboxKey.citation(x.id)));
   const awakeInvitations = invitations.filter((x) => !asleep.has(inboxKey.invite(x.id)));
 
-  const conditions = home.decisions.filter((d) => !REPLACED_KINDS.has(d.kind));
   // An article that passes every check needs nobody under full autonomy —
   // the next cycle moves it. Without autonomy it needs a click (SHL-06).
   const articlesNeedingYou = awakeArticles.filter((a) => a.failing.length > 0 || !autonomous).length;
@@ -367,7 +380,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
     + (editor ? articlesNeedingYou + counts.questions + counts.images + counts.citations : 0);
 
   return {
-    home, socialPosts: awakePosts, articles: awakeArticles, questions: awakeQuestions, images: awakeImages.slice(0, 12),
-    citations: awakeCitations.slice(0, 12), invitations: awakeInvitations, conditions, counts, total, autonomous, snoozed, assignees,
+    socialPosts: awakePosts, articles: awakeArticles, questions: awakeQuestions, images: awakeImages.slice(0, 12),
+    citations: awakeCitations.slice(0, 12), invitations: awakeInvitations, counts, total, autonomous, snoozed, assignees,
   };
 }

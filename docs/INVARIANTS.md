@@ -1475,11 +1475,17 @@ before changing code in that area.
   helper without making it callable from the browser).
 
 ## ⚠ The workspace switcher shows what waits elsewhere and keeps your place (2026-11-02, audit Phase 5, growth part at)
-- **Each other workspace's option says what needs this person there** (E-SHL-05, `lib/workspace-badges.ts`): the stage
-  strip's urgent counts summed (held articles unless autonomous, approvals, open audit items, unread replies — the same
-  lower bound the strip shows) and their unread notifications: "AT two — 2 need you · 2 unread". A pill beside the
-  switcher totals the others ("4 elsewhere"). The active workspace's own option stays plain (its strip shows its counts).
-  Counts reuse `stripCounts`' 10 s cache and stop after 8 workspaces.
+- **Each other workspace's option says what needs this person there** (E-SHL-05, `lib/workspace-badges.ts`): the number
+  its Inbox would show them, and their unread notifications: "AT two — 2 need you · 2 unread". A pill beside the
+  switcher totals the others ("4 elsewhere"). The active workspace's own option stays plain. Stops after 8 workspaces.
+- ⚠ **"Need you" is one number, the Inbox's** (2026-12-14, the owner's "Yes, fix it"): `inboxNumber`
+  (`lib/inbox-queue.ts`) over `getInboxLists` (`lib/inbox.ts`: the Inbox page's own lists, without Home's content). It
+  follows the person's role there and what they have set aside. Never `stripCounts` added up: those red badges include
+  the content audit's findings and unread replies, which the Inbox lists apart, so the menu said "31 need you" for LSI
+  Media where its Inbox said 4. `npm run eval:inbox-queue` fails if the menu or the operator console reads them again.
+- **A count is kept for 30 s per person and workspace**, on `globalThis` (the page and the switch action are separate
+  bundles), and switching forgets that person's (`forgetBadges`), so the workspace just left is counted after the work
+  done there. One that fails says nothing and isn't kept. The shell reads them beside its other reads, never before them.
 - **Switching keeps the section** (`switchLanding`, the switcher posts `back` = the current path): the same path in the
   new workspace, cut at the first record id (a cuid or a number — that record belongs to the workspace being left) and
   without its query; anything that isn't a plain in-app path, or is an auth/API/onboarding/file path, goes to the
@@ -1672,8 +1678,8 @@ before changing code in that area.
 
 ## ⚠ The operator sees every tenant's health on one page (2026-11-03, audit Phase 5, growth part be)
 - **`/admin/console`** (E-SHL-15, operator only — `requireRole("ADMIN")` plus `isPlatformOperator`, like
-  /admin/workspaces; linked from it): one row per live workspace — what needs a person (the stage strip's urgent
-  counts), the engine's last check-in (`readHeartbeat`: never / paused / silent past two hours / ok with its note),
+  /admin/workspaces; linked from it): one row per live workspace — what needs a person (the number an admin's
+  Inbox there says, `inboxNumber`, since 2026-12-14), the engine's last check-in (`readHeartbeat`: never / paused / silent past two hours / ok with its note),
   analytics (`readSyncStatus`: failing sources named with their message), the website (`lastProbe`: "bad" after two
   failures in a row, as Website → Health), the needed connections missing and whose keys the rest run on (own /
   platform / server, from `connectionRows`' `source`), what's failing (Zernio accounts not connected, publish and

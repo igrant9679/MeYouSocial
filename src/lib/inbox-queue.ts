@@ -156,6 +156,16 @@ export function waitingOnYou(queue: QueueItem[], behind: [InboxGroup, number][],
 }
 
 /**
+ * The same number from the lists alone: what the workspace menu says of each
+ * other workspace ("LSI Media — 4 need you") and the operator console of every
+ * one. ⚠ Never count these kinds anywhere else: the menu added up the stage
+ * strip's red badges until 2026-12-14 and said 31 where the Inbox said 4.
+ */
+export function inboxNumber(inbox: Lists & Pick<InboxData, "counts">, who: { admin: boolean; editor: boolean }): number {
+  return waitingOnYou(buildQueue(inbox, who), behindLists(inbox), who);
+}
+
+/**
  * The item the screen shows.
  *  1. `did` still in the list — its press failed, changed nothing, or was undone: stay on it.
  *  2. `at`, when it is in the list.

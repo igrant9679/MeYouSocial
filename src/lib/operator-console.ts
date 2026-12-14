@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { stripCounts } from "@/lib/stage-counts";
+import { getInboxLists } from "@/lib/inbox";
+import { inboxNumber } from "@/lib/inbox-queue";
 import { readHeartbeat, isSilent, heartbeatNote } from "@/lib/engine-heartbeat";
 import { readSyncStatus, SOURCE_LABEL } from "@/lib/analytics/sync";
 import { lastProbe } from "@/lib/wp-health";
@@ -40,9 +41,11 @@ const ago = (iso: string | Date, now: number) => {
 
 export async function consoleRow(ws: { id: string; name: string }, now = Date.now()): Promise<ConsoleRow> {
   const since = new Date(now - 7 * 86_400_000);
-  const [members, counts, hb, sync, probe, conns, accounts, notices] = await Promise.all([
+  // What an admin's Inbox there says, with nothing set aside (the operator may not be a member).
+  const asAdmin = { admin: true, editor: true };
+  const [members, needsYou, hb, sync, probe, conns, accounts, notices] = await Promise.all([
     db.membership.findMany({ where: { workspaceId: ws.id, status: "active" }, select: { role: true, user: { select: { lastActivityAt: true } } } }),
-    stripCounts(ws.id).catch(() => ({} as Record<string, { n: number; urgent?: boolean }>)),
+    getInboxLists(ws.id, asAdmin).then((lists) => inboxNumber(lists, asAdmin)).catch(() => 0),
     readHeartbeat(ws.id).catch(() => null),
     readSyncStatus(ws.id).catch(() => ({})),
     lastProbe(ws.id).catch(() => null),
@@ -86,7 +89,7 @@ export async function consoleRow(ws: { id: string; name: string }, now = Date.no
     name: ws.name,
     members: members.length,
     admins: members.filter((m) => m.role === "ADMIN").length,
-    needsYou: Object.values(counts).reduce((n, c) => n + (c.urgent ? c.n : 0), 0),
+    needsYou,
     engine,
     analytics,
     website,

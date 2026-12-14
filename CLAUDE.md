@@ -363,7 +363,7 @@ area, rather than loading all of them into every session.
 - Automation shows a week of engine cycles, quiet runs folded and silences marked — 2026-11-02, audit Phase 5, growth part aq
 - Dials say who changed them and what they were — 2026-11-02, audit Phase 5, growth part ar
 - Posts can be saved as templates and copied to another workspace — 2026-11-02, audit Phase 5, growth part as
-- The workspace switcher shows what waits elsewhere and keeps your place — 2026-11-02, audit Phase 5, growth part at
+- The workspace switcher shows what waits elsewhere and keeps your place — 2026-11-02, audit Phase 5, growth part at; "N need you" there and on the operator console is the Inbox's own number (`inboxNumber` over `getInboxLists`, kept 30 s, forgotten on a switch), never the strip's badges added up — 2026-12-14, the owner's "Yes, fix it" (31 in the menu, 4 in the Inbox)
 - Charts mark what happened: publishes, sends, automation changes and notes — 2026-11-02, audit Phase 5, growth part au
 - Research suggests Topics for the outliers no Topic covers — 2026-11-02, audit Phase 5, growth part av
 - The site's internal links are an inventory: who links to whom, orphans, offers both ways — 2026-11-02, audit Phase 5, growth part aw

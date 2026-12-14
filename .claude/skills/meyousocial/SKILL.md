@@ -31,7 +31,7 @@ This skill makes any Claude an expert operator of the app: as a *user* (what eve
 
 **Roles.** ADMIN approves, publishes, sends and configures; EDITOR writes, drafts, answers and proposes; VIEWER reads. Setup is hidden from Editors. Publishing an article and approving a social post are always an admin's act.
 
-**Workspaces.** One workspace = one company: its own keys, accounts, voice, content, slots and dials. The workspace switcher (top left) decides whose everything every page shows. Check it before acting.
+**Workspaces.** One workspace = one company: its own keys, accounts, voice, content, slots and dials. The workspace switcher (top left) decides whose everything every page shows. Check it before acting. Beside each other workspace it says how many things need you there (the number its Inbox shows) and your unread notices.
 
 ---
 

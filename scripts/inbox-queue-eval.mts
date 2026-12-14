@@ -9,7 +9,7 @@
 
 const {
   INBOX_PATH, INBOX_GROUPS, GROUP_LABEL, QUESTION_ARTICLES, isInboxKey, isInboxGroup, buildQueue, behindLists, behindWords, pickQuestionArticles,
-  waitingOnYou, currentKey, nextKey, inboxHref, inboxReturn, snoozeChoices,
+  waitingOnYou, inboxNumber, currentKey, nextKey, inboxHref, inboxReturn, snoozeChoices,
 } = await import("../src/lib/inbox-queue");
 
 let failed = 0;
@@ -124,6 +124,19 @@ check("an admin: the whole queue and everything behind it", waitingOnYou(qa, mor
 check("an editor: their own stretch, and only their kinds behind it", waitingOnYou(qe, more, editor) === 5 + 2);
 check("a viewer: nothing waits on them", waitingOnYou(qv, more, viewer) === 0);
 check("the engine's article is not counted", waitingOnYou(auto, [], admin) === 7);
+
+// ── The same number elsewhere: the workspace menu and the operator console (2026-12-14) ──
+const whole = { ...counted({ socialPosts: lists.socialPosts.length + 7 }), autonomous: false } as never;
+for (const [name, who] of [["an admin", admin], ["an editor", editor], ["a viewer", viewer]] as const)
+  check(`the menu's number is the page's, for ${name}`, inboxNumber(whole, who) === waitingOnYou(buildQueue(whole, who), behindLists(whole), who), inboxNumber(whole, who));
+check("…and the roles do differ, so the three above mean something", inboxNumber(whole, admin) > inboxNumber(whole, editor) && inboxNumber(whole, viewer) === 0);
+check("…and it counts what the list left out", inboxNumber(whole, admin) - inboxNumber({ ...(whole as object), ...counted({ socialPosts: lists.socialPosts.length }) } as never, admin) === 7);
+// The menu once added up the stage strip's red badges and said 31 where the Inbox said 4: neither place may read them again.
+const { readFileSync } = await import("node:fs");
+for (const f of ["src/lib/workspace-badges.ts", "src/lib/operator-console.ts"]) {
+  const src = readFileSync(f, "utf8");
+  check(`${f} counts with the Inbox's own number`, /inboxNumber\(/.test(src) && !/stripCounts/.test(src));
+}
 
 // ── Which item is shown ──────────────────────────────────────────────────────
 const [A, B, C, D] = [`post:${id("a")}`, `article:${id("b")}`, `citation:${id("c")}`, `image:${id("d")}`];

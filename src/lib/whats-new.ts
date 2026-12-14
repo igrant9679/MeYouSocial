@@ -41,6 +41,12 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14-menu-matches-inbox",
+    date: "2026-12-14",
+    title: "The workspace menu counts what the Inbox counts",
+    body: "If you work in more than one workspace, the \"need you\" number beside each one in the menu at the top is now the number its Inbox shows. It used to add the content audit's findings and unread replies, so it could say 31 where the Inbox said 4.",
+  },
+  {
     id: "2026-12-14-visible-fields",
     date: "2026-12-14",
     title: "Boxes you type in are easy to see",

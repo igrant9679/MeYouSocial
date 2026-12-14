@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { TEMPLATE_PARTS, copyFromTemplate } from "@/lib/workspace-template";
 import { writeAudit } from "@/lib/governance";
 import { requireUser, isPlatformOperator, ACTIVE_WS_COOKIE } from "@/lib/acl";
-import { switchLanding } from "@/lib/workspace-badges";
+import { forgetBadges, switchLanding } from "@/lib/workspace-badges";
 import { locateRecord } from "@/lib/record-elsewhere";
 
 /**
@@ -25,6 +25,8 @@ export async function setActiveWorkspaceAction(formData: FormData) {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
+  // The menu counts the workspace being left afresh, not from before the work just done there.
+  forgetBadges(user.id);
   // The same section in the new workspace (E-SHL-05) — a record's page goes
   // to its section, since that record belongs to the one being left.
   redirect(switchLanding(String(formData.get("back") ?? "")));
@@ -46,6 +48,7 @@ export async function openRecordInWorkspaceAction(formData: FormData) {
   const hit = await locateRecord([member], user.id, String(formData.get("to") ?? ""));
   if (!hit) redirect("/inbox");
   await setActive(workspaceId);
+  forgetBadges(user.id);
   redirect(hit.to);
 }
 

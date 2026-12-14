@@ -12,7 +12,7 @@ import { isFullyAutonomous } from "@/lib/autonomy";
 import { readHeartbeat } from "@/lib/engine-heartbeat";
 import { signOut } from "@/auth";
 import { getActiveChannel } from "@/lib/channel";
-import { isPlatformOperator, canEdit } from "@/lib/acl";
+import { isPlatformOperator, canAdmin, canEdit } from "@/lib/acl";
 import { LeftRailNav } from "@/components/LeftRailNav";
 import { railFor } from "@/lib/nav";
 import { MobileNav } from "@/components/MobileNav";
@@ -21,7 +21,7 @@ import { stripCounts } from "@/lib/stage-counts";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { StageStrip } from "@/components/StageStrip";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
-import { workspaceBadges } from "@/lib/workspace-badges";
+import { workspaceBadges, type WorkspaceBadge } from "@/lib/workspace-badges";
 import { setActiveWorkspaceAction } from "@/app/actions/workspace-switch";
 import { storage } from "@/lib/storage";
 import { db } from "@/lib/db";
@@ -68,12 +68,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const editorUp = canEdit(membership.role);
   const activeChoices = user.memberships
     .filter((m) => m.status === "active")
-    .map((m) => ({ id: m.workspaceId, name: m.workspace.name }));
-  // E-SHL-05: what needs this person in each OTHER workspace, for the switcher.
-  const badges = activeChoices.length > 1
-    ? await workspaceBadges(user.id, activeChoices.filter((w) => w.id !== workspace.id).map((w) => w.id)).catch(() => new Map())
-    : new Map();
-  const workspaceChoices = activeChoices.map((w) => ({ ...w, badge: badges.get(w.id) ?? null }));
+    .map((m) => ({ id: m.workspaceId, name: m.workspace.name, admin: canAdmin(m.role), editor: canEdit(m.role) }));
+  // E-SHL-05: what each OTHER workspace's Inbox says needs this person, for the
+  // switcher. Started here and awaited with the shell's other reads below.
+  const others = activeChoices.length > 1 ? activeChoices.filter((w) => w.id !== workspace.id) : [];
+  const badgesRead = workspaceBadges(user.id, others).catch(() => new Map<string, WorkspaceBadge>());
   // Creating a workspace stands up a whole tenant, so it's the platform
   // operator's job, not a workspace admin's. Cosmetic only — the action
   // enforces the same check.
@@ -125,7 +124,7 @@ html[data-theme="dark"] .ws-brand {
     --accent-on: color-mix(in srgb, ${accent} 62%, white);
   }
 }` : null;
-  const [unread, ticker, studio, counts, tickerZone, enginePaused, engineAutonomous, heartbeat, incident] = await Promise.all([
+  const [unread, ticker, studio, counts, tickerZone, enginePaused, engineAutonomous, heartbeat, incident, badges] = await Promise.all([
     unreadCount(workspace.id, user.id),
     tickerEvents(workspace.id, 12),
     // Whether the video studio's tabs show (lib/studio.ts) and the strip's
@@ -144,7 +143,9 @@ html[data-theme="dark"] .ws-brand {
     readHeartbeat(workspace.id).catch(() => null),
     // An incident the operator declared (E-SEC-06) — a 30s-cached platform setting.
     membership.role === "ADMIN" ? currentIncident() : Promise.resolve(null),
+    badgesRead,
   ]);
+  const workspaceChoices = activeChoices.map((w) => ({ id: w.id, name: w.name, badge: badges.get(w.id) ?? null }));
   // A free trial's standing (2026-11-26, lib/workspace-hold.ts) — its days and allowance, for the
   // banner; and for the operator, who can look into a workspace on hold, why it is held.
   const trial = workspace.trialEndsAt ? await trialState(workspace.id).catch(() => null) : null;
