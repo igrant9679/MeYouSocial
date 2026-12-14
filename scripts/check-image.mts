@@ -2,8 +2,7 @@
 // "move production off railway.json"). The recipe is the Dockerfile; none of this can fail loudly later by itself:
 // - without `prisma migrate deploy` before the app, a deploy runs new code on an old database;
 // - with another hyperframes version than the renderer's, branded shorts download Chrome at render time or fail;
-// - a start command in railway.json is run WITHOUT a shell on a Dockerfile service (docs.railway.com/deployments/
-//   start-command), so `a && b` there would hand "&&" to the first program. It must be the one npm command.
+// - a railway.json beats the dashboard until 1 January 2027 and is ignored after it, so what it says would change by itself.
 //
 //   npx tsx scripts/check-image.mts [folder]      (npm run check:image)
 import { existsSync, readFileSync } from "node:fs";
@@ -32,13 +31,8 @@ const scripts = (JSON.parse(read("package.json") || "{}") as { scripts?: Record<
 const steps = (scripts[START] ?? "").split("&&").map((s) => s.trim());
 need(steps.join(" | ") === "prisma migrate deploy | npm run db:seed | next start", `package.json "${START}" must run the migrations, then the seed, then the app; it says: ${scripts[START] ?? "(nothing)"}`);
 
-// Read by Railway until 1 January 2027; gone once its settings are on the dashboard.
-const old = read("railway.json");
-if (old) {
-  const r = JSON.parse(old) as { build?: { builder?: string; buildCommand?: string }; deploy?: { startCommand?: string } };
-  need(r.build?.builder === "DOCKERFILE" && !r.build?.buildCommand, "railway.json: the builder must be DOCKERFILE, with no buildCommand");
-  need(r.deploy?.startCommand === `npm run ${START}`, `railway.json: startCommand must be exactly "npm run ${START}" (no shell runs it)`);
-}
+// Railway ignores these files from 1 January 2027, and until then they silently beat the dashboard.
+for (const f of ["railway.json", "railway.toml", "nixpacks.toml"]) need(!existsSync(path.join(root, f)), `${f} is back: the recipe is the Dockerfile, the health check and restart policy are on the service's Settings page on Railway`);
 
 if (problems.length) {
   console.error(`check-image: ${problems.length} problem(s)\n  ${problems.join("\n  ")}`);

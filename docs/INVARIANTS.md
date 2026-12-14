@@ -5934,19 +5934,20 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   `/opt/chrome` with its path in `/app/.chrome-path`, `npm ci`, `npm run build`. It starts with **`npm run start:production`**:
   the migrations, the seed, then `next start`. `npm run start` stays the app alone. `nixpacks.toml` is gone.
 - ⚠ **A start command on Railway replaces the image's, and runs without a shell**: `a && b` there hands "&&" to the first
-  program. So the chain lives in `package.json` and the command is one npm script, the same in the `Dockerfile` and in
-  `railway.json`. On the dashboard, Custom Start Command stays empty.
+  program. So the chain lives in `package.json` and the command is one npm script, the `Dockerfile`'s `CMD`. On the dashboard,
+  Custom Start Command stays empty.
 - ⚠ **A service variable reaches the build only when the `Dockerfile` names it with `ARG`** (Nixpacks passed them all).
   Nothing needs one: the only pages drawn at build are the icons and the manifest. A `NEXT_PUBLIC_*` variable, or a page
   drawn at build that reads the environment, would.
 - **Chrome is installed before any of our files are copied**, so a deploy normally reuses that layer instead of downloading
   114 MB. Three tries, the last from an empty folder; a build without Chrome fails on purpose ("chrome step failed").
 - **`scripts/check-image.mts`** (prebuild, `npm run check:image`) fails the build when the start steps lose the migrations or
-  change order, when the Chrome version isn't `HF_VERSION`, when a build could pass without Chrome, or when `railway.json`
-  says something else.
-- **`railway.json` is still here, as a bridge**: builder `DOCKERFILE`, the same start command, and the health check (`/`,
-  300 s) and restart policy, which a `Dockerfile` can't hold. ⚠ Delete it only once those are on the service's Settings page
-  and the Config File box there is empty: a path left there makes every build fail when the file is gone.
+  change order, when the Chrome version isn't `HF_VERSION`, when a build could pass without Chrome, or when a
+  `railway.json`, `railway.toml` or `nixpacks.toml` comes back.
+- ⚠ **The health check and the restart policy are on Railway's dashboard** (the app's Settings: Healthcheck Path `/`, timeout
+  300, On Failure with 3 retries; Build Command, Start Command and Config File empty), because a `Dockerfile` can't hold
+  them. Nothing in the repo can check them. Without the path, Railway switches visitors to a new version before it answers.
+  `railway.json` carried them for one deploy (`e18da08`) and was then deleted.
 - **Verified** on GitHub Actions (throwaway branch, deleted), old recipe beside new: the same CSS, as many browser files (105),
   the same Chrome; post frames and lockups differ by 0.008 % of pixels (letter edges); a branded short of the same length and
   size. The new image took over the old one's database (125 migrations, nothing pending, healthy in 3 s), started by itself
