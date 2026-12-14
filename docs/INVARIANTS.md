@@ -5748,6 +5748,22 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   `20261211230000_social_post_external_id`); a repeat send, or two at once, answers with the post already made.
 - **Media**: the video is stored with the workspace as owner and measured (`probeVideo`) like any Media video.
 
+## ⚠ Producer Studio is told how its videos did (2026-12-14, Producer's roadmap step 19, the owner's "go ahead with step 19")
+
+- **Where**: `GET /api/v1/social-posts/results?ids=producer:<exportId>,…` (a **read** token; a write token reads too; a
+  paused workspace answers 423 like the rest of `/api/v1`). The decisions are pure in `lib/producer-results.ts`
+  (`npm run eval:producer-results`).
+- **Only what Producer sent**: an id must be `producer:…`, at most 100 at once, and only this workspace's posts are
+  looked for. An id with no post is left out of the answer; nothing says whether it exists elsewhere.
+- **Two readings per account, never one**: `latest` is the newest snapshot (a running total, through `latestPerTarget`
+  like every other page) and `week` the first one taken a week after the post went out, within four days. Producer
+  compares videos by `week`: totals grow for weeks, so two totals of different ages say nothing. ⚠ A figure the network
+  didn't report is `null`, never 0.
+- **Reads only**: it makes no sync run and changes nothing. The numbers are as fresh as the daily social sync, which
+  looks back 30 days per post.
+- ⚠ The shape is a contract with Producer (`packages/core/src/results.ts` `readPostResults` there): add fields, never
+  rename one.
+
 ## ⚠ Sending a post says what each network answered; one message is drawn once (2026-12-12, the owner's "Fix the messages")
 
 - **Why**: `publishSocialPost` returns nothing and never throws for a refused leg — it records the outcome on the legs.

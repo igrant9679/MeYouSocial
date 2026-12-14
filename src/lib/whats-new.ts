@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14-producer-results",
+    date: "2026-12-14",
+    title: "Producer Studio sees how its videos did",
+    body: "A video sent here from Producer Studio now shows its views, likes and comments there too, once it is approved and posted. Nothing to set up: the token Producer already uses is enough, and it can ask only about the videos it sent.",
+    href: "/social/performance",
+    cta: "See results",
+  },
+  {
     id: "2026-12-14-menu-matches-inbox",
     date: "2026-12-14",
     title: "The workspace menu counts what the Inbox counts",

@@ -18,6 +18,7 @@ const CATALOG = {
     { method: "POST", path: "/api/v1/scripts",     description: "Create a draft script with title + channelId (write scope)." },
     { method: "GET", path: "/api/v1/social-posts",  description: "With a write token: the workspace's name and how many connected accounts a post from Producer Studio would go to." },
     { method: "POST", path: "/api/v1/social-posts", description: "From Producer Studio: {externalId, title, text, captions?, videoUrl}. Publisher fetches the video from Producer's address and makes a post that waits for approval (write scope)." },
+    { method: "GET", path: "/api/v1/social-posts/results?ids=producer:<id>,…", description: "How videos sent from Producer Studio did (read scope, up to 100 ids): where each post stands and, per account, its newest numbers and those of its first week. An id with no post here is left out." },
     { method: "GET", path: "/api/scripts/[id]/export?format=docx|pdf", description: "Export script (auth required)." },
     { method: "GET", path: "/api/scripts/[id]/generate?stage=outline|script", description: "Server-Sent Events streaming generation." },
   ],
