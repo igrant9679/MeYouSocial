@@ -2929,6 +2929,8 @@ under Distribute, but the posts held for an admin sat under Publish — a stage 
   Railway's dashboard (the CLI token is dead), and the owner's Chrome asked which of two connected browsers to use.
   The same happened once before (growth part ag). So: a failure that fast on a tree that builds locally is retried
   once before it is investigated — and a second failure means reading the log on the dashboard, not a third push.
+- _Since 2026-12-14 the build and start steps below live in the `Dockerfile`; `railway.json` and `nixpacks.toml` are named here
+  as they were._
 - ⚠ **What the log showed, and the retry in the build (2026-11-18, the owner's "Yes, add the retry").** The docs-only
   commit after it (`0413757`) failed the same way, and the owner pasted its build log. The app had built completely on
   Railway — the six prebuild checks, compile, TypeScript, 117 pages, the bundle check. It died in the NEXT part of the
@@ -5922,3 +5924,30 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - **Verified**: every page with a field (158 addresses, invented data) measured with the rule on and off at 1280 and 375 px
   in a headless browser: after it no field is without an outline but the ones on the list; no page scrolls sideways, no field leaves its
   row. Screens looked at in light, dark and at phone width.
+
+## ⚠ Production is built from the Dockerfile (2026-12-14, the owner's "move production off railway.json")
+
+- **Why**: Railway stops reading `railway.json` on **1 January 2027** (docs.railway.com/config-as-code) and no longer offers the
+  Nixpacks builder to new services. That file held the build and start commands, so a deploy after that date could have
+  started new code without `prisma migrate deploy`.
+- **The recipe is the `Dockerfile`**: Node 24 (what Nixpacks picked too), the system packages, Chrome for branded shorts in
+  `/opt/chrome` with its path in `/app/.chrome-path`, `npm ci`, `npm run build`. It starts with **`npm run start:production`**:
+  the migrations, the seed, then `next start`. `npm run start` stays the app alone. `nixpacks.toml` is gone.
+- ⚠ **A start command on Railway replaces the image's, and runs without a shell**: `a && b` there hands "&&" to the first
+  program. So the chain lives in `package.json` and the command is one npm script, the same in the `Dockerfile` and in
+  `railway.json`. On the dashboard, Custom Start Command stays empty.
+- ⚠ **A service variable reaches the build only when the `Dockerfile` names it with `ARG`** (Nixpacks passed them all).
+  Nothing needs one: the only pages drawn at build are the icons and the manifest. A `NEXT_PUBLIC_*` variable, or a page
+  drawn at build that reads the environment, would.
+- **Chrome is installed before any of our files are copied**, so a deploy normally reuses that layer instead of downloading
+  114 MB. Three tries, the last from an empty folder; a build without Chrome fails on purpose ("chrome step failed").
+- **`scripts/check-image.mts`** (prebuild, `npm run check:image`) fails the build when the start steps lose the migrations or
+  change order, when the Chrome version isn't `HF_VERSION`, when a build could pass without Chrome, or when `railway.json`
+  says something else.
+- **`railway.json` is still here, as a bridge**: builder `DOCKERFILE`, the same start command, and the health check (`/`,
+  300 s) and restart policy, which a `Dockerfile` can't hold. ⚠ Delete it only once those are on the service's Settings page
+  and the Config File box there is empty: a path left there makes every build fail when the file is gone.
+- **Verified** on GitHub Actions (throwaway branch, deleted), old recipe beside new: the same CSS, as many browser files (105),
+  the same Chrome; post frames and lockups differ by 0.008 % of pixels (letter edges); a branded short of the same length and
+  size. The new image took over the old one's database (125 migrations, nothing pending, healthy in 3 s), started by itself
+  on an empty database, and exited with an error when it couldn't reach one.

@@ -77,9 +77,10 @@ Steps:
    - `BOOTSTRAP_ADMIN_EMAIL` **and `SEED_ADMIN_PASSWORD`** (set both from day
      one — this is what caused the CreateUp admin lockout)
    - Leave every `USE_MOCK_*=true` to start.
-4. First deploy runs automatically. Build = `npm ci && npx prisma generate &&
-   npm run build`; start = `npx prisma migrate deploy && npm run start` (see
-   `railway.json`). Migrations apply on every boot — safe because
+4. First deploy runs automatically. Railway builds the `Dockerfile` and
+   starts the app with `npm run start:production`: the migrations, the seed,
+   then Next.js. Set the service's **Healthcheck Path** to `/` (Settings →
+   Deploy), so a deploy takes over only once it answers. Migrations apply on every boot — safe because
    `migrate deploy` is idempotent.
 5. Background jobs need no setup — they are durable rows in Postgres
    (`JOB_BACKEND` defaults to `db`). Adding the **Redis** plugin is still

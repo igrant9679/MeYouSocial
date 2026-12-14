@@ -20,7 +20,7 @@ Initial scaffolding used SQLite for a zero-install dev loop. **We've since switc
 
 JSON-heavy fields remain stored as `String` (serialized JSON) so the model is portable and the existing access layer works unchanged. They can be promoted to real `jsonb` columns later via a no-code-change migration if we ever need indexed JSON queries.
 
-Migrations live in `prisma/migrations/` and are committed. Railway runs `prisma migrate deploy` on every boot before starting Next.js (see `railway.json`).
+Migrations live in `prisma/migrations/` and are committed. Railway runs `prisma migrate deploy` on every boot before starting Next.js (`start:production` in `package.json`, run by the `Dockerfile`).
 
 ### 2. JSON fields stored as serialized strings
 

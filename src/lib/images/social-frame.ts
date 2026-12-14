@@ -13,7 +13,7 @@ import type { FrameLayout } from "@/lib/social/frame";
  * colour wash at the top, plus the strip) and `bands` (a solid band with the headline, the picture below it,
  * plus the strip). The canvas keeps the picture's size, so a square stays square for Instagram.
  *
- * ⚠ Fonts: the SVG names Liberation Sans, which the Railway image installs (nixpacks.toml fonts-liberation) and
+ * ⚠ Fonts: the SVG names Liberation Sans, which the Railway image installs (Dockerfile, fonts-liberation) and
  * which has Arial's metrics — so the width table below wraps headlines correctly there and on a machine with Arial.
  * The brand kit's heading font is not installed on the server, so it is not used. Emoji are stripped before this
  * (lib/social/frame.ts cleanHeadline): the server has no emoji font.

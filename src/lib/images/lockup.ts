@@ -15,7 +15,7 @@ import { storage } from "@/lib/storage";
 // every render, and "invented brand" stops being a failure class.
 //
 // ⚠ Fonts: the SVG names Liberation Sans, which the Railway image installs
-// (nixpacks.toml aptPkgs fonts-liberation); locally it falls through to
+// (Dockerfile, fonts-liberation); locally it falls through to
 // Arial/DejaVu. No font at all would render an empty pill — the caller
 // treats a failed composite as "not branded", never as branded.
 

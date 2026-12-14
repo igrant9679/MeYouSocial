@@ -4,10 +4,10 @@ The app boots and is fully demoable with **zero** real keys (all `USE_MOCK_*` fl
 
 ## Railway gotchas (from first deploy)
 
-If you ever rebuild the Railway project from scratch, two non-obvious things bit us on the first attempt:
+If you ever rebuild the Railway project from scratch, three non-obvious things:
 
-1. **Node version.** Railway/Nixpacks defaults to Node 18; Next.js 16 needs ≥20.9. We pin `engines.node = ">=20.11.0"` in `package.json` so the right version is auto-selected.
-2. **devDependencies.** With `NODE_ENV=production` in Variables, npm skips devDependencies — but `@tailwindcss/postcss`, `tailwindcss`, `tsx`, `@types/*` are needed at build time. Set `NPM_CONFIG_PRODUCTION=false` in Railway Variables so devDeps install.
+1. **The recipe is the `Dockerfile`** (Node version, system packages, Chrome, build, start). Railway finds it by itself. Leave the service's Build Command and Start Command empty: a Start Command there replaces the image's, and one without the migrations starts new code on an old database.
+2. **Healthcheck Path.** Set it to `/` (Settings → Deploy), or a deploy takes the traffic before it can answer.
 3. **Public domain port.** Next.js's `next start` listens on `PORT` (Railway sets it to `8080`). When you generate the public domain, set its target port to **8080** — not 3000.
 
 ## 0. Already set for you

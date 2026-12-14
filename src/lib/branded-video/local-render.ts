@@ -31,16 +31,15 @@ const SYSTEM_CHROME_PATHS =
       ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
       : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
 
-// The Railway build downloads Chrome via `hyperframes browser ensure` (cached
-// across builds — see nixpacks.toml [phases.build] cacheDirectories) and copies
-// it into the image, writing its absolute path here (railway.json build
-// command). Reading this file is the primary Railway resolution — layout- and
+// The image downloads Chrome with `hyperframes browser ensure` into /opt/chrome
+// and writes its absolute path here (Dockerfile; scripts/check-image.mts keeps
+// its version equal to HF_VERSION). Reading this file is the primary Railway resolution — layout- and
 // version-agnostic.
 const CHROME_PATH_FILE = "/app/.chrome-path";
 
-// Fallback roots to glob if the path file is missing. /app/.chrome is where the
-// build copies Chrome out of the cache mount (railway.json build command).
-const CHROME_CACHE_ROOTS = [process.env.BRANDED_SHORT_CHROME_DIR, "/app/.chrome", "/app/.cache/puppeteer"].filter(Boolean) as string[];
+// Fallback roots to glob if the path file is missing. /opt/chrome is where the
+// image keeps it (Dockerfile).
+const CHROME_CACHE_ROOTS = [process.env.BRANDED_SHORT_CHROME_DIR, "/opt/chrome", "/app/.cache/puppeteer"].filter(Boolean) as string[];
 
 /** Depth-limited hunt for a chrome / chrome-headless-shell executable file. */
 function huntChromeBinary(dir: string, depth: number): string | null {
