@@ -198,6 +198,26 @@ export function holidaysIn(country: HolidayCountry, year: number, month: number)
     .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 
+/** The words people use for a day, beside its full name. */
+const SAID: Record<string, string[]> = { "Christmas Day": ["Christmas"], "Easter Sunday": ["Easter"], "Valentine's Day": ["Valentine's"] };
+
+/**
+ * Every day in the library in one year, under each name people say it by — all countries together, so a name can have
+ * two dates (Thanksgiving, Father's Day). For reading a post back (lib/prompt-date `wrongDay`).
+ */
+export function specialDays(year: number): Array<{ name: string; date: string }> {
+  const out = new Map<string, { name: string; date: string }>();
+  for (const entries of Object.values(LIBRARY)) {
+    for (const e of entries) {
+      const date = e.rule.date(year);
+      for (const full of e.name.replace(/\s*\([^)]*\)/g, "").split(" / ")) {
+        for (const name of [full, ...(SAID[full] ?? [])]) out.set(`${name}|${date}`, { name, date });
+      }
+    }
+  }
+  return [...out.values()];
+}
+
 /** The workspace's search country as a library country, when there is one. */
 export function libraryCountryFor(searchCountry: string): HolidayCountry {
   return searchCountry === "us" || searchCountry === "gb" || searchCountry === "ca" || searchCountry === "au" ? searchCountry : "intl";

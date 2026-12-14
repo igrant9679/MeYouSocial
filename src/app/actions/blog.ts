@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { runBlogChecks } from "@/lib/blog-checks";
-import { advanceIfReadyCore, bodyHash, CLEAR_APPROVAL, clearGateOverrideCore, gatesSatisfied, overrideGateCore, returnToReviewAfterEdit } from "@/lib/blog-gates";
+import { advanceIfReadyCore, bodyHash, CLEAR_APPROVAL, clearGateOverrideCore, gatesSatisfied, overrideGateCore, overrideHolds, returnToReviewAfterEdit, stopsPublishing } from "@/lib/blog-gates";
 import { writeAudit } from "@/lib/governance";
 import { linkMarkerForClaim, removeMarkerForClaim, webUrl } from "@/lib/blog-autoreview";
 import { generateDraftCore } from "@/lib/blog-autopilot";
@@ -16,7 +16,7 @@ import { readMotifWeights, serializeMotifs } from "@/lib/motifs";
 import { loadAssetGate } from "@/lib/blog-images";
 import { loadEditorialContext } from "@/lib/blog-slop";
 import { inboxReturn } from "@/lib/inbox-queue";
-import { articleReturn, openFromAddress } from "@/lib/articles-view";
+import { articleReturn, cantOverrideLine, openFromAddress } from "@/lib/articles-view";
 import { notify } from "@/lib/notify";
 import { autoTaskForAssets, autoTaskForReview } from "@/lib/auto-tasks";
 import { cleanTitle } from "@/lib/list-marker";
@@ -186,8 +186,17 @@ export async function advanceBlogStatusAction(formData: FormData) {
       loadAssetGate(workspace.id, post.id),
       loadEditorialContext(workspace.id, post),
     ]);
+    const checks = runBlogChecks(post, unverified, assets, editorial);
+    // Publishing is held by what an override can't cover too (a marker in the
+    // text): say it here, not "WordPress publish failed, check the connection".
+    const stops = next === "published" ? stopsPublishing(post, checks) : [];
+    if (stops.length) {
+      redirect(`/blog/${post.id}?flashErr=${encodeURIComponent(
+        `Not published. ${overrideHolds(post) ? cantOverrideLine(stops) : `It no longer passes: ${stops.map((c) => c.label).join("; ")}.`}`.slice(0, 300),
+      )}`);
+    }
     // An admin's "Advance anyway" override counts as passing (lib/blog-gates.ts).
-    if (!gatesSatisfied(post, runBlogChecks(post, unverified, assets, editorial))) {
+    if (!gatesSatisfied(post, checks)) {
       // From the Inbox's queue (lib/inbox-queue.ts `inboxReturn`) the refusal is said, not silent.
       const held = inboxReturn(formData.get("back"), "err", "It no longer passes every required check, so it stayed where it was.");
       if (held) redirect(held);
@@ -609,7 +618,8 @@ export async function overrideGateAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/inbox");
   revalidatePath("/publish");
-  const what = result.failing.length ? ` Overrode: ${result.failing.join("; ")}.` : "";
+  // …and what it can't cover is said now, not found out on the publish day.
+  const what = `${result.failing.length ? ` Overrode: ${result.failing.join("; ")}.` : ""}${result.left.length ? ` It still won't publish. ${cantOverrideLine(result.left)}` : ""}`;
   const said = result.moved ? `Advanced to final approval on your say-so — recorded with your name.${what}` : `Override recorded, but the article is not at review, so nothing moved.${what}`;
   // The queue's own address when the form came from it (the next item, lib/inbox-queue.ts); the article's own page
   // when it came from the held notice there (lib/articles-view `articleReturn`, 2026-12-09); the Inbox otherwise.

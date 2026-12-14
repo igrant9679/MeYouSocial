@@ -120,13 +120,33 @@ export function failReason(c: { id: string; label: string }): string {
 type Check = { id: string; label: string; pass: boolean; required: boolean };
 export const failingRequired = <C extends Check>(checks: C[]): C[] => checks.filter((c) => c.required && !c.pass);
 
+/**
+ * What an admin's override leaves holding the article, and what to do about it. `stops` is what `publishStops`
+ * (lib/blog-checks) returns under an override: a marker still in the text, or no text at all.
+ */
+export function cantOverrideLine(stops: Array<{ id: string; label: string }>): string {
+  if (!stops.length) return "";
+  const what = stops.map(failReason).join(", and ");
+  const said = `${what.charAt(0).toUpperCase()}${what.slice(1)}. An override doesn't cover that`;
+  return stops.some((c) => c.id === "needs-source")
+    ? `${said}: readers would see the marker. Give its claim a source, or drop the claim.`
+    : `${said}.`;
+}
+
+/** An article at final approval that won't go out, on one line. */
+export function heldLine(stops: Array<{ id: string; label: string }>, overridden: boolean): string {
+  return overridden
+    ? `Held: ${stops.map(failReason).join("; ")}, and an override doesn't cover that`
+    : `Held: it no longer passes ${stops.map((c) => c.label).join("; ")}`;
+}
+
 // ── The overview (/publish) ──────────────────────────────────────────────────────────────────────────────────────
 
 export type Tile = { step: Step; n: number; line: string; warn: boolean; href: string };
 
 /**
  * The four steps across the top. `held` = articles in review a required check holds; `heldAtFinal` = articles at
- * final approval that stopped passing; `when` = the next publish day (auto publishing only).
+ * final approval that won't publish (they stopped passing, or an override can't cover what fails); `when` = the next publish day (auto publishing only).
  */
 export function stepTiles(i: {
   counts: Record<Step, number>;
@@ -150,7 +170,7 @@ export function stepTiles(i: {
       step: "final_approval", n: c.final_approval,
       line: c.final_approval === 0
         ? (i.auto && i.when ? `Nothing goes out on ${i.when.weekday}` : "Nothing waiting to go out")
-        : i.heldAtFinal > 0 ? `${i.heldAtFinal} no longer pass${i.heldAtFinal === 1 ? "es" : ""} a check`
+        : i.heldAtFinal > 0 ? `${i.heldAtFinal} held by a check`
         : i.auto && i.when ? `Goes out ${i.when.today ? "today" : `on ${i.when.weekday}`}` : "Waiting for a person",
       warn: (c.final_approval === 0 && i.auto && !!i.when) || i.heldAtFinal > 0, href: href("final_approval"),
     },
@@ -384,24 +404,64 @@ export function articleReturn(raw: FormDataEntryValue | null | undefined, id: st
   return s;
 }
 
-export type HeldNotice = { line: string; reason: string; open: OpenKey; override: "move" | "checks" | null };
+export type HeldNotice = { line: string; reason: string; open: OpenKey; override: "move" | "checks" | null; overrideSays: string | null };
 /**
  * The notice under the title when required checks hold the article: in review (it can't go to final approval) or at
- * final approval (it can't publish). Never while drafting, and never once an override covers this text. The
- * override is the Inbox's: an admin's, "Override and move it on" in review, "Override the checks" at final approval.
+ * final approval (it can't publish). Never while drafting. The override is the Inbox's: an admin's, "Override and
+ * move it on" in review, "Override the checks" at final approval. `cant` is what no override can set aside
+ * (`publishStops` under one): an override that covers this text ends the notice, except at final approval while
+ * something is in `cant` — that article won't publish. `overrideSays` is what pressing the override would really do;
+ * at final approval it isn't offered when it would change nothing.
  */
-export function heldNotice<C extends Check>(i: { status: string; checks: C[]; overridden: boolean; admin: boolean }): HeldNotice | null {
+export function heldNotice<C extends Check>(i: { status: string; checks: C[]; cant: C[]; overridden: boolean; admin: boolean }): HeldNotice | null {
   if (i.status !== "draft_review" && i.status !== "final_approval") return null;
   const failing = failingRequired(i.checks);
-  if (!failing.length || i.overridden) return null;
+  if (!failing.length) return null;
+  const review = i.status === "draft_review";
+  if (i.overridden) {
+    if (review || !i.cant.length) return null;
+    return {
+      line: "It can't be published yet, and an override doesn't cover this:",
+      reason: failReason(i.cant[0]), open: groupForCheck(i.cant[0].id), override: null, overrideSays: null,
+    };
+  }
   const n = failing.length === 1 ? "1 check fails" : `${failing.length} checks fail`;
-  const cant = i.status === "draft_review" ? "it can't go to final approval yet" : "it can't be published yet";
+  const although = `although ${failing.length === 1 ? "the check fails" : `${failing.length} checks fail`}`;
+  const override = !i.admin ? null : review ? "move" : failing.length > i.cant.length ? "checks" : null;
+  const still = i.cant.length ? failReason(i.cant[0]) : null;
   return {
-    line: `${n}, so ${cant}:`,
+    line: `${n}, so ${review ? "it can't go to final approval yet" : "it can't be published yet"}:`,
     reason: failReason(failing[0]),
     open: groupForCheck(failing[0].id),
-    override: i.admin ? (i.status === "draft_review" ? "move" : "checks") : null,
+    override,
+    overrideSays: override === null ? null
+      : override === "move"
+        ? (still ? `It goes to final approval ${although}, but it can't be published from there yet: ${still}.` : `It goes to final approval ${although}.`)
+        : (still ? `The other checks stop holding it, but it still can't be published: ${still}.` : `It can be published ${although}.`),
   };
+}
+
+/** The gate's sentence under the failing checks. `failing` and `cant` as in `heldNotice`. */
+export function gateLine(i: { failing: number; overridden: boolean; cant: Array<{ id: string; label: string }> }): { text: string; warn: boolean } {
+  if (!i.failing) return { text: "Every required check passes — it can move on.", warn: false };
+  if (i.overridden) {
+    return {
+      text: i.cant.length
+        ? `${i.failing} failing — overridden by an admin for this text, but it won't publish yet: ${failReason(i.cant[0])}.`
+        : `${i.failing} failing — overridden by an admin for this text, so it moves on and publishes anyway.`,
+      warn: true,
+    };
+  }
+  return { text: `${i.failing} required check${i.failing === 1 ? "" : "s"} hold${i.failing === 1 ? "s" : ""} it: moving on to approval or publishing waits for ${i.failing === 1 ? "it" : "them"}.`, warn: true };
+}
+
+/** What the override on record still does: `holds` = it covers the text as it is now. */
+export function overrideCovers(i: { holds: boolean; failing: number; cant: Array<{ id: string; label: string }> }): string {
+  if (!i.holds) return "It no longer applies: the text changed after it, so the checks decide again.";
+  if (!i.failing) return "Every check passes now anyway.";
+  const covered = i.failing - i.cant.length;
+  const won = covered > 0 ? `It covers this text, so ${covered} failing check${covered === 1 ? "" : "s"} won't hold it.` : "";
+  return [won, cantOverrideLine(i.cant)].filter(Boolean).join(" ");
 }
 
 export type EditorButtons = {
@@ -491,6 +551,8 @@ export function voiceGroup(i: { own: string | null; inherited: string | null }):
 export function goingGroup(i: {
   status: string; mode: string; day: string | null; site: boolean; scheduled: string | null;
   sharing: boolean; liveUrl: string | null;
+  /** At final approval, something stops it publishing (`publishStops`): no date here may read as a promise. */
+  held?: boolean;
 }): GroupState {
   if (i.status === "published") {
     if (!i.liveUrl) return { summary: "Published, but Publisher has no live link for it", state: "Link missing", warn: true };
@@ -499,6 +561,7 @@ export function goingGroup(i: {
     return { summary: `Live at ${where}`, state: "Live", warn: false };
   }
   const share = i.sharing ? " · shared on social" : " · not shared on social";
+  if (i.held && i.scheduled) return { summary: `Set for ${i.scheduled}, but a check holds it${share}`, state: "Held", warn: true };
   if (i.scheduled) return { summary: `Set for ${i.scheduled}${share}`, state: "Scheduled", warn: false };
   if (!i.site) return { summary: `No website connected: Download HTML and add it by hand${share}`, state: "By hand", warn: false };
   if (i.mode === "auto") return { summary: `${i.day ? `${i.day}s` : "The next cycle"}, once every check passes${share}`, state: "Automatic", warn: false };

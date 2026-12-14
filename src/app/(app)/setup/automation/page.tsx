@@ -135,7 +135,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
         {admin ? (
           <form action={toggleFullAutonomyAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="intent" value={autonomy.on ? "off" : "on"} />
-            {!autonomy.on && <input name="confirm" placeholder="Type AUTONOMOUS to confirm" className="text-xs" aria-label="Type AUTONOMOUS to confirm" />}
+            {!autonomy.on && <input name="confirm" placeholder="Type AUTONOMOUS to confirm" className="text-xs w-72 max-w-full" aria-label="Type AUTONOMOUS to confirm" />}
             <SubmitButton className={autonomy.on || paused || queuePause ? "btn" : "btn primary"}>{autonomy.on ? "Turn full autonomy off" : "Turn full autonomy on"}</SubmitButton>
             <span className="text-micro text-[var(--mute)]">{autonomy.on ? "Switching off restores the exact settings you had before." : "Turning this on sets the four functions to auto and queues on approval."}</span>
           </form>

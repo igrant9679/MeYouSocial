@@ -92,7 +92,7 @@ export function CommandPalette() {
               else if (e.key === "Enter") { e.preventDefault(); go(active); }
             }}
             placeholder="Search pages, articles, ideas, posts, Topics, Help…"
-            className="flex-1 min-w-0 py-3 text-sm bg-transparent outline-none"
+            className="flex-1 min-w-0 py-3 text-sm border-0 bg-transparent outline-none"
             aria-label="Search"
             data-palette-input
           />

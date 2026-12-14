@@ -4,7 +4,7 @@ import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { getModes, isGloballyPaused } from "@/lib/governance";
-import { blockingCheckResults } from "@/lib/blog-gates";
+import { blockingCheckResults, publishHold } from "@/lib/blog-gates";
 import { SubmitButton } from "@/components/SubmitButton";
 import { advanceBlogStatusAction } from "@/app/actions/blog";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
@@ -14,7 +14,7 @@ import { AddLiveLink } from "@/components/AddLiveLink";
 import { FlashNotice } from "@/components/FlashNotice";
 import { ArticlesHead } from "@/components/ArticlesHead";
 import {
-  STEP_HUE, STEP_LABEL, STEPS, articleHref, doingLine, finalEmptyLine, headSentence, nextLine, nextPublishDay, orderDoing,
+  STEP_HUE, STEP_LABEL, STEPS, articleHref, doingLine, finalEmptyLine, headSentence, heldLine, nextLine, nextPublishDay, orderDoing,
   publishDayName, shortDay, stepTiles, wordsIn, type Step,
 } from "@/lib/articles-view";
 
@@ -85,12 +85,13 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
   const reviewFailing = new Map<string, Awaited<ReturnType<typeof blockingCheckResults>>>();
   for (const p of writing) if (p.status === "draft_review") reviewFailing.set(p.id, await blockingCheckResults(workspace.id, p.id));
   // The checks are re-run at publish, so an article at final approval can have stopped
-  // passing since it arrived (an edit, a new marker). Say which check, rather than
-  // "goes out on the next cycle" for an article that never will (ART-08).
-  const held = new Map<string, string[]>();
+  // passing since it arrived (an edit, a new marker) — or be there on an override that
+  // can't cover what fails. Say which check, rather than "goes out on the next cycle"
+  // for an article that never will (ART-08).
+  const held = new Map<string, string>();
   for (const p of ready) {
-    const failing = await blockingCheckResults(workspace.id, p.id);
-    if (failing?.length) held.set(p.id, failing.map((c) => c.label));
+    const hold = await publishHold(workspace.id, p.id);
+    if (hold?.stops.length) held.set(p.id, heldLine(hold.stops, hold.overridden));
   }
   const heldInReview = [...reviewFailing.values()].filter((f) => f && f.length > 0).length;
   const tiles = stepTiles({ counts: n, held: heldInReview, heldAtFinal: held.size, newestPublished: published[0]?.publishedAt ?? null, when, auto, tz });
@@ -179,7 +180,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
                     <Link href={`/blog/${p.id}`} className="text-sm font-semibold hover:underline line-clamp-1">{p.title}</Link>
                     <div className="text-2xs text-[var(--mute)]">
                       {held.has(p.id)
-                        ? <span className="font-semibold" style={{ color: "var(--amber-on)" }}>Held: it no longer passes {held.get(p.id)!.join("; ")}</span>
+                        ? <span className="font-semibold" style={{ color: "var(--amber-on)" }} data-held-line>{held.get(p.id)}</span>
                         : !wp
                         ? "No website connected, so it can't publish by itself"
                         : byHand

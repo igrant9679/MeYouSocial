@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
-import { runBlogChecks } from "@/lib/blog-checks";
-import { blockingChecks } from "@/lib/blog-gates";
+import { publishStops, runBlogChecks } from "@/lib/blog-checks";
+import { publishHold } from "@/lib/blog-gates";
+import { cantOverrideLine } from "@/lib/articles-view";
 import { loadAssetGate } from "@/lib/blog-images";
 import { loadEditorialContext } from "@/lib/blog-slop";
 import { isFullyAutonomous } from "@/lib/autonomy";
@@ -43,8 +44,14 @@ export type InboxArticle = {
   id: string;
   title: string;
   status: string;
-  /** Required checks currently failing, by label. Empty = passing (waits on a cycle). */
+  /** What holds it, by label: the failing required checks, or under an override what that can't cover. Empty = passing. */
   failing: string[];
+  /** Of `failing`, what no override can set aside (a marker in the text): it stops the article publishing. */
+  cantOverride: string[];
+  /** …the same in a sentence that says what to do; "" when there is none. */
+  cantOverrideLine: string;
+  /** An admin's override covers the text as it is now. */
+  overridden: boolean;
   /** Every required check with how it stands, for an article at review; empty where only the failing ones are known (final approval). */
   checks: { label: string; pass: boolean }[];
   openQuestions: number;
@@ -170,29 +177,34 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
       loadEditorialContext(workspaceId, post),
       db.blogFinding.count({ where: { postId: post.id, kind: "knowledge", status: "open" } }),
     ]);
-    const checks = runBlogChecks(post, unverified, assets, editorial)
-      .filter((c) => c.required)
-      .map((c) => ({ label: c.label, pass: c.pass }));
+    const all = runBlogChecks(post, unverified, assets, editorial);
+    const checks = all.filter((c) => c.required).map((c) => ({ label: c.label, pass: c.pass }));
     const failing = checks.filter((c) => !c.pass).map((c) => c.label);
-    articles.push({ id: post.id, title: post.title, status: post.status, failing, checks, openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
+    const cant = publishStops(all, true, post.body);
+    articles.push({ id: post.id, title: post.title, status: post.status, failing, cantOverride: cant.map((c) => c.label), cantOverrideLine: cantOverrideLine(cant), overridden: false, checks, openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
   }
   // …and articles at final approval that no longer pass (an edit, a new
   // marker): publishing re-checks and won't send them, so a person has to
-  // know which check (audit ART-08). An override that covers the text counts.
+  // know which check (audit ART-08). An override that covers the text counts,
+  // except for what it can't cover: that article won't publish either.
   const finals = await db.blogPost.findMany({
     where: { workspaceId, status: "final_approval" },
     orderBy: { updatedAt: "asc" },
     take: 10,
     select: { id: true, title: true, status: true, updatedAt: true },
   });
+  /** At final approval with a marker in the text: its claims are listed below, where a person can source or drop each. */
+  const heldByMarker: string[] = [];
   for (const post of finals) {
-    const failing = await blockingChecks(workspaceId, post.id);
-    if (!failing?.length) continue;
+    const hold = await publishHold(workspaceId, post.id);
+    if (!hold?.stops.length) continue;
+    const failing = hold.stops.map((c) => c.label);
+    if (hold.stops.some((c) => c.id === "needs-source")) heldByMarker.push(post.id);
     const [unverified, openQuestions] = await Promise.all([
       db.blogCitation.count({ where: { postId: post.id, verified: false } }),
       db.blogFinding.count({ where: { postId: post.id, kind: "knowledge", status: "open" } }),
     ]);
-    articles.push({ id: post.id, title: post.title, status: post.status, failing, checks: [], openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
+    articles.push({ id: post.id, title: post.title, status: post.status, failing, cantOverride: hold.cantOverride.map((c) => c.label), cantOverrideLine: cantOverrideLine(hold.cantOverride), overridden: hold.overridden, checks: [], openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
   }
 
   // ── Snoozed and taken (E-SHL-03) ─────────────────────────────────────────
@@ -270,8 +282,10 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   // ── Claims without a source ─────────────────────────────────────────────
   // Under autonomy, live search gets the first try; a claim shows up here once
   // it has been searched and nothing supports it.
+  // ⚠ Auto-review works on articles at review only, so nothing will search for
+  // a claim that holds one at final approval: those are always a person's.
   const unverifiedCits = await db.blogCitation.findMany({
-    where: { verified: false, post: { workspaceId, status: "draft_review" } },
+    where: { verified: false, post: { workspaceId, OR: [{ status: "draft_review" }, { id: { in: heldByMarker } }] } },
     include: { post: { select: { id: true, title: true } } },
     orderBy: { createdAt: "asc" },
     take: 300,
@@ -286,7 +300,7 @@ export async function getInboxData(workspaceId: string, opts: { admin: boolean; 
   const allCitations: InboxCitation[] = [];
   for (const c of unverifiedCits) {
     const unsourceable = unsourceableRows.some((r) => (r.meta ?? "").includes(c.id));
-    if (!autonomous || unsourceable) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable, createdAt: c.createdAt });
+    if (!autonomous || unsourceable || heldByMarker.includes(c.postId)) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable, createdAt: c.createdAt });
   }
 
   // ── Invitations (admins), with the join link that email may never carry ──

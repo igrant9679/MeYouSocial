@@ -32,7 +32,7 @@ check("an unknown kind is not one", !isInboxGroup("drafts") && !isInboxGroup("")
 
 // ── The queue ────────────────────────────────────────────────────────────────
 const post = (n: string, at: Date) => ({ id: id(n), text: `Post ${n}`, submittedBy: null, createdAt: at, scheduledAt: null, providers: ["linkedin"], approval: "pending", media: 0 });
-const article = (n: string, at: Date, failing: string[] = ["One claim has no source"]) => ({ id: id(n), title: `Article ${n}`, status: "draft_review", failing, checks: [], openQuestions: 0, unverifiedCitations: 0, updatedAt: at });
+const article = (n: string, at: Date, failing: string[] = ["One claim has no source"]) => ({ id: id(n), title: `Article ${n}`, status: "draft_review", failing, cantOverride: [] as string[], cantOverrideLine: "", overridden: false, checks: [], openQuestions: 0, unverifiedCitations: 0, updatedAt: at });
 const question = (n: string, postId: string, at: Date) => ({ findingId: id(n), postId, postTitle: `Article of ${postId.slice(1, 2)}`, title: `Question ${n}`, detail: null, questions: [{ q: "?", intakeId: "x" }], createdAt: at });
 const claim = (n: string, at: Date) => ({ id: id(n), postId: id("z"), postTitle: "Article z", claim: `Claim ${n}`, unsourceable: true, createdAt: at });
 const image = (n: string, at: Date) => ({ id: id(n), postId: id("z"), postTitle: "Article z", role: "featured", url: "/x.png", altText: null, rejections: 2, createdAt: at });

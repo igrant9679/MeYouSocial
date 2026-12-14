@@ -4,8 +4,8 @@ import { compareWithLive } from "@/lib/wp-update";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, X, Send } from "lucide-react";
 import { requireMembership, canEdit, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
-import { runBlogChecks } from "@/lib/blog-checks";
-import { bodyHash, gatesSatisfied, overrideHolds } from "@/lib/blog-gates";
+import { publishStops, runBlogChecks } from "@/lib/blog-checks";
+import { bodyHash, overrideHolds, stopsPublishing } from "@/lib/blog-gates";
 import { formatInZone, getPostingTimeZone, toZonedInput } from "@/lib/social/slots";
 import { contentScore } from "@/lib/blog-score";
 import { BLOG_TEMPLATES } from "@/lib/blog-templates";
@@ -121,8 +121,8 @@ import { ReadabilityCoach } from "./ReadabilityCoach";
 import { FixLink, SaveBar } from "./ArticleControls";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import {
-  GROUPS, STEP_HUE, articleHref, editorButtons, failingIn, failingRequired, goingGroup, groupForCheck, heldNotice,
-  openFromAddress, passLine, picturesGroup, publishDayName, resultsGroup, reviewGroup, searchGroup, shareGroup, stateHue,
+  GROUPS, STEP_HUE, articleHref, editorButtons, failingIn, failingRequired, gateLine, goingGroup, groupForCheck, heldNotice,
+  openFromAddress, overrideCovers, passLine, picturesGroup, publishDayName, resultsGroup, reviewGroup, searchGroup, shareGroup, stateHue,
   trail, voiceGroup, wordsIn, writingGroup, type GroupKey, type GroupState, type PictureState,
 } from "@/lib/articles-view";
 
@@ -237,12 +237,16 @@ export default async function BlogPostPage({
   const { overlapChecks } = await import("@/lib/blog-overlap");
   // Advisory, never part of the gate (E-ART-13): another article on the same keyword or slug.
   const checks = [...runBlogChecks(post, unverified, assets, editorial), ...(await overlapChecks(post))];
-  const gatesPass = gatesSatisfied(post, checks);
   // Passing only because an admin's override covers this exact body (ART-09):
-  // the page must say so rather than "every check passes" beside red ✕s.
+  // the page must say so rather than "every check passes" beside red ✕s — and
+  // what no override covers (`cantOverride`) still stops it publishing.
   const failing = failingRequired(checks);
   const failingCount = failing.length;
   const overridden = overrideHolds(post) && failingCount > 0;
+  const cantOverride = publishStops(checks, true, post.body);
+  // Whether anything stops it publishing today — a date on this page is then never a promise.
+  const stopped = post.status === "final_approval" && stopsPublishing(post, checks).length > 0;
+  const gate = gateLine({ failing: failingCount, overridden, cant: cantOverride });
   const score = contentScore(post, checks);
   const [titlesSetting, linksSetting, findings, searchInfo] = await Promise.all([
     db.setting.findUnique({ where: { key: `blog:titles:${post.id}` } }),
@@ -397,7 +401,7 @@ export default async function BlogPostPage({
 
   // The head, the held notice and the groups' one-line summaries.
   const buttons = editorButtons({ status: post.status, editor, admin, site: !!wpConn, handRefresh });
-  const held = heldNotice({ status: post.status, checks, overridden: overrideHolds(post), admin });
+  const held = heldNotice({ status: post.status, checks, cant: cantOverride, overridden: overrideHolds(post), admin });
   const pictureState = (role: string): PictureState => {
     const img = post.images.find((i) => i.role === role);
     return !img ? "missing" : img.status === "approved" ? "approved" : "pending";
@@ -410,7 +414,7 @@ export default async function BlogPostPage({
     pictures: picturesGroup({ featured: pictureState("featured"), og: pictureState("og"), featuredSize: `${featuredSpec.width}×${featuredSpec.height}`, ogSize: `${ogSpec.width}×${ogSpec.height}`, failing: failingIn(checks, "pictures") }),
     writing: writingGroup({ topic: post.topic?.name ?? null, template: BLOG_TEMPLATES.find((t) => t.key === post.templateKey)?.name ?? null, model: post.model }),
     voice: voiceGroup({ own: postMotifs.length ? motifSummaryLabel(postMotifs) : null, inherited: effectiveMotifs.length ? motifSummaryLabel(effectiveMotifs) : null }),
-    going: goingGroup({ status: post.status, mode: modes.publishing, day: publishDayName(publishDayRaw), site: !!wpConn, scheduled: post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null, sharing: shareMode !== "off" && share?.state !== "skipped", liveUrl: post.publishedUrl }),
+    going: goingGroup({ status: post.status, mode: modes.publishing, day: publishDayName(publishDayRaw), site: !!wpConn, scheduled: post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null, sharing: shareMode !== "off" && share?.state !== "skipped", liveUrl: post.publishedUrl, held: stopped }),
     review: reviewGroup({ reviewer: post.reviewerId ? (memberName.get(post.reviewerId) ?? "a former member") : null, openComments, citations: post.citations.length, unverified, failing: failingIn(checks, "review") }),
     results: resultsGroup({ status: post.status, publishedAt: post.publishedAt, tz }),
   };
@@ -490,19 +494,19 @@ export default async function BlogPostPage({
 
       {/* What holds it, in words, and where it is fixed. */}
       {held && (
-        <div role="status" className="card mb-4 flex flex-wrap items-center gap-2 text-xs" style={{ borderColor: "var(--amber-on)", background: "var(--amber-soft)" }} data-held-notice>
+        <div role="status" className="relative card mb-4 flex flex-wrap items-center gap-2 text-xs" style={{ borderColor: "var(--amber-on)", background: "var(--amber-soft)" }} data-held-notice>
           <span className="flex-[1_1_20rem]" style={{ color: "var(--amber-on)" }}>
             <strong>{held.line}</strong> {held.reason}.
           </span>
           {editor && <FixLink open={held.open} href={articleHref(post.id, held.open)} className="btn sm">Fix it</FixLink>}
           {held.override && (
-            <details className="relative" data-override>
+            <details className="sm:relative" data-override>
               <summary className="btn sm cursor-pointer list-none">{held.override === "move" ? "Override and move it on…" : "Override the checks…"}</summary>
-              <form action={overrideGateAction} className="absolute right-0 z-30 mt-1 p-3 card !shadow-lg flex flex-col gap-2 w-72 text-xs">
+              <form action={overrideGateAction} className="absolute left-3 right-3 sm:left-auto sm:right-0 z-30 mt-1 p-3 card !shadow-lg flex flex-col gap-2 sm:w-72 text-xs">
                 <input type="hidden" name="id" value={post.id} />
                 <input type="hidden" name="back" value={articleHref(post.id)} />
                 <p className="m-0 text-[var(--mute)]">
-                  {held.override === "move" ? "It goes to final approval although the check fails." : "It can be published although the check fails."} It is recorded with your name, and an edit to the text ends it.
+                  {held.overrideSays} It is recorded with your name, and an edit to the text ends it.
                 </p>
                 <label className={lab}>Why (kept on the record)<input name="reason" maxLength={300} className={inp} /></label>
                 <SubmitButton className="btn sm" pendingText="Overriding…">{held.override === "move" ? "Override and move it on" : "Override the checks"}</SubmitButton>
@@ -521,9 +525,7 @@ export default async function BlogPostPage({
             <span className="font-semibold">Checks overridden</span> by {(post.gateOverrideById && memberName.get(post.gateOverrideById)) || "an admin"} on{" "}
             {formatInZone(post.gateOverrideAt, tz)}
             {post.gateOverrideReason ? <> — “{post.gateOverrideReason}”</> : null}.{" "}
-            {overrideHolds(post)
-              ? failingCount > 0 ? `It covers this text, so ${failingCount} failing check${failingCount === 1 ? "" : "s"} won't hold it.` : "Every check passes now anyway."
-              : "It no longer applies: the text changed after it, so the checks decide again."}
+            {overrideCovers({ holds: overrideHolds(post), failing: failingCount, cant: cantOverride })}
           </span>
           <span className="flex-1" />
           {admin && (
@@ -826,13 +828,7 @@ export default async function BlogPostPage({
                 ))}
               </ul>
             )}
-            <p className="text-2xs m-0 mb-1.5 font-semibold" style={{ color: overridden || !gatesPass ? "var(--amber-on)" : "var(--green-on)" }} data-gate-line>
-              {overridden
-                ? `${failingCount} failing — overridden by an admin for this text, so it moves on and publishes anyway.`
-                : gatesPass
-                  ? "Every required check passes — it can move on."
-                  : `${failingCount} required check${failingCount === 1 ? "" : "s"} hold${failingCount === 1 ? "s" : ""} it: moving on to approval or publishing waits for ${failingCount === 1 ? "it" : "them"}.`}
-            </p>
+            <p className="text-2xs m-0 mb-1.5 font-semibold" style={{ color: gate.warn ? "var(--amber-on)" : "var(--green-on)" }} data-gate-line>{gate.text}</p>
             <details data-all-checks>
               <summary className="cursor-pointer select-none text-2xs underline text-[var(--mute)]">Show all {checks.length} checks</summary>
               <ul className="mt-2 m-0 p-0 list-none flex flex-col gap-1">
@@ -1163,7 +1159,7 @@ export default async function BlogPostPage({
               <div className="flex flex-wrap items-center gap-2 text-xs" data-schedule>
                 <b>Schedule:</b>
                 {post.scheduledAt ? (
-                  <span className="font-mono px-2 py-0.5 rounded-full" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }}>publishes {formatInZone(post.scheduledAt, tz)} {tz}</span>
+                  <span className="font-mono px-2 py-0.5 rounded-full" style={stopped ? { background: "var(--amber-soft)", color: "var(--amber-on)" } : { background: "var(--blue-soft)", color: "var(--blue-on)" }}>{stopped ? "held; set for" : "publishes"} {formatInZone(post.scheduledAt, tz)} {tz}</span>
                 ) : (
                   <span className="text-[var(--mute)]">not scheduled</span>
                 )}

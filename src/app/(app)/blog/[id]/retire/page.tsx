@@ -42,7 +42,7 @@ export default async function RetireArticlePage({ params, searchParams }: { para
   const lines = post.publishedUrl && target ? redirectLines(post.publishedUrl, target) : null;
 
   return (
-    <main className="w-full max-w-3xl">
+    <main className="p-4 md:p-6 w-full max-w-3xl">
       <Link href={`/blog/${post.id}?open=going`} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
         <ArrowLeft className="w-3.5 h-3.5" /> {post.title}
       </Link>

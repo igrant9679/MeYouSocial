@@ -256,3 +256,24 @@ export function runBlogChecks(
 export function requiredChecksPass(checks: CheckResult[]): boolean {
   return checks.every((c) => !c.required || c.pass);
 }
+
+/**
+ * What still stops an article being published, given its checks. Without an
+ * override: every failing required check. With one covering this text: only
+ * what an override can't set aside — a [NEEDS SOURCE] marker (readers would
+ * see it, ART-20) and an article with no text at all.
+ *
+ * ⚠ The ONE answer to "will it publish?" — publishCore refuses on it and every
+ * screen, notice and preview says it. They used to ask two different questions:
+ * publishing looked for a marker by itself while the pages asked only whether
+ * the checks were overridden, so an overridden article with a marker read "Goes
+ * out on Wednesday", was skipped every cycle, and nobody was told (LSI Media's,
+ * found 2026-12-13).
+ */
+export function publishStops<C extends { id: string; pass: boolean; required: boolean }>(
+  checks: C[], overridden: boolean, body: string | null | undefined,
+): C[] {
+  const failing = checks.filter((c) => c.required && !c.pass);
+  if (!overridden) return failing;
+  return failing.filter((c) => c.id === "needs-source" || (c.id === "body" && !body?.trim()));
+}

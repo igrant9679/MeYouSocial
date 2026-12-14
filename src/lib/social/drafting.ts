@@ -7,10 +7,11 @@ import { notify } from "@/lib/notify";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
 import { engineTargets, pictureWillCome } from "@/lib/social/picture-networks";
-import { claimNextFreeSlot } from "@/lib/social/slots";
+import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/social/slots";
 import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { houseTags } from "@/lib/social/house-tags";
+import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
 /**
  * Social drafting — an approved social idea becomes a post in the queue.
@@ -34,6 +35,8 @@ import { houseTags } from "@/lib/social/house-tags";
 
 const WEEK_MS = 7 * 86_400_000;
 const MAX_CHARS = 240;
+/** Ideas one sweep may try: one whose text can't be used must not keep every idea behind it waiting. */
+const TRIES_PER_SWEEP = 3;
 
 export async function draftSocialIdeasForWorkspace(workspaceId: string): Promise<boolean> {
   if (await isGloballyPaused(workspaceId)) return false;
@@ -46,15 +49,21 @@ export async function draftSocialIdeasForWorkspace(workspaceId: string): Promise
   });
   if (thisWeek >= target) return false;
 
-  const idea = await db.socialIdea.findFirst({
+  const ideas = await db.socialIdea.findMany({
     // An article's share is written by its own path the moment it's made (lib/social/article-share.ts), never by the
     // weekly sweep — not even in the instant between the two.
     where: { workspaceId, status: "approved", socialPostId: null, source: { not: "share" } },
     orderBy: [{ priority: "desc" }, { approvedAt: "asc" }, { createdAt: "asc" }],
     include: IDEA_INCLUDE,
+    take: TRIES_PER_SWEEP,
   });
-  if (!idea) return false;
-  return (await writePostFromIdea(workspaceId, idea, { actorId: null, role: null })).ok;
+  for (const idea of ideas) {
+    const r = await writePostFromIdea(workspaceId, idea, { actorId: null, role: null });
+    if (r.ok) return true;
+    // Only a text that couldn't be used is this idea's own problem; no account or no provider stops them all.
+    if (!r.unusable) return false;
+  }
+  return false;
 }
 
 /**
@@ -108,7 +117,7 @@ const IDEA_INCLUDE = {
   sourceBlogPost: { select: { id: true, title: true, publishedUrl: true } },
 } satisfies Prisma.SocialIdeaInclude;
 
-type DraftResult = { ok: true; postId: string } | { ok: false; message: string };
+type DraftResult = { ok: true; postId: string } | { ok: false; message: string; /** The text came back but couldn't be stored. */ unusable?: true };
 
 /** Write the post for one idea and claim the idea for it. `actorId` null = the engine. */
 async function writePostFromIdea(
@@ -136,17 +145,28 @@ async function writePostFromIdea(
     return { ok: false, message: "No connected account can take this post: the others need a picture, and no picture will be made (auto-image is off or no image provider is set up). Connect another account, or set up images under Settings → Keys." };
   }
 
-  const [org, motifs, guardrails, workspace, house] = await Promise.all([
+  const [org, motifs, guardrails, workspace, house, timeZone] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     motifPromptFor(workspaceId, {}, "short").catch(() => null),
     brandContextBlock(workspaceId).catch(() => null),
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     houseTags(workspaceId).catch(() => [] as string[]),
+    getPostingTimeZone(workspaceId),
   ]);
   // Hashtags the way the composer suggests them (2026-11-21): the brand's saved ones first, the Topic's next, as many
   // as the networks it goes to read well (the tightest wins), on one closing line.
   const tagCount = howManyTags(targets.map((a) => a.platform)).count;
   if (!workspace) return { ok: false, message: "Workspace not found." };
+
+  // The date, and the day it is likely to go out (lib/prompt-date.ts): the next free slot for a post the engine queues
+  // or sends for approval, now for a share that goes straight out, none for a draft a person will place.
+  const now = new Date();
+  const dates: PostDates = {
+    now, timeZone,
+    goesOut: who.placement === "now" ? now
+      : who.placement === "draft" || (who.actorId && !who.placement) ? null
+      : await likelySendTime(workspaceId).catch(() => null),
+  };
 
   const phrases = idea.topic ? readJson<string[]>(idea.topic.keywords, []) : [];
   // The post's one link: the promoted article's, else the RSS item's.
@@ -169,6 +189,7 @@ async function writePostFromIdea(
     `Hard limits: at most ${MAX_CHARS} characters${link ? " plus the link" : ""}, hashtags included; ${link ? "that one link only" : "no links"}; no emojis unless the tone calls for one. ` +
     `${tagInstruction(tagCount, house)} ` +
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
+    `${postDateRule(dates)} ` +
     "Say the idea well, in the company's voice.";
   const ask = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", "Write the post."].filter(Boolean).join("\n\n");
   const res = await llm.complete({
@@ -185,32 +206,45 @@ async function writePostFromIdea(
     console.warn(`[social-drafting] ${workspaceId}: no real provider resolved (got ${res.provider}) — skipped`);
     return { ok: false, message: "No AI provider could write it — it would have been placeholder text. Check the key under Settings → Keys." };
   }
+  /** One more version from the same writer, or null when no real reply came. */
+  const again = async (post: string, request: string): Promise<string | null> => {
+    const r = await llm.complete({
+      purpose: "social.draft",
+      model,
+      system,
+      messages: [{ role: "user", content: ask }, { role: "assistant", content: post }, { role: "user", content: request }],
+      workspaceId,
+      temperature: 0.4,
+    });
+    return r.provider === "mock" || !r.content?.trim() ? null : r.content;
+  };
+  // Told the date or not, read it back: a post that says it is a day it isn't is rewritten once, else not stored.
+  const wrong = (text: string): DraftResult | null => {
+    const day = wrongDay(text, dates);
+    if (!day) return null;
+    console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept saying it is ${day.name} — skipped`);
+    return { ok: false, unusable: true, message: `The post kept saying it is ${saidDayLine(day, dates)}. Nothing was saved — try again, or change the idea.` };
+  };
+  const raw = await settleDay(res.content, dates, again);
+  if (raw === null) return wrong(res.content) ?? { ok: false, unusable: true, message: "The post named the wrong day. Nothing was saved — try again." };
   const limit = MAX_CHARS + (link ? link.length + 1 : 0);
   // The closing hashtag line settled (valid, no repeats, at most tagCount, saved spellings) and the whole kept within
   // the limit — rewritten once if it came back long, else closing sentences dropped; never a sentence, a tag or the
   // link cut in half (lib/social/fit-post.ts). A post that can't fit is not stored: the idea stays approved.
   const fitted = await fitPost({
-    raw: res.content,
+    raw,
     count: tagCount,
     house,
     limit,
-    rewrite: async (long, length) => {
-      const again = await llm.complete({
-        purpose: "social.draft",
-        model,
-        system,
-        messages: [{ role: "user", content: ask }, { role: "assistant", content: long }, { role: "user", content: shortenRequest(length, limit, Boolean(link)) }],
-        workspaceId,
-        temperature: 0.4,
-      });
-      return again.provider === "mock" || !again.content?.trim() ? null : again.content;
-    },
+    rewrite: (long, length) => again(long, shortenRequest(length, limit, Boolean(link))),
   });
   if (!fitted) {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} came back too long to fit without cutting a sentence, twice — skipped`);
-    return { ok: false, message: "The post came out too long to fit without cutting a sentence in half, even after asking for a shorter one. Nothing was saved — try again, or write it in Compose." };
+    return { ok: false, unusable: true, message: "The post came out too long to fit without cutting a sentence in half, even after asking for a shorter one. Nothing was saved — try again, or write it in Compose." };
   }
   const text = fitted.text;
+  const stillWrong = wrong(text);
+  if (stillWrong) return stillWrong;
 
   const campaignRaw = (await getSetting("social:autogen_campaign", workspaceId).catch(() => "")).trim();
   const campaign = campaignRaw && !who.share

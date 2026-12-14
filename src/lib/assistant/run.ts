@@ -5,6 +5,8 @@ import type { StepUndo } from "@/lib/assistant/undo";
 import { db } from "@/lib/db";
 import { brandContextBlock } from "@/lib/motifs";
 import { channelBrief } from "@/lib/assistant/context";
+import { nowLine } from "@/lib/prompt-date";
+import { getPostingTimeZone } from "@/lib/social/slots";
 import { briefForTurn, customerBrief } from "@/lib/assistant/customer-brief";
 import { APP_MAP_BRIEF } from "@/lib/assistant/knowledge";
 import { REFUSED_INTENTS, TOOLS, confirmReason, hostOf, hostsIn, outsideIn, runTool, toolAllowedFor, type ToolContext } from "@/lib/assistant/tools";
@@ -149,8 +151,9 @@ ${brand ? `\nWhat this company is and does — ground everything you write in it
  * it moves as results come in, so it must never sit in the cached part), and what
  * came before the window.
  */
-function turnContext(page: string | null, channel: string | null, customers: string | null, summary: string | null): string {
+function turnContext(now: string, page: string | null, channel: string | null, customers: string | null, summary: string | null): string {
   return [
+    now,
     page ? `The person is currently on the page ${page}. When they say "this" or "here", they mean what that page shows; use its ids when a tool needs one (an article id in /blog/<id>, a post id in /social/<id>/edit, a channel id in /channels/<id>/…).` : null,
     channel,
     customers,
@@ -331,14 +334,15 @@ async function runTurnLoop(
   };
   const workspace = await db.workspace.findUnique({ where: { id: ctx.workspaceId }, select: { name: true, defaultModel: true } });
   if (!workspace) return { ok: false, answer: "", steps: [], error: "workspace not found" };
-  const [brand, channel, customers] = await Promise.all([
+  const [brand, channel, customers, timeZone] = await Promise.all([
     brandContextBlock(ctx.workspaceId).catch(() => null),
     channelBrief(ctx.workspaceId, ctx.channelId).catch(() => null),
     // A brief that can't be read is left out — it never stops a turn.
     customerBrief(ctx.workspaceId, ctx.channelId).then((b) => briefForTurn(b)).catch(() => null),
+    getPostingTimeZone(ctx.workspaceId),
   ]);
   const system = systemPrompt(brand, workspace.name, ctx.role);
-  const context = turnContext(ctx.page ?? null, channel, customers, carried.summary ?? null);
+  const context = turnContext(nowLine(new Date(), timeZone), ctx.page ?? null, channel, customers, carried.summary ?? null);
 
   // ⚠ Resolved here, once, for the whole turn — a model id whose provider has
   // no key for THIS workspace would otherwise reach the mock silently. Blank =

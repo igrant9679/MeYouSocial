@@ -16,7 +16,7 @@ const {
   doingLine, headSentence, nextLine, finalEmptyLine, parseArticleQuery, readListState, allHref, articlesHref, allReturn, chips,
   filterCount, filtered, shownLine, pagerLine, cardChips, boardColumns, weekSummary, openFromAddress, articleHref, articleReturn,
   heldNotice, editorButtons, trail, passLine, searchGroup, shareGroup, picturesGroup, writingGroup, voiceGroup, goingGroup,
-  reviewGroup, resultsGroup, stateHue, failingIn, BOARD_PUBLISHED,
+  reviewGroup, resultsGroup, stateHue, failingIn, BOARD_PUBLISHED, cantOverrideLine, heldLine, gateLine, overrideCovers,
 } = V;
 type CardInput = import("../src/lib/articles-view").CardInput;
 
@@ -89,7 +89,7 @@ const manual = stepTiles({ counts: { drafting: 0, draft_review: 0, final_approva
 check("publishing by a person: an empty final approval is not a warning", manual[2].line === "Nothing waiting to go out" && !manual[2].warn);
 check("nothing in review", manual[1].line === "Nothing waiting on its checks");
 const stale = stepTiles({ counts: { drafting: 0, draft_review: 0, final_approval: 2, published: 0 }, held: 0, heldAtFinal: 1, newestPublished: null, when: nextPublishDay(WED, "5", TZ), auto: true, tz: TZ });
-check("one at final approval that stopped passing: says so, amber", stale[2].line === "1 no longer passes a check" && stale[2].warn, stale[2]);
+check("one at final approval that stopped passing: says so, amber", stale[2].line === "1 held by a check" && stale[2].warn, stale[2]);
 const later = stepTiles({ counts: { drafting: 0, draft_review: 0, final_approval: 1, published: 0 }, held: 0, heldAtFinal: 0, newestPublished: null, when: nextPublishDay(WED, "5", TZ), auto: true, tz: TZ });
 check("ready, publish day ahead: goes out on that day", later[2].line === "Goes out on Friday", later[2]);
 
@@ -195,13 +195,39 @@ check("back: this article, with or without a group", articleReturn("/blog/cmpost
 check("back: another article, an unknown group, anything else is refused", articleReturn("/blog/cmpost0002", "cmpost0001") === null && articleReturn("/blog/cmpost0001?open=admin", "cmpost0001") === null && articleReturn("/blog/cmpost0001?open=review&x=1", "cmpost0001") === null && articleReturn("https://evil.example/blog/cmpost0001", "cmpost0001") === null && articleReturn(null, "cmpost0001") === null);
 
 const one = [CHECKS[1]];
-const nReview = heldNotice({ status: "draft_review", checks: one, overridden: false, admin: true });
-check("held in review: the line, the reason, the group, the override", same(nReview, { line: "1 check fails, so it can't go to final approval yet:", reason: "the focus keyword isn't in the title or the meta title", open: "search", override: "move" }), nReview);
-check("an editor gets no override", heldNotice({ status: "draft_review", checks: one, overridden: false, admin: false })?.override === null);
-check("held at final approval: can't be published; the override is the checks'", heldNotice({ status: "final_approval", checks: CHECKS, overridden: false, admin: true })?.line === "2 checks fail, so it can't be published yet:" && heldNotice({ status: "final_approval", checks: CHECKS, overridden: false, admin: true })?.override === "checks");
-check("never while drafting or published", heldNotice({ status: "drafting", checks: one, overridden: false, admin: true }) === null && heldNotice({ status: "published", checks: one, overridden: false, admin: true }) === null);
-check("never once an override covers the text", heldNotice({ status: "draft_review", checks: one, overridden: true, admin: true }) === null);
-check("never when every required check passes", heldNotice({ status: "draft_review", checks: [CHECKS[0], CHECKS[2]], overridden: false, admin: true }) === null);
+const nReview = heldNotice({ status: "draft_review", checks: one, cant: [], overridden: false, admin: true });
+check("held in review: the line, the reason, the group, the override", same(nReview, { line: "1 check fails, so it can't go to final approval yet:", reason: "the focus keyword isn't in the title or the meta title", open: "search", override: "move", overrideSays: "It goes to final approval although the check fails." }), nReview);
+check("an editor gets no override", heldNotice({ status: "draft_review", checks: one, cant: [], overridden: false, admin: false })?.override === null);
+check("held at final approval: can't be published; the override is the checks'", heldNotice({ status: "final_approval", checks: CHECKS, cant: [], overridden: false, admin: true })?.line === "2 checks fail, so it can't be published yet:" && heldNotice({ status: "final_approval", checks: CHECKS, cant: [], overridden: false, admin: true })?.override === "checks");
+check("never while drafting or published", heldNotice({ status: "drafting", checks: one, cant: [], overridden: false, admin: true }) === null && heldNotice({ status: "published", checks: one, cant: [], overridden: false, admin: true }) === null);
+check("never once an override covers the text", heldNotice({ status: "draft_review", checks: one, cant: [], overridden: true, admin: true }) === null);
+check("never when every required check passes", heldNotice({ status: "draft_review", checks: [CHECKS[0], CHECKS[2]], cant: [], overridden: false, admin: true }) === null);
+
+// ── What an override can't cover (2026-12-14, the owner's "Yes, fix both") ────────────────────────────────────
+// An article overridden with a [NEEDS SOURCE] marker still in its text read "Goes out on Wednesday" and "publishes
+// anyway", while publishing skipped it every cycle. `cant` is what publishStops (lib/blog-checks) leaves.
+const MARK = { id: "needs-source", label: "No unresolved [NEEDS SOURCE] markers", pass: false, required: true };
+const CITE = { id: "citations", label: "All citations verified", pass: false, required: true };
+const marked = heldNotice({ status: "final_approval", checks: [CHECKS[0], MARK, CITE], cant: [MARK], overridden: true, admin: true });
+check("overridden, a marker left, final approval: held, named, fixed under Review, no override to press", marked !== null && marked.line === "It can't be published yet, and an override doesn't cover this:" && marked.reason === "a [NEEDS SOURCE] marker is still in the text" && marked.open === "review" && marked.override === null, marked);
+check("overridden and nothing left over: no notice", heldNotice({ status: "final_approval", checks: [CITE], cant: [], overridden: true, admin: true }) === null);
+check("overridden in review: no notice, the override moves it on", heldNotice({ status: "draft_review", checks: [MARK], cant: [MARK], overridden: true, admin: true }) === null);
+const onlyMark = heldNotice({ status: "final_approval", checks: [MARK], cant: [MARK], overridden: false, admin: true });
+check("final approval, held by the marker alone: an override would change nothing, so none is offered", onlyMark !== null && onlyMark.override === null && onlyMark.line === "1 check fails, so it can't be published yet:", onlyMark);
+const both = heldNotice({ status: "final_approval", checks: [CITE, MARK], cant: [MARK], overridden: false, admin: true });
+check("final approval, the marker and another: offered, and says what it won't do", both?.override === "checks" && both.overrideSays === "The other checks stop holding it, but it still can't be published: a [NEEDS SOURCE] marker is still in the text.", both);
+const move = heldNotice({ status: "draft_review", checks: [MARK], cant: [MARK], overridden: false, admin: true });
+check("review with a marker: it still moves on, and says it can't be published from there", move?.override === "move" && move.overrideSays === "It goes to final approval although the check fails, but it can't be published from there yet: a [NEEDS SOURCE] marker is still in the text.", move);
+check("several failing checks are counted, never called the check", heldNotice({ status: "draft_review", checks: [CITE, MARK], cant: [MARK], overridden: false, admin: true })?.overrideSays?.startsWith("It goes to final approval although 2 checks fail, but") === true && heldNotice({ status: "final_approval", checks: [CITE, CITE], cant: [], overridden: false, admin: true })?.overrideSays === "It can be published although 2 checks fail.");
+check("final approval without a marker: the override publishes it, as before", heldNotice({ status: "final_approval", checks: [CITE], cant: [], overridden: false, admin: true })?.overrideSays === "It can be published although the check fails.");
+check("gate line: overridden with a marker never says it publishes", (() => { const g = gateLine({ failing: 2, overridden: true, cant: [MARK] }); return g.warn && g.text === "2 failing — overridden by an admin for this text, but it won't publish yet: a [NEEDS SOURCE] marker is still in the text."; })(), gateLine({ failing: 2, overridden: true, cant: [MARK] }));
+check("gate line: overridden with nothing left over publishes anyway", gateLine({ failing: 2, overridden: true, cant: [] }).text === "2 failing — overridden by an admin for this text, so it moves on and publishes anyway.");
+check("gate line: failing, one and several; passing is green", gateLine({ failing: 1, overridden: false, cant: [] }).text === "1 required check holds it: moving on to approval or publishing waits for it." && gateLine({ failing: 3, overridden: false, cant: [MARK] }).text === "3 required checks hold it: moving on to approval or publishing waits for them." && same(gateLine({ failing: 0, overridden: false, cant: [] }), { text: "Every required check passes — it can move on.", warn: false }));
+check("can't cover: says why and what to do", cantOverrideLine([MARK]) === "A [NEEDS SOURCE] marker is still in the text. An override doesn't cover that: readers would see the marker. Give its claim a source, or drop the claim." && cantOverrideLine([]) === "", cantOverrideLine([MARK]));
+check("can't cover: no text at all", cantOverrideLine([{ id: "body", label: "Draft body exists" }]) === "There is no text yet. An override doesn't cover that.", cantOverrideLine([{ id: "body", label: "Draft body exists" }]));
+check("held line: overridden or not", heldLine([MARK], true) === "Held: a [NEEDS SOURCE] marker is still in the text, and an override doesn't cover that" && heldLine([MARK, CITE], false) === "Held: it no longer passes No unresolved [NEEDS SOURCE] markers; All citations verified");
+check("the record: what the override still covers, and what it doesn't", overrideCovers({ holds: true, failing: 2, cant: [MARK] }) === `It covers this text, so 1 failing check won't hold it. ${cantOverrideLine([MARK])}` && overrideCovers({ holds: true, failing: 1, cant: [MARK] }) === cantOverrideLine([MARK]));
+check("the record: as before without a marker, passing, or a changed text", overrideCovers({ holds: true, failing: 2, cant: [] }) === "It covers this text, so 2 failing checks won't hold it." && overrideCovers({ holds: true, failing: 0, cant: [] }) === "Every check passes now anyway." && overrideCovers({ holds: false, failing: 2, cant: [MARK] }).startsWith("It no longer applies"));
 
 // The old header, condition by condition (page.tsx before 2026-12-09), against editorButtons.
 type Who = { editor: boolean; admin: boolean };
@@ -248,6 +274,7 @@ check("Voice: the default, or none set", voiceGroup({ own: null, inherited: null
 const base = { status: "draft_review", mode: "auto", day: "Wednesday", site: true, scheduled: null, sharing: true, liveUrl: null };
 check("Going out: automatic on the day, shared", same(goingGroup(base), { summary: "Wednesdays, once every check passes · shared on social", state: "Automatic", warn: false }));
 check("Going out: scheduled", goingGroup({ ...base, scheduled: "16 Dec, 09:00" }).summary === "Set for 16 Dec, 09:00 · shared on social" && goingGroup({ ...base, scheduled: "x" }).state === "Scheduled");
+check("Going out: a held article's date is not a promise", same(goingGroup({ ...base, status: "final_approval", scheduled: "16 Dec, 09:00", held: true }), { summary: "Set for 16 Dec, 09:00, but a check holds it · shared on social", state: "Held", warn: true }) && goingGroup({ ...base, status: "final_approval", scheduled: "x", held: false }).state === "Scheduled");
 check("Going out: no website, by hand; not shared", goingGroup({ ...base, site: false, sharing: false }).summary === "No website connected: Download HTML and add it by hand · not shared on social");
 check("Going out: by a person", goingGroup({ ...base, mode: "manual" }).state === "By a person");
 check("Going out: live at its address", goingGroup({ ...base, status: "published", liveUrl: "https://www.example.com/blog/a-post/" }).summary === "Live at www.example.com/blog/a-post/");

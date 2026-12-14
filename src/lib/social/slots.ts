@@ -381,6 +381,15 @@ export async function nextFreeSlot(
   return (await claimFree(workspaceId, free, category))?.at ?? null;
 }
 
+/**
+ * When a post written now is likely to go out: the next free slot, read and NOT
+ * reserved. For telling the writer the date (lib/prompt-date) — the slot itself
+ * is claimed after the post is written, or when it's approved.
+ */
+export async function likelySendTime(workspaceId: string, category?: string | null): Promise<Date | null> {
+  return pickFreeSlot((await getQueue(workspaceId, { limit: CLAIM_LIMIT })).free, category)?.at ?? null;
+}
+
 /** Why a queue request couldn't be honoured — the caller turns this into copy. */
 export type QueueFailure = "no-slots" | "full";
 

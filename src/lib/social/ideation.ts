@@ -5,6 +5,8 @@ import { writeAudit, isGloballyPaused } from "@/lib/governance";
 import { llm } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
 import { stripListMarker } from "@/lib/list-marker";
+import { getPostingTimeZone } from "@/lib/social/slots";
+import { ideaDateRule } from "@/lib/prompt-date";
 
 /**
  * Social ideation — the idea stage a social post never had.
@@ -72,6 +74,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
       "angle = one sentence on why it would land with the audience. " +
       "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
       "Each idea must be a different angle on the topic, in the company's voice. " +
+      `${ideaDateRule(new Date(), await getPostingTimeZone(workspaceId))} ` +
       (await sourcesRule(heard.signals.length > 0)),
     messages: [{
       role: "user",
@@ -165,7 +168,8 @@ export async function socialIdeasFromArticle(workspaceId: string, postId: string
       "You propose social post IDEAS that promote one published article — each a different angle on it, not a summary. " +
       'Respond ONLY with a JSON array: [{"hook": string, "angle": string}] — no prose, no markdown fences. ' +
       `hook = the post's core in one line, at most ${MAX_HOOK} characters. angle = one sentence on why it would land. ` +
-      "⚠ Never invent statistics, quotes or claims not present in the article.",
+      "⚠ Never invent statistics, quotes or claims not present in the article. " +
+      ideaDateRule(new Date(), await getPostingTimeZone(workspaceId)),
     messages: [{
       role: "user",
       content: [

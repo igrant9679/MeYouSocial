@@ -5828,3 +5828,75 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   real Claude Code (`claude mcp login`), ChatGPT's and Claude's real documents; 86 checks in `npm run eval:mcp-signin`
   (the second half needs a throwaway schema ending in "verify"), 27 deliberate breaks all caught. ⚠ ChatGPT itself can
   only be tried against the live site.
+
+## ⚠ "Will it publish?" has one answer (2026-12-14, the owner's "Yes, fix both")
+
+- **What was wrong**: an admin overrode the checks of an LSI Media article that still had a [NEEDS SOURCE] marker. An
+  override never covers a marker (ART-20: readers would see it), and `publishCore` tested for one by itself. Every page
+  asked another question, "are the gates satisfied?", and the override said yes. So the article read "Goes out on
+  Wednesday 16 Dec" and "publishes anyway", nobody was told, and it took one of the cycle's two publishing places
+  every time. That is ART-08 again, by another door.
+- **The rule**: `publishStops(checks, overridden, body)` (`lib/blog-checks.ts`, pure) is the one answer. No override:
+  every failing required check. An override that covers this text: only what it can't set aside, a marker still in the
+  text or no text at all (a picture and no words is the admin's call, as before).
+- **Who reads it**: `stopsPublishing` / `publishHold` / `blockingChecks` (`lib/blog-gates.ts`), and through them
+  `publishCore`, the cycle's publishing step and its once-a-day notice, "Next sweep will…", the article page, /publish,
+  the board, the calendar, the update page, the Inbox, Elsie's `publish_article` and `article_checks`. ⚠ Never test for
+  a marker beside it, and never ask `gatesSatisfied` whether something publishes: that one only says whether an article
+  may MOVE ON, and an override still moves a marked article to final approval (the owner's 2026-09-08 order).
+- **The words** are in `lib/articles-view.ts`: `cantOverrideLine` (why, and what to do), `heldLine` (/publish),
+  `gateLine`, `overrideCovers` (the record), `heldNotice` with `overrideSays` — the override says what it won't do before
+  it is pressed, and isn't offered at final approval where it would change nothing. A held article's date is "set for",
+  never "publishes" or "goes out" (`goingGroup` `held`).
+- **A refusal is said**: Approve & publish and Publish to WordPress name what stops it. Before, they blamed the WordPress
+  connection or said nothing.
+- **Its claims are in the Inbox.** Auto-review works on articles in review only, so a claim that holds an article at
+  final approval is always listed for a person, under full autonomy too.
+- **Verified**: `npm run eval:blog-checks`, `eval:articles`, `eval:inbox-queue`; end to end on a throwaway local database with
+  a stand-in WordPress: the marked article first in line, the two behind it published in the same cycle, one notice a
+  day, and dropping the claim lets it go. Putting the old question back fails 8 of those 24 checks.
+
+## ⚠ Every writer is told the date (2026-12-14, the owner's "Yes, fix both")
+
+- **What was wrong**: no prompt said what day it was. On 13 December 2026 the engine wrote "It's Giving Tuesday" (it was
+  1 December) and left the post for approval.
+- **The rules** (`lib/prompt-date.ts`, pure), all in the workspace's posting time zone: `postDateRule` for a post — today,
+  and the day it is likely to go out, since the next free slot can be weeks away; `todayRule` for outlines and drafts;
+  `ideaDateRule` for ideas (tie one to a day only when that is three weeks off or more); `nowLine` for Elsie, with the time,
+  after her cached prompt. ⚠ A new prompt that writes or proposes something for readers carries one of these; the eval
+  counts them in the source.
+- **The day it goes out** is `likelySendTime` (`lib/social/slots.ts`): the next free slot, read and NOT reserved. Now for a
+  share that goes straight out, none for a draft a person will place.
+- **A prompt is a request, so a post is read back** (`settleDay`, both writers): one that says it IS a special day
+  ("It's…", "Today is…", "… is here", "Happy…", "This…") that isn't on, in any country of the holiday library, when it goes
+  out is rewritten once with the day's real date, else nothing is stored and the person is told. Looking back or ahead
+  ("After Giving Tuesday…", "Whether it's…") is fine.
+- **One bad idea doesn't stop the rest**: the engine's run tries up to three ideas (`TRIES_PER_SWEEP`) when a text can't be
+  used; no account or no provider still stops at the first.
+- **Not covered**: tailoring and captions (captions are dated already), scripts, and articles aren't read back for a day.
+- **Verified**: `npm run eval:prompt-date`; the real writers against a stand-in model on a throwaway local database
+  (rewritten once; wrong twice stores nothing; the idea behind still gets its post). Not tried against a live model.
+
+## ⚠ A form field shows its edges (2026-12-14, the owner's "Make Publisher's form fields visible in light mode")
+
+- **What was wrong**: Tailwind's reset takes the outline, padding and background off every input, dropdown and text area,
+  and nothing put them back. A field had an outline only if its own classes drew one. Measured on the built app (135
+  pages): 132 of 407 fields had none, on 32 pages, so in light mode a box to type in was plain text on a white card. The
+  article page had 34, an expert's page 18, Tone & motifs 15, the posting schedule 12. Dark mode hid it, because it paints
+  every field's background.
+- **The rule** (`globals.css`, `@layer base`): every input (not checkbox, radio, range, file, colour), select and textarea
+  has a 1 px `--line-2` outline, 8 px corners, 6 px / 8 px padding and the `--bg` background: the look the outlined fields
+  already had. It is in the base layer, so a field's own utilities (`px-2.5`, `rounded-md`, `border-[var(--rose)]`) win. A
+  disabled field sits on `--panel`. `::file-selector-button` is drawn as a button: the reset had left "Choose file" as
+  plain words.
+- ⚠ **`border-0` is the one way out**: it means the box round the field draws the outline (a search line with its icon, the
+  header's two switchers, the wiki page's title), and the base rule leaves such a field alone. Never `border-none` or a bare
+  `bg-transparent` on a field: the padding or a second outline would land inside the box.
+- **`scripts/check-fields.mts`** (prebuild, `npm run check:fields`) fails the build when the base rule is gone or lost its
+  outline, when a field opts out and isn't on its list (file, how many, what shows where to type), or when one uses the two
+  shapes above.
+- **Also**: the hint texts of two fields the padding cut were given room (Automation's "Type AUTONOMOUS to confirm", the
+  schedule's campaign tag), and "Retire or merge" and "Update the live post" got the side margin every other `/blog` page has.
+- **Verified**: every page with a field (158 addresses, invented data) measured with the rule on and off at 1280 and 375 px
+  in a headless browser: after it no field is without an outline but the ones on the list; no page scrolls sideways, no field leaves its
+  row. Screens looked at in light, dark and at phone width.

@@ -41,6 +41,28 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14-visible-fields",
+    date: "2026-12-14",
+    title: "Boxes you type in are easy to see",
+    body: "In light mode many text boxes and dropdowns had no outline, so it was hard to tell where to type — most of all on an article's settings, Tone & motifs, an expert's questions and the posting schedule. Every one has an outline now, and Choose file looks like a button.",
+  },
+  {
+    id: "2026-12-14-held-says-why",
+    date: "2026-12-14",
+    title: "An approved article that can't go out says why",
+    body: "An article with a [NEEDS SOURCE] marker in its text is never published, even when an admin overrode the checks. Its page, the Inbox and the Articles overview now say so instead of showing a publish day, and it no longer holds up the articles behind it. Give the claim a source, or drop it.",
+    href: "/publish",
+    cta: "See Articles",
+  },
+  {
+    id: "2026-12-14-knows-the-date",
+    date: "2026-12-14",
+    title: "Posts and articles are written for the right day",
+    body: "The writer is now told today's date and the day a post is likely to go out. A post that still says it is a holiday or an awareness day that isn't on is rewritten once, and not kept if it says so again. Elsie knows the date and time too.",
+    href: "/distribute",
+    cta: "See Social posts",
+  },
+  {
     id: "2026-12-12-sign-in-ai-apps",
     date: "2026-12-12",
     title: "ChatGPT can connect to Publisher too",

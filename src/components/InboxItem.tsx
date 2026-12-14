@@ -306,7 +306,9 @@ function partsFor(p: Props): Parts {
       // ⚠ Never the main button and never on a key: it sets required checks aside, on the record,
       // and taking it back is on another page (the article's page, Clear override), so it
       // takes a deliberate click. A failing article's main button opens it, to fix it.
-      const canOverride = admin && !passing;
+      // Not offered where it would change nothing: at final approval, held only by what no override covers.
+      const atFinal = a.status === "final_approval";
+      const canOverride = admin && !passing && !(atFinal && a.failing.every((f) => a.cantOverride.includes(f)));
       const main: "answer" | "move" | "open" = canAnswer ? "answer" : canMove ? "move" : "open";
       return {
         where: [a.status === "final_approval" ? "At final approval" : "At review"],
@@ -347,10 +349,11 @@ function partsFor(p: Props): Parts {
                   ? p.inbox.autonomous
                     ? "Every required check passes — full autonomy moves it to final approval on the next cycle."
                     : "Every required check passes. Nothing moves it on by itself while full autonomy is off."
-                  : a.status === "final_approval"
-                    ? "At final approval, but it won't publish: it no longer passes every required check."
+                  : atFinal
+                    ? a.overridden ? "At final approval on an admin's override, but it won't publish." : "At final approval, but it won't publish: it no longer passes every required check."
                     : "Held at review: it does not pass every required check."}
               </p>
+              {a.cantOverrideLine && (atFinal || canOverride) && <p className="text-xs m-0 font-semibold" style={{ color: "var(--amber-on)" }} data-inbox-cant-override>{a.cantOverrideLine}</p>}
               {(a.checks.length > 0 || a.failing.length > 0) && (
                 <ul className="m-0 p-0 list-none flex flex-col gap-1" data-inbox-checks>
                   {(a.checks.length ? a.checks : a.failing.map((label) => ({ label, pass: false }))).map((c) => (
@@ -532,7 +535,7 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
       };
     case "claim":
       return {
-        why: "The sentence carries a [NEEDS SOURCE] marker. A required check counts those markers, so the article stays at review until the claim has a source or is dropped.",
+        why: "The sentence carries a [NEEDS SOURCE] marker. A required check counts those markers, so the article can't be published until the claim has a source or is dropped.",
         left: "Dropping the claim removes the marker and its record. The sentence itself stays — edit it in the article if it should go too.",
       };
     case "image":
@@ -542,8 +545,8 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
     case "article":
       return item.article.failing.length
         ? {
-            why: "An article moves to final approval only when every required check passes. An admin can override the checks; the override is recorded with their name and reason, and carries through publishing.",
-            left: "It stays held until the checks pass or an admin overrides them.",
+            why: "An article moves to final approval only when every required check passes. An admin can override the checks; the override is recorded with their name and reason, and carries through publishing. It can't publish a [NEEDS SOURCE] marker: readers would see it.",
+            left: item.article.cantOverride.length ? "It won't be published until the marked claim has a source or is dropped." : "It stays held until the checks pass or an admin overrides them.",
           }
         : {
             why: "Every required check passes.",

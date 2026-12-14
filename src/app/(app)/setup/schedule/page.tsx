@@ -173,7 +173,7 @@ export default async function SetupSchedule({ searchParams }: { searchParams: Pr
         {isAdmin ? (
           <form action={createCampaignAction} className="flex flex-wrap items-end gap-2 mt-2">
             <label className="text-2xs text-[var(--mute)]">Name<input name="name" required maxLength={60} placeholder="Q3 product launch" className="w-44 text-xs block mt-0.5" /></label>
-            <label className="text-2xs text-[var(--mute)]">utm_campaign<input name="utmCampaign" maxLength={80} placeholder="(optional — defaults to the workspace tag)" className="w-64 text-xs block mt-0.5" /></label>
+            <label className="text-2xs text-[var(--mute)]">utm_campaign<input name="utmCampaign" maxLength={80} placeholder="(optional — defaults to the workspace tag)" className="w-72 max-w-full text-xs block mt-0.5" /></label>
             {/* raw-colour: a colour input only takes hex */}
             <label className="text-2xs text-[var(--mute)]">Color<input name="color" type="color" defaultValue="#2563EB" className="block mt-0.5 h-7 w-10 p-0 border border-[var(--line-2)] rounded" /></label>
             <SubmitButton className="btn sm" pendingText="Creating…">Create campaign</SubmitButton>

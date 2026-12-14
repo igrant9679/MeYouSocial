@@ -4,7 +4,9 @@ import { env } from "@/lib/env";
 import { llm } from "@/lib/llm";
 import { readJson } from "@/lib/db/json";
 import { runBlogChecks } from "@/lib/blog-checks";
-import { blockingChecks, gatesSatisfied } from "@/lib/blog-gates";
+import { gatesSatisfied, publishHold, stopsPublishing } from "@/lib/blog-gates";
+import { ideaDateRule, postDateRule, todayRule } from "@/lib/prompt-date";
+import { getPostingTimeZone } from "@/lib/social/slots";
 import { decryptSecret, type Encrypted } from "@/lib/blog-crypto";
 import {
   wpCreatePost,
@@ -162,6 +164,7 @@ export async function discoverIdeasCore(workspaceId: string, topicId?: string | 
     "serves the audience. tier 1 = broad head topic … 4 = long-tail. targetPage must be one of the supplied page " +
     "URLs or omitted. motifs must use the supplied motif keys and sum to 100. seasonalHook only when the topic " +
     "genuinely rides a calendar moment — omit it otherwise. " +
+    `${ideaDateRule(new Date(), await getPostingTimeZone(workspaceId))} ` +
     "Never invent statistics or cite studies in the angle. " +
     (await sourcesRule(signals.length > 0));
   const heardText = await heardBlock(signals);
@@ -296,7 +299,8 @@ export async function generateOutlineCore(workspaceId: string, postId: string): 
   const system =
     "You are an SEO content strategist. Respond ONLY with a JSON array: " +
     '[{"heading": string, "points": string[]}] — 4 to 7 h2 sections with 2-4 bullet points each. ' +
-    "No invented statistics in points. Headings should be specific, and at least one should naturally contain the focus keyword when one is given.";
+    "No invented statistics in points. Headings should be specific, and at least one should naturally contain the focus keyword when one is given. " +
+    todayRule(new Date(), await getPostingTimeZone(workspaceId));
   // The dominant motif decides the shape of the outline, not just the prose;
   // the expert decides what the sections can credibly claim.
   const [motifs, sme] = await Promise.all([
@@ -419,6 +423,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
   const system = [
     "You are a senior content writer producing an SEO blog post draft as clean HTML (h2/h3, p, ul/li — no <html>/<body> wrapper).",
     "Truthfulness rules (hard requirements): never invent statistics, quotes, prices, or named studies. Where a factual claim would need verification, write [NEEDS SOURCE] immediately after it. Do not fabricate customer stories.",
+    todayRule(new Date(), await getPostingTimeZone(workspaceId)),
     // Brand's "What the writer is told" shows this same line (lib/brand-context-text.ts).
     articleCompanyLine(org),
     voice ? `Write in the brand voice "${voice.label}". Voice profile (JSON): ${clip(voice.data) ?? "n/a"}` : null,
@@ -619,7 +624,8 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
     '{"linkedin": string, "x": string, "instagram": string, "facebook": string}. ' +
     "Use {{URL}} where the post link belongs. Platform conventions: linkedin = professional, 2-3 short paragraphs; " +
     "x = under 260 chars, punchy; instagram = conversational with line breaks, no link in body (say 'link in bio' + {{URL}} on its own line); " +
-    "facebook = friendly, 1-2 paragraphs. Never invent statistics or quotes not present in the article.";
+    "facebook = friendly, 1-2 paragraphs. Never invent statistics or quotes not present in the article. " +
+    postDateRule({ now: new Date(), goesOut: null, timeZone: await getPostingTimeZone(workspaceId) });
   // FR-2 per-channel motif mapping: each variant is written in its channel's
   // mapped motif, falling back to the article's own blend when unmapped.
   const articleWeights = await resolveMotifs(workspaceId, post);
@@ -718,14 +724,11 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
   ]);
   // An admin's override (lib/blog-gates.ts) carries through to publishing —
   // otherwise "Advance anyway" would move a post one step and strand it here.
-  if (!gatesSatisfied(post, runBlogChecks(post, unverified, assets, editorial))) return false;
   // ⚠ …but never a marker in front of readers (ART-20). An override covers
   // the checks; it can't make "[NEEDS SOURCE]" a sentence anyone should read.
-  const { hasMarker } = await import("@/lib/citations-extract");
-  if (hasMarker(post.body)) {
-    console.warn(`[publish] ${post.id} still has a source marker in its body — not publishing`);
-    return false;
-  }
+  // Both are `stopsPublishing`, the answer every screen shows: a second test
+  // here is how an article was skipped while the pages said it would go out.
+  if (stopsPublishing(post, runBlogChecks(post, unverified, assets, editorial)).length) return false;
 
   const conn = await db.wordPressConnection.findUnique({ where: { workspaceId } });
   if (!conn) return false;
@@ -1546,7 +1549,7 @@ const REFRESH_MIN_IMPRESSIONS = 100;
  * wrong day for every workspace west of London.
  */
 export async function generationsToday(workspaceId: string): Promise<number> {
-  const { getPostingTimeZone, zonedParts, zonedTimeToUtc } = await import("@/lib/social/slots");
+  const { zonedParts, zonedTimeToUtc } = await import("@/lib/social/slots");
   const tz = await getPostingTimeZone(workspaceId);
   const z = zonedParts(new Date(), tz);
   const dayStart = zonedTimeToUtc(z.year, z.month, z.day, 0, 0, tz);
@@ -2026,6 +2029,7 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
       // (CF parks its articles here and exports them by hand).
       // The selector is shared with the "Next sweep will…" preview (E-ENG-05).
       const { publishCandidates, PUBLISHES_PER_SWEEP } = await import("@/lib/sweep-plan");
+      const { cantOverrideLine } = await import("@/lib/articles-view");
       const { candidates } = await publishCandidates(workspaceId, modes.publishing);
       // ⚠ The checks run BEFORE the two are picked (audit ART-08). publishCore
       // re-checks and quietly refuses an article that no longer passes, so with
@@ -2035,9 +2039,10 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
       const ready: typeof candidates = [];
       for (const p of candidates) {
         if (ready.length >= PUBLISHES_PER_SWEEP) break;
-        const failing = await blockingChecks(workspaceId, p.id);
-        if (failing && failing.length === 0) { ready.push(p); continue; }
-        if (!failing) continue;
+        const hold = await publishHold(workspaceId, p.id);
+        if (!hold) continue;
+        if (hold.stops.length === 0) { ready.push(p); continue; }
+        const failing = hold.stops.map((c) => c.label);
         const since = new Date(Date.now() - 24 * 3_600_000);
         const told = await db.auditLog.findFirst({ where: { workspaceId, action: "blog.publish_held", entityId: p.id, createdAt: { gte: since } }, select: { id: true } });
         if (told) continue;
@@ -2046,7 +2051,7 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
           workspaceId,
           kind: "publish_failed",
           title: `"${p.title}" is at final approval but won't publish`,
-          body: `It no longer passes: ${failing.join("; ")}. Fix it, or send it back to review.`.slice(0, 400),
+          body: (hold.overridden ? cantOverrideLine(hold.stops) : `It no longer passes: ${failing.join("; ")}. Fix it, or send it back to review.`).slice(0, 400),
           path: `/blog/${p.id}?open=review`,
           entityType: "blog_post",
           entityId: p.id,

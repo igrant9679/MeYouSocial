@@ -11,7 +11,7 @@
 // BLOG_CHECKS_MODULE / BLOG_SCORE_MODULE point the checks at other copies (a mutation test); nothing else sets them.
 const C: typeof import("../src/lib/blog-checks") = await import(process.env.BLOG_CHECKS_MODULE ?? "../src/lib/blog-checks");
 const S: typeof import("../src/lib/blog-score") = await import(process.env.BLOG_SCORE_MODULE ?? "../src/lib/blog-score");
-const { runBlogChecks, requiredChecksPass, focusPhrases, phraseFound } = C;
+const { runBlogChecks, requiredChecksPass, publishStops, focusPhrases, phraseFound } = C;
 
 let pass = 0;
 let fail = 0;
@@ -36,6 +36,23 @@ const base = {
 const post = (focusKeyword: string | null, over: Partial<typeof base> = {}) => ({ ...base, ...over, focusKeyword });
 const kwTitle = (p: ReturnType<typeof post>) => runBlogChecks(p, 0).find((c) => c.id === "kw-title")!;
 const kwBody = (p: ReturnType<typeof post>) => runBlogChecks(p, 0).find((c) => c.id === "kw-body")!;
+
+// ── What stops publishing (2026-12-14): the one answer publishing and every screen share ─────────────────────
+{
+  const ids = (x: Array<{ id: string }>) => x.map((c) => c.id).join(",");
+  const bad = { ...post(null), metaTitle: null as unknown as string, body: `${base.body}<p>Nine in ten owners agree. [Needs a source]</p>` };
+  const checks = runBlogChecks(bad, 1);
+  check("no override: every failing required check stops it", ids(publishStops(checks, false, bad.body)) === "meta-title,needs-source,citations", ids(publishStops(checks, false, bad.body)));
+  check("overridden: only the marker stops it, in any spelling", ids(publishStops(checks, true, bad.body)) === "needs-source", ids(publishStops(checks, true, bad.body)));
+  const clean = { ...bad, body: base.body };
+  check("overridden with no marker: nothing stops it, an unverified citation included", publishStops(runBlogChecks(clean, 1), true, clean.body).length === 0);
+  const empty = { ...bad, body: "" };
+  check("overridden with no text at all: that stops it", ids(publishStops(runBlogChecks(empty, 0), true, empty.body)) === "body", ids(publishStops(runBlogChecks(empty, 0), true, empty.body)));
+  const picture = { ...bad, body: `<p><img src="/a.png" alt="A chart"></p>` };
+  check("overridden with a picture and no words: an admin's call, it goes", publishStops(runBlogChecks(picture, 0), true, picture.body).length === 0);
+  const fine = runBlogChecks(post(null), 0);
+  check("passing: nothing stops it either way", requiredChecksPass(fine) && publishStops(fine, false, base.body).length === 0 && publishStops(fine, true, base.body).length === 0);
+}
 
 // ── The phrases ─────────────────────────────────────────────────────────────
 check("phrases: split on commas, lower-cased, trimmed", JSON.stringify(focusPhrases("Dog Food Trends 2026, best dog food strategy")) === JSON.stringify(["dog food trends 2026", "best dog food strategy"]), focusPhrases("Dog Food Trends 2026, best dog food strategy"));

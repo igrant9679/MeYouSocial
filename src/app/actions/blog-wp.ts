@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { encryptSecret, decryptSecret, type Encrypted } from "@/lib/blog-crypto";
 import { wpTestConnection, type WpCredentials } from "@/lib/wordpress";
 import { publishCore } from "@/lib/blog-autopilot";
-import { blockingChecks } from "@/lib/blog-gates";
+import { blockingChecks, publishHold } from "@/lib/blog-gates";
+import { cantOverrideLine } from "@/lib/articles-view";
 import { writeAudit } from "@/lib/governance";
 import { DEFAULT_SLUG_RULES, SEO_FIELDS, isSeoPlugin, overridesFromForm, type SeoField } from "@/lib/seo-plugins";
 
@@ -282,6 +283,13 @@ export async function publishToWordPressAction(formData: FormData) {
     return;
   }
 
+  // What holds it is said: the core refuses without a word (2026-12-13).
+  const hold = await publishHold(workspace.id, postId);
+  if (hold?.stops.length) {
+    redirect(`/blog/${encodeURIComponent(postId)}?open=going&flashErr=${encodeURIComponent(
+      `Not published. ${hold.overridden ? cantOverrideLine(hold.stops) : `It no longer passes: ${hold.stops.map((c) => c.label).join("; ")}.`}`.slice(0, 300),
+    )}`);
+  }
   // Status check, publish gates, credential decryption, WP call, and audit all
   // live in the shared core (also used by the autopilot scheduler).
   await publishCore(workspace.id, postId);

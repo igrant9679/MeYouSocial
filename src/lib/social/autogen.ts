@@ -6,10 +6,11 @@ import { notify } from "@/lib/notify";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
 import { engineTargets, pictureWillCome } from "@/lib/social/picture-networks";
-import { claimNextFreeSlot } from "@/lib/social/slots";
+import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/social/slots";
 import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { houseTags } from "@/lib/social/house-tags";
+import { postDateRule, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
 /**
  * Autonomous social post generation — "N fresh posts a week, on schedule".
@@ -78,6 +79,8 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
   // as the networks it goes to read well (the tightest wins), on one closing line.
   const tagCount = howManyTags(targets.map((a) => a.platform)).count;
 
+  const dates: PostDates = { now: new Date(), timeZone: await getPostingTimeZone(workspaceId), goesOut: await likelySendTime(workspaceId).catch(() => null) };
+
   const keywords = readJson<string[]>(topic.keywords, []);
   const facts = [
     `Company: ${workspace.name}`,
@@ -95,6 +98,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     `Hard limits: at most ${MAX_CHARS} characters, hashtags included; no links; no emojis unless the tone calls for one. ` +
     `${tagInstruction(tagCount, house)} ` +
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
+    `${postDateRule(dates)} ` +
     "Write something genuinely useful or thought-provoking about the topic, in the company's voice.";
   const ask = [
     `Context:\n${facts.join("\n")}`,
@@ -116,27 +120,34 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     console.warn(`[social-autogen] ${workspaceId}: no real provider resolved (got ${res.provider}) — skipped`);
     return false;
   }
+  const again = async (post: string, request: string): Promise<string | null> => {
+    const r = await llm.complete({
+      purpose: "social.draft",
+      model,
+      system,
+      messages: [{ role: "user", content: ask }, { role: "assistant", content: post }, { role: "user", content: request }],
+      workspaceId,
+      temperature: 0.4,
+    });
+    return r.provider === "mock" || !r.content?.trim() ? null : r.content;
+  };
+  // A post that says it is a day it isn't is rewritten once, else not stored (lib/prompt-date.ts).
+  const raw = await settleDay(res.content, dates, again);
+  if (raw === null) {
+    console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" kept naming the wrong day — skipped`);
+    return false;
+  }
   // The closing hashtag line settled and the whole kept within MAX_CHARS — rewritten once if it came back long, else
   // closing sentences dropped; never a sentence or a tag cut in half (lib/social/fit-post.ts). No fit, no post.
   const fitted = await fitPost({
-    raw: res.content,
+    raw,
     count: tagCount,
     house,
     limit: MAX_CHARS,
-    rewrite: async (long, length) => {
-      const again = await llm.complete({
-        purpose: "social.draft",
-        model,
-        system,
-        messages: [{ role: "user", content: ask }, { role: "assistant", content: long }, { role: "user", content: shortenRequest(length, MAX_CHARS, false) }],
-        workspaceId,
-        temperature: 0.4,
-      });
-      return again.provider === "mock" || !again.content?.trim() ? null : again.content;
-    },
+    rewrite: (long, length) => again(long, shortenRequest(length, MAX_CHARS, false)),
   });
-  if (!fitted) {
-    console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" came back too long to fit without cutting a sentence, twice — skipped`);
+  if (!fitted || wrongDay(fitted.text, dates)) {
+    console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" came back too long to fit without cutting a sentence, or naming the wrong day, twice — skipped`);
     return false;
   }
   const text = fitted.text;

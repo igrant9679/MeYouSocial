@@ -25,7 +25,7 @@ export default async function UpdateOnWordPressPage({ params }: { params: Promis
   const [cmp, blocking, tz] = await Promise.all([compareWithLive(workspace.id, post.id), blockingChecks(workspace.id, post.id), getPostingTimeZone(workspace.id)]);
 
   return (
-    <main className="w-full max-w-4xl">
+    <main className="p-4 md:p-6 w-full max-w-4xl">
       <Link href={`/blog/${post.id}`} className="inline-flex items-center gap-1 text-xs text-[var(--mute)] hover:text-[var(--ink)] mb-3">
         <ArrowLeft className="w-3.5 h-3.5" /> {post.title}
       </Link>

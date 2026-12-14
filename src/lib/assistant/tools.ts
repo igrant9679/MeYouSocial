@@ -160,7 +160,7 @@ export const TOOLS: Tool[] = [
       if (inbox.counts.questions > 8) push(`${inbox.counts.questions - 8} more open question(s) wait behind these — inbox_items lists more of them. Page /inbox?only=questions`);
       for (const c of inbox.citations) push(`Source or drop the claim "${c.claim.slice(0, 70)}…" in "${c.postTitle}" (citation ${c.id}) — verify_claim with a URL, or drop_claim. Page /blog/${c.postId}`);
       for (const i of inbox.images) push(`Approve or replace the ${i.role} image for "${i.postTitle}" (image ${i.id}) — approve_image. Page /blog/${i.postId}`);
-      for (const a of inbox.articles) push(a.failing.length ? `Article "${a.title}" (${a.id}) is held by: ${a.failing.join("; ")} — fix it, or advance_article / override_gate (admin). Page /blog/${a.id}` : `Article "${a.title}" (${a.id}) passes every check — advance_article moves it to final approval now.`);
+      for (const a of inbox.articles) push(a.failing.length ? `Article "${a.title}" (${a.id}) is held by: ${a.failing.join("; ")} — ${a.failing.every((f) => a.cantOverride.includes(f)) ? "an override can't cover that: verify_claim with a source, or drop_claim" : "fix it, or advance_article / override_gate (admin)"}. Page /blog/${a.id}` : `Article "${a.title}" (${a.id}) passes every check — advance_article moves it to final approval now.`);
       const approved = n(ideas, "approved"), discovered = n(ideas, "discovered");
       if (approved === 0) push(discovered > 0 ? `The Approved pool is empty but ${discovered} idea(s) are discovered — approve the best (list_ideas, approve_idea) or nothing new gets drafted.` : "No ideas at all — discover_ideas, or add_idea from something the person knows.");
       // Topics with nothing about them: the spine has a gap.
@@ -285,8 +285,10 @@ export const TOOLS: Tool[] = [
         db.blogCitation.findMany({ where: { postId: id, verified: false }, select: { id: true, claim: true } }),
       ]);
       const checks = runBlogChecks(post, unverified, assets, editorial);
+      const { overrideHolds, stopsPublishing } = await import("@/lib/blog-gates");
+      const stops = stopsPublishing(post, checks);
       return [
-        `${post.title} — status ${post.status}${post.gateOverrideAt ? " (checks OVERRIDDEN by an admin)" : ""}`,
+        `${post.title} — status ${post.status}${overrideHolds(post) ? ` (checks OVERRIDDEN by an admin${stops.length ? `, but it still won't publish: ${stops.map((c) => c.label).join("; ")} — an override can't cover that` : ""})` : post.gateOverrideAt ? " (an admin's override no longer applies: the text changed after it)" : ""}`,
         `required failing: ${checks.filter((c) => c.required && !c.pass).map((c) => c.label).join("; ") || "none"}`,
         `optional failing: ${checks.filter((c) => !c.required && !c.pass).map((c) => c.label).join("; ") || "none"}`,
         `open findings: ${findings.map((f) => `${f.id} [${f.kind}] ${f.title}`).join("; ") || "none"}`,
@@ -911,7 +913,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "override_gate",
-    description: "Admin override: move a held article to final approval despite failing checks (the Inbox's 'Override and move it on'). Recorded with the person's name and reason; carries through publishing.",
+    description: "Admin override: move a held article to final approval despite failing checks (the Inbox's 'Override and move it on'). Recorded with the person's name and reason; carries through publishing, except that an article with a [NEEDS SOURCE] marker still in its text never publishes (verify_claim or drop_claim first).",
     args: { articleId: "the article id", reason: "why (recorded)" },
     confirm: true,
     minRole: "ADMIN",
@@ -919,7 +921,7 @@ export const TOOLS: Tool[] = [
       const { overrideGateCore } = await import("@/lib/blog-gates");
       const r = await overrideGateCore(ctx.workspaceId, str(a.articleId, 40), ctx.userId, str(a.reason, 300));
       if (!r) return "no such article";
-      return `override recorded (overrode: ${r.failing.join("; ") || "nothing was failing"})${r.moved ? "; advanced to final approval" : "; the article was not at review, so nothing moved"}`;
+      return `override recorded (overrode: ${r.failing.join("; ") || (r.left.length ? "no other check" : "nothing was failing")})${r.moved ? "; advanced to final approval" : "; the article was not at review, so nothing moved"}${r.left.length ? `; it still WON'T PUBLISH until this is fixed, which an override can't cover: ${r.left.map((c) => c.label).join("; ")} (verify_claim or drop_claim)` : ""}`;
     },
   },
   {
@@ -976,6 +978,9 @@ export const TOOLS: Tool[] = [
       if (post.status !== "final_approval") return `not at final approval (it is ${post.status}) — advance_article first`;
       const conn = await db.wordPressConnection.findUnique({ where: { workspaceId: ctx.workspaceId }, select: { id: true } });
       if (!conn) return "no WordPress connection — export_html_link then mark_published instead, or connect under /website";
+      const { publishHold } = await import("@/lib/blog-gates");
+      const hold = await publishHold(ctx.workspaceId, post.id);
+      if (hold?.stops.length) return `not published — held by: ${hold.stops.map((c) => c.label).join("; ")}${hold.overridden ? " (an admin's override can't cover that: verify_claim with a source, or drop_claim)" : ""}. It stays at final approval.`;
       const { publishCore } = await import("@/lib/blog-autopilot");
       const ok = await publishCore(ctx.workspaceId, post.id).catch((e) => { throw e; });
       const after = await db.blogPost.findUnique({ where: { id: post.id }, select: { publishedUrl: true, status: true } });

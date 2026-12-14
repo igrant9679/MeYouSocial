@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
-import { runBlogChecks, requiredChecksPass, type CheckResult } from "@/lib/blog-checks";
+import { publishStops, runBlogChecks, requiredChecksPass, type CheckResult } from "@/lib/blog-checks";
 import { loadAssetGate } from "@/lib/blog-images";
 import { loadEditorialContext } from "@/lib/blog-slop";
 import { writeAudit } from "@/lib/governance";
@@ -22,6 +22,10 @@ import { writeAudit } from "@/lib/governance";
  *     advance, the sweep's auto-advance, and publishing — treats an overridden
  *     post as passing. Recorded, never silent: the override is the admin's
  *     decision on the record, which is what a gate is for.
+ *
+ *     It moves the article on whatever fails, but there is one thing it can't
+ *     publish: a [NEEDS SOURCE] marker still in the text (`publishStops`). The
+ *     article then waits at final approval, and every screen says why.
  *
  *  ⚠ The override covers the words the admin saw (audit ART-09). It used to
  *     survive Back, Regenerate and every edit, so a re-drafted article with
@@ -45,6 +49,11 @@ export function overrideHolds(post: GateSubject): boolean {
 /** The required checks pass, or an admin's override covers this exact body. */
 export function gatesSatisfied(post: GateSubject, checks: CheckResult[]): boolean {
   return overrideHolds(post) || requiredChecksPass(checks);
+}
+
+/** What still stops this article being published: the failing checks, or under an override what it can't set aside. */
+export function stopsPublishing(post: GateSubject, checks: CheckResult[]): CheckResult[] {
+  return publishStops(checks, overrideHolds(post), post.body);
 }
 
 /** What leaving the approved state wipes: the publish date and any override. */
@@ -88,12 +97,14 @@ export async function advanceIfReadyCore(workspaceId: string, postId: string, vi
 
 /**
  * An admin's override: record it on the post and in the audit log (with the
- * checks it overrode), then advance. Returns the labels that were failing.
+ * checks it overrode), then advance. Returns the labels that were failing, and
+ * `left`: what an override can't set aside, so the article still won't publish.
  */
-export async function overrideGateCore(workspaceId: string, postId: string, actorId: string, reason: string): Promise<{ failing: string[]; moved: boolean } | null> {
+export async function overrideGateCore(workspaceId: string, postId: string, actorId: string, reason: string): Promise<{ failing: string[]; moved: boolean; left: CheckResult[] } | null> {
   const loaded = await checksFor(workspaceId, postId);
   if (!loaded) return null;
-  const failing = loaded.checks.filter((c) => c.required && !c.pass).map((c) => c.label);
+  const left = publishStops(loaded.checks, true, loaded.post.body);
+  const failing = loaded.checks.filter((c) => c.required && !c.pass && !left.includes(c)).map((c) => c.label);
   await db.blogPost.update({
     where: { id: postId },
     data: {
@@ -103,17 +114,17 @@ export async function overrideGateCore(workspaceId: string, postId: string, acto
   });
   await writeAudit({
     workspaceId, actorId, action: "blog.gate_overridden", entityType: "blog_post", entityId: postId,
-    meta: { failing, reason: reason.slice(0, 300) || null },
+    meta: { failing, reason: reason.slice(0, 300) || null, ...(left.length ? { notCovered: left.map((c) => c.label) } : {}) },
   });
   const moved = await advanceIfReadyCore(workspaceId, postId, "override");
-  return { failing, moved };
+  return { failing, moved, left };
 }
 
 /**
- * The required checks this article fails right now, by label — [] when it
- * passes or an override covers it, null when there's no such article. What
- * the publish step, /publish and the Inbox show for an article at final
- * approval that would no longer go out (audit ART-08).
+ * What stops this article being published right now, by label — [] when nothing
+ * does, null when there's no such article. What the publish step, /publish and
+ * the Inbox show for an article at final approval that would no longer go out
+ * (audit ART-08).
  */
 export async function blockingChecks(workspaceId: string, postId: string): Promise<string[] | null> {
   const failing = await blockingCheckResults(workspaceId, postId);
@@ -122,10 +133,22 @@ export async function blockingChecks(workspaceId: string, postId: string): Promi
 
 /** The same, as the checks themselves — their ids say where each is fixed (lib/articles-view `groupForCheck`). */
 export async function blockingCheckResults(workspaceId: string, postId: string): Promise<CheckResult[] | null> {
+  return (await publishHold(workspaceId, postId))?.stops ?? null;
+}
+
+/**
+ * The same, with whether an override covers the text: then the words are "an
+ * override doesn't cover that", not "it no longer passes" (`heldLine`,
+ * `cantOverrideLine` in lib/articles-view).
+ */
+export async function publishHold(workspaceId: string, postId: string): Promise<{ stops: CheckResult[]; overridden: boolean; cantOverride: CheckResult[] } | null> {
   const loaded = await checksFor(workspaceId, postId);
   if (!loaded) return null;
-  if (gatesSatisfied(loaded.post, loaded.checks)) return [];
-  return loaded.checks.filter((c) => c.required && !c.pass);
+  return {
+    stops: stopsPublishing(loaded.post, loaded.checks),
+    overridden: overrideHolds(loaded.post),
+    cantOverride: publishStops(loaded.checks, true, loaded.post.body),
+  };
 }
 
 /**
