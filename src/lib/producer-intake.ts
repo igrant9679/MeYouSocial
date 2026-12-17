@@ -23,14 +23,49 @@ const PLATFORM_PROVIDERS: Record<string, string[]> = {
   linkedin: ["linkedin"],
 };
 
+/**
+ * Pictures to post (Producer's roadmap step 24, 2026-12-16): a quote card or a carousel, drawn by Producer in each
+ * network's size. Each size is a list of pictures (one for a quote card, the slides in order for a carousel).
+ */
+export const PICTURE_SIZES = ["portrait", "square", "landscape", "story"] as const;
+export type PictureSize = (typeof PICTURE_SIZES)[number];
+export const PICTURE_DIMENSIONS: Record<PictureSize, { width: number; height: number; name: string }> = {
+  portrait: { width: 1080, height: 1350, name: "Portrait 4:5" },
+  square: { width: 1080, height: 1080, name: "Square" },
+  landscape: { width: 1600, height: 900, name: "Wide 16:9" },
+  story: { width: 1080, height: 1920, name: "Story 9:16" },
+};
+/** The biggest picture kept from Producer (Producer's own are under 4 MB) and the most pictures in one send. */
+export const MAX_PRODUCER_PICTURE_BYTES = 8 * 1024 * 1024;
+export const MAX_PRODUCER_PICTURES = 32;
+
+/**
+ * Which size each network gets, best first, and how many pictures one of its posts takes. A network not listed here
+ * (YouTube takes only videos; TikTok's and Snapchat's photo posts aren't sent through Zernio here) is left out, and
+ * so is one whose limit is below the carousel's length: the response says which and why.
+ */
+export const PICTURE_NETWORKS: Record<string, { sizes: PictureSize[]; max: number }> = {
+  instagram: { sizes: ["portrait", "square"], max: 10 },
+  facebook: { sizes: ["portrait", "square", "landscape"], max: 10 },
+  threads: { sizes: ["portrait", "square"], max: 10 },
+  linkedin: { sizes: ["square", "portrait", "landscape"], max: 9 },
+  twitter: { sizes: ["landscape", "square"], max: 4 },
+  bluesky: { sizes: ["landscape", "square"], max: 4 },
+  pinterest: { sizes: ["story", "portrait"], max: 1 },
+  googlebusiness: { sizes: ["landscape", "square"], max: 1 },
+  reddit: { sizes: ["landscape", "square"], max: 1 },
+  telegram: { sizes: ["square", "portrait", "landscape"], max: 10 },
+  discord: { sizes: ["square", "landscape", "portrait"], max: 10 },
+  whatsapp: { sizes: ["square", "portrait"], max: 1 },
+};
+
 export type Intake = {
   externalId: string;
   title: string;
   text: string;
   /** Per network (Zernio's slug): the caption written for it. */
   captions: Record<string, string>;
-  videoUrl: string;
-};
+} & ({ videoUrl: string; pictures?: undefined } | { videoUrl?: undefined; kind: "quote" | "carousel"; pictures: Partial<Record<PictureSize, string[]>> });
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim().slice(0, max) : "");
 
@@ -64,9 +99,20 @@ export function parseIntake(body: unknown, origins: string[]): { ok: true; intak
   if (!/^[A-Za-z0-9:._-]{6,200}$/.test(externalId)) return { ok: false, error: "externalId is required: letters, numbers and : . _ - only." };
   const text = str(b.text, 5000);
   if (!text) return { ok: false, error: "text is required: the words to post." };
-  const videoUrl = str(b.videoUrl, 2000);
-  const bad = videoUrlProblem(videoUrl, origins);
-  if (bad) return { ok: false, error: bad };
+  let media: { videoUrl: string } | { kind: "quote" | "carousel"; pictures: Partial<Record<PictureSize, string[]>> };
+  if (b.pictures !== undefined) {
+    if (b.videoUrl !== undefined) return { ok: false, error: "Send a video or pictures, not both." };
+    const got = parsePictures(b.pictures, origins);
+    if (typeof got === "string") return { ok: false, error: got };
+    const kind = b.kind === "carousel" ? "carousel" : b.kind === "quote" || b.kind === undefined ? "quote" : null;
+    if (!kind) return { ok: false, error: "kind is quote or carousel." };
+    media = { kind, pictures: got };
+  } else {
+    const videoUrl = str(b.videoUrl, 2000);
+    const bad = videoUrlProblem(videoUrl, origins);
+    if (bad) return { ok: false, error: bad };
+    media = { videoUrl };
+  }
   const captions: Record<string, string> = {};
   if (b.captions && typeof b.captions === "object") {
     for (const [platform, v] of Object.entries(b.captions as Record<string, unknown>)) {
@@ -74,14 +120,70 @@ export function parseIntake(body: unknown, origins: string[]): { ok: true; intak
       for (const provider of PLATFORM_PROVIDERS[platform] ?? []) if (words && !captions[provider]) captions[provider] = words;
     }
   }
-  return { ok: true, intake: { externalId, title: str(b.title, 200) || "Video from Producer", text, captions, videoUrl } };
+  const title = str(b.title, 200) || ("pictures" in media ? "Pictures from Producer" : "Video from Producer");
+  return { ok: true, intake: { externalId, title, text, captions, ...media } };
+}
+
+/** The pictures checked: each size a list of Producer's addresses, every list the same length; or what is wrong. */
+function parsePictures(raw: unknown, origins: string[]): Partial<Record<PictureSize, string[]>> | string {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "pictures is an object of sizes (portrait, square, landscape, story), each a list of addresses.";
+  const out: Partial<Record<PictureSize, string[]>> = {};
+  let count = 0;
+  let slides: number | null = null;
+  for (const [size, list] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(PICTURE_SIZES as readonly string[]).includes(size)) return `${size} isn't a picture size: portrait, square, landscape or story.`;
+    if (!Array.isArray(list) || !list.length) return `pictures.${size} is a list of at least one address.`;
+    if (slides !== null && list.length !== slides) return "Every size needs the same number of pictures.";
+    slides = list.length;
+    const urls: string[] = [];
+    for (const u of list) {
+      const url = str(u, 2000);
+      const bad = videoUrlProblem(url, origins);
+      if (bad) return bad.replace(/^videoUrl/, "A picture's address").replace(/^Videos are/, "Pictures are");
+      urls.push(url);
+    }
+    count += urls.length;
+    out[size as PictureSize] = urls;
+  }
+  if (!count) return "pictures has no sizes in it.";
+  if (count > MAX_PRODUCER_PICTURES) return `At most ${MAX_PRODUCER_PICTURES} pictures in one send.`;
+  return out;
+}
+
+/**
+ * Each connected account's pictures: the best size its network takes that was sent, or why it is left out. `base` is
+ * the size the post itself shows (what Compose and the approval card show).
+ */
+export function pictureLegs(accounts: Array<{ accountId: string; platform: string }>, sent: Partial<Record<PictureSize, string[]>>) {
+  const slides = Object.values(sent)[0]?.length ?? 0;
+  const legs: Array<{ accountId: string; size: PictureSize }> = [];
+  const leftOut: Array<{ accountId: string; network: string; why: string }> = [];
+  for (const a of accounts) {
+    const network = a.platform.toLowerCase();
+    const rule = PICTURE_NETWORKS[network];
+    const size = rule?.sizes.find((s) => sent[s]?.length);
+    if (!rule) leftOut.push({ accountId: a.accountId, network, why: network === "youtube" ? "takes only videos" : "isn't sent pictures from Producer" });
+    else if (!size) leftOut.push({ accountId: a.accountId, network, why: `takes ${rule.sizes.map((s) => PICTURE_DIMENSIONS[s].name).join(" or ")}, and none was sent` });
+    else if (slides > rule.max) leftOut.push({ accountId: a.accountId, network, why: `takes at most ${rule.max} picture${rule.max === 1 ? "" : "s"} in a post, and this has ${slides}` });
+    else legs.push({ accountId: a.accountId, size });
+  }
+  const base = (["portrait", "square", "landscape", "story"] as const).find((s) => sent[s]?.length) ?? "square";
+  return { legs, leftOut, base };
+}
+
+/** JPEG or PNG, from the first bytes. */
+export function pictureKind(b: Buffer): "jpg" | "png" | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b.length >= 8 && b[0] === 0x89 && b.toString("ascii", 1, 4) === "PNG") return "png";
+  return null;
 }
 
 /** One target per connected account, with the caption written for its network when there is one. */
-export function targetsFor(accounts: Array<{ accountId: string; platform: string; displayName: string | null; username: string | null }>, captions: Record<string, string>) {
+export function targetsFor(accounts: Array<{ accountId: string; platform: string; displayName: string | null; username: string | null }>, captions: Record<string, string>, mediaKeys?: Record<string, string[]>) {
   return accounts.map((a) => {
     const provider = a.platform.toLowerCase();
-    return { provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username ?? a.platform, text: captions[provider] ?? null };
+    const own = mediaKeys?.[a.accountId];
+    return { provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username ?? a.platform, text: captions[provider] ?? null, ...(own ? { mediaKeys: JSON.stringify(own) } : {}) };
   });
 }
 

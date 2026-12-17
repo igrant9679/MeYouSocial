@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-16-producer-pictures",
+    date: "2026-12-16",
+    title: "Quote cards and carousels from Producer Studio",
+    body: "Producer Studio can now send pictures as well as videos: a quote card or a carousel from a video, in each network's size (portrait for Instagram, Facebook and Threads, square for LinkedIn, wide for X and Bluesky). They arrive as a post waiting for approval, like its videos, and Producer shows what is coming up in your queue.",
+    href: "/social/approvals",
+    cta: "Open Approvals",
+  },
+  {
     id: "2026-12-14-producer-results",
     date: "2026-12-14",
     title: "Producer Studio sees how its videos did",

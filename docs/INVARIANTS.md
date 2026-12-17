@@ -5766,6 +5766,23 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - ⚠ The shape is a contract with Producer (`packages/core/src/results.ts` `readPostResults` there): add fields, never
   rename one.
 
+## ⚠ Pictures from Producer Studio, each network in its size; Producer sees the queue (2026-12-16, Producer's roadmap step 24, the owner's "go ahead with step 24")
+
+- **Where**: the same `POST /api/v1/social-posts` takes `pictures` (`{portrait|square|landscape|story: url[]}`, every
+  size the same number, at most 32 in all) and `kind` (`quote` | `carousel`) INSTEAD of `videoUrl` — both together is
+  refused. Pure in `lib/producer-intake.ts` (`parseIntake`, `pictureLegs`, `pictureKind`; `npm run eval:producer-intake`).
+- **Fetched only from Producer**, like a video: each address passes `videoUrlProblem` (https, Producer's origins, no
+  user or password), no redirects, 8 MB a picture, and only what reads as JPEG or PNG is kept. Each is a Media item.
+- **Each network its size** (`PICTURE_NETWORKS`): Instagram, Facebook, Threads portrait; LinkedIn square; X and Bluesky
+  wide (4 pictures at most, so a longer carousel leaves them out); Pinterest the story size, one picture. YouTube, TikTok
+  and Snapchat are left out. A network left out is named with why (`leftOut` in the answer and the audit), never sent a
+  wrong size. Each target carries its own `mediaKeys`; the post's own media is the portrait (else the first size sent).
+- **Always held**, once per set (`externalId` `producer:<exportId>:pictures:<setId>`), as a video is.
+- **The queue**: `GET /api/v1/social-posts/queue?days=14` (a read token; at most 60 days, 60 posts) gives the scheduled
+  posts in that window (every post, not only Producer's; held ones aren't "scheduled") and up to 20 waiting for approval
+  or changes, each with its time, short words, networks and a link; never account ids or media (`lib/producer-queue.ts`,
+  `npm run eval:producer-queue`). A contract with Producer: add fields, never rename one.
+
 ## ⚠ Sending a post says what each network answered; one message is drawn once (2026-12-12, the owner's "Fix the messages")
 
 - **Why**: `publishSocialPost` returns nothing and never throws for a refused leg — it records the outcome on the legs.

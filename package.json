@@ -66,6 +66,7 @@
     "eval:send-notice": "tsx scripts/send-notice-eval.mts",
     "eval:producer-intake": "tsx scripts/producer-intake-eval.mts",
     "eval:producer-results": "tsx scripts/producer-results-eval.mts",
+    "eval:producer-queue": "tsx scripts/producer-queue-eval.mts",
     "eval:mcp": "tsx scripts/mcp-eval.mts",
     "eval:mcp-signin": "tsx scripts/mcp-signin-eval.mts",
     "eval:prompt-date": "tsx scripts/prompt-date-eval.mts",

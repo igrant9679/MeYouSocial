@@ -7,7 +7,7 @@
 
 // PRODUCER_INTAKE_MODULE points the checks at another copy (a mutation test); nothing else sets it.
 const P: typeof import("../src/lib/producer-intake") = await import(process.env.PRODUCER_INTAKE_MODULE ?? "../src/lib/producer-intake");
-const { producerOrigins, videoUrlProblem, parseIntake, targetsFor, declaredTooBig, MAX_PRODUCER_VIDEO_BYTES, tooBigMessage } = P;
+const { producerOrigins, videoUrlProblem, parseIntake, targetsFor, declaredTooBig, MAX_PRODUCER_VIDEO_BYTES, tooBigMessage, pictureLegs, pictureKind, MAX_PRODUCER_PICTURES } = P;
 
 let pass = 0;
 let fail = 0;
@@ -72,6 +72,48 @@ check("a declared length over it is refused before a byte is read", declaredTooB
 check("one at it isn't", !declaredTooBig(String(MAX_PRODUCER_VIDEO_BYTES)));
 check("no declared length is measured as it comes", !declaredTooBig(null) && !declaredTooBig("junk"));
 check("the refusal says the limit and what to do", /60 MB/.test(tooBigMessage()) && /Export it smaller/.test(tooBigMessage()), tooBigMessage());
+
+// ── Pictures to post (Producer's step 24) ──
+const PIC = (size: string, n: number) => `https://producerstudio.app/api/publisher/exports/ex1/pictures/s1/${size}/${n}?exp=1&sig=abc`;
+const pics = { externalId: "producer:ex1:pictures:s1", title: "Launch talk", text: "“Ship it.” — Sam", kind: "carousel", pictures: { portrait: [PIC("portrait", 0), PIC("portrait", 1), PIC("portrait", 2), PIC("portrait", 3), PIC("portrait", 4)], square: [PIC("square", 0), PIC("square", 1), PIC("square", 2), PIC("square", 3), PIC("square", 4)] } };
+const pr = parseIntake(pics, O);
+check("pictures are taken instead of a video", pr.ok && !!pr.intake.pictures && pr.intake.videoUrl === undefined, pr);
+if (pr.ok && pr.intake.pictures) {
+  check("the kind and every size's list are kept in order", pr.intake.kind === "carousel" && pr.intake.pictures.square?.[4] === PIC("square", 4), pr.intake);
+}
+check("no title reads as pictures from Producer", (() => { const x = parseIntake({ ...pics, title: "" }, O); return x.ok && x.intake.title === "Pictures from Producer"; })());
+check("a video and pictures together are refused", !parseIntake({ ...pics, videoUrl: GOOD }, O).ok);
+check("a picture from another site is refused, saying where pictures come from", (() => { const x = parseIntake({ ...pics, pictures: { square: ["https://example.com/a.jpg"] } }, O); return !x.ok && /Pictures are fetched only from Producer Studio/.test(x.error); })());
+check("an unknown size is refused", !parseIntake({ ...pics, pictures: { huge: [PIC("square", 0)] } }, O).ok);
+check("sizes with different numbers of pictures are refused", !parseIntake({ ...pics, pictures: { portrait: [PIC("portrait", 0)], square: [PIC("square", 0), PIC("square", 1)] } }, O).ok);
+check("an empty list is refused", !parseIntake({ ...pics, pictures: { square: [] } }, O).ok);
+check("no sizes at all is refused", !parseIntake({ ...pics, pictures: {} }, O).ok);
+check("a list of not-addresses is refused", !parseIntake({ ...pics, pictures: { square: [7] } }, O).ok);
+check("an unknown kind is refused; none reads as a quote card", !parseIntake({ ...pics, kind: "poster" }, O).ok && (() => { const x = parseIntake({ ...pics, kind: undefined }, O); return x.ok && !!x.intake.pictures && x.intake.kind === "quote"; })());
+check(`more than ${MAX_PRODUCER_PICTURES} pictures in one send is refused`, !parseIntake({ ...pics, pictures: { portrait: Array.from({ length: 17 }, (_, i) => PIC("portrait", i)), square: Array.from({ length: 17 }, (_, i) => PIC("square", i)) } }, O).ok);
+
+const accounts = ["instagram", "LinkedIn", "twitter", "bluesky", "pinterest", "youtube", "tiktok", "facebook", "threads"].map((p, i) => ({ accountId: `a${i}`, platform: p }));
+const sizeOf = (r: ReturnType<typeof pictureLegs>, net: string) => r.legs.find((l) => accounts.find((a) => a.accountId === l.accountId)!.platform.toLowerCase() === net)?.size;
+const whyOf = (r: ReturnType<typeof pictureLegs>, net: string) => r.leftOut.find((l) => l.network === net)?.why;
+const quote = pictureLegs(accounts, { portrait: ["p"], square: ["s"], landscape: ["l"], story: ["t"] });
+check("a quote card: Instagram, Facebook and Threads get portrait", sizeOf(quote, "instagram") === "portrait" && sizeOf(quote, "facebook") === "portrait" && sizeOf(quote, "threads") === "portrait", quote);
+check("LinkedIn gets square, whatever its case", sizeOf(quote, "linkedin") === "square", quote);
+check("X and Bluesky get the wide one", sizeOf(quote, "twitter") === "landscape" && sizeOf(quote, "bluesky") === "landscape", quote);
+check("Pinterest gets the story size", sizeOf(quote, "pinterest") === "story", quote);
+check("YouTube is left out (videos only), and TikTok, each saying why", whyOf(quote, "youtube") === "takes only videos" && !!whyOf(quote, "tiktok") && !sizeOf(quote, "youtube"), quote.leftOut);
+check("the post itself shows portrait", quote.base === "portrait");
+const five = pictureLegs(accounts, { portrait: ["1", "2", "3", "4", "5"], square: ["1", "2", "3", "4", "5"] });
+check("a carousel of 5: X takes 4 pictures at most and is left out, saying so", !sizeOf(five, "twitter") && /at most 4 pictures in a post, and this has 5/.test(whyOf(five, "twitter") ?? ""), five.leftOut);
+check("Pinterest takes one picture a post: a carousel is left out", /at most 1 picture in a post/.test(whyOf(five, "pinterest") ?? ""), five.leftOut);
+check("Instagram still gets portrait, LinkedIn square", sizeOf(five, "instagram") === "portrait" && sizeOf(five, "linkedin") === "square", five);
+const four = pictureLegs(accounts, { portrait: ["1", "2", "3", "4"], square: ["1", "2", "3", "4"] });
+check("a carousel of 4: X takes the square ones", sizeOf(four, "twitter") === "square", four);
+const onlySquare = pictureLegs(accounts, { square: ["s"] });
+check("only square sent: Pinterest is left out naming what it takes; the post shows square", /Story 9:16 or Portrait 4:5/.test(whyOf(onlySquare, "pinterest") ?? "") && onlySquare.base === "square", onlySquare);
+
+const keyed = targetsFor([{ accountId: "a0", platform: "instagram", displayName: null, username: null }, { accountId: "a1", platform: "linkedin", displayName: null, username: null }], {}, { a0: ["k1", "k2"] });
+check("a target with its own pictures carries them; one without falls back to the post's", keyed[0].mediaKeys === JSON.stringify(["k1", "k2"]) && !("mediaKeys" in keyed[1]), keyed);
+check("JPEG and PNG are told from their first bytes; a video or text isn't a picture", pictureKind(Buffer.from([0xff, 0xd8, 0xff, 0xe0])) === "jpg" && pictureKind(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) === "png" && pictureKind(Buffer.from("<html>")) === null && pictureKind(Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70])) === null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
