@@ -41,6 +41,30 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-17-what-articles-led-to",
+    date: "2026-12-17",
+    title: "What your articles led to",
+    body: "Where GA4 is connected, Measure has a fifth figure, Key events: the sign-ups, forms and sales GA4 counts in visits that began on an article. Each article's Results group shows what its visits led to, how often Google's AI answers showed it, and the visits ChatGPT, Perplexity, Gemini or Copilot sent.",
+    href: "/measure",
+    cta: "Open Measure",
+  },
+  {
+    id: "2026-12-17-keywords-week-by-week",
+    date: "2026-12-17",
+    title: "Keywords week by week",
+    body: "Each keyword's place in Google is now kept once a week. Keywords has a Week column, Measure lists the keywords that moved, and the Inbox tells you when one falls off page one. Search volumes now refresh by themselves once a month.",
+    href: "/blog/keywords",
+    cta: "Open Keywords",
+  },
+  {
+    id: "2026-12-17-audit-search-numbers",
+    date: "2026-12-17",
+    title: "The content audit has every page's search numbers",
+    body: "Articles → Audit now gives each page its Search Console position, clicks and impressions over 28 days, including pages that weren't published from Publisher.",
+    href: "/blog/audit",
+    cta: "Open Audit",
+  },
+  {
     id: "2026-12-16-producer-pictures",
     date: "2026-12-16",
     title: "Quote cards and carousels from Producer Studio",

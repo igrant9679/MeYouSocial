@@ -24,6 +24,8 @@ import {
   linkUnmatchedPageAction,
 } from "@/app/actions/analytics-connections";
 import { readSyncStatus, readUnmatched, SOURCE_LABEL, BACKFILL_SETTING } from "@/lib/analytics/sync";
+import { keyEventSetupLine, readKeyEventSetup } from "@/lib/key-events";
+import { readAiSearchStatus } from "@/lib/ai-search";
 import { getSetting } from "@/lib/settings";
 import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
@@ -43,6 +45,8 @@ export default async function AnalyticsConnectionsPage({
   const { ok, err } = await searchParams;
 
   // E-MEA-09: when the 16 months of history were last pulled, and whether a pull is under way.
+  // Roadmap step 1 (2026-12-17): which key events GA4 counts here, and whether Google gave its AI figures.
+  const [keySetup, aiStatus] = await Promise.all([readKeyEventSetup(workspace.id), readAiSearchStatus(workspace.id)]);
   const [backfilledAt, backfillRunning] = await Promise.all([
     getSetting(BACKFILL_SETTING, workspace.id).catch(() => ""),
     db.job.count({ where: { name: "analytics.backfill", refId: `analytics-backfill:${workspace.id}`, state: { in: ["queued", "running"] } } }),
@@ -352,6 +356,22 @@ export default async function AnalyticsConnectionsPage({
                   </li>
                 );
               })}
+            </ul>
+          )}
+          {/* Roadmap step 1: what GA4 counts as a result here, and Google's AI figures. */}
+          {(ga4 || gsc) && (
+            <ul className="basis-full m-0 p-0 list-none text-2xs flex flex-col gap-0.5" data-earned-status>
+              {ga4 && <li data-key-events><b>Key events</b> · {keyEventSetupLine(keySetup)}</li>}
+              {gsc && (
+                <li data-ai-search style={aiStatus && !aiStatus.ok ? { color: "var(--rose-on)" } : undefined}>
+                  <b>Google&apos;s AI figures</b> ·{" "}
+                  {!aiStatus
+                    ? "Not read yet — the next Search Console sync asks for each page's clicks and appearances in AI Overviews and AI Mode."
+                    : aiStatus.ok
+                      ? `${aiStatus.message}, ${formatDay(new Date(aiStatus.start), "UTC")} – ${formatDay(new Date(aiStatus.end), "UTC")}.`
+                      : `Google didn't give them: ${aiStatus.message}`}
+                </li>
+              )}
             </ul>
           )}
           {/* E-MEA-10: which pages had traffic but match no post. */}

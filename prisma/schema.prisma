@@ -95,6 +95,9 @@ model Workspace {
   keywords        Keyword[]
   searchQueries   SearchQuery[]
   socialVisits    SocialVisit[]
+  aiVisits        AiVisit[]
+  searchPages     SearchPage[]
+  keywordWeeks    KeywordWeek[]
   reportSchedules ReportSchedule[]
   engageAssignments EngageAssignment[]
   shareLinks      ShareLink[]
@@ -331,6 +334,8 @@ model BlogPost {
   snapshots BlogSnapshot[]
   searchQueries SearchQuery[]
   socialVisits  SocialVisit[]
+  aiVisits      AiVisit[]
+  searchPages   SearchPage[]
   versions  BlogPostVersion[]
 
   @@index([workspaceId, status])
@@ -377,6 +382,7 @@ model Keyword {
   updatedAt   DateTime @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  weeks     KeywordWeek[]
 
   @@unique([workspaceId, phrase])
   @@index([workspaceId, cluster])
@@ -806,7 +812,12 @@ model BlogSnapshot {
   clicks      Int?
   position    Float?
   sessions    Int?
+  // Typed in by hand, or (2026-12-17, roadmap step 1a) GA4's key events in the sessions that BEGAN on this
+  // article that day — null when the property marks no key events (never a zero that means "not measured").
   conversions Int?
+  // GA4: sessions that began on this article that day, and how many of them had a key event.
+  landings    Int?
+  keySessions Int?
   // manual = typed in by an operator; gsc/ga4 = written by the analytics sync.
   // The sync only ever refreshes its OWN rows, so re-running can never destroy
   // hand-entered data.
@@ -858,6 +869,8 @@ model SocialVisit {
   campaign    String?
   sessions    Int
   engaged     Int      // GA4 engaged sessions
+  keyEvents   Int?     // GA4 key events in these sessions; null = the property marks none, or not read
+  keySessions Int?     // of these sessions, how many had a key event
   windowStart DateTime
   windowEnd   DateTime
   syncedAt    DateTime @default(now())
@@ -869,6 +882,76 @@ model SocialVisit {
   @@index([workspaceId])
   @@index([postId])
   @@index([campaignId])
+}
+
+// Roadmap step 1c (2026-12-17): visits an AI assistant sent (ChatGPT, Perplexity, Gemini, Copilot, Claude…), read from
+// GA4's session source by landing page over the last 28 days and REPLACED whole each sync — a snapshot like
+// SocialVisit, from the same GA4 report (lib/ai-search.ts).
+model AiVisit {
+  id          String   @id @default(cuid())
+  workspaceId String
+  postId      String?  // the article landed on, when it is one
+  page        String
+  assistant   String   // chatgpt | perplexity | gemini | copilot | claude | …
+  sessions    Int
+  engaged     Int
+  keyEvents   Int?
+  keySessions Int?
+  windowStart DateTime
+  windowEnd   DateTime
+  syncedAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  post      BlogPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([postId])
+}
+
+// Roadmap steps 1c + 1d (2026-12-17): Search Console's numbers for EVERY page of the site over the last 28 days —
+// not only Publisher's articles — and the same pages' figures in Google's AI features (`scope: "generativeAi"`,
+// clicks and impressions only: Google gives no position there). REPLACED whole each sync (lib/ai-search.ts). The
+// content audit reads it by page.
+model SearchPage {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  postId        String?  // the article the page is, when it is one
+  page          String   // the sync's urlKey: path only, lower case, no trailing slash
+  url           String   // the address as Search Console gave it
+  clicks        Int
+  impressions   Int
+  position      Float?   // impression-weighted
+  aiClicks      Int?     // null = Google's AI figures weren't read (see analytics:earned)
+  aiImpressions Int?
+  windowStart   DateTime
+  windowEnd     DateTime
+  syncedAt      DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  post      BlogPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, page])
+  @@index([postId])
+}
+
+// Roadmap step 1b (2026-12-17): each keyword's place in Google week by week — Search Console's position for the
+// keyword as a search, Monday to Sunday. Kept (never replaced), one row per keyword per week; a week the keyword
+// had no Search Console row is kept with a null position ("not seen that week"), so it's known to have been looked at.
+model KeywordWeek {
+  id          String   @id @default(cuid())
+  workspaceId String
+  keywordId   String
+  weekStart   DateTime // Monday 00:00 UTC
+  position    Float?
+  clicks      Int      @default(0)
+  impressions Int      @default(0)
+  capturedAt  DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  keyword   Keyword   @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+
+  @@unique([keywordId, weekStart])
+  @@index([workspaceId, weekStart])
 }
 
 // E-MEA-03: a report emailed on a schedule to named MEMBERS of the workspace

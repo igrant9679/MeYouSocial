@@ -24,8 +24,8 @@ export async function articleResults(workspaceId: string, range: Ranged): Promis
   const sums = (r: MetricsRange) => db.blogSnapshot.groupBy({
     by: ["postId"],
     where: { post: { workspaceId, status: "published" }, capturedAt: within(r) },
-    _sum: { clicks: true },
-    _count: { clicks: true },
+    _sum: { clicks: true, conversions: true, keySessions: true, landings: true },
+    _count: { clicks: true, conversions: true, landings: true },
   });
   const [now, before] = await Promise.all([sums(range), sums(range.previous)]);
   const measured = now.filter((g) => g._count.clicks > 0);
@@ -38,7 +38,12 @@ export async function articleResults(workspaceId: string, range: Ranged): Promis
   const byId = new Map(posts.map((p) => [p.id, p]));
   return measured.flatMap((g) => {
     const p = byId.get(g.postId);
-    return p ? [{ id: p.id, title: p.title, topic: p.topic?.name ?? null, clicks: g._sum.clicks ?? 0, prevClicks: prev.get(g.postId) ?? null }] : [];
+    return p ? [{
+      id: p.id, title: p.title, topic: p.topic?.name ?? null, clicks: g._sum.clicks ?? 0, prevClicks: prev.get(g.postId) ?? null,
+      keyEvents: g._count.conversions > 0 ? g._sum.conversions ?? 0 : null,
+      keySessions: g._count.conversions > 0 ? g._sum.keySessions ?? 0 : null,
+      landings: g._count.landings > 0 ? g._sum.landings ?? 0 : null,
+    }] : [];
   });
 }
 
@@ -71,14 +76,32 @@ export async function searchSeries(workspaceId: string, plan: ChartPlan, now: Da
   const spans = bucketSpans(end, plan);
   const rows = await db.blogSnapshot.findMany({
     where: { post: { workspaceId }, capturedAt: { gte: spans[0].from, lt: end } },
-    select: { capturedAt: true, impressions: true, clicks: true },
+    select: { capturedAt: true, impressions: true, clicks: true, conversions: true },
   });
   return {
     spans,
     end,
     impressions: sumIntoSpans(spans, rows.map((r) => ({ at: r.capturedAt, value: r.impressions }))),
     clicks: sumIntoSpans(spans, rows.map((r) => ({ at: r.capturedAt, value: r.clicks }))),
+    keyEvents: sumIntoSpans(spans, rows.map((r) => ({ at: r.capturedAt, value: r.conversions }))),
   };
+}
+
+/**
+ * The workspace's key events from visits that began on its articles (roadmap step 1a), in the range and the period
+ * before — null when no reading in that period has a key-event figure (not measured, never 0).
+ */
+export async function keyEventTotals(workspaceId: string, range: Ranged): Promise<{ value: number | null; previous: number | null }> {
+  const total = async (r: MetricsRange) => {
+    const g = await db.blogSnapshot.aggregate({
+      where: { post: { workspaceId }, capturedAt: within(r), conversions: { not: null } },
+      _sum: { conversions: true },
+      _count: { conversions: true },
+    });
+    return g._count.conversions > 0 ? g._sum.conversions ?? 0 : null;
+  };
+  const [value, previous] = await Promise.all([total(range), total(range.previous)]);
+  return { value, previous };
 }
 
 /**

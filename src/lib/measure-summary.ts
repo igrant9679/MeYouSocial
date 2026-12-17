@@ -31,13 +31,15 @@ const DAY = 86_400_000;
 
 // ── Figures ────────────────────────────────────────────────────────────────────
 
-export type MetricKey = "impressions" | "clicks" | "engagement" | "views";
-export const METRIC_KEYS: MetricKey[] = ["impressions", "clicks", "engagement", "views"];
+// keyEvents (2026-12-17, roadmap step 1a): GA4's key events in the visits that began on an article.
+export type MetricKey = "impressions" | "clicks" | "keyEvents" | "engagement" | "views";
+export const METRIC_KEYS: MetricKey[] = ["impressions", "clicks", "keyEvents", "engagement", "views"];
 export const DEFAULT_METRIC: MetricKey = "clicks";
 
 export const METRICS: Record<MetricKey, { label: string; noun: string; one: string; source: string }> = {
   impressions: { label: "Search impressions", noun: "impressions", one: "impression", source: "Search Console" },
   clicks: { label: "Search clicks", noun: "clicks", one: "click", source: "Search Console" },
+  keyEvents: { label: "Key events", noun: "key events", one: "key event", source: "GA4, visits that began on an article" },
   engagement: { label: "Social engagement", noun: "engagements", one: "engagement", source: "the networks" },
   views: { label: "Video views", noun: "views", one: "view", source: "YouTube Analytics" },
 };
@@ -109,7 +111,7 @@ export function median(values: Array<number | null>): number | null {
 export type FigureInput = { value: number | null; previous: number | null; note: string | null };
 export type Figure = { key: MetricKey; label: string; value: string; chip: Chip; source: string; on: boolean };
 
-/** The four buttons. A dash's source line is its reason; a measured figure names where it came from. */
+/** The five buttons. A dash's source line is its reason; a measured figure names where it came from. */
 export function figuresFor(input: Record<MetricKey, FigureInput>, show: MetricKey): Figure[] {
   return METRIC_KEYS.map((key) => {
     const f = input[key];
@@ -273,6 +275,7 @@ export function chartNote(metric: MetricKey, plan: ChartPlan, end: Date, tz: str
   const each = `Each bar is ${plan.bucketDays === 7 ? "a week" : "four weeks"}`;
   if (metric === "engagement") return `${each} of posts sent, with the engagement they have earned so far, from the networks.`;
   if (metric === "views") return `${each}, from YouTube Analytics as last read.`;
+  if (metric === "keyEvents") return `${each}: the key events in visits that began on an article, from GA4, to its latest reading on ${weekdayDay(new Date(end.getTime() - 1), tz)}.`;
   return `${each}, from Search Console, to its latest reading on ${weekdayDay(new Date(end.getTime() - 1), tz)}.`;
 }
 
@@ -283,7 +286,19 @@ export const FORMAT_LABEL: Record<Format, string> = { article: "Article", social
 /** Rows per format in the table: the best of each, then everything slipping. */
 export const TOP_PER_FORMAT = 8;
 
-export type ArticleResult = { id: string; title: string; topic: string | null; clicks: number | null; prevClicks: number | null };
+export type ArticleResult = {
+  id: string; title: string; topic: string | null; clicks: number | null; prevClicks: number | null;
+  /** GA4 (roadmap step 1a): key events in visits that began on it, how many of those visits had one, and the visits. Null = not measured. */
+  keyEvents?: number | null; keySessions?: number | null; landings?: number | null;
+};
+
+/** "3 key events · 2.1% of its visits" under an article's clicks; null when its key events weren't measured. */
+export function keyEventNote(a: Pick<ArticleResult, "keyEvents" | "keySessions" | "landings">): string | null {
+  if (a.keyEvents == null) return null;
+  const share = a.keySessions != null && a.landings ? (a.keySessions / a.landings) * 100 : null;
+  const pct = share == null ? "" : ` · ${share > 0 && share < 0.1 ? "<0.1" : share.toFixed(1)}% of the visits that began there`;
+  return `${amount(a.keyEvents, "key event", "key events")}${pct}`;
+}
 export type SocialResult = { id: string; text: string; topic: string | null; engagement: number | null };
 export type VideoResult = { id: string; title: string; url: string; views: number | null };
 export type SlipResult = {
@@ -354,7 +369,7 @@ export function buildRows(
   const rows: ResultRow[] = [
     ...articles.map((a): ResultRow => ({
       key: `article:${a.id}`, format: "article", id: a.id, title: a.title, href: `/blog/${a.id}`, external: false, topic: a.topic,
-      value: a.clicks, result: a.clicks === null ? "—" : amount(a.clicks, "click", "clicks"), resultNote: null,
+      value: a.clicks, result: a.clicks === null ? "—" : amount(a.clicks, "click", "clicks"), resultNote: keyEventNote(a),
       against: changeChip(a.clicks, a.prevClicks), slipping: false, next: more,
     })),
     ...social.map((s): ResultRow => ({

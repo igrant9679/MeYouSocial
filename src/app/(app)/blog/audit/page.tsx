@@ -211,7 +211,8 @@ function AuditPanel({ item, role, back, next }: {
   const figures = [
     { label: "Score (higher is worse)", value: item.slopScore != null ? String(item.slopScore) : "—" },
     { label: "Words", value: item.wordCount != null ? item.wordCount.toLocaleString("en-GB") : "—" },
-    { label: "Ranking", value: item.position != null ? `Position ${item.position.toFixed(1)}` : "Not known" },
+    // Search Console's figures for every page since roadmap step 1d (2026-12-17); the reason line has the clicks and window.
+    { label: "Ranking", value: item.position != null ? `Position ${item.position.toFixed(1)}` : "No Search Console figure" },
   ];
   return (
     <section id={AUDIT_PANE} aria-label="The post" className="card flex-[1.4_1_30rem] min-w-0 flex flex-col gap-3 scroll-mt-14" data-audit-open={item.id}>

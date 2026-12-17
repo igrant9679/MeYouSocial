@@ -12,15 +12,18 @@ import { goalProgress } from "@/lib/goals";
 import { cachedYoutubeAudit } from "@/lib/youtube/analytics";
 import { requestNow } from "@/lib/request-time";
 import {
-  articleResults, auditForChart, engagementSeries, networkEngagement, searchSeries, socialResults, videoResults, viewsSeries,
+  articleResults, auditForChart, engagementSeries, keyEventTotals, networkEngagement, searchSeries, socialResults, videoResults, viewsSeries,
 } from "@/lib/measure-data";
+import { getGa4Config } from "@/lib/analytics/ga4";
+import { keyEventsReason, marksNone, readKeyEventSetup } from "@/lib/key-events";
+import { keywordMovers, posText } from "@/lib/keyword-positions";
 import {
   METRICS, barsFor, bucketSpans, buildRows, channelRows, chartAlt, chartNote, chartPlan, chipCounts, emptyRowsLine, figuresFor, filterRows,
   goalsTitle, lettersFor, madeHref, madeNotice, measureHref, parseMade, parseView, productionLine, rangeLine, seriesEnd, shortDay, unmeasuredBars,
   type FigureInput, type MetricKey,
 } from "@/lib/measure-summary";
 import {
-  BarChart, ChannelsBox, ChartEmpty, Figures, GoalsBox, MeasurePeriod, NotesBox, ReportButton, ResultsTable,
+  BarChart, ChannelsBox, ChartEmpty, Figures, GoalsBox, KeywordMoversBox, MeasurePeriod, NotesBox, ReportButton, ResultsTable,
 } from "@/components/MeasureSummary";
 
 // Measure → Summary as one screen (2026-12-06, the "Measure" mock-up, the owner's "Build Measure"):
@@ -45,7 +48,7 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
   const ytDays = nearestAuditWindow(range.days);
   const back = measureHref(view, { more: null, goals: false, made: null });
 
-  const [cards, goals, decaying, articles, social, networks, ytStored] = await Promise.all([
+  const [cards, goals, decaying, articles, social, networks, ytStored, keyTotals, ga4, keySetup, movers, keywordCount] = await Promise.all([
     // E-MEA-18: every channel over the range against the period before — the same collectors as the tabs.
     channelOverview(workspace.id, range),
     // E-MEA-05: each goal's pace, to the data for search, to now for counts.
@@ -57,6 +60,12 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
     networkEngagement(workspace.id, range),
     // Stored only — a live read spends the channel's quota; that's the YouTube audit's job.
     cachedYoutubeAudit(workspace.id, ytDays).catch(() => ({ state: "none" as const })),
+    // Roadmap step 1: what the articles led to (GA4 key events), and the keywords that moved week on week.
+    keyEventTotals(workspace.id, range),
+    getGa4Config(workspace.id).catch(() => null),
+    readKeyEventSetup(workspace.id),
+    keywordMovers(workspace.id).catch(() => null),
+    db.keyword.count({ where: { workspaceId: workspace.id, status: "active" } }),
   ]);
 
   const card = (k: string) => cards.find((c) => c.key === k)!;
@@ -71,6 +80,9 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
   const input: Record<MetricKey, FigureInput> = {
     impressions: { value: impressions.value, previous: impressions.previous, note: "No Search Console readings in this period" },
     clicks: { value: search.headline.value, previous: search.headline.previous, note: "No Search Console readings in this period" },
+    keyEvents: marksNone(keySetup)
+      ? { value: null, previous: null, note: "This site marks no key events in GA4" }
+      : { value: keyTotals.value, previous: keyTotals.previous, note: keyEventsReason({ ga4: !!ga4, setup: keySetup, measured: keyTotals.value != null }) || null },
     engagement: { value: engagement.value, previous: engagement.previous, note: sentInRange > 0 ? "Sent, but nothing pulled back from the networks yet" : "Nothing sent from here in this period" },
     views: { value: yt.headline.value, previous: yt.headline.previous, note: ytReason },
   };
@@ -80,9 +92,9 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
   let spans: Array<{ from: Date; to: Date }>;
   let values: Array<number | null>;
   let end: Date;
-  if (view.show === "impressions" || view.show === "clicks") {
+  if (view.show === "impressions" || view.show === "clicks" || view.show === "keyEvents") {
     const s = await searchSeries(workspace.id, plan, now);
-    spans = s.spans; values = s[view.show]; end = s.end;
+    spans = s.spans; values = view.show === "keyEvents" && marksNone(keySetup) ? s.spans.map(() => null) : s[view.show]; end = s.end;
   } else if (view.show === "engagement") {
     const s = await engagementSeries(workspace.id, plan, now);
     spans = s.spans; values = s.values; end = s.end;
@@ -110,7 +122,16 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
     ? { line: ytStored.state === "not_connected" ? "No YouTube channel is connected, so there are no video numbers to draw." : "YouTube hasn't been read for these weeks yet, so there is no curve to draw. The YouTube audit reads it, from the channel's daily allowance at Google.", action: { label: "Open the YouTube audit", href: `/youtube?days=${ytDays}` } }
     : view.show === "engagement"
       ? { line: `No engagement has been pulled back for posts sent in these ${plan.count} ${unit}.`, action: { label: "Open Social performance", href: "/social/performance" } }
-      : {
+      : view.show === "keyEvents"
+        ? {
+            line: !ga4
+              ? "GA4 isn't connected, so there are no key events to draw."
+              : marksNone(keySetup)
+                ? "This site marks no key events in GA4, so there are none to draw. Mark one in GA4 → Admin → Events (a sign-up, a form sent, a purchase) and the next sync counts it."
+                : `No key events have been read for visits that began on an article in these ${plan.count} ${unit}.`,
+            action: admin ? { label: "Open Analytics settings", href: "/admin/analytics" } : null,
+          }
+        : {
           line: `No search numbers in these ${plan.count} ${unit}, so there is no curve to draw.`,
           // /admin/* needs ADMIN, so the connect button is an admin's; an editor can type readings in.
           action: admin ? { label: "Connect analytics", href: "/admin/analytics" } : editor ? { label: "Enter this week's numbers", href: "/blog/analytics" } : null,
@@ -218,6 +239,16 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
             })}
             production={productionLine({ articles: made.headline.value ?? 0, social: made.more[0]?.value ?? 0, videos: made.more[1]?.value ?? 0 })}
           />
+          {keywordCount > 0 && (
+            <KeywordMoversBox
+              movers={movers ? {
+                week: shortDay(movers.latest, "UTC"),
+                fellOff: movers.fellOff.slice(0, 5).map((m) => ({ phrase: m.phrase, text: `${posText(m.before)} → ${posText(m.after)}`, change: null })),
+                up: movers.up.map((m) => ({ phrase: m.phrase, text: `${posText(m.before)} → ${posText(m.after)}`, change: `▲ ${m.change!.toFixed(1)}` })),
+                down: movers.down.map((m) => ({ phrase: m.phrase, text: `${posText(m.before)} → ${posText(m.after)}`, change: `▼ ${Math.abs(m.change!).toFixed(1)}` })),
+              } : null}
+            />
+          )}
           <NotesBox notes={notes} editor={editor} back={back} today={today} />
         </aside>
       </div>

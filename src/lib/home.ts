@@ -404,6 +404,41 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     }
   }
 
+  // Keywords week by week (2026-12-17, roadmap step 1b): a keyword on page one last week, with enough impressions to
+  // mean it, that is below it (or not seen) in the latest complete week. Its own key per keyword and week, so a
+  // "Not now" on one doesn't silence the next fall.
+  {
+    const { keywordMovers, posText } = await import("@/lib/keyword-positions");
+    const m = await keywordMovers(workspaceId).catch(() => null);
+    if (m?.fellOff.length) {
+      const week = formatDay(m.latest, "UTC");
+      const wk = m.latest.toISOString().slice(0, 10);
+      if (m.fellOff.length > 3) {
+        decisions.push({
+          module: "Blog",
+          kind: `keywords-fell-off-page-one-${wk}`,
+          severity: "warn",
+          title: `${m.fellOff.length} keywords fell off page one in the week of ${week}`,
+          detail: `Biggest first: ${m.fellOff.slice(0, 3).map((f) => `“${f.phrase.slice(0, 50)}” (${posText(f.before)} → ${posText(f.after)})`).join(", ")}. From Search Console, week on week.`,
+          href: "/blog/keywords",
+          cta: "Open Keywords",
+        });
+      } else {
+        for (const f of m.fellOff) {
+          decisions.push({
+            module: "Blog",
+            kind: `keyword-fell-off-page-one-${f.keywordId}-${wk}`,
+            severity: "warn",
+            title: `“${f.phrase.slice(0, 80)}” fell off page one`,
+            detail: `Its place in Google went from ${posText(f.before)} to ${posText(f.after)} in the week of ${week}, over ${f.impressionsBefore} impressions the week before. An article aimed at it, or a refresh of the one that ranked, may win it back.`,
+            href: "/blog/keywords",
+            cta: "Open Keywords",
+          });
+        }
+      }
+    }
+  }
+
   // E-VID-06: the month's video budget is used and boards are waiting — the
   // engine renders nothing unattended past it, so say so rather than go quiet.
   {

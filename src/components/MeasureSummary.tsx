@@ -105,7 +105,7 @@ export function ReportButton({ editor }: { editor: boolean }) {
 
 export function Figures({ figures, view }: { figures: Figure[]; view: MeasureView }) {
   return (
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3" data-measure-figures>
+    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3" data-measure-figures>
       {figures.map((f) => (
         <Link key={f.key} href={measureHref(view, { show: f.key, more: null })} scroll={false}
           aria-current={f.on ? "true" : undefined}
@@ -386,6 +386,46 @@ export function ChannelsBox({ rows, production }: { rows: ChannelRow[]; producti
     </section>
   );
 }
+
+/**
+ * Keywords that moved (2026-12-17, roadmap step 1b): the latest complete week against the one before, from the
+ * positions Search Console gave for each keyword — who rose, who fell, and who fell off page one.
+ */
+export function KeywordMoversBox({ movers }: {
+  movers: { week: string; up: MoverLine[]; down: MoverLine[]; fellOff: MoverLine[] } | null;
+}) {
+  return (
+    <section className={`${box} flex flex-col gap-2`} data-measure-movers>
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h2 className="m-0 text-base font-bold flex-1">Keywords that moved</h2>
+        <Link href="/blog/keywords" className="text-xs underline">Open Keywords</Link>
+      </div>
+      {!movers ? (
+        <p className="m-0 text-xs text-[var(--mute)]">Each keyword&apos;s place in Google is kept once a week from Search Console. Two weeks are needed to say what moved.</p>
+      ) : !movers.up.length && !movers.down.length && !movers.fellOff.length ? (
+        <p className="m-0 text-xs text-[var(--mute)]">Nothing moved a whole place in the week of {movers.week}.</p>
+      ) : (
+        <>
+          <p className="m-0 text-2xs text-[var(--mute)]">The week of {movers.week} against the week before, from Search Console. A lower number is higher in Google.</p>
+          {[["Fell off page one", movers.fellOff, "down"], ["Up", movers.up, "up"], ["Down", movers.down, "down"]].map(([title, list, tone]) => (list as MoverLine[]).length ? (
+            <div key={title as string} className="flex flex-col gap-1 pt-2 border-t border-[var(--line)]" data-movers={title as string}>
+              <span className="text-xs font-bold">{title as string}</span>
+              {(list as MoverLine[]).map((m) => (
+                <div key={m.phrase} className="flex flex-wrap items-center gap-1.5 text-sm" data-mover={m.phrase}>
+                  <span className="flex-1 basis-28 min-w-0 truncate" title={m.phrase}>{m.phrase}</span>
+                  <span className="font-mono tabular-nums text-xs">{m.text}</span>
+                  {m.change && <ChipText chip={{ text: m.change, tone: tone as "up" | "down" }} />}
+                </div>
+              ))}
+            </div>
+          ) : null)}
+        </>
+      )}
+    </section>
+  );
+}
+
+export type MoverLine = { phrase: string; text: string; change: string | null };
 
 export function NotesBox({ notes, editor, back, today }: { notes: Array<{ day: string; text: string; later: boolean }>; editor: boolean; back: string; today: string }) {
   return (

@@ -14,9 +14,10 @@ import { auditLinks, findFiller, findUnsupportedClaims } from "@/lib/blog-slop";
  * republish anything, and a retire recommendation always carries redirect
  * guidance because the URL's ranking history is the asset, not the words.
  *
- * Performance data: GSC isn't connected, so the only real numbers available are
- * the manual `BlogSnapshot` positions on posts this app published. Where a URL
- * has none, the audit says so rather than guessing at its value.
+ * Performance data (2026-12-17, roadmap step 1d): Search Console's last 28 days for EVERY page of the site, kept by
+ * the analytics sync (`SearchPage`, lib/ai-search.ts) and matched by the sync's own page key — not only the pages
+ * this app published, and never one day's reading. Where Search Console had nothing for a page the audit says so;
+ * where the site isn't read at all it says that, rather than guessing at a page's value.
  */
 
 export const RECOMMENDATIONS = ["keep", "rewrite", "merge", "retire"] as const;
@@ -39,7 +40,28 @@ type Candidate = {
   content: string;
   source: string;
   position: number | null;
+  /** The page's Search Console figures over the window, null when it had none (or the site isn't read). */
+  search?: { clicks: number; impressions: number; position: number | null } | null;
 };
+
+/** What the audit knows of the site's Search Console numbers: the window they cover, or null when it was never read. */
+export type SearchWindow = { end: Date } | null;
+
+const auditDay = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** The ranking sentence a recommendation ends with — the page's real numbers, or why there are none. Pure. */
+export function rankingLine(candidate: Pick<Candidate, "position" | "search">, window: SearchWindow): string {
+  if (!window) {
+    return candidate.position != null
+      ? `Ranking at position ${candidate.position.toFixed(1)}.`
+      : "No performance data for this URL — connect Search Console (Settings → Analytics) before acting on ranking assumptions.";
+  }
+  const s = candidate.search;
+  const span = `the 28 days to ${auditDay(window.end)}`;
+  if (!s || s.impressions === 0) return `Search Console showed this page in no searches in ${span}.`;
+  const pos = s.position != null ? `position ${s.position.toFixed(1)}, ` : "";
+  return `In ${span}: ${pos}${s.clicks.toLocaleString("en-GB")} click${s.clicks === 1 ? "" : "s"} from ${s.impressions.toLocaleString("en-GB")} impression${s.impressions === 1 ? "" : "s"} (Search Console).`;
+}
 
 /**
  * A 0–100 "how much does this look like filler" score, built from the same
@@ -101,11 +123,9 @@ export function recommend(
   candidate: Candidate,
   scored: { score: number; words: number },
   nearest: { url: string; title: string; similarity: number } | null,
+  window: SearchWindow = null,
 ): { recommendation: Recommendation; reason: string; mergeTargetUrl: string | null } {
-  const ranking =
-    candidate.position != null
-      ? `Ranking at position ${candidate.position.toFixed(1)}.`
-      : "No performance data for this URL — connect GSC before acting on ranking assumptions.";
+  const ranking = rankingLine(candidate, window);
 
   if (nearest && nearest.similarity >= 0.55) {
     return {
@@ -197,16 +217,18 @@ export async function runContentAuditCore(workspaceId: string, maxPosts = 200): 
     };
   }
 
-  // Attach whatever real performance data we have. Matching is by published URL,
-  // so it only covers posts this app published.
-  const published = await db.blogPost.findMany({
-    where: { workspaceId, status: "published", publishedUrl: { not: null } },
-    select: { publishedUrl: true, snapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { position: true } } },
-  });
-  const positionByUrl = new Map(
-    published.filter((p) => p.publishedUrl).map((p) => [p.publishedUrl!, p.snapshots[0]?.position ?? null]),
-  );
-  for (const c of candidates) c.position = positionByUrl.get(c.url) ?? null;
+  // Search Console's 28 days for every page of the site (roadmap step 1d), matched by the sync's page key, so
+  // http/https, www and a trailing slash are one page — every page, not only the ones this app published.
+  const { urlKey } = await import("@/lib/analytics/sync");
+  const pages = await db.searchPage.findMany({ where: { workspaceId }, select: { page: true, clicks: true, impressions: true, position: true, windowEnd: true } });
+  const { readAiSearchStatus } = await import("@/lib/ai-search");
+  const read = pages[0] ? { end: pages[0].windowEnd } : await readAiSearchStatus(workspaceId).then((st) => (st ? { end: new Date(st.end) } : null));
+  const byPage = new Map(pages.map((p) => [p.page, p]));
+  for (const c of candidates) {
+    const row = byPage.get(urlKey(c.url));
+    c.search = row ? { clicks: row.clicks, impressions: row.impressions, position: row.position } : null;
+    c.position = row?.position ?? null;
+  }
 
   let written = 0;
   for (const c of candidates) {
@@ -217,7 +239,7 @@ export async function runContentAuditCore(workspaceId: string, maxPosts = 200): 
       const sim = titleSimilarity(c.title, other.title);
       if (!nearest || sim > nearest.similarity) nearest = { url: other.url, title: other.title, similarity: sim };
     }
-    const verdict = recommend(c, scored, nearest);
+    const verdict = recommend(c, scored, nearest, read);
 
     await db.contentAuditItem.upsert({
       where: { workspaceId_url: { workspaceId, url: c.url } },
@@ -260,10 +282,9 @@ export async function runContentAuditCore(workspaceId: string, maxPosts = 200): 
     scanned: candidates.length,
     written,
     source,
-    note:
-      positionByUrl.size === 0
-        ? "No performance data available — recommendations are based on content quality alone."
-        : undefined,
+    note: !read
+      ? "No Search Console numbers for this site yet — recommendations are based on content quality alone."
+      : undefined,
   };
 }
 

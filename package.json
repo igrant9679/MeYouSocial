@@ -70,6 +70,7 @@
     "eval:mcp": "tsx scripts/mcp-eval.mts",
     "eval:mcp-signin": "tsx scripts/mcp-signin-eval.mts",
     "eval:prompt-date": "tsx scripts/prompt-date-eval.mts",
+    "eval:content-earned": "tsx scripts/content-earned-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
     "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },

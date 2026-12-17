@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { keySessionsOf, metricNum } from "@/lib/key-events";
 
 /**
  * Social → article attribution (E-MEA-07). Links the app sends are tagged per
@@ -41,7 +42,13 @@ export function networkOfSource(source: string): string | null {
 }
 
 export type Ga4VisitRow = { dimensions: string[]; metrics: string[] };
-export type VisitRow = { page: string; network: string; campaign: string | null; sessions: number; engaged: number };
+export type VisitRow = { page: string; network: string; campaign: string | null; sessions: number; engaged: number; keyEvents: number | null; keySessions: number | null };
+
+/**
+ * How to read the key-event metrics (roadmap step 1a): `scale` turns GA4's rate into a fraction (`rateScale`), and
+ * `none` = the property marks no key events, so they are not measured (null), never 0.
+ */
+export type KeyEventRead = { scale: number; none: boolean };
 
 /**
  * Keep the social rows and merge page spellings (`pageKey`, the sync's urlKey)
@@ -49,7 +56,7 @@ export type VisitRow = { page: string; network: string; campaign: string | null;
  * sync and its check. Dimensions: landingPage, sessionSource, sessionMedium,
  * sessionCampaignName; metrics: sessions, engagedSessions.
  */
-export function pickVisitRows(rows: Ga4VisitRow[], pageKey: (raw: string) => string, campaignCodes: ReadonlySet<string>): VisitRow[] {
+export function pickVisitRows(rows: Ga4VisitRow[], pageKey: (raw: string) => string, campaignCodes: ReadonlySet<string>, ke?: KeyEventRead): VisitRow[] {
   const merged = new Map<string, VisitRow>();
   for (const r of rows) {
     const [rawPage, rawSource = "", rawMedium = "", rawCampaign = ""] = r.dimensions;
@@ -63,12 +70,27 @@ export function pickVisitRows(rows: Ga4VisitRow[], pageKey: (raw: string) => str
     const page = pageKey(rawPage);
     const net = network ?? (rawSource.trim().toLowerCase() || "social");
     const k = `${page}\u0000${net}\u0000${campaign?.toLowerCase() ?? ""}`;
-    const cur = merged.get(k) ?? { page, network: net, campaign, sessions: 0, engaged: 0 };
-    cur.sessions += Number(r.metrics[0] ?? 0) || 0;
+    const cur = merged.get(k) ?? { page, network: net, campaign, sessions: 0, engaged: 0, keyEvents: null, keySessions: null };
+    const sessions = Number(r.metrics[0] ?? 0) || 0;
+    cur.sessions += sessions;
     cur.engaged += Number(r.metrics[1] ?? 0) || 0;
+    // Key events (metrics 2 and 3: keyEvents, sessionKeyEventRate) — only when they were asked for and the site marks some.
+    if (ke && !ke.none && r.metrics.length >= 4) {
+      cur.keyEvents = (cur.keyEvents ?? 0) + metricNum(r.metrics[2]);
+      cur.keySessions = (cur.keySessions ?? 0) + keySessionsOf(sessions, metricNum(r.metrics[3]), ke.scale);
+    }
     merged.set(k, cur);
   }
   return [...merged.values()].filter((r) => r.sessions > 0);
+}
+
+/** The 28-day window the visit snapshots read: it ends yesterday (GA4 settles within a day or two). */
+export function visitDates(now = Date.now()) {
+  const day = 86_400_000;
+  const end = new Date(now - day);
+  const start = new Date(end.getTime() - (VISIT_WINDOW_DAYS - 1) * day);
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  return { startDate: ymd(start), endDate: ymd(end), windowStart: new Date(`${ymd(start)}T00:00:00Z`), windowEnd: new Date(`${ymd(end)}T00:00:00Z`) };
 }
 
 /**
@@ -80,18 +102,13 @@ export async function syncSocialVisits(
   index: Map<string, string>,
   pageKey: (raw: string) => string,
   fetchRows: (startDate: string, endDate: string) => Promise<Ga4VisitRow[]>,
+  ke?: KeyEventRead,
 ): Promise<number> {
-  const day = 86_400_000;
-  // GA4 settles within a day or two; the window ends yesterday.
-  const end = new Date(Date.now() - day);
-  const start = new Date(end.getTime() - (VISIT_WINDOW_DAYS - 1) * day);
-  const ymd = (d: Date) => d.toISOString().slice(0, 10);
-  const rows = await fetchRows(ymd(start), ymd(end));
+  const { startDate, endDate, windowStart, windowEnd } = visitDates();
+  const rows = await fetchRows(startDate, endDate);
   const campaigns = await db.campaign.findMany({ where: { workspaceId, utmCampaign: { not: null } }, select: { id: true, utmCampaign: true } });
   const byCode = new Map(campaigns.filter((c) => c.utmCampaign?.trim()).map((c) => [c.utmCampaign!.trim().toLowerCase(), c.id]));
-  const picked = pickVisitRows(rows, pageKey, new Set(byCode.keys()));
-  const windowStart = new Date(`${ymd(start)}T00:00:00Z`);
-  const windowEnd = new Date(`${ymd(end)}T00:00:00Z`);
+  const picked = pickVisitRows(rows, pageKey, new Set(byCode.keys()), ke);
   await db.$transaction([
     db.socialVisit.deleteMany({ where: { workspaceId } }),
     db.socialVisit.createMany({
@@ -113,7 +130,7 @@ export async function visitsForPost(postId: string) {
   const rows = await db.socialVisit.findMany({
     where: { postId },
     orderBy: { sessions: "desc" },
-    select: { network: true, campaign: true, campaignId: true, sessions: true, engaged: true, windowStart: true, windowEnd: true, campaignRef: { select: { name: true } } },
+    select: { network: true, campaign: true, campaignId: true, sessions: true, engaged: true, keyEvents: true, keySessions: true, windowStart: true, windowEnd: true, campaignRef: { select: { name: true } } },
   });
   return rows.map((r) => ({ ...r, campaignName: r.campaignRef?.name ?? null }));
 }

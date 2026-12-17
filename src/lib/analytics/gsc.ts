@@ -110,6 +110,9 @@ export async function gscVerify(workspaceId?: string | null): Promise<{ ok: bool
 
 export type GscRow = { keys: string[]; clicks: number; impressions: number; ctr: number; position: number };
 
+/** `generativeAi` = performance in Google's AI features only (AI Overviews, AI Mode); unset = everything. */
+export type GscScope = "generativeAi";
+
 /** The API's own page ceiling. */
 const GSC_PAGE = 25_000;
 
@@ -120,7 +123,7 @@ const GSC_PAGE = 25_000;
  */
 export async function gscQueryAll(
   workspaceId: string | null | undefined,
-  opts: { startDate: string; endDate: string; dimensions?: string[]; maxRows?: number },
+  opts: { startDate: string; endDate: string; dimensions?: string[]; maxRows?: number; scope?: GscScope },
 ): Promise<GscRow[]> {
   const max = opts.maxRows ?? 100_000;
   const out: GscRow[] = [];
@@ -140,7 +143,7 @@ export async function gscQueryAll(
  */
 export async function gscQuery(
   workspaceId: string | null | undefined,
-  opts: { startDate: string; endDate: string; dimensions?: string[]; rowLimit?: number; startRow?: number },
+  opts: { startDate: string; endDate: string; dimensions?: string[]; rowLimit?: number; startRow?: number; scope?: GscScope },
 ): Promise<GscRow[]> {
   const cfg = await getGscConfig(workspaceId);
   if (!cfg) return [];
@@ -156,6 +159,9 @@ export async function gscQuery(
         dimensions: opts.dimensions ?? ["query"],
         rowLimit: Math.min(opts.rowLimit ?? 100, GSC_PAGE),
         ...(opts.startRow ? { startRow: opts.startRow } : {}),
+        // Google's AI features only (2026-12-17, roadmap step 1c): web results, data from 18 May 2026, and no
+        // `position` in the rows — Google doesn't give one there.
+        ...(opts.scope === "generativeAi" ? { type: "web", scope: "generativeAi" } : {}),
       },
     },
   );

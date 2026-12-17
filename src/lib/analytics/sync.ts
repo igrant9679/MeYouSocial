@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { gscQueryAll, getGscConfig } from "@/lib/analytics/gsc";
-import { ga4RunReportAll, getGa4Config } from "@/lib/analytics/ga4";
+import { ga4KeyEventNames, ga4RunReportAll, getGa4Config } from "@/lib/analytics/ga4";
+import { keySessionsOf, marksNone, metricNum, rateScale, readKeyEventSetup, refreshKeyEventSetup, type KeyEventSetup } from "@/lib/key-events";
 import { explainGoogleError } from "@/lib/google/service-account";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
@@ -159,7 +160,12 @@ async function buildPostIndex(workspaceId: string): Promise<Map<string, string>>
   return index;
 }
 
-type DailyRow = { impressions?: number; clicks?: number; position?: number; sessions?: number };
+// `landings` / `conversions` / `keySessions` (roadmap step 1a): GA4 sessions that BEGAN on the post that day, the key
+// events in them, and how many of them had one. Left unset (stored null) when the site marks no key events.
+type DailyRow = { impressions?: number; clicks?: number; position?: number; sessions?: number; landings?: number; conversions?: number; keySessions?: number };
+
+/** GA4 returns YYYYMMDD; Search Console YYYY-MM-DD. */
+const ga4Day = (raw: string) => (/^\d{8}$/.test(raw) ? `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6)}` : raw);
 
 /** Sync one workspace. Safe to call when nothing is configured — reports so. */
 export async function syncWorkspaceAnalytics(
@@ -217,6 +223,8 @@ export async function syncWorkspaceAnalytics(
   // Each source on its own (MEA-05): a GA4 403 used to throw away the Search
   // Console rows already collected, so nothing was written at all.
   const outcome: Partial<Record<Source, SourceOutcome>> = {};
+  // The key-event figures (roadmap step 1a) are replaced only when their own read worked.
+  let keyOk = false;
 
   if (gsc) {
     try {
@@ -261,6 +269,23 @@ export async function syncWorkspaceAnalytics(
         } catch (e) {
           queries = `; search queries not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
         }
+        // Every page of the site with its AI figures (roadmap steps 1c, 1d), and the keywords' weeks (1b): each
+        // its own try, each never costing the day rows above.
+        try {
+          const { syncSearchPages, MAX_SEARCH_PAGES } = await import("@/lib/ai-search");
+          const out = await syncSearchPages(workspaceId, index, urlKey, (s, e, scope) =>
+            gscQueryAll(workspaceId, { startDate: s, endDate: e, dimensions: ["page"], maxRows: MAX_SEARCH_PAGES, scope }));
+          queries += `; ${out.pages} site page${out.pages === 1 ? "" : "s"} kept${out.ai.ok ? "" : ` (Google's AI figures not read: ${out.ai.message.slice(0, 120)})`}`;
+        } catch (e) {
+          queries += `; site pages not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
+        }
+        try {
+          const { syncKeywordWeeks, MAX_WEEK_ROWS } = await import("@/lib/keyword-positions");
+          const out = await syncKeywordWeeks(workspaceId, (s, e) => gscQueryAll(workspaceId, { startDate: s, endDate: e, dimensions: ["query"], maxRows: MAX_WEEK_ROWS }));
+          if (out.weeksRead) queries += `; keyword positions kept for ${out.weeksRead} week${out.weeksRead === 1 ? "" : "s"}`;
+        } catch (e) {
+          queries += `; keyword weeks not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
+        }
       }
       outcome.gsc = { ok: true, message: `${rows.length} page-day row${rows.length === 1 ? "" : "s"}, ${matched} matched a post${queries}`, rows: matched };
     } catch (e) {
@@ -281,28 +306,72 @@ export async function syncWorkspaceAnalytics(
           continue;
         }
         matched++;
-        // GA4 returns YYYYMMDD; normalize to match GSC's YYYY-MM-DD.
-        const date = /^\d{8}$/.test(rawDate) ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6)}` : rawDate;
-        const k = key(postId, date);
+        const k = key(postId, ga4Day(rawDate));
         const cur = fresh.get(k) ?? {};
         cur.sessions = (cur.sessions ?? 0) + Number(r.metrics[0] ?? 0);
         fresh.set(k, cur);
       }
+      // What the content earned (roadmap step 1a): per post per day, the sessions that BEGAN on it, the key
+      // events in them and how many had one. Its own try — a refusal costs only these three figures, which keep
+      // their earlier values. Whether the site marks any key events is asked on normal syncs (the Admin API).
+      let setup: KeyEventSetup | null = null;
+      let keyNote = "";
+      try {
+        setup = range ? await readKeyEventSetup(workspaceId) : await refreshKeyEventSetup(workspaceId, () => ga4KeyEventNames(workspaceId));
+        const none = marksNone(setup);
+        const kRows = await ga4RunReportAll(workspaceId, { startDate, endDate, dimensions: ["landingPage", "date"], metrics: ["sessions", "keyEvents", "sessionKeyEventRate"] });
+        const scale = rateScale(kRows.map((r) => metricNum(r.metrics[2])));
+        let landed = 0;
+        for (const r of kRows) {
+          const [path, rawDate] = r.dimensions;
+          if (!path || !rawDate) continue;
+          const postId = index.get(urlKey(path));
+          if (!postId) continue;
+          landed++;
+          const k = key(postId, ga4Day(rawDate));
+          const cur = fresh.get(k) ?? {};
+          const sessions = metricNum(r.metrics[0]);
+          cur.landings = (cur.landings ?? 0) + sessions;
+          if (!none) {
+            cur.conversions = (cur.conversions ?? 0) + metricNum(r.metrics[1]);
+            cur.keySessions = (cur.keySessions ?? 0) + keySessionsOf(sessions, metricNum(r.metrics[2]), scale);
+          }
+          fresh.set(k, cur);
+        }
+        keyOk = true;
+        keyNote = none ? "; the site marks no key events in GA4" : `; key events read for ${landed} landing-page day${landed === 1 ? "" : "s"}`;
+      } catch (e) {
+        keyNote = `; key events not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
+      }
       // The visits social posts brought (E-MEA-07): the last 28 days by
       // landing page × source × medium × campaign, social rows only,
       // replaced whole. Normal syncs only; its failure never costs the rows above.
+      // The same report's AI-assistant rows are the AI visits (roadmap step 1c). It asks for key events too; if
+      // GA4 refuses that, it is asked again without them, so the visits never depend on the key events.
       let visits = "";
       if (!range) {
         try {
-          const { syncSocialVisits, MAX_VISIT_ROWS } = await import("@/lib/social-visits");
-          const kept = await syncSocialVisits(workspaceId, index, urlKey, (s, e) =>
-            ga4RunReportAll(workspaceId, { startDate: s, endDate: e, dimensions: ["landingPage", "sessionSource", "sessionMedium", "sessionCampaignName"], metrics: ["sessions", "engagedSessions"], maxRows: MAX_VISIT_ROWS }));
-          visits = `; ${kept} social visit row${kept === 1 ? "" : "s"} kept`;
+          const { syncSocialVisits, visitDates, MAX_VISIT_ROWS } = await import("@/lib/social-visits");
+          const { syncAiVisits } = await import("@/lib/ai-search");
+          const dims = ["landingPage", "sessionSource", "sessionMedium", "sessionCampaignName"];
+          const d = visitDates();
+          let vRows;
+          let withKeys = true;
+          try {
+            vRows = await ga4RunReportAll(workspaceId, { startDate: d.startDate, endDate: d.endDate, dimensions: dims, metrics: ["sessions", "engagedSessions", "keyEvents", "sessionKeyEventRate"], maxRows: MAX_VISIT_ROWS });
+          } catch {
+            withKeys = false;
+            vRows = await ga4RunReportAll(workspaceId, { startDate: d.startDate, endDate: d.endDate, dimensions: dims, metrics: ["sessions", "engagedSessions"], maxRows: MAX_VISIT_ROWS });
+          }
+          const ke = withKeys ? { scale: rateScale(vRows.map((r) => metricNum(r.metrics[3]))), none: marksNone(setup) } : undefined;
+          const kept = await syncSocialVisits(workspaceId, index, urlKey, async () => vRows, ke);
+          const ai = await syncAiVisits(workspaceId, index, urlKey, vRows, d, ke);
+          visits = `; ${kept} social visit row${kept === 1 ? "" : "s"} and ${ai} AI-assistant row${ai === 1 ? "" : "s"} kept`;
         } catch (e) {
-          visits = `; social visits not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
+          visits = `; social and AI visits not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
         }
       }
-      outcome.ga4 = { ok: true, message: `${rows.length} path-day row${rows.length === 1 ? "" : "s"}, ${matched} matched a post${visits}`, rows: matched };
+      outcome.ga4 = { ok: true, message: `${rows.length} path-day row${rows.length === 1 ? "" : "s"}, ${matched} matched a post${keyNote}${visits}`, rows: matched };
     } catch (e) {
       outcome.ga4 = { ok: false, message: sourceError(e, ga4.cred.kind === "oauth" ? `The connected Google account (${ga4.identity}) needs at least Viewer access to this GA4 property.` : `Grant ${ga4.identity} the Viewer role on this property (GA4 → Admin → Property access management).`), rows: 0 };
     }
@@ -322,13 +391,14 @@ export async function syncWorkspaceAnalytics(
     const windowEnd = range ? new Date(`${endDate}T23:59:59.999Z`) : undefined;
     const existing = await db.blogSnapshot.findMany({
       where: { post: { workspaceId }, source: { in: ["gsc", "ga4", "sync"] }, capturedAt: { gte: windowStart, ...(windowEnd ? { lte: windowEnd } : {}) } },
-      select: { id: true, postId: true, capturedAt: true, clicks: true, impressions: true, position: true, sessions: true },
+      select: { id: true, postId: true, capturedAt: true, clicks: true, impressions: true, position: true, sessions: true, landings: true, conversions: true, keySessions: true },
     });
     const merged = new Map<string, DailyRow>();
     for (const row of existing) {
       merged.set(key(row.postId, ymd(row.capturedAt)), {
         ...(gscOk ? {} : { clicks: row.clicks ?? undefined, impressions: row.impressions ?? undefined, position: row.position ?? undefined }),
         ...(ga4Ok ? {} : { sessions: row.sessions ?? undefined }),
+        ...(keyOk ? {} : { landings: row.landings ?? undefined, conversions: row.conversions ?? undefined, keySessions: row.keySessions ?? undefined }),
       });
     }
     for (const [k, v] of fresh) {
@@ -339,14 +409,20 @@ export async function syncWorkspaceAnalytics(
         cur.position = v.position === undefined ? undefined : Math.round(v.position * 10) / 10;
       }
       if (ga4Ok) cur.sessions = v.sessions;
+      if (keyOk) {
+        cur.landings = v.landings;
+        cur.conversions = v.conversions;
+        cur.keySessions = v.keySessions;
+      }
       merged.set(k, cur);
     }
     const data = [...merged]
       // Skip empty days rather than storing a row of nulls.
-      .filter(([, v]) => v.clicks !== undefined || v.impressions !== undefined || v.sessions !== undefined)
+      .filter(([, v]) => v.clicks !== undefined || v.impressions !== undefined || v.sessions !== undefined || v.landings !== undefined)
       .map(([k, v]) => {
         const [postId, day] = k.split("|");
         const hasSearch = v.clicks !== undefined || v.impressions !== undefined;
+        const hasGa4 = v.sessions !== undefined || v.landings !== undefined;
         return {
           postId,
           capturedAt: new Date(`${day}T00:00:00.000Z`),
@@ -354,7 +430,10 @@ export async function syncWorkspaceAnalytics(
           impressions: v.impressions ?? null,
           position: v.position ?? null,
           sessions: v.sessions ?? null,
-          source: hasSearch && v.sessions !== undefined ? "sync" : hasSearch ? "gsc" : "ga4",
+          landings: v.landings ?? null,
+          conversions: v.conversions ?? null,
+          keySessions: v.keySessions ?? null,
+          source: hasSearch && hasGa4 ? "sync" : hasSearch ? "gsc" : "ga4",
         };
       });
     // One transaction, so a crash mid-write can't leave the window half empty.
@@ -470,6 +549,16 @@ async function recordSyncStatus(workspaceId: string, outcome: Partial<Record<Sou
   await setWorkspaceSetting(workspaceId, STATUS_KEY, Object.keys(next).length ? JSON.stringify(next) : "");
 }
 
+export const EARNED_BACKFILL_KEY = "analytics:earned_backfill_at";
+
+/** Queue the history pull once for the key events (roadmap step 1a); recorded when queued, so it never repeats. */
+async function queueEarnedBackfillOnce(workspaceId: string): Promise<void> {
+  const { getSetting } = await import("@/lib/settings");
+  if (await getSetting(EARNED_BACKFILL_KEY, workspaceId)) return;
+  const state = await queueAnalyticsBackfill(workspaceId);
+  if (state === "queued" || state === "running") await setWorkspaceSetting(workspaceId, EARNED_BACKFILL_KEY, new Date().toISOString());
+}
+
 /** Sync every workspace that has a connector configured. For the scheduler. */
 export async function syncAllWorkspaces(): Promise<{ workspaces: number; rowsWritten: number }> {
   const workspaces = await db.workspace.findMany({ where: { deletedAt: null }, select: { id: true } });
@@ -480,8 +569,19 @@ export async function syncAllWorkspaces(): Promise<{ workspaces: number; rowsWri
       const out = await syncWorkspaceAnalytics(w.id);
       if (out.sources.length) touched++;
       rowsWritten += out.rowsWritten;
+      // Key events arrived with roadmap step 1a (2026-12-17): a GA4 site's history is pulled once more, in the
+      // background, so its key events go back as far as its sessions do.
+      if (out.sources.includes("ga4")) await queueEarnedBackfillOnce(w.id).catch(() => undefined);
     } catch (e) {
       console.error(`[analytics] sync failed for ${w.id}:`, e instanceof Error ? e.message : e);
+    }
+    // Keyword volumes once a month by themselves (roadmap step 1b) — the scheduler's job only, never "Sync now".
+    try {
+      const { refreshVolumesMonthly } = await import("@/lib/keyword-positions");
+      const v = await refreshVolumesMonthly(w.id);
+      if (v === "refreshed" || v === "failed") console.log(`[keywords] monthly volume refresh for ${w.id}: ${v}`);
+    } catch (e) {
+      console.error(`[keywords] monthly volume refresh failed for ${w.id}:`, e instanceof Error ? e.message : e);
     }
   }
   return { workspaces: touched, rowsWritten };

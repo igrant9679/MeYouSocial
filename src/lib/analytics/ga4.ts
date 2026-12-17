@@ -136,3 +136,28 @@ export async function ga4RunReport(
     metrics: (r.metricValues ?? []).map((m) => m.value),
   }));
 }
+
+/**
+ * The events this property marks as key events (2026-12-17, roadmap step 1a) — Admin API v1beta
+ * `properties/{id}/keyEvents`, `analytics.readonly` is enough. An empty list is real: the site marks none, so
+ * every key-event figure is "not measured", never 0. Null when GA4 isn't connected here.
+ */
+export async function ga4KeyEventNames(workspaceId: string | null | undefined): Promise<string[] | null> {
+  const cfg = await getGa4Config(workspaceId);
+  if (!cfg) return null;
+  const token = await analyticsCredentialToken(workspaceId, cfg.cred, SCOPE);
+  const names: string[] = [];
+  let pageToken = "";
+  for (let i = 0; i < 10; i++) {
+    const q = new URLSearchParams({ pageSize: "200", ...(pageToken ? { pageToken } : {}) });
+    const data = await googleApi<{ keyEvents?: Array<{ eventName?: string }>; nextPageToken?: string }>(
+      `https://analyticsadmin.googleapis.com/v1beta/properties/${encodeURIComponent(cfg.propertyId)}/keyEvents?${q}`,
+      token,
+      { method: "GET" },
+    );
+    for (const k of data.keyEvents ?? []) if (k.eventName) names.push(k.eventName);
+    if (!data.nextPageToken) break;
+    pageToken = data.nextPageToken;
+  }
+  return names;
+}

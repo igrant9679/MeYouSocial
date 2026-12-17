@@ -5969,3 +5969,41 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   the same Chrome; post frames and lockups differ by 0.008 % of pixels (letter edges); a branded short of the same length and
   size. The new image took over the old one's database (125 migrations, nothing pending, healthy in 3 s), started by itself
   on an empty database, and exited with an error when it couldn't reach one.
+
+## ⚠ What the content earned: key events, keywords week by week, AI answers, every page's numbers (2026-12-17, the owner's "Approved, start step 1", roadmap step 1)
+
+- **No new tracking, no estimates.** Everything is read from the workspace's own Search Console and GA4 by the regular sync
+  (`lib/analytics/sync.ts`). A figure that wasn't read is null and shows a dash with its reason, never 0.
+- **1a, key events (GA4).** The sync's own try, after the page-view pass: `landingPage × date` with `sessions`, `keyEvents`,
+  `sessionKeyEventRate`, into `BlogSnapshot.landings` (visits that BEGAN on the post), `conversions` (the key events) and
+  `keySessions` (visits that had one, `keySessionsOf`). GA4 doesn't document whether the rate is a fraction or a percentage:
+  `rateScale` reads it as a fraction unless any rate is over 1. Whether the site marks any key events is asked of the Admin
+  API (`ga4KeyEventNames`) on normal syncs and kept under `analytics:key_events` (`lib/key-events.ts`); a refusal keeps the
+  previous answer with its error. ⚠ **A site that marks none stores null, never 0**, and says "This site marks no key events
+  in GA4" (`keyEventsReason`). If the landing-page report fails, the three figures keep their earlier values (`keyOk`). The
+  social-visits report asks for the key events too and, refused, is asked again without them, so the visits never depend on
+  them. A backfill reads the stored setup and doesn't ask the Admin API. A one-time backfill per GA4 workspace
+  (`analytics:earned_backfill_at`) fills in the history.
+- **1b, keywords week by week (Search Console).** `KeywordWeek`, one row per keyword per COMPLETE week (Monday UTC, read
+  once its Sunday is three days old, `completeWeeks`; eight kept; null position = "not seen"), written once and never
+  re-asked (`createMany skipDuplicates`). Readers: Keywords' Week column (`weekLine`), Measure's Keywords that moved
+  (`keywordMovers`), the Inbox (`home.ts`, a decision per keyword and week, rolled into one above three). Falling off page
+  one = position ≤ 10 with ≥ 20 impressions the week before, and > 10 or not seen now; it is listed there and not again
+  under Down. Volumes refresh by themselves (`refreshVolumesMonthly`, `keywords:volumes_auto_at`): 30 days after a success,
+  three after a failure. The 28-day `SearchQuery` snapshot is unchanged.
+- **1c, AI.** `SearchPage` is a 28-day snapshot of EVERY page Search Console showed, replaced whole, page variants merged by
+  `urlKey`, position impression-weighted; its AI columns come from a second read with `scope: "generativeAi"` (type `web`;
+  data from 18 May 2026; Google returns no position) in its own try — refused, they stay null and the reason is kept under
+  `analytics:ai_search` and shown on Settings → Analytics and the article. `AiVisit` is the social-visits report's rows whose
+  source is an assistant (`assistantOfSource`; search engines are not), replaced whole, its read window under
+  `analytics:ai_visits` so "none" and "not read" differ.
+- **1d, the content audit** reads `SearchPage` by `urlKey` for every page it scores (`rankingLine`); without Search Console
+  it says to connect it.
+- **Shown:** an article's Results group (What it led to, From AI, Key events column in Visits it brought), Measure's fifth
+  figure `keyEvents` (`METRIC_KEYS`) and What worked (`keyEventNote`), Keywords, the Inbox, Settings → Analytics.
+- **Checked:** `npm run eval:content-earned` (the pure rules; mutation-tested — each of five broken rules fails it) and
+  `npm run eval:measure-summary`. The sync itself ran against a throwaway Postgres (`npx prisma dev`) with Google's answers
+  faked (a probe, deleted): 33 checks over six runs — all answering, a site marking none, the Admin API, the AI scope and the
+  visits' key events refused, a percentage rate, a failed landing-page read, a backfill. It found one bug before it
+  shipped (AI visits written with the window's date strings). ⚠ The real Google answers (the AI scope, GA4's rate) are
+  confirmed only by the first live sync.

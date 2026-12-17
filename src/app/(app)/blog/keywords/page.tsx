@@ -11,6 +11,7 @@ import { RowMenu, RowMenuDone } from "@/components/RowMenu";
 import { Banner } from "@/components/SocialPostCard";
 import { getSearchDataProvider, searchDataVendorLabel, SEARCH_DATA_COUNTRIES } from "@/lib/search-data";
 import { keywordCountry } from "@/lib/keyword-volumes";
+import { keywordHistory, weekLine } from "@/lib/keyword-positions";
 import {
   addKeywordAction,
   bulkKeywordsAction,
@@ -105,6 +106,9 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
 
   // Where each keyword ranks in Google over the stored window (E-MEA-08).
   const [ranks, qWindow] = await Promise.all([keywordRanks(workspace.id, keywords.map((k) => k.phrase)), queryWindow(workspace.id)]);
+  // Week by week (roadmap step 1b): each keyword's kept Search Console positions, newest week first.
+  const { latest: latestWeek, history } = await keywordHistory(workspace.id);
+  const weeksOf = new Map(history.map((h) => [h.keywordId, h.weeks]));
   const rankReason = qWindow
     ? `No impressions in Google for this phrase in ${formatDay(qWindow.start, "UTC")} – ${formatDay(qWindow.end, "UTC")}.`
     : "Search Console isn't synced yet — connect it under Settings → Analytics.";
@@ -213,6 +217,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           <>
             Volume, CPC and competition from <strong>{searchDataVendorLabel(provider.vendor)}</strong> for {countryName}
             {lastFetch ? <> — last fetched {formatDay(lastFetch)}{source && !source.endsWith(`· ${country}`) ? ` (${source})` : ""}.</> : " — not fetched yet."}
+            {" "}They refresh by themselves once a month.
           </>
         ) : (
           <>
@@ -375,6 +380,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                         <th className="py-1.5 pr-3 font-semibold" title="The provider's paid-competition index, 0–100">Competition</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Cost per click, USD">CPC</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Google's average position for the phrase over the last 28 days of Search Console, weighted by impressions, and the page that did best">Google</th>
+                        <th className="py-1.5 pr-3 font-semibold text-right" title="The phrase's position in Search Console for the latest complete week (Monday to Sunday), against the week before; hover for the weeks kept">Week</th>
                         {/* `relative`: the hidden label's box stays inside the table's scroll box — without it the label sat
                             outside and a phone scrolled the whole page sideways (found on production, 2026-12-11). */}
                         {editor && <th className="py-1.5 font-semibold relative"><span className="sr-only">Make an idea</span></th>}
@@ -488,6 +494,18 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                                     {r.postId
                                       ? <Link href={`/blog/${r.postId}?open=results`} className="block text-micro text-[var(--mute)] underline truncate max-w-40 ml-auto">{r.postTitle ?? r.page}</Link>
                                       : <span className="block text-micro text-[var(--mute)] truncate max-w-40 ml-auto">{r.page}</span>}
+                                  </span>
+                                );
+                              })()}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right" data-kw-week={k.id}>
+                              {(() => {
+                                const w = weekLine(weeksOf.get(k.id) ?? [], latestWeek);
+                                if (!w) return <Dash reason={latestWeek ? "Not kept for this phrase yet — the next sync fills its weeks in." : "Positions are kept once a week from Search Console, once it's connected under Settings → Analytics."} />;
+                                return (
+                                  <span className="font-mono tabular-nums" title={w.title}>
+                                    {w.now}
+                                    {w.change && <span className="block text-micro" style={{ color: w.change.startsWith("▲") ? "var(--green-on)" : "var(--rose-on)" }}>{w.change}</span>}
                                   </span>
                                 );
                               })()}
