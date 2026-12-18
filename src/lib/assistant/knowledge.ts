@@ -188,6 +188,14 @@ Slack and Telegram: Settings → Slack & Telegram (admins). Slack: paste a chann
 Notice emails open through the bell: the notice is marked read, the workspace switches to the one it is about, and the person lands on its page (after signing in if they were signed out).`,
   },
   {
+    id: "kept-posts",
+    title: "A post being written is kept when you switch tabs; no blank page between sections",
+    keywords: ["lost", "lose", "gone", "disappeared", "kept", "compose", "switch tabs", "unsaved", "restore", "discard", "editor", "white", "blank", "loading", "flash"],
+    body: `Since 2026-12-18 (the owner's report that a post being written was gone after switching tabs).
+Compose and the post editor keep what is being written in this browser as it changes: the words, the ticked profiles, each network's own text and first comment, the time, category, Topic, campaign, and pictures already in Media or made by AI. Coming back shows it as it was left, with a line saying so and "Discard it". A file from the computer can't be kept by a browser; the line says how many to add again. A post that went out, was queued or saved is not kept; one that came back with an error reappears in Compose. Opening Compose from a template or a picture doesn't put the old post over it: the line offers "Open it instead", and the old one is kept until the new one is changed. In the editor, unsaved changes come back only onto the post as it was; if it changed since (saved, sent, edited by someone else) they're let go and the editor says so. Kept on that computer and browser only, per person and workspace, for 7 days.
+Moving between sections, the page you're on stays (a little faded) until the next one is ready, instead of a blank loading page; the tab or rail entry pressed lights at once. A post's editor lights the Social posts tab it was opened from (Queue, Drafts, Sent, Calendar, Approvals, Evergreen), never the Overview. You cannot bring back a lost post yourself — tell the person to open Compose (or the post's editor) in the same browser.`,
+  },
+  {
     id: "safe-to-leave-alone",
     title: "Safe to leave alone: publishing hours, a second writer, the Made with AI label",
     keywords: ["publishing hours", "hours", "time of day", "night", "second writer", "fallback", "backup model", "refused", "out of credits", "placeholder", "made with ai", "ai label", "ai-generated", "disclosure", "synthetic"],

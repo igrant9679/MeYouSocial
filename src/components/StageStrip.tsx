@@ -1,14 +1,16 @@
 "use client";
 
 import { PRODUCTION_TAB_TIPS } from "@/lib/help-tips";
-import { useCallback, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useCallback, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { STAGES, currentTab, stageEntries, stageFor, type StageEntry } from "@/lib/stages";
 import type { StripCounts } from "@/lib/stage-counts";
 import { noShellSnapshot, shellSnapshot, subscribeShell } from "@/lib/shell-live";
 import type { Role } from "@prisma/client";
 import { canFollow } from "@/lib/role-links";
+import { navSnapshot, noNavSnapshot, pendingOn, startNav, subscribeNav } from "@/lib/nav-pending";
+import { editorTab } from "@/lib/social/list-back";
 
 /** Each stage's Help section, for the strip's "?" (E-SHL-11). */
 const HELP_FOR: Record<string, string> = {
@@ -71,13 +73,17 @@ export function StageStrip({
   role: Role;
 }) {
   const pathname = usePathname() ?? "";
+  // A post's editor carries the list it was opened from (`back`), and lights that tab (2026-12-18).
+  const backParam = useSearchParams()?.get("back") ?? null;
   // Badges follow the shell poll (E-SHL-01) — they were the layout's, frozen until it re-rendered.
   const live = useSyncExternalStore(subscribeShell, shellSnapshot, noShellSnapshot);
   // The tab just clicked lights AT ONCE (tracker #12): the path only changes
   // when the next page arrives, and a heavy one (Engage) left the old tab lit
   // for seconds, as if the click hadn't landed. Kept only while the path is
-  // the one it was clicked from, so it can never outlive the navigation.
-  const [clicked, setClicked] = useState<{ href: string; from: string } | null>(null);
+  // the one it was clicked from, so it can never outlive the navigation. ⚠ The press is the shared one
+  // (lib/nav-pending.ts), forgotten on arrival: a press kept in this strip's own state outlived it — Back to the page
+  // it was made on lit the tab pressed there again (found 2026-12-18 in the local look: the editor lit Sent).
+  const pressed = useSyncExternalStore(subscribeNav, navSnapshot, noNavSnapshot);
   const counts = live?.counts ?? serverCounts;
   // The strip's height, for whatever sticks under it (the `under-strip` utility in globals.css): one row is 44 px, a
   // group's second row adds to it, and a hard-coded offset was wrong the day the tabs grew (2026-12-10).
@@ -99,10 +105,12 @@ export function StageStrip({
   const pages = tabs.filter((t) => t.href !== stage.href);
   const home = entries.find((e) => e.home) ?? null;
   // A tab on this same path (the one you're on, or a ?query variant) is never "pending".
-  const pendingHref = clicked && clicked.from === pathname && clicked.href.split("?")[0] !== pathname ? clicked.href : null;
+  const pendingHref = pendingOn(pressed, pathname)?.href ?? null;
   // A page no tab owns (an idea's or a post's own page) lights Overview, so the
   // strip always says where you are (tracker #2) — it used to light nothing.
-  const matched = pendingHref || pathname === stage.href ? null : currentTab(pathname, pages);
+  // A post's editor is that list's screen, not the Overview's (the owner's "the editing stays within the Overview").
+  const fromTab = editorTab(pathname, backParam);
+  const matched = pendingHref || pathname === stage.href ? null : (fromTab ? pages.find((t) => t.href === fromTab) ?? null : null) ?? currentTab(pathname, pages);
   const onOverview = pendingHref ? pendingHref === stage.href : pathname === stage.href || !matched;
   const current = pendingHref ? pages.find((t) => t.href === pendingHref) ?? null : matched;
   const pendingMark = pendingHref ? "" : undefined;
@@ -112,7 +120,7 @@ export function StageStrip({
   // A plain left click only — a new tab or window leaves this page where it is.
   const press = (href: string) => (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    setClicked({ href, from: pathname });
+    startNav(href, pathname);
   };
 
   const pill = (n: number, urgent: boolean, title: string) => (

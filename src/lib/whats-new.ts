@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18-kept-posts",
+    date: "2026-12-18",
+    title: "Your post is kept when you switch tabs",
+    body: "Compose and the post editor keep what you're writing: go to Queue or Sent and come back, and it's there as you left it, with Discard it if you'd rather start again. Moving between sections no longer flashes a blank page, and editing a post from Queue shows under Queue.",
+    href: "/social/compose",
+    cta: "Open Compose",
+  },
+  {
     id: "2026-12-18-publishing-hours",
     date: "2026-12-18",
     title: "Articles publish inside working hours",

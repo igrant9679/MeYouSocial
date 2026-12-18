@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Send, CalendarClock, ImagePlus, X, Pencil, RotateCcw, Tags, Plus, ListPlus, Megaphone, Recycle, Sparkles, Loader2, Eye, Wand2, Check, Hash, Link2, RefreshCw, ChevronDown } from "lucide-react";
 import { PostPreviewDialog, type PreviewPost } from "@/components/PostPreview";
 import { suggestHashtagsAction, type HashtagSuggestion } from "@/app/actions/social-hashtags";
@@ -21,6 +21,10 @@ import { WATERMARK_POSITIONS } from "@/lib/social/watermark-options";
 import { HelpTip, WithTip } from "@/components/HelpTip";
 import { SOCIAL_TIPS } from "@/lib/help-tips";
 import { AiAssist } from "@/components/AiAssist";
+import {
+  entryToKeep, expiredKeys, filesLine, fitKept, keepStorageKey, offerLine, parseKept, restoreCase, restoredLine,
+  stableJson, STALE_LINE, WHEN_ORDER, whenAllowed, type KeptEntry, type KeptState, type WhenContext,
+} from "@/lib/social/composer-keep";
 
 /** A composer-generated AI image, already stored server-side. */
 type GenImage = {
@@ -69,6 +73,18 @@ function FileThumb({ file, url, onRemove, onFrame, framing = false }: { file: Fi
       </button>
     </span>
   );
+}
+
+/** What this browser kept under `storeKey`, read as the screen opens; kept posts past their days are cleared first. */
+function openKept(storeKey: string): { entry: KeptEntry | null; now: number } {
+  const now = Date.now();
+  const stored: Array<[string, string | null]> = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k) stored.push([k, localStorage.getItem(k)]);
+  }
+  for (const k of expiredKeys(stored, now)) localStorage.removeItem(k);
+  return { entry: parseKept(localStorage.getItem(storeKey), now), now };
 }
 
 /** "2 images, 1 video". Pure. */
@@ -166,7 +182,21 @@ function syncInput(input: HTMLInputElement | null, files: File[]) {
   input.files = dt.files;
 }
 
-export function SocialComposer({
+/**
+ * Where the composer keeps what is being written (lib/social/composer-keep.ts): `key` is person + workspace + post
+ * ("new" on Compose), `version` the edited post's updatedAt, `failed` that Compose came back with an error.
+ */
+export type ComposerKeep = { key: string; version?: string; failed?: boolean };
+
+type ComposerProps = Parameters<typeof ComposerForm>[0];
+
+/** The composer, started again from the screen as it opened when a kept post is discarded. */
+export function SocialComposer(props: Omit<ComposerProps, "onDiscard">) {
+  const [round, setRound] = useState(0);
+  return <ComposerForm key={round} {...props} onDiscard={() => setRound((r) => r + 1)} />;
+}
+
+function ComposerForm({
   accounts,
   topics = [],
   campaigns = [],
@@ -188,9 +218,15 @@ export function SocialComposer({
   imageStyle = "editorial",
   frameLayout = "off",
   back,
+  keep,
+  onDiscard,
 }: {
   /** Editing: the list the editor was opened from, where saving returns (lib/social/list-back.ts). */
   back?: string;
+  /** Keep what is written in this browser, and bring it back (2026-12-18). Absent = nothing kept. */
+  keep?: ComposerKeep;
+  /** Discard on a kept post: the wrapper starts the composer again. */
+  onDiscard?: () => void;
   /** The workspace's image style (Brand → Post images); the AI image button starts from it. */
   imageStyle?: ImageStyleSetting;
   /** The workspace's branded frame ("off" = none); the AI image button can leave it off one image. */
@@ -285,6 +321,11 @@ export function SocialComposer({
   const [ownComments, setOwnComments] = useState<Record<string, string>>(initial?.firstComments ?? {});
   const [subFormats, setSubFormats] = useState<Record<string, string>>(initial?.subFormats ?? {});
   const [tiktok, setTiktok] = useState<TikTokOptions>(initial?.tiktok ?? TIKTOK_DEFAULTS);
+  // Held as state since 2026-12-18 (they were defaultValue fields), so they are kept and brought back with the rest.
+  const [watermark, setWatermark] = useState(watermarkAvailable ? (initial?.watermark ?? "") : "");
+  const [recycleEveryDays, setRecycleEveryDays] = useState(String(initial?.recycleEveryDays ?? 30));
+  const [scheduledAt, setScheduledAt] = useState(initial?.scheduledAtLocal ?? "");
+  const [categoryNew, setCategoryNew] = useState("");
   const textRef = useRef<HTMLTextAreaElement>(null);
   const optimalPick = optimal && "label" in optimal ? optimal : null;
   const [clearMedia, setClearMedia] = useState(false);
@@ -653,13 +694,122 @@ export function SocialComposer({
   // out now or on a date once an account exists; an existing post is saved, never sent from here; the queue only
   // when it has a free slot; the best time only when one was measured.
   type When = typeof when;
-  const sendChoices: Array<{ value: When; label: string; hint: string }> = [
-    ...(queue?.nextFree ? [{ value: "queue" as const, label: "Add to queue", hint: `The next free slot: ${queue.nextFree}` }] : []),
-    ...(!editing && !noAccounts ? [{ value: "now" as const, label: "Post now", hint: "Sent to the ticked profiles straight away" }] : []),
-    ...(editing || !noAccounts ? [{ value: "schedule" as const, label: "Schedule", hint: "On a date and time you pick" }] : []),
-    ...(!noAccounts && optimalPick ? [{ value: "optimal" as const, label: "Schedule at the best time", hint: optimalPick.label }] : []),
-    { value: "draft" as const, label: editing ? "Keep as draft" : "Save as draft", hint: "Nothing is sent" },
-  ];
+  const whenCtx: WhenContext = { editing, hasAccounts: !noAccounts, hasFreeSlot: Boolean(queue?.nextFree), hasOptimal: Boolean(optimalPick) };
+  const whenWords: Record<When, { label: string; hint: string }> = {
+    queue: { label: "Add to queue", hint: `The next free slot: ${queue?.nextFree ?? ""}` },
+    now: { label: "Post now", hint: "Sent to the ticked profiles straight away" },
+    schedule: { label: "Schedule", hint: "On a date and time you pick" },
+    optimal: { label: "Schedule at the best time", hint: optimalPick?.label ?? "" },
+    draft: { label: editing ? "Keep as draft" : "Save as draft", hint: "Nothing is sent" },
+  };
+  const sendChoices: Array<{ value: When; label: string; hint: string }> = WHEN_ORDER
+    .filter((w) => whenAllowed(w, whenCtx))
+    .map((w) => ({ value: w, ...whenWords[w] }));
+  // ── Kept in this browser (2026-12-18, lib/social/composer-keep.ts) ──
+  // Everything a person changed, saved as it changes and on leaving; brought back when the screen opens again.
+  const deviceFiles = files.length + Object.values(variantFiles).reduce((n, fs) => n + fs.length, 0);
+  const snapshot: KeptState = {
+    selected: [...selected], text, topicId, campaignId, evergreen, recycleEveryDays, variants,
+    customizing: [...customizing], when, scheduledAt, category, categoryNew, firstComment, linkToComment, ownComments,
+    subFormats, tiktok, watermark, clearMedia, images: genImages.map((g) => ({ ...g })), deviceFiles,
+  };
+  // The screen as it opened: nothing is kept until something differs from it.
+  const [start] = useState(snapshot);
+  const storeKey = keep ? keepStorageKey(keep.key) : null;
+  const latest = useRef(snapshot);
+  useEffect(() => { latest.current = snapshot; });
+  /** When the form was sent: a kept post marked so is let go on the next visit, unless that visit is an error. */
+  const sentAt = useRef<number | null>(null);
+  /** This screen wrote what is kept, so going back to how it opened removes it (never someone else's offer). */
+  const wrote = useRef(false);
+  /** Discarded: nothing more is written by this screen. */
+  const dropped = useRef(false);
+  const [keptNote, setKeptNote] = useState<
+    | { kind: "restored"; line: string; files: string | null }
+    | { kind: "offer"; entry: KeptEntry; line: string }
+    | { kind: "stale" }
+    | null
+  >(null);
+  const keepVersion = keep?.version;
+  const keepFailed = keep?.failed;
+  const saveKept = useCallback(() => {
+    if (!storeKey || dropped.current) return;
+    try {
+      const e = entryToKeep(latest.current, start, { now: Date.now(), version: keepVersion, sentAt: sentAt.current });
+      if (e) {
+        localStorage.setItem(storeKey, JSON.stringify(e));
+        wrote.current = true;
+      } else if (wrote.current) {
+        localStorage.removeItem(storeKey);
+        wrote.current = false;
+      }
+    } catch { /* storage full or blocked: nothing is kept */ }
+  }, [storeKey, start, keepVersion]);
+  /** A kept state put back on the screen, fitted to it as it is now. */
+  const applyKept = (k: KeptState) => {
+    const s = fitKept(k, {
+      accountIds: accounts.map((a) => a.id), topicIds: topics.map((t) => t.id), campaignIds: campaigns.map((c) => c.id),
+      when: whenCtx, startWhen: start.when,
+    });
+    setSelected(new Set(s.selected)); setText(s.text); setTopicId(s.topicId); setCampaignId(s.campaignId);
+    setEvergreen(s.evergreen); setRecycleEveryDays(s.recycleEveryDays); setVariants(s.variants);
+    setCustomizing(new Set(s.customizing)); setWhen(s.when as When); setScheduledAt(s.scheduledAt); setCategory(s.category);
+    setCategoryNew(s.categoryNew); setFirstComment(s.firstComment); setLinkToComment(s.linkToComment);
+    setOwnComments(s.ownComments); setSubFormats(s.subFormats); setTiktok(s.tiktok);
+    setWatermark(watermarkAvailable ? s.watermark : ""); setClearMedia(s.clearMedia);
+    setGenImages(s.images.map((g) => ({ ...g, frame: g.frame as FrameLayout | undefined })));
+    setFiles([]); setVariantFiles({});
+  };
+  const restoredNote = (entry: KeptEntry, now: number) => ({
+    kind: "restored" as const,
+    line: restoredLine(entry, { editing, now }),
+    files: filesLine(entry.state.deviceFiles),
+  });
+  // As the screen opens: what was kept is read before anything is written.
+  useEffect(() => {
+    if (!storeKey) return;
+    try {
+      const { entry, now } = openKept(storeKey);
+      const seeded = Boolean(seed) || preloadMedia.length > 0;
+      const c = restoreCase(entry, { start, version: keepVersion, failed: keepFailed, seeded });
+      if (c === "drop" || c === "stale") localStorage.removeItem(storeKey);
+      // Reading what this browser kept can only happen after the screen is on it (the server has no storage), so the
+      // state is set here, once, as the screen opens.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+      if (c === "stale") setKeptNote({ kind: "stale" });
+      if (c === "restore" && entry) {
+        applyKept(entry.state);
+        setKeptNote(restoredNote(entry, now));
+      }
+      if (c === "offer" && entry) setKeptNote({ kind: "offer", entry, line: offerLine(entry, now) });
+    } catch { /* storage blocked: nothing to bring back */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the screen opens
+  }, []);
+  // Saved a moment after each change; a change after sending means the send didn't take it away.
+  const snapJson = stableJson(snapshot);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current) { opened.current = true; return; }
+    sentAt.current = null;
+    const t = setTimeout(saveKept, 400);
+    return () => clearTimeout(t);
+  }, [snapJson, saveKept]);
+  // Compose came back with an error while still on screen: what was sent stays kept.
+  useEffect(() => {
+    if (keepFailed && sentAt.current) { sentAt.current = null; saveKept(); }
+  }, [keepFailed, saveKept]);
+  // And on leaving: another tab, another page, or the browser closing.
+  useEffect(() => {
+    const flush = () => saveKept();
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [saveKept]);
+  const discardKept = () => {
+    dropped.current = true;
+    try { if (storeKey) localStorage.removeItem(storeKey); } catch { /* nothing to remove */ }
+    onDiscard?.();
+  };
+
   const sendTip = when === "now" ? SOCIAL_TIPS.postNow : when === "schedule" ? SOCIAL_TIPS.schedule : when === "queue" ? SOCIAL_TIPS.queue : null;
   const whenLine =
     when === "queue" ? `Goes out in the next free slot: ${queue?.nextFree ?? "none is free"}.`
@@ -670,12 +820,40 @@ export function SocialComposer({
 
   return (
     <form data-elsie="social-composer" action={editing ? updateSocialPostAction : createSocialPostAction} className="card mb-4 @container" encType="multipart/form-data"
-      onSubmit={(e) => { if (tooBig) e.preventDefault(); }}>
+      onSubmit={(e) => {
+        if (tooBig) { e.preventDefault(); return; }
+        sentAt.current = Date.now();
+        saveKept();
+      }}>
       {editing && <input type="hidden" name="id" value={initial!.id} />}
       {editing && back && <input type="hidden" name="back" value={back} />}
       {/* Tells the save which networks are customized, so "Use base" can clear a
           network's own image (SOC-18). Older tabs without it keep the old rule. */}
       {editing && <input type="hidden" name="perNetworkMarks" value="1" />}
+      {keptNote && (
+        <div className="mb-3 rounded-lg px-3 py-2 text-xs flex flex-wrap items-center gap-x-3 gap-y-1" role="status" data-kept-note={keptNote.kind}
+          style={{ background: keptNote.kind === "stale" ? "var(--amber-soft)" : "var(--blue-soft)", color: keptNote.kind === "stale" ? "var(--amber-on)" : "var(--blue-on)" }}>
+          {keptNote.kind === "restored" && (
+            <>
+              <span>{keptNote.line}{keptNote.files ? ` ${keptNote.files}` : ""}</span>
+              <button type="button" className="underline font-semibold" onClick={discardKept} data-kept-discard>
+                {editing ? "Discard these changes" : "Discard it"}
+              </button>
+            </>
+          )}
+          {keptNote.kind === "offer" && (
+            <>
+              <span>{keptNote.line}</span>
+              <button type="button" className="underline font-semibold" data-kept-open
+                onClick={() => { applyKept(keptNote.entry.state); setKeptNote(restoredNote(keptNote.entry, Date.now())); }}>
+                Open it instead
+              </button>
+            </>
+          )}
+          {keptNote.kind === "stale" && <span>{STALE_LINE}</span>}
+          <button type="button" aria-label="Close this note" className="ml-auto" onClick={() => setKeptNote(null)}><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
       <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_22rem] items-start">
       {/* LEFT — the writing, top to bottom: who it goes to, the message, what to attach, the options, and the one
           button that sends it. */}
@@ -1023,14 +1201,14 @@ export function SocialComposer({
             </select>
           </label>
           {category === "__new__" && (
-            <input name="categoryNew" maxLength={40} autoFocus placeholder="New category name"
+            <input name="categoryNew" maxLength={40} autoFocus placeholder="New category name" value={categoryNew} onChange={(e) => setCategoryNew(e.target.value)}
               className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs w-44" />
           )}
           <HelpTip text={SOCIAL_TIPS.slotCategory} side="bottom" wide />
           {/* Watermark — the workspace logo on images, at send. */}
           <label className="inline-flex items-center gap-1.5 text-xs" title={watermarkAvailable ? "Composited onto images when the post goes out; the stored original stays clean" : "Add a logo (Settings → Workspace) to watermark images"}>
             <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Watermark</span>
-            <select name="watermark" defaultValue={watermarkAvailable ? (initial?.watermark ?? "") : ""} disabled={!watermarkAvailable}
+            <select name="watermark" value={watermark} onChange={(e) => setWatermark(e.target.value)} disabled={!watermarkAvailable}
               className="border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs">
               <option value="">None</option>
               {WATERMARK_POSITIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
@@ -1080,7 +1258,7 @@ export function SocialComposer({
             <label className="inline-flex items-center gap-1.5 text-2xs text-[var(--mute)]">
               every
               <input type="number" name="recycleEveryDays" min={1} max={365}
-                defaultValue={initial?.recycleEveryDays ?? 30}
+                value={recycleEveryDays} onChange={(e) => setRecycleEveryDays(e.target.value)}
                 className="w-16 border border-[var(--line-2)] rounded-lg px-1.5 py-0.5 text-xs font-mono" />
               days, into a free queue slot
             </label>
@@ -1244,7 +1422,7 @@ export function SocialComposer({
                 type="datetime-local"
                 name="scheduledAt"
                 aria-label="Date and time to send"
-                defaultValue={initial?.scheduledAtLocal ?? undefined}
+                value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)}
                 className="border border-[var(--line-2)] rounded-lg p-1.5 text-sm font-mono"
               />
               {queue?.timeZone && <span className="font-mono text-2xs text-[var(--mute)]">{queue.timeZone}</span>}

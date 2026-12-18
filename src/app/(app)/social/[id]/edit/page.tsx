@@ -33,7 +33,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   // go back there, filters and page kept, where its ticks are remembered. Saving
   // always landed on the Calendar before (2026-12-04).
   const back = safeListBack((await searchParams).back) ?? "/social/calendar";
-  const { workspace } = await requireRole("EDITOR");
+  const { workspace, user } = await requireRole("EDITOR");
 
   // E-SOC-09: the previews show links as the send will tag them.
   const utm = await getUtmConfig(workspace.id);
@@ -181,6 +181,8 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
           imageStyle={extras.imageStyle}
           frameLayout={extras.frameLayout}
           back={back}
+          // Unsaved changes are kept in this browser, and come back only onto the post as it was (2026-12-18).
+          keep={{ key: `${workspace.id}:${user.id}:${post.id}`, version: post.updatedAt.toISOString() }}
         />
       )}
 

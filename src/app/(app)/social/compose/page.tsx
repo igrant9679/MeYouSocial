@@ -128,6 +128,8 @@ export default async function SocialComposePage({ searchParams }: { searchParams
         brandName={extras.brandName}
         imageStyle={extras.imageStyle}
         frameLayout={extras.frameLayout}
+        // Kept in this browser per person and workspace; an error from the send brings it back (2026-12-18).
+        keep={{ key: `${workspace.id}:${user.id}:new`, failed: Boolean(err) }}
       />
 
       {/* Post templates (E-SOC-23): saved from a post's page; Use starts a new post with its content. */}

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore, type MouseEvent } from "react";
+import { navSnapshot, noNavSnapshot, pendingOn, startNav, subscribeNav } from "@/lib/nav-pending";
 import { Bot, Home, Inbox, Layers, ShieldCheck, SlidersHorizontal, Telescope, Sparkles, PenLine, MessageCircle, Image as ImageIcon, KanbanSquare, Settings, HelpCircle, FileText, Clapperboard, FileBarChart, Share2, Palette, LineChart, Globe } from "lucide-react";
 import { NAV_TIPS } from "@/lib/help-tips";
 import { STAGE_HREFS, stageFor } from "@/lib/stages";
@@ -67,15 +69,24 @@ function sequence(items: LeftRailItem[]): Array<{ group: string; items: LeftRail
 
 export function LeftRailNav({ items }: { items: LeftRailItem[] }) {
   const pathname = usePathname() ?? "";
+  // The entry pressed lights at once, while its page is on the way (2026-12-18, lib/nav-pending.ts).
+  const pressed = pendingOn(useSyncExternalStore(subscribeNav, navSnapshot, noNavSnapshot), pathname);
+  const lightFor = pressed ? pressed.href.split("?")[0] : pathname;
+  // A plain left click only — a new tab or window leaves this page where it is.
+  const press = (href: string) => (e: MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    startNav(href, pathname);
+  };
 
   const renderItem = (n: LeftRailItem) => {
     const Icon = ICONS[n.icon];
-    const isActive = isNavActive(n.href, pathname);
+    const isActive = isNavActive(n.href, lightFor);
     const tip = NAV_TIPS[n.href];
     return (
       <Link
         key={n.href}
         href={n.href}
+        onClick={press(n.href)}
         // Anchor for the Elsie guide — generic, so adding a nav item makes
         // it targetable without touching the tour engine.
         data-elsie={`nav${n.href}`}

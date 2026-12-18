@@ -36,3 +36,18 @@ export function listBackLabel(path: string): string {
   const seg = path.split("?")[0].split("/")[2] ?? "";
   return LABELS[seg] ?? "Post";
 }
+
+const EDITOR = /^\/social\/c[a-z0-9]{20,32}\/edit$/;
+const POST_PAGE = /^\/social\/c[a-z0-9]{20,32}$/;
+
+/**
+ * The Social posts tab a post's editor belongs to: the list it was opened from, the same place its "←" link and its
+ * Save go back to (the Calendar when it says none) — so editing from Queue lights Queue, not the Overview (2026-12-18,
+ * the owner's "the editing stays within the Overview instead of opening in a separate screen"). Null for any other
+ * page, and for an editor opened from a post's own page (no tab owns that).
+ */
+export function editorTab(pathname: string, back: string | null): string | null {
+  if (!EDITOR.test(pathname)) return null;
+  const path = (safeListBack(back) ?? "/social/calendar").split("?")[0];
+  return POST_PAGE.test(path) ? null : path;
+}

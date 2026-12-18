@@ -20,6 +20,7 @@ import { studioState } from "@/lib/studio";
 import { stripCounts } from "@/lib/stage-counts";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { StageStrip } from "@/components/StageStrip";
+import { NavPendingVeil } from "@/components/NavPendingVeil";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { workspaceBadges, type WorkspaceBadge } from "@/lib/workspace-badges";
 import { setActiveWorkspaceAction } from "@/app/actions/workspace-switch";
@@ -486,6 +487,7 @@ html[data-theme="dark"] .ws-brand {
             operator={canCreateWorkspace}
             role={membership.role}
           />
+          <NavPendingVeil />
           <Suspense fallback={null}><FlashBanner /></Suspense>
           {children}
         </main>

@@ -902,8 +902,9 @@ before changing code in that area.
 - **Stage strip "More ▾"** (E-SHL-13): a stage with more than `INLINE + 1` (7) tabs shows the first 6 inline between
   phone and `xl` widths and folds the rest into a More menu with their badges summed (red if any is urgent); the tab
   you're on is never folded; phones keep the scrolling row and `xl` shows everything.
-- **The Inbox streams** (E-SHL-14): its own `loading.tsx` skeleton, and Results (the weekly series and post performance,
-  its slowest reads) is an async section behind `<Suspense>` so the cards that need someone arrive first.
+- **The Inbox streams** (E-SHL-14): Results (the weekly series and post performance, its slowest reads) is an async
+  section behind `<Suspense>` so the cards that need someone arrive first. (Its own `loading.tsx` skeleton went on
+  2026-12-18 with every other one: the page you're on stays until the next is ready — "No blank page between sections".)
 - **Notification roll-ups** (E-ENG-18, lib/notify.ts): `DEDUPE_HOURS` covers approvals, decisions, schedules, publishes and
   failed generations as well as failures — one item per kind, thing and title a day. A repeated failure
   (`publish_failed`, `generation_failed`, `account_broken`) updates the item already there — "(repeated N times today)",
@@ -1174,7 +1175,7 @@ before changing code in that area.
   inside that workspace. Email links still point straight at the thing (the email is sent before the row exists).
 - **Filters and pages** live in the URL (`lib/notification-list.ts`: `parseNotificationQuery`, `notificationsHref`):
   `kind` (unknown kinds are ignored), `unread=1`, `page` (30 a page; a page past the end redirects to the last —
-  in-page, since `loading.tsx` streams first). Kind chips count within the scope and the unread toggle.
+  in-page). Kind chips count within the scope and the unread toggle.
 - **All workspaces** (`scope=all`) exists only for someone with more than one active membership; each item carries
   its workspace and its time in **that** workspace's posting zone. The single view shows "N unread elsewhere".
   Mark read / "Mark these read" / "Clear read" act on what is shown — scope and kind — and the workspace list always
@@ -6096,3 +6097,34 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   usage row metered as the second, a stream handed over, a 400 not handed over, both refusing → mock, same provider →
   mock), and a real `publishSocialPost` whose Zernio body carries the labels by dial and source. Mutation-tested: the
   hours, the hand-over and the label each fail it (15 failures).
+
+## ⚠ Moving between sections keeps your place: the post being written is kept, no blank page, the editor under its tab (2026-12-18, the owner's "the loading between sections isn't very smooth")
+
+- **Compose and the post editor keep what is being written** (`lib/social/composer-keep.ts`, pure; `SocialComposer`):
+  the composer's state is saved in localStorage as it changes (400 ms after a change), on `pagehide` and on leaving
+  the screen, under `mys:keep:<workspace>:<person>:new` (Compose) or `…:<post id>` (the editor), and read as the
+  screen opens (`openKept`, `restoreCase`). Nothing is kept while the screen is as it opened (`entryToKeep`); a screen
+  only removes what IT wrote, so an untouched screen never removes someone's offer. Kept 7 days (`expiredKeys`, run
+  on every open). A kept state is fitted to the screen as it is now (`fitKept`: gone accounts, Topics and campaigns
+  dropped, a way of sending no longer on offer falls back). Files from the computer are never kept — only their
+  number, so the line says how many to add again. ⚠ Every field a person can change must be STATE in the composer
+  and in `KeptState` — a `defaultValue` field is neither kept nor brought back (watermark, the recycle days, the
+  schedule time and a new category were made state for this).
+- **Sending marks it**: the form's submit sets `sentAt`. On Compose the next open lets a marked post go unless the page
+  came back with `?err=` (`keep.failed`), when it comes back ("didn't go out"). In the editor a kept post carries the
+  post's `updatedAt` (`version`): changes come back only onto that same version; a newer post lets them go — quietly
+  after our own save, with `STALE_LINE` otherwise. ⚠ Never put kept words over a post that changed since.
+- **Compose opened to start from something** (a template, `?media=`) never has a kept post put over it: it is offered
+  (`offerLine`, Open it instead) and replaced once the new one is changed.
+- **The send menu and a kept choice ask the same rule**: `whenAllowed` / `WHEN_ORDER` build `sendChoices`.
+- **No blank page between sections**: there is no `loading.tsx` under `src/app/(app)` (`RouteSkeleton` is gone) — the
+  page you're on stays until the next one is ready. The stage strip and the rail light what was pressed at once and
+  share it through `lib/nav-pending.ts` (`startNav`, pending only while the path is the one it was pressed on —
+  `pendingOn`) — ⚠ neither keeps a press of its own: the strip's own state outlived the trip, and Back to the page it
+  was pressed on lit that tab again; `NavPendingVeil` sets `html[data-nav-pending]`, and globals.css fades `<main>`'s page (never the strip)
+  after 120 ms; it clears on arrival and after 15 s whatever happens. ⚠ A new `loading.tsx` brings the white moment
+  back (the eval fails); a slow page streams its slow part behind its own `<Suspense>` instead, as the Inbox's Results.
+- **A post's editor lights the tab it was opened from** (`editorTab` in `lib/social/list-back.ts`: its `back`, else the
+  Calendar — the same place its "←" and its Save go), never the Overview; opened from a post's own page, no tab.
+- `npm run eval:keep-smooth` (the real functions and the real stage tabs; no browser, no database).
+

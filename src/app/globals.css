@@ -350,6 +350,11 @@ pre, code, kbd, samp, textarea.font-mono, .font-code { font-family: var(--font-c
    with it. */
 
 /* --- Skeleton shimmer for route loading states --- */
+/* A section's page is on the way (lib/nav-pending.ts, NavPendingVeil): the page you're on stays, faded a little after
+   a moment — never a blank placeholder in its place, which is what "turns white for a moment" was (2026-12-18). The
+   strip stays as it is: it already lights what was pressed. */
+html[data-nav-pending] main > :not([data-stage-strip]) { opacity: 0.55; transition: opacity 0.15s ease 0.12s; }
+html[data-nav-pending] { cursor: progress; }
 .shimmer { border-radius: 8px; background: linear-gradient(90deg, var(--line) 25%, var(--zebra) 50%, var(--line) 75%); background-size: 200% 100%; animation: mys-shim 1.3s linear infinite; }
 @keyframes mys-shim { to { background-position: -200% 0; } }
 
