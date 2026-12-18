@@ -52,6 +52,9 @@ export function securityTitle(action: string, entityId: string | null | undefine
     case "account.deleted": return `${who} deleted their account`;
     case "security.2fa_reset": return `The platform operator turned off two-factor sign-in for ${who}`;
     case "security.2fa_requirement_changed": return meta.required ? "Two-factor sign-in is now required for admins" : "Two-factor sign-in is no longer required for admins";
+    // Notices that leave Publisher for a chat (roadmap step 2b): every admin should know where they now go.
+    case "notices.slack_connected": return "This workspace's notices now also go to a Slack channel";
+    case "notices.telegram_connected": return `This workspace's notices now also go to a Telegram chat${str(meta.chat) ? ` (${str(meta.chat)})` : ""}`;
     case "integration.adopted":
       return meta.kind === "mailbox" ? `A mailbox (${str(meta.address) ?? "unnamed"}) was attached to this workspace` : "A Zernio profile was attached to this workspace";
     default: return null;

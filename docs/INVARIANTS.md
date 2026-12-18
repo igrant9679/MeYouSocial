@@ -6007,3 +6007,53 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   visits' key events refused, a percentage rate, a failed landing-page read, a backfill. It found one bug before it
   shipped (AI visits written with the window's date strings). ⚠ The real Google answers (the AI scope, GA4's rate) are
   confirmed only by the first live sync.
+
+## ⚠ Clients and teams in the loop: a client approves an article, notices in Slack and Telegram, notice emails through the bell (2026-12-18, the owner's "Start step 2", roadmap step 2)
+
+- **2a, a client approves an article.** A share link of kind `article-approval` (targetKey = the article id; `lib/share-links.ts`,
+  `lib/client-article.ts`), made by an ADMIN on an article at `final_approval` (Going out → Ask a client,
+  `components/ArticleClientApproval.tsx`, `actions/client-article.ts`); a new link turns the older off. ⚠ **While a link is
+  open the engine never publishes that article**: `publishCandidates` (`lib/sweep-plan.ts`) excludes `waitingForClient` ids
+  — the ONLY engine path that picks articles to publish, so a new one must read it too. A person still can.
+- The client page is `/a/<token>` (one page for both kinds), the preview `/api/client-preview/<token>` — the same render
+  as members' `/api/blog-preview/<id>` (both through `lib/article-preview.ts`), same `PREVIEW_CSP` — ⚠ which holds only
+  because `api/client-preview/` is on `OWN_CSP_PATHS` (`lib/csp.ts`): off that list next.config's general policy replaced the
+  sandbox, found on the local look and checked by `eval:client-article` —, opened only by an open
+  link and only for its one article; our own pictures (`/uploads`, `/api/files`, this host only) are inlined as data URIs
+  (PNG/JPEG/WebP/GIF by their bytes — never SVG; 6 MB each, 16 MB a page). ⚠ Never serve an article by token from a route
+  that doesn't check `kind === "article-approval"` AND the link's workspace.
+- Answers (`clientApproveArticleAction`, `clientSendBackArticleAction`) SPEND the link first (`updateMany … revokedAt: null`
+  = one answer, even from two tabs), act only while the article is at `final_approval`, and act in the name of the admin
+  who sent the link only while they are an active ADMIN. Send back = `CLEAR_APPROVAL` + `draft_review` + a `BlogComment`
+  with `client` set; the REQUIRED check `client-changes` (`editorialChecks`, `openClientComments`) holds it in review until
+  that comment is resolved, whatever `blockOnOpenComments` says. Approve counts as final approval only where
+  `articles:client_final` is `"true"` (WORKSPACE_ONLY, off by default): it sets `scheduledAt` (`clientApprovalAt`: 09:00
+  posting tz on the next publish day, or the next day) only when the article had none.
+- **2b, Slack and Telegram** (`lib/team-chats.ts`, Settings → Slack & Telegram = `/admin/notices`): `notify()` hands each
+  event to `chatNotice` AFTER its dedupe and after the bell rows and email — so a chat gets an event once, and a slow chat
+  never delays them. Only `KIND_GROUP`'s kinds go to a chat (needs: approval_needed, approval_decided, account_broken;
+  published; failed: publish_failed); ⚠ a person's own notice (mention, security, …) never does — add a kind there only on
+  purpose. Unset groups = all four; a broken value = all four, never silence by accident. Every send has an 8 s limit and
+  never throws; the last result is `notices:status`, shown on the page.
+- Slack = a pasted incoming-webhook address `slack:webhook_url`: `webhook_url` is in the keyring's `SECRET_SETTING`, so it
+  is sealed and never shown again; `isSlackWebhook` takes `https://hooks.slack.com/services/…` only; saving sends a test
+  and an address Slack refuses isn't kept.
+- Telegram = ONE platform bot: `api_key:telegram` is in `PLATFORM_MANAGED_KEYS` (operator only, Settings → Keys `#telegram`,
+  `saveTelegramBotAction`: `getMe` then `setWebhook` to `<public url>/api/telegram` with a random `secret_token` and
+  `allowed_updates` message + my_chat_member). `/api/telegram` refuses anything without that secret (constant-time
+  compare). A chat is connected only by `/start <workspaceId>_<16-char nonce>` matching the workspace's unexpired
+  `notices:telegram_connect` (30 min), which is SPENT before the chat is saved; the bot answers nothing else. The chat is
+  stored id first (`chatValue`) because the webhook finds it by `{"id":<n>,`; removed from a chat → the page says so; a
+  group that became a supergroup is followed (`migrate_to_chat_id`).
+- The weekly summary: `sweepWeeklySummaries` (instrumentation, on the digest's cadence), Monday from 09:00 in the posting
+  time zone, numbers read from rows (`weekCounts`), recorded in `notices:weekly_sent` only after a chat took it.
+- **2c**: `notify()` writes the bell rows first (`createManyAndReturn`) and emails each person
+  `/notifications/open/<their row>` (`noticeEmailLink`) — which marks it read, switches workspace and redirects; signed
+  out, it goes through `/signin?next=` back to itself. Someone with the bell off for that kind has no row: their email
+  links to the page. `emailedAt` is stamped after the send, only for mail that left.
+- **Also**: a backfill window (`syncWorkspaceAnalytics` with `range`) no longer writes `analytics:sync_status` or the
+  unmatched pages — it showed the oldest window's "0 matched a post" until the next sync.
+- **Checked:** `npm run eval:team-chats` and `npm run eval:client-article` (the pure rules, the sends against a stand-in
+  fetch) and `npm run eval:step2-db` against a THROWAWAY database (it refuses anything but localhost): a stand-in SMTP
+  server for 2c, the Telegram webhook called directly, the weekly sweep at fixed times, the engine's hold, the review hold.
+  Mutation-tested: the email link, the engine's hold and a personal kind sent to a chat each fail them.

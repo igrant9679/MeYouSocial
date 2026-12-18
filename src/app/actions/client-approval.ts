@@ -7,6 +7,10 @@ import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { openShare } from "@/lib/share-links";
 import { approvePost, requestChanges } from "@/lib/social/review";
+import { getSetting } from "@/lib/settings";
+import { CLEAR_APPROVAL } from "@/lib/blog-gates";
+import { CLIENT_FINAL_KEY, clientApprovalAt, parsePublishDay } from "@/lib/client-article";
+import { getPostingTimeZone, zonedParts, zonedTimeToUtc, formatInZone } from "@/lib/social/slots";
 
 /**
  * A client's answer on an approval link (E-SOC-03). No session: the TOKEN is
@@ -17,9 +21,9 @@ import { approvePost, requestChanges } from "@/lib/social/review";
  * One answer per link: deciding turns the link off.
  */
 
-async function linkFor(token: string) {
+async function linkFor(token: string, kind: "post-approval" | "article-approval" = "post-approval") {
   const share = await openShare(token);
-  if (!share || share.kind !== "post-approval") return null;
+  if (!share || share.kind !== kind) return null;
   const link = await db.shareLink.findUnique({ where: { id: share.id }, select: { createdById: true } });
   if (!link?.createdById) return null;
   const sender = await db.membership.findFirst({ where: { workspaceId: share.workspaceId, userId: link.createdById, status: "active", role: "ADMIN" }, select: { userId: true } });
@@ -57,5 +61,86 @@ export async function clientRequestChangesAction(formData: FormData) {
   await writeAudit({ workspaceId: share.workspaceId, actorId: null, action: "social.client_changes_requested", entityType: "social_post", entityId: share.targetKey, meta: { client: share.label, linkId: share.id, sentBy: senderId, note } });
   await notify({ workspaceId: share.workspaceId, kind: "approval_decided", title: `${share.label ?? "The client"} asked for changes through its approval link`, body: note, path: "/social/approvals", entityType: "social_post", entityId: share.targetKey });
   revalidatePath("/social", "layout");
+  done(token, "Sent — the team has your note. Thank you.");
+}
+
+// ── Articles (roadmap step 2a) ─────────────────────────────────────────────────────────────────────────────────
+
+/** Spend the link before acting, so two presses (or two tabs) give one answer. False when it was already spent. */
+async function spend(id: string): Promise<boolean> {
+  const r = await db.shareLink.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: new Date() } });
+  return r.count === 1;
+}
+
+export async function clientApproveArticleAction(formData: FormData) {
+  const token = String(formData.get("token") ?? "");
+  const l = await linkFor(token, "article-approval");
+  if (!l) done(token, "This link doesn't open any more — nothing was changed.");
+  const { share, senderId } = l;
+  const post = await db.blogPost.findFirst({ where: { id: share.targetKey, workspaceId: share.workspaceId }, select: { id: true, title: true, status: true, scheduledAt: true } });
+  if (!post || post.status !== "final_approval") done(token, "This article isn't waiting for approval any more — nothing was changed.");
+  if (!(await spend(share.id))) done(token, "This link was already answered — nothing more was changed.");
+  const who = share.label ?? "The client";
+
+  // Only where the workspace ticked it does the client's Approve count as final approval: the article gets its
+  // day, as a person's scheduling would give it. Otherwise the answer is recorded and the team decides.
+  const counts = (await getSetting(CLIENT_FINAL_KEY, share.workspaceId).catch(() => "")) === "true";
+  let scheduled: Date | null = null;
+  if (counts && !post.scheduledAt) {
+    const tz = await getPostingTimeZone(share.workspaceId).catch(() => "UTC");
+    const day = parsePublishDay(await getSetting("autopilot:publish_day", share.workspaceId).catch(() => ""));
+    const at = clientApprovalAt(new Date(), tz, day, zonedParts, zonedTimeToUtc);
+    const r = await db.blogPost.updateMany({ where: { id: post.id, status: "final_approval", scheduledAt: null }, data: { scheduledAt: at } });
+    if (r.count) {
+      scheduled = at;
+      await writeAudit({ workspaceId: share.workspaceId, actorId: null, action: "blog.scheduled", entityType: "blog_post", entityId: post.id, meta: { scheduledAt: at.toISOString(), via: "client", client: share.label, sentBy: senderId } });
+    }
+  }
+  await writeAudit({ workspaceId: share.workspaceId, actorId: null, action: "blog.client_approved", entityType: "blog_post", entityId: post.id, meta: { client: share.label, linkId: share.id, sentBy: senderId, counts } });
+  const tz = scheduled ? await getPostingTimeZone(share.workspaceId).catch(() => "UTC") : null;
+  await notify({
+    workspaceId: share.workspaceId,
+    kind: "approval_decided",
+    title: `${who} approved “${post.title.slice(0, 120)}” through its approval link`,
+    body: counts
+      ? scheduled ? `That counts as final approval here: it publishes ${formatInZone(scheduled, tz!)} (${tz}), after the checks run again.` : "That counts as final approval here; it keeps the day it already had."
+      : "It still waits for the team's final approval.",
+    path: `/blog/${post.id}`,
+    entityType: "blog_post",
+    entityId: post.id,
+  });
+  revalidatePath(`/blog/${post.id}`);
+  revalidatePath("/publish");
+  done(token, "Approved — thank you. The team has been told.");
+}
+
+export async function clientSendBackArticleAction(formData: FormData) {
+  const token = String(formData.get("token") ?? "");
+  const note = String(formData.get("note") ?? "").trim().slice(0, 1000);
+  const l = await linkFor(token, "article-approval");
+  if (!l) done(token, "This link doesn't open any more — nothing was changed.");
+  if (!note) redirect(`/a/${encodeURIComponent(token)}?err=${encodeURIComponent("Say what should change — the note goes to the team.")}`);
+  const { share, senderId } = l;
+  const post = await db.blogPost.findFirst({ where: { id: share.targetKey, workspaceId: share.workspaceId }, select: { id: true, title: true, status: true } });
+  if (!post || post.status !== "final_approval") done(token, "This article isn't waiting for approval any more — nothing was changed.");
+  if (!(await spend(share.id))) done(token, "This link was already answered — nothing more was changed.");
+  const who = share.label ?? "The client";
+
+  // Back to review, approval cleared; the note is a comment that names the client, and the required check
+  // "client-changes" holds the article in review until someone resolves it.
+  const moved = await db.blogPost.updateMany({ where: { id: post.id, status: "final_approval" }, data: { ...CLEAR_APPROVAL, status: "draft_review" } });
+  await db.blogComment.create({ data: { postId: post.id, authorId: senderId, body: note, client: share.label ?? "Client" } });
+  await writeAudit({ workspaceId: share.workspaceId, actorId: null, action: "blog.client_sent_back", entityType: "blog_post", entityId: post.id, meta: { client: share.label, linkId: share.id, sentBy: senderId, note, moved: moved.count === 1 } });
+  await notify({
+    workspaceId: share.workspaceId,
+    kind: "approval_decided",
+    title: `${who} sent “${post.title.slice(0, 120)}” back through its approval link`,
+    body: `${note.slice(0, 400)} — it is back in review until their comment is resolved.`,
+    path: `/blog/${post.id}?open=review#group-review`,
+    entityType: "blog_post",
+    entityId: post.id,
+  });
+  revalidatePath(`/blog/${post.id}`);
+  revalidatePath("/publish");
   done(token, "Sent — the team has your note. Thank you.");
 }

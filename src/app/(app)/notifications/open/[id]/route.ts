@@ -17,7 +17,8 @@ import { safeNotificationTarget } from "@/lib/notification-list";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
-  if (!user) redirect("/signin");
+  // From a notice email while signed out: sign in, then open this same notice (step 2c).
+  if (!user) redirect(`/signin?next=${encodeURIComponent(`/notifications/open/${id}`)}`);
   const memberOf = new Set(user.memberships.filter((m) => m.status === "active").map((m) => m.workspaceId));
   const n = await db.notification.findFirst({ where: { id, userId: user.id }, select: { id: true, workspaceId: true, url: true, readAt: true } });
   if (!n || !memberOf.has(n.workspaceId)) redirect(`/notifications?error=${encodeURIComponent("That notification isn't yours to open, or its workspace is gone.")}`);

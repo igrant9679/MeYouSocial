@@ -1061,6 +1061,9 @@ model BlogComment {
   mentionIds   String[]  @default([])
   resolvedById String?
   resolvedAt   DateTime?
+  // Roadmap step 2a: a client's "Send back" through an approval link — who the link was for. Set, the comment
+  // holds the article in review (the required "client-changes" check) until someone resolves it.
+  client       String?
   createdAt DateTime @default(now())
 
   post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)

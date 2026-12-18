@@ -64,7 +64,8 @@ export async function ideasToDraft(workspaceId: string, opts: { write?: boolean 
  * The articles the publishing step looks at, oldest first: at final approval,
  * not live yet (or a refresh of a live one), and — in auto mode on the publish
  * day — unscheduled or due; otherwise only a due time a person set. Nothing at
- * all without a connected site. The checks run after this, per article.
+ * all without a connected site, and never an article whose client link is open.
+ * The checks run after this, per article.
  */
 export async function publishCandidates(workspaceId: string, mode: string, now = new Date()) {
   let autoToday = mode === "auto";
@@ -82,14 +83,18 @@ export async function publishCandidates(workspaceId: string, mode: string, now =
   // Not on WordPress yet — or a refresh, whose publish updates its own post in place.
   const notLive = { OR: [{ wpPostId: null, refreshStartedAt: null }, { wpPostId: { not: null }, refreshStartedAt: { not: null } }] };
   const hasSite = (await db.wordPressConnection.count({ where: { workspaceId } })) > 0;
+  // An article a client is asked about waits for the answer (roadmap step 2a): never the engine's while the link is open.
+  const { waitingForClient } = await import("@/lib/client-article");
+  const waiting = hasSite ? await waitingForClient(workspaceId, now) : [];
+  const notWaiting = waiting.length ? { id: { notIn: waiting } } : {};
   const candidates = !hasSite || (mode !== "auto" && mode !== "assisted") ? [] : await db.blogPost.findMany({
     where: autoToday
-      ? { workspaceId, status: "final_approval", AND: [notLive, { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] }] }
-      : { workspaceId, status: "final_approval", ...notLive, scheduledAt: { lte: now } },
+      ? { workspaceId, status: "final_approval", ...notWaiting, AND: [notLive, { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] }] }
+      : { workspaceId, status: "final_approval", ...notLive, ...notWaiting, scheduledAt: { lte: now } },
     orderBy: { updatedAt: "asc" },
     take: 20,
   });
-  return { autoToday, publishDay, hasSite, candidates };
+  return { autoToday, publishDay, hasSite, candidates, waitingForClient: waiting.length };
 }
 
 /**

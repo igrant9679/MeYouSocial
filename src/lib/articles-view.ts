@@ -93,7 +93,7 @@ const CHECK_GROUP: Record<string, OpenKey> = {
   "meta-title": "search", "meta-desc": "search", slug: "search", "kw-title": "search", "kw-body": "search",
   "keyword-overlap": "search", "slug-duplicate": "search",
   "img-featured": "pictures", "img-og": "pictures", "img-alt": "pictures",
-  "needs-source": "review", citations: "review",
+  "needs-source": "review", citations: "review", "client-changes": "review",
 };
 /** Where a check is fixed: its group, or the text for anything about the writing itself. */
 export function groupForCheck(id: string): OpenKey {

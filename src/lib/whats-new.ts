@@ -41,6 +41,30 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18-client-approves-article",
+    date: "2026-12-18",
+    title: "A client can approve an article",
+    body: "At final approval, an article's Going out group has Ask a client: a link your client opens without an account to read the article as it will look on your site, then Approve or Send back with a note. The engine waits for their answer.",
+    href: "/publish",
+    cta: "Open Articles",
+    admin: true,
+  },
+  {
+    id: "2026-12-18-slack-telegram",
+    date: "2026-12-18",
+    title: "Notices in Slack and Telegram",
+    body: "Settings → Slack & Telegram sends this workspace's notices to a Slack channel or a Telegram chat: what needs someone, what was published, sends that failed and a weekly summary — you pick which.",
+    href: "/admin/notices",
+    cta: "Open Slack & Telegram",
+    admin: true,
+  },
+  {
+    id: "2026-12-18-notice-emails-mark-read",
+    date: "2026-12-18",
+    title: "Opening a notice email marks it read",
+    body: "A notice email now opens through the bell: the notice is marked read and you land in the right workspace.",
+  },
+  {
     id: "2026-12-17-what-articles-led-to",
     date: "2026-12-17",
     title: "What your articles led to",

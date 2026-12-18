@@ -11,9 +11,12 @@ import { PRODUCT } from "@/lib/product";
  * allowed to throw: a notification failing must never take down the publish or
  * approval it was reporting on.
  *
- * Slack is listed in FR-16 as a third channel — it needs an app registration
- * and an OAuth flow, so it stays a connector to build, not a stub to pretend
- * with.
+ * Slack and Telegram (roadmap step 2b, 2026-12-17): a workspace's chats take
+ * the kinds lib/team-chats.ts groups, once per event, after the dedupe below —
+ * a pasted Slack channel address and the platform's Telegram bot, no OAuth.
+ *
+ * A notice email links through the bell (`/notifications/open/<id>`, step 2c):
+ * opening it marks that person's row read, as clicking it in the bell does.
  */
 
 export const NOTIFICATION_KINDS = [
@@ -164,7 +167,6 @@ export async function notify(input: NotifyInput): Promise<number> {
       : await defaultRecipients(input.workspaceId, input.kind);
     if (input.excludeUserId) recipients = recipients.filter((id) => id !== input.excludeUserId);
     recipients = [...new Set(recipients)];
-    if (!recipients.length) return 0;
 
     // A day of failed generations about different things rolls into one item
     // once there are ROLLUP_AFTER of them, rather than one per thing.
@@ -204,25 +206,57 @@ export async function notify(input: NotifyInput): Promise<number> {
       }
     }
 
+    // The workspace's chats, once per event — even when the only person who could be told caused it. Last, so a
+    // slow Slack or Telegram never holds up the bell or the email (each has its own 8 s limit and never throws).
+    const toChats = async () => {
+      const { chatNotice } = await import("@/lib/team-chats");
+      await chatNotice(input.workspaceId, input).catch(() => undefined);
+    };
+    if (!recipients.length) {
+      await toChats();
+      return 0;
+    }
+
     const prefs = await preferencesFor(input.workspaceId, recipients, input.kind);
     const inAppFor = recipients.filter((id) => prefs.get(id)?.inApp !== false);
     const emailFor = recipients.filter((id) => prefs.get(id)?.email);
 
-    // Email first, so emailedAt marks mail that LEFT — a mocked send (no
-    // mailbox, SMTP blocked) is not delivered and isn't stamped (ENG-20).
+    // The bell's rows first (step 2c): each person's email opens THEIR row through
+    // /notifications/open/<id>, which marks it read and lands where it points.
+    const rows = inAppFor.length
+      ? await db.notification.createManyAndReturn({
+          data: inAppFor.map((userId) => ({
+            workspaceId: input.workspaceId,
+            userId,
+            kind: input.kind,
+            title: input.title.slice(0, 200),
+            body: input.body?.slice(0, 1000) ?? null,
+            url: input.path ?? null,
+            entityType: input.entityType ?? null,
+            entityId: input.entityId ?? null,
+          })),
+          select: { id: true, userId: true },
+        })
+      : [];
+    const rowOf = new Map(rows.map((r) => [r.userId, r.id]));
+
+    // emailedAt marks mail that LEFT — a mocked send (no mailbox, SMTP blocked)
+    // is not delivered and isn't stamped (ENG-20).
     const delivered = new Set<string>();
     if (emailFor.length) {
       const users = await db.user.findMany({
         where: { id: { in: emailFor } },
         select: { id: true, email: true, name: true },
       });
-      const origin = await getPublicUrl();
-      const link = input.path ? `${origin.replace(/\/+$/, "")}${input.path}` : origin;
+      const origin = (await getPublicUrl()).replace(/\/+$/, "");
       await Promise.all(
         users
           .filter((u) => !!u.email)
-          .map((u) =>
-            mailerFor(input.workspaceId)
+          .map((u) => {
+            const row = rowOf.get(u.id);
+            // Someone who turned the bell off for this kind has no row: their email goes straight to the page.
+            const link = noticeEmailLink(origin, row ?? null, input.path ?? null);
+            return mailerFor(input.workspaceId)
               .send({
                 to: u.email!,
                 subject: input.title.slice(0, 150),
@@ -235,31 +269,26 @@ export async function notify(input: NotifyInput): Promise<number> {
                 text: `${input.title}\n\n${input.body ?? ""}\n\n${link}`,
               })
               .then((r) => { if (!r.mocked) delivered.add(u.id); })
-              .catch(() => undefined),
-          ),
+              .catch(() => undefined);
+          }),
       );
     }
-    if (inAppFor.length) {
-      await db.notification.createMany({
-        data: inAppFor.map((userId) => ({
-          workspaceId: input.workspaceId,
-          userId,
-          kind: input.kind,
-          title: input.title.slice(0, 200),
-          body: input.body?.slice(0, 1000) ?? null,
-          url: input.path ?? null,
-          entityType: input.entityType ?? null,
-          entityId: input.entityId ?? null,
-          emailedAt: delivered.has(userId) ? new Date() : null,
-        })),
-      });
-    }
+    const stamped = [...delivered].map((id) => rowOf.get(id)).filter((id): id is string => !!id);
+    if (stamped.length) await db.notification.updateMany({ where: { id: { in: stamped } }, data: { emailedAt: new Date() } });
 
+    await toChats();
     return inAppFor.length;
   } catch {
     // A notification must never break the thing it reports on.
     return 0;
   }
+}
+
+/** A notice email's link: through the person's bell row when they have one (it opens and marks it read), else the page itself. */
+export function noticeEmailLink(origin: string, rowId: string | null, path: string | null): string {
+  const base = origin.replace(/\/+$/, "");
+  if (rowId) return `${base}/notifications/open/${encodeURIComponent(rowId)}`;
+  return path && path.startsWith("/") && !path.startsWith("//") ? `${base}${path}` : base;
 }
 
 function escapeHtml(s: string): string {

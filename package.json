@@ -71,6 +71,9 @@
     "eval:mcp-signin": "tsx scripts/mcp-signin-eval.mts",
     "eval:prompt-date": "tsx scripts/prompt-date-eval.mts",
     "eval:content-earned": "tsx scripts/content-earned-eval.mts",
+    "eval:team-chats": "tsx scripts/team-chats-eval.mts",
+    "eval:client-article": "tsx scripts/client-article-eval.mts",
+    "eval:step2-db": "tsx scripts/step2-db-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
     "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },

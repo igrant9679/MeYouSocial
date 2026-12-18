@@ -191,6 +191,8 @@ export type EditorialContext = {
   openComments?: number;
   /** BrandKit.blockOnOpenComments: open comments hold final approval. */
   blockOnOpenComments?: boolean;
+  /** A client's send-back not yet resolved (roadmap step 2a) — always holds the article in review. */
+  openClientComments?: number;
 };
 
 /** Resolve the rules this post is answerable to. */
@@ -198,10 +200,11 @@ export async function loadEditorialContext(
   workspaceId: string,
   post: { id?: string; smeProfileId?: string | null; title?: string; focusKeyword?: string | null; audience?: string | null },
 ): Promise<EditorialContext> {
-  const [sme, brand, openComments] = await Promise.all([
+  const [sme, brand, openComments, openClientComments] = await Promise.all([
     selectSmeProfile(workspaceId, post),
     db.brandKit.findUnique({ where: { workspaceId }, select: { toneGuardrails: true, blockOnOpenComments: true } }),
     post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false } }) : Promise.resolve(undefined),
+    post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false, client: { not: null } } }) : Promise.resolve(undefined),
   ]);
   return {
     smeName: sme?.name ?? null,
@@ -209,6 +212,7 @@ export async function loadEditorialContext(
     guardrails: brand?.toneGuardrails ?? null,
     openComments,
     blockOnOpenComments: brand?.blockOnOpenComments ?? false,
+    openClientComments,
   };
 }
 
@@ -289,6 +293,18 @@ export function editorialChecks(body: string, ctx: EditorialContext): CheckResul
       pass: ctx.openComments === 0,
       required: !!ctx.blockOnOpenComments,
       detail: ctx.openComments === 0 ? "none open" : `${ctx.openComments} open${ctx.blockOnOpenComments ? " — they hold final approval" : ""}`,
+    });
+  }
+
+  // Roadmap step 2a: a client sent it back through an approval link — it stays in review until someone
+  // resolves the client's comment, whatever the workspace says about other comments.
+  if (ctx.openClientComments) {
+    checks.push({
+      id: "client-changes",
+      label: "The client's changes are done",
+      pass: false,
+      required: true,
+      detail: `${ctx.openClientComments} from the client still open — resolve ${ctx.openClientComments === 1 ? "it" : "them"} in Review once the changes are made`,
     });
   }
 

@@ -120,6 +120,7 @@ import { InternalLinks } from "./InternalLinks";
 import { ReadabilityCoach } from "./ReadabilityCoach";
 import { FixLink, SaveBar } from "./ArticleControls";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
+import { ArticleClientApproval } from "@/components/ArticleClientApproval";
 import {
   GROUPS, STEP_HUE, articleHref, editorButtons, failingIn, failingRequired, gateLine, goingGroup, groupForCheck, heldNotice,
   openFromAddress, overrideCovers, passLine, picturesGroup, publishDayName, resultsGroup, reviewGroup, searchGroup, shareGroup, stateHue,
@@ -1179,6 +1180,11 @@ export default async function BlogPostPage({
               </div>
             )}
 
+            {/* Ask a client (roadmap step 2a) — a link they answer without an account; the engine waits for it. */}
+            {post.status === "final_approval" && admin && (
+              <ArticleClientApproval workspaceId={workspace.id} postId={post.id} scheduled={!!post.scheduledAt} mode={modes.publishing} publishDayRaw={publishDayRaw} tz={tz} />
+            )}
+
             {/* WordPress publish (FR-11) — from final approval onward */}
             {(post.status === "final_approval" || post.status === "published") && (
               <div className="flex flex-wrap items-center gap-2 text-xs border-t border-[var(--line)] pt-2" data-wordpress>
@@ -1574,7 +1580,7 @@ export default async function BlogPostPage({
                       </p>
                       <div className="flex flex-wrap items-center gap-2 mt-1">
                         <span className="font-mono text-micro text-[var(--mute)]">
-                          {commentAuthor(c.authorId)} · {formatZonedMoment(c.createdAt, readTz)}
+                          {c.client ? <span data-comment-client="">From {c.client}, through the client link {commentAuthor(c.authorId)} sent</span> : commentAuthor(c.authorId)} · {formatZonedMoment(c.createdAt, readTz)}
                           {c.resolved && c.resolvedById ? <> · resolved by {commentAuthor(c.resolvedById)}{c.resolvedAt ? ` ${formatZonedMoment(c.resolvedAt, readTz)}` : ""}</> : null}
                         </span>
                         {editor && (

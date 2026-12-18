@@ -30,7 +30,8 @@ import { db } from "@/lib/db";
  * project, not per workspace, so one tenant can exhaust another's. Only add a
  * credential the operator genuinely intends to pool.
  */
-export const PLATFORM_MANAGED_KEYS: ReadonlySet<string> = new Set(["api_key:youtube"]);
+// `api_key:telegram` (2026-12-17): ONE Publisher bot for every workspace, made by the operator (lib/team-chats.ts).
+export const PLATFORM_MANAGED_KEYS: ReadonlySet<string> = new Set(["api_key:youtube", "api_key:telegram"]);
 
 export function isPlatformManagedKey(key: string): boolean {
   return PLATFORM_MANAGED_KEYS.has(key);
@@ -64,6 +65,16 @@ export const WORKSPACE_ONLY_KEYS: ReadonlySet<string> = new Set([
   "ai:tier:best",
   "ai:tier:assistant",
   "ai:allow_deepseek",
+  // Where this workspace's notices go in Slack and Telegram, and what a client's Approve does (roadmap step 2):
+  // a platform row must never send one company's notices to a channel, or change another's approvals.
+  "slack:webhook_url",
+  "notices:slack_kinds",
+  "notices:telegram_chat",
+  "notices:telegram_kinds",
+  "notices:telegram_connect",
+  "notices:status",
+  "notices:weekly_sent",
+  "articles:client_final",
 ]);
 
 /**

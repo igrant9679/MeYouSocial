@@ -257,6 +257,8 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
             { href: "/admin/usage", label: "Usage", also: ["/admin/limits"], group: "AI & keys" },
             { href: "/admin/settings", label: "Workspace", group: "Workspace" },
             { href: "/admin/email", label: "Email", group: "Workspace" },
+            // Notices in a Slack channel or a Telegram chat (roadmap step 2b, 2026-12-17).
+            { href: "/admin/notices", label: "Slack & Telegram", group: "Workspace" },
             { href: "/admin/analytics", label: "Analytics", group: "Workspace" },
             // The background queue: retry, cancel, what gave up (E-ENG-17).
             { href: "/admin/jobs", label: "Jobs", group: "Workspace" },

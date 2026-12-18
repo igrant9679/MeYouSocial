@@ -445,8 +445,12 @@ export async function syncWorkspaceAnalytics(
     postsMatched = new Set(data.map((d) => d.postId)).size;
   }
 
-  await recordSyncStatus(workspaceId, outcome);
-  if (gscOk || ga4Ok) await recordUnmatched(workspaceId, unmatched).catch(() => undefined);
+  // A backfill window (range set) is history, not the latest read: its status and unmatched pages would replace
+  // the regular sync's until the next one — "0 matched a post" from a window 16 months back (2026-12-17).
+  if (!range) {
+    await recordSyncStatus(workspaceId, outcome);
+    if (gscOk || ga4Ok) await recordUnmatched(workspaceId, unmatched).catch(() => undefined);
+  }
   const failed = (Object.entries(outcome) as Array<[Source, SourceOutcome]>).filter(([, o]) => !o.ok);
   if (rowsWritten) {
     await writeAudit({

@@ -52,6 +52,7 @@ export async function register() {
     __analyticsTimer?: ReturnType<typeof setInterval>;
     __jobsTimer?: ReturnType<typeof setInterval>;
     __digestTimer?: ReturnType<typeof setInterval>;
+    __weeklyChatsTimer?: ReturnType<typeof setInterval>;
     __reportsTimer?: ReturnType<typeof setInterval>;
     __uploadsTimer?: ReturnType<typeof setInterval>;
     __thumbTestsTimer?: ReturnType<typeof setInterval>;
@@ -296,6 +297,16 @@ export async function register() {
   setTimeout(digestSweep, 4 * 60 * 1000);
   globals.__digestTimer = setInterval(digestSweep, digestMin * 60 * 1000);
   console.log(`[digest] armed — every ${digestMin} min`);
+
+  // The weekly summary in Slack and Telegram (roadmap step 2b): Monday from 09:00 in each workspace's posting
+  // time zone, to the chats that take it; once a week per workspace, recorded only after a chat took it.
+  const weeklySweep = guarded("weekly-chats", 5 * 60_000, async () => {
+    const { sweepWeeklySummaries } = await import("@/lib/team-chats");
+    const { sent } = await sweepWeeklySummaries();
+    if (sent > 0) console.log(`[team-chats] sent ${sent} weekly summar${sent === 1 ? "y" : "ies"}`);
+  });
+  setTimeout(weeklySweep, 6 * 60 * 1000);
+  globals.__weeklyChatsTimer = setInterval(weeklySweep, digestMin * 60 * 1000);
 
   // Scheduled reports (E-MEA-03): each due schedule is claimed (nextAt moved
   // on, compare-and-set) before its email goes, so a tick or a second replica

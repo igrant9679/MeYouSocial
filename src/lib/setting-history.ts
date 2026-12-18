@@ -12,7 +12,7 @@ import { isSecretSetting } from "@/lib/keyring";
  * `governance.mode_set` rows.
  */
 
-const BOOKKEEPING = [/^autopilot:(cycle_status|heartbeat)$/, /^analytics:(unmatched|sync_status)$/, /^autonomy:restore$/, /^wordpress:last_probe$/, /^llm:refusal:/, /^security:rotation_since$/, /:refresh_token$/];
+const BOOKKEEPING = [/^autopilot:(cycle_status|heartbeat)$/, /^analytics:(unmatched|sync_status)$/, /^autonomy:restore$/, /^wordpress:last_probe$/, /^llm:refusal:/, /^security:rotation_since$/, /:refresh_token$/, /^notices:(status|weekly_sent|telegram_connect)$/, /^telegram:(bot|webhook_secret)$/];
 const HIDDEN = /:(refresh_token|client_secret|access_token)$/;
 
 export const isRecordedSetting = (key: string) => !BOOKKEEPING.some((r) => r.test(key));

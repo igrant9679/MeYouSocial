@@ -14,7 +14,7 @@ import { PLATFORM_DEFAULT_MODEL_KEY, getModel, modelLabel } from "@/lib/llm/mode
 import { getVideoProviderSetting } from "@/lib/video";
 import { getImageProviderSetting, resolveImageProviderName } from "@/lib/images";
 import { getStorageBackendSetting } from "@/lib/storage";
-import { isPlatformManagedKey, SHAREABLE_KEYS } from "@/lib/settings";
+import { getSetting, isPlatformManagedKey, SHAREABLE_KEYS } from "@/lib/settings";
 import { sharesGiven, sharesTaken, shareTargets, shareKeyLabel, type TakenShare, type TakenState } from "@/lib/key-shares";
 import { shareKeyAction, stopKeyShareAction } from "@/app/actions/key-shares";
 import { checkKeyFormat } from "@/lib/key-format";
@@ -26,6 +26,7 @@ import { getPublicUrl } from "@/lib/public-url";
 import { SubmitButton } from "@/components/SubmitButton";
 import { keyHistory, ROTATION_SETTING, type KeyChange } from "@/lib/key-history";
 import { rotationChecklistAction } from "@/app/actions/api-keys";
+import { removeTelegramBotAction, saveTelegramBotAction } from "@/app/actions/team-chats";
 import { formatDay } from "@/lib/zoned-dates";
 import { requestNow } from "@/lib/request-time";
 
@@ -139,6 +140,10 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
   const gdriveConfigured = driveMode === "oauth" ? driveOauth.connected : Boolean(gdriveSa && gdriveFolder);
   // Live check only when it can possibly succeed — keeps the page fast otherwise.
   const drive = isPlatformOperator && gdriveConfigured ? await gdriveStatus() : null;
+  // The platform's Telegram bot, for the operator's card — never its token.
+  const telegram = isPlatformOperator
+    ? await getSetting("telegram:bot").then((raw) => { try { return raw ? (JSON.parse(raw) as { username?: string; webhook?: string | null; webhookError?: string | null }) : null; } catch { return null; } }, () => null)
+    : null;
   // OpenRouter for every workspace (2026-11-27): the shared key's presence — never any of it —
   // and the platform default, for the operator only.
   const sharedOpenRouter = isPlatformOperator
@@ -395,6 +400,40 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
               ? "A workspace with its own Claude, Gemini or OpenRouter key keeps using it; a workspace that picked its own model keeps that model."
               : "Paste the shared key first: OpenRouter's models are offered here once it is in."}
           </p>
+        </section>
+      )}
+
+      {/* Publisher's Telegram bot (roadmap step 2b, 2026-12-17): ONE bot for every workspace, the operator's alone.
+          The token is never shown; workspaces connect a chat on Settings → Slack & Telegram. */}
+      {isPlatformOperator && (
+        <section id="telegram" className="card mb-3 scroll-mt-20 text-xs flex flex-col gap-2" data-platform-telegram={telegram ? "set" : "none"}>
+          <div>
+            <div className="font-mono font-bold text-sm">Telegram bot for every workspace <span className="font-normal text-[var(--mute)]">— platform operator</span></div>
+            <p className="m-0 mt-0.5 text-[var(--mute)] leading-relaxed">
+              Workspaces get their notices in a Telegram chat through this one bot. Make it once: in Telegram, message
+              @BotFather, send /newbot, give it a name and a username ending in &ldquo;bot&rdquo;, and paste the token it
+              gives you. Saving checks the token with Telegram and tells Telegram where to send the bot&apos;s messages.
+            </p>
+          </div>
+          {telegram ? (
+            <p className="m-0" data-telegram-bot="">
+              <b>Bot:</b> <span style={{ color: "var(--green-on)" }}>@{telegram.username}</span>
+              {telegram.webhookError
+                ? <span style={{ color: "var(--rose-on)" }}> — Telegram refused the webhook ({telegram.webhookError}); save the token again from the live address.</span>
+                : telegram.webhook ? <span className="text-[var(--mute)]"> — messages come to {telegram.webhook}</span> : null}
+            </p>
+          ) : (
+            <p className="m-0 text-[var(--mute)]"><b>Bot:</b> not set up</p>
+          )}
+          <form action={saveTelegramBotAction} className="flex flex-wrap gap-2">
+            <input name="token" type="password" autoComplete="off" spellCheck={false} placeholder={telegram ? "Paste a new token to replace it" : "Paste the bot's token from BotFather"} className="flex-1 min-w-40 font-code text-xs" aria-label="The Telegram bot's token" />
+            <SubmitButton className="btn primary sm" pendingText="Checking with Telegram…">Save</SubmitButton>
+          </form>
+          {telegram && (
+            <form action={removeTelegramBotAction}>
+              <SubmitButton className="btn sm" pendingText="Removing…"><span style={{ color: "var(--rose-on)" }}>Remove the bot</span></SubmitButton>
+            </form>
+          )}
         </section>
       )}
 
