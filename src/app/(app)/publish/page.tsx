@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireMembership, canAdmin, canEdit } from "@/lib/acl";
-import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
+import { formatInZone, getPostingTimeZone, zonedParts, zonedTimeToUtc } from "@/lib/social/slots";
+import { PUBLISH_HOURS_KEY, publishHours, publishWindow } from "@/lib/publish-hours";
+import { parsePublishDay } from "@/lib/client-article";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { getModes, isGloballyPaused } from "@/lib/governance";
@@ -14,7 +16,7 @@ import { AddLiveLink } from "@/components/AddLiveLink";
 import { FlashNotice } from "@/components/FlashNotice";
 import { ArticlesHead } from "@/components/ArticlesHead";
 import {
-  STEP_HUE, STEP_LABEL, STEPS, articleHref, doingLine, finalEmptyLine, headSentence, heldLine, nextLine, nextPublishDay, orderDoing,
+  STEP_HUE, STEP_LABEL, STEPS, articleHref, doingLine, finalEmptyLine, headSentence, heldLine, nextLine, nextPublishRun, orderDoing,
   publishDayName, shortDay, stepTiles, wordsIn, type Step,
 } from "@/lib/articles-view";
 
@@ -38,7 +40,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
   const editor = canEdit(membership.role);
   const tz = await getPostingTimeZone(workspace.id);
   const now = new Date();
-  const [ready, published, wp, publishDayRaw, modes, writing, counts, approvedIdeas, paused] = await Promise.all([
+  const [ready, published, wp, publishDayRaw, modes, writing, counts, approvedIdeas, paused, hoursRaw] = await Promise.all([
     db.blogPost.findMany({ where: { workspaceId: workspace.id, status: "final_approval" }, orderBy: { updatedAt: "asc" }, take: 10, select: { id: true, title: true, scheduledAt: true, wpPostId: true, refreshStartedAt: true, publishedUrl: true } }),
     db.blogPost.findMany({ where: { workspaceId: workspace.id, status: "published" }, orderBy: { publishedAt: "desc" }, take: 6, select: { id: true, title: true, publishedAt: true, publishedUrl: true, topic: { select: { name: true } } } }),
     db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id }, select: { baseUrl: true } }),
@@ -57,6 +59,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
     // approve an idea that will then sit there because the pause is on.
     db.blogIdea.count({ where: { workspaceId: workspace.id, status: "approved" } }),
     isGloballyPaused(workspace.id),
+    getSetting(PUBLISH_HOURS_KEY, workspace.id).catch(() => ""),
   ]);
   // Ordered by which blocker actually dominates: a pause stops everything, a
   // manual mode stops the sweep, and only then does the pool matter.
@@ -80,7 +83,10 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
   const day = publishDayName(publishDayRaw);
   // Automatic only with a website to publish to: without one nothing goes out by itself, whatever the dial says.
   const auto = modes.publishing === "auto" && !!wp;
-  const when = nextPublishDay(now, publishDayRaw, tz);
+  // The publish day has hours (roadmap step 3a): outside them what is ready waits, and the line says until when.
+  const dayNum = parsePublishDay(publishDayRaw);
+  const hours = publishHours(hoursRaw, dayNum !== null);
+  const when = nextPublishRun(now, publishDayRaw, tz, publishWindow(now, tz, dayNum, hours, zonedParts, zonedTimeToUtc), hours);
   // What holds each article in review, as checks (their ids say where each is fixed).
   const reviewFailing = new Map<string, Awaited<ReturnType<typeof blockingCheckResults>>>();
   for (const p of writing) if (p.status === "draft_review") reviewFailing.set(p.id, await blockingCheckResults(workspace.id, p.id));
@@ -113,6 +119,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
           <p className="text-xs m-0 mt-0.5 flex flex-wrap gap-x-2" data-next-publish>
             {under && <span className="font-semibold">{under}</span>}
             {admin && auto && wp && <Link href="/setup?open=publishDay" className="underline text-[var(--accent-on)]">Change the day</Link>}
+            {admin && auto && wp && <Link href="/setup?open=publishHours" className="underline text-[var(--accent-on)]">Change the hours</Link>}
           </p>
         ) : null}
       />

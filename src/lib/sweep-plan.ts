@@ -63,22 +63,32 @@ export async function ideasToDraft(workspaceId: string, opts: { write?: boolean 
 /**
  * The articles the publishing step looks at, oldest first: at final approval,
  * not live yet (or a refresh of a live one), and — in auto mode on the publish
- * day — unscheduled or due; otherwise only a due time a person set. Nothing at
- * all without a connected site, and never an article whose client link is open.
- * The checks run after this, per article.
+ * day, inside the publishing hours — unscheduled or due; otherwise only a due
+ * time a person set. Nothing at all without a connected site, and never an
+ * article whose client link is open. The checks run after this, per article.
  */
 export async function publishCandidates(workspaceId: string, mode: string, now = new Date()) {
   let autoToday = mode === "auto";
   let publishDay: number | null = null;
+  let hours: import("@/lib/publish-hours").Hours | null = null;
+  let window: import("@/lib/publish-hours").Window | null = null;
   if (autoToday) {
-    // `autopilot:publish_day` (Date#getDay 0–6) — read in the posting timezone, never the server's.
+    // `autopilot:publish_day` (Date#getDay 0–6) and `autopilot:publish_hours` (roadmap step 3a) — read in the
+    // posting timezone, never the server's. Outside them only an article with a time a person set goes out.
     const { getSetting } = await import("@/lib/settings");
-    const day = parseInt(await getSetting("autopilot:publish_day", workspaceId).catch(() => ""), 10);
-    if (Number.isInteger(day) && day >= 0 && day <= 6) {
-      publishDay = day;
-      const { getPostingTimeZone, zonedParts } = await import("@/lib/social/slots");
-      autoToday = zonedParts(now, await getPostingTimeZone(workspaceId)).weekday === day;
-    }
+    const [{ getPostingTimeZone, zonedParts, zonedTimeToUtc }, { PUBLISH_HOURS_KEY, publishHours, publishWindow }] = await Promise.all([
+      import("@/lib/social/slots"), import("@/lib/publish-hours"),
+    ]);
+    const [dayRaw, hoursRaw, tz] = await Promise.all([
+      getSetting("autopilot:publish_day", workspaceId).catch(() => ""),
+      getSetting(PUBLISH_HOURS_KEY, workspaceId).catch(() => ""),
+      getPostingTimeZone(workspaceId),
+    ]);
+    const day = parseInt(dayRaw, 10);
+    if (Number.isInteger(day) && day >= 0 && day <= 6) publishDay = day;
+    hours = publishHours(hoursRaw, publishDay !== null);
+    window = publishWindow(now, tz, publishDay, hours, zonedParts, zonedTimeToUtc);
+    autoToday = window.open;
   }
   // Not on WordPress yet — or a refresh, whose publish updates its own post in place.
   const notLive = { OR: [{ wpPostId: null, refreshStartedAt: null }, { wpPostId: { not: null }, refreshStartedAt: { not: null } }] };
@@ -94,7 +104,7 @@ export async function publishCandidates(workspaceId: string, mode: string, now =
     orderBy: { updatedAt: "asc" },
     take: 20,
   });
-  return { autoToday, publishDay, hasSite, candidates, waitingForClient: waiting.length };
+  return { autoToday, publishDay, hours, window, hasSite, candidates, waitingForClient: waiting.length };
 }
 
 /**

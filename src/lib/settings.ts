@@ -63,6 +63,8 @@ export const WORKSPACE_ONLY_KEYS: ReadonlySet<string> = new Set([
   "ai:tiers",
   "ai:tier:light",
   "ai:tier:best",
+  // The second writer (roadmap step 3b): each admin's own choice, on the workspace's own keys.
+  "ai:second_model",
   "ai:tier:assistant",
   "ai:allow_deepseek",
   // Where this workspace's notices go in Slack and Telegram, and what a client's Approve does (roadmap step 2):
@@ -163,6 +165,30 @@ export async function getSetting(key: string, workspaceId?: string | null): Prom
     // setting was true but the send behaved as if it wasn't" (2026-08-04).
     // A feature silently degrading must at least leave a line in the logs.
     console.warn(`[settings] read failed for "${key}" (ws=${workspaceId ?? "global"}) — returning empty:`, e instanceof Error ? e.message : e);
+  }
+  cache.set(ck, { value, expires: Date.now() + CACHE_TTL_MS });
+  return value;
+}
+
+/**
+ * A value this workspace can use AS ITS OWN: its own row, then (shareable keys only) the row another workspace
+ * shares with it — never the platform's global row, never an env var. The second writer (roadmap step 3b,
+ * lib/llm/second-writer.ts) runs only on keys read here: "only keys the workspace can already use", the owner's
+ * decision of 2026-12-17. Cached like getSetting, under its own name.
+ */
+export async function getOwnSetting(workspaceId: string, key: string): Promise<string> {
+  const ck = `own:${cacheKey(key, workspaceId)}`;
+  const hit = cache.get(ck);
+  if (hit && hit.expires > Date.now()) return hit.value;
+  let value = "";
+  if (!PLATFORM_MANAGED_KEYS.has(key)) {
+    try {
+      const ws = await db.workspaceSetting.findUnique({ where: { workspaceId_key: { workspaceId, key } } });
+      value = ws?.value ?? "";
+      if (!value && SHAREABLE_KEYS.has(key)) value = await sharedKeyValue(workspaceId, key);
+    } catch (e) {
+      console.warn(`[settings] own read failed for "${key}" (ws=${workspaceId}) — returning empty:`, e instanceof Error ? e.message : e);
+    }
   }
   cache.set(ck, { value, expires: Date.now() + CACHE_TTL_MS });
   return value;

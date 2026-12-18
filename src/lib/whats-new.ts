@@ -41,6 +41,33 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18-publishing-hours",
+    date: "2026-12-18",
+    title: "Articles publish inside working hours",
+    body: "Where articles publish by themselves, the engine now publishes only inside the publishing hours — 08:00 to 17:00 in your posting time zone until an admin picks others. Outside them an approved article waits, and the Articles overview says until when. An article a person gave a time keeps that time.",
+    href: "/setup/automation",
+    cta: "Open Automation",
+    admin: true,
+  },
+  {
+    id: "2026-12-18-second-writer",
+    date: "2026-12-18",
+    title: "A second writer when a model is refused",
+    body: "Settings → Workspace can name a second model. When the first is refused — out of credits, over its limit, a key it rejects — the same request goes to the second, on this workspace's own keys only. The Inbox still says the first one refused, and why.",
+    href: "/admin/settings#second-writer",
+    cta: "Open Workspace",
+    admin: true,
+  },
+  {
+    id: "2026-12-18-made-with-ai",
+    date: "2026-12-18",
+    title: "The Made with AI label",
+    body: "Posts the engine, Elsie, Caption Studio or an AI app wrote now carry each network's own AI label where Zernio passes one: YouTube, Instagram, Pinterest, Facebook and TikTok videos, and X posts with a picture. An admin can turn it off or label every post under Settings → Automation.",
+    href: "/setup/automation",
+    cta: "Open Automation",
+    admin: true,
+  },
+  {
     id: "2026-12-18-client-approves-article",
     date: "2026-12-18",
     title: "A client can approve an article",

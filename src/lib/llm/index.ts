@@ -8,10 +8,11 @@ import { createOpenRouterProvider, defaultOpenRouterSlug, getOpenRouterModels, l
 import { canAnswerStructured, isOpenRouterModel, openrouterModelId, openrouterSlug, pickerModels } from "./openrouter-catalog";
 import { LIGHT_ONLY_MODELS, MODELS, PICKABLE_MODELS, PLATFORM_DEFAULT_MODEL_KEY, PROVIDER_LABEL, TEXT_PROVIDERS, getModel, isLightOnlyModel } from "./models";
 import { TIER_SETTING_KEYS, isTier, tierModel, tierOf, type Tier, type TierSettings } from "./tiers";
-import { getApiKey, invalidateKeyCache } from "./keys";
+import { getApiKey, getOwnApiKey, invalidateKeyCache } from "./keys";
 import { getSetting } from "@/lib/settings";
 import { meterAi } from "@/lib/usage-meter";
-import { clearProviderRefusal, recordProviderRefusal } from "./provider-health";
+import { clearProviderRefusal, recordProviderRefusal, refusalKind } from "./provider-health";
+import { SECOND_WRITER_PROVIDERS, readSecondWriter, recordCover, secondWriterTakes, type SecondPick } from "./second-writer";
 
 // Routing layer. Application code uses llm.complete() / llm.stream()
 // and never imports a concrete provider. Real providers are wrapped so a network /
@@ -68,18 +69,40 @@ function hash(s: string): string {
 }
 
 /**
+ * The second writer for a refused call (roadmap step 3b, lib/llm/second-writer.ts): the workspace's named second model,
+ * built on the workspace's OWN key for its provider — never the platform's, never an env var — and unwrapped, so its own
+ * failure comes back here instead of starting another fallback. Null when there is none to ask.
+ */
+async function secondWriterFor(req: LLMRequest, failedProvider: string, message: string): Promise<{ provider: LLMProvider; pick: SecondPick } | null> {
+  if (!req.workspaceId || env.USE_MOCK_LLM) return null;
+  const second = await readSecondWriter(req.workspaceId);
+  const pick = secondWriterTakes({ second, failedProvider, failedModel: req.model, kind: refusalKind(message) });
+  if (!pick || !SECOND_WRITER_PROVIDERS.includes(pick.provider)) return null;
+  const key = await getOwnApiKey(pick.provider as "anthropic" | "google" | "openrouter", req.workspaceId);
+  if (!key) return null;
+  const provider =
+    pick.provider === "anthropic" ? createAnthropicProvider(key)
+    : pick.provider === "google" ? createGoogleProvider(key)
+    : createOpenRouterProvider(key);
+  return { provider, pick };
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, who: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`${who} timed out after ${ms}ms`)), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
  * Wrap a real provider so transient errors (timeouts, 401, 429, network) silently fall back
  * to the mock provider. Also enforces a hard timeout so a hung upstream can't lock up a user.
+ * A REFUSAL goes to the workspace's second writer first, when it names one (roadmap step 3b).
  */
 function wrapWithFallback(real: LLMProvider, providerId: string): LLMProvider {
   const TIMEOUT_MS = 45_000;
-
-  function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error(`${providerId} timed out after ${ms}ms`)), ms);
-      p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
-    });
-  }
 
   return {
     id: real.id,
@@ -88,14 +111,29 @@ function wrapWithFallback(real: LLMProvider, providerId: string): LLMProvider {
       try {
         // req.timeoutMs: long-form callers (article drafting) need more than
         // 45s — see the field's doc for the incident that proved it.
-        const out = await withTimeout(real.complete(req), req.timeoutMs ?? TIMEOUT_MS);
+        const out = await withTimeout(real.complete(req), req.timeoutMs ?? TIMEOUT_MS, providerId);
         await clearProviderRefusal(req.workspaceId, providerId, req.model).catch(() => {});
         return { ...out, provider: providerId };
       } catch (e) {
-        console.warn(`[llm] ${providerId}.complete failed → falling back to mock:`, e instanceof Error ? e.message : e);
+        const message = errText(e);
+        console.warn(`[llm] ${providerId}.complete failed → falling back:`, message);
         // Out of credits, over quota, a rejected key, or a model the provider
-        // no longer serves: recorded for the Inbox.
-        await recordProviderRefusal(req.workspaceId, providerId, e instanceof Error ? e.message : String(e), req.model).catch(() => {});
+        // no longer serves: recorded for the Inbox — whoever writes instead.
+        await recordProviderRefusal(req.workspaceId, providerId, message, req.model).catch(() => {});
+        // The second writer, on the workspace's own key, before any placeholder.
+        const second = await secondWriterFor(req, providerId, message).catch(() => null);
+        if (second) {
+          const { pick } = second;
+          try {
+            const out = await withTimeout(second.provider.complete({ ...req, model: pick.model }), req.timeoutMs ?? TIMEOUT_MS, pick.provider);
+            await clearProviderRefusal(req.workspaceId, pick.provider, pick.model).catch(() => {});
+            await recordCover(req.workspaceId!, providerId, pick.model).catch(() => {});
+            return { ...out, provider: pick.provider, model: pick.model, standIn: { model: pick.model, for: providerId } };
+          } catch (e2) {
+            console.warn(`[llm] second writer ${pick.provider}.complete failed → falling back to mock:`, errText(e2));
+            await recordProviderRefusal(req.workspaceId, pick.provider, errText(e2), pick.model).catch(() => {});
+          }
+        }
         // ⚠ Stamped "mock", not `providerId`. This branch is exactly the case a
         // caller must be able to detect: the request LOOKS like it went to a
         // real provider and the prose comes back fluent either way.
@@ -104,17 +142,42 @@ function wrapWithFallback(real: LLMProvider, providerId: string): LLMProvider {
       }
     },
     async *stream(req: LLMRequest) {
+      // Only before the first chunk can another writer take over: after it, the words already shown are this one's.
+      let started = false;
       try {
         const iter = real.stream(req)[Symbol.asyncIterator]();
-        const first = await withTimeout(iter.next(), req.timeoutMs ?? TIMEOUT_MS);
+        const first = await withTimeout(iter.next(), req.timeoutMs ?? TIMEOUT_MS, providerId);
         if (first.done) return;
+        started = true;
         yield first.value;
         let next = await iter.next();
         while (!next.done) { yield next.value; next = await iter.next(); }
       } catch (e) {
-        console.warn(`[llm] ${providerId}.stream failed → falling back to mock:`, e instanceof Error ? e.message : e);
+        const message = errText(e);
+        console.warn(`[llm] ${providerId}.stream failed → falling back:`, message);
+        await recordProviderRefusal(req.workspaceId, providerId, message, req.model).catch(() => {});
+        const second = started ? null : await secondWriterFor(req, providerId, message).catch(() => null);
+        if (second) {
+          const { pick } = second;
+          let secondStarted = false;
+          try {
+            const iter = second.provider.stream({ ...req, model: pick.model })[Symbol.asyncIterator]();
+            const first = await withTimeout(iter.next(), req.timeoutMs ?? TIMEOUT_MS, pick.provider);
+            if (req.answeredBy) Object.assign(req.answeredBy, { provider: pick.provider, model: pick.model });
+            await recordCover(req.workspaceId!, providerId, pick.model).catch(() => {});
+            if (first.done) return;
+            secondStarted = true;
+            yield first.value;
+            let next = await iter.next();
+            while (!next.done) { yield next.value; next = await iter.next(); }
+            await clearProviderRefusal(req.workspaceId, pick.provider, pick.model).catch(() => {});
+            return;
+          } catch (e2) {
+            console.warn(`[llm] second writer ${pick.provider}.stream failed → falling back to mock:`, errText(e2));
+            if (!secondStarted) await recordProviderRefusal(req.workspaceId, pick.provider, errText(e2), pick.model).catch(() => {});
+          }
+        }
         if (req.answeredBy) req.answeredBy.provider = "mock";
-        await recordProviderRefusal(req.workspaceId, providerId, e instanceof Error ? e.message : String(e), req.model).catch(() => {});
         for await (const chunk of mockProvider.stream(req)) yield chunk;
       }
     },
@@ -157,18 +220,23 @@ export const llm = {
     // key is missing or USE_MOCK_LLM is on, so `p.id` is the truth in every case
     // the wrapper didn't already stamp.
     const provider = out.provider ?? p.id;
-    await meterAi({ workspaceId: req.workspaceId, action: "ai.text", provider, model: req.model, inputTokens: out.inputTokens, outputTokens: out.outputTokens, purpose: req.purpose, costUsd: provider === "mock" ? null : out.costUsd });
+    // The second writer (roadmap step 3b) is metered as itself: its provider, its model, on the workspace's key.
+    await meterAi({ workspaceId: req.workspaceId, action: "ai.text", provider, model: out.standIn?.model ?? req.model, inputTokens: out.inputTokens, outputTokens: out.outputTokens, purpose: req.purpose, costUsd: provider === "mock" ? null : out.costUsd });
     return { ...out, provider };
   },
   async *stream(req: LLMRequest): AsyncIterable<string> {
     await refuseIfPaused(req);
     req = { ...req, model: await resolveUsableModel(req.model, req.workspaceId, req.purpose) };
     const p = await selectProvider(req.model, req.workspaceId);
-    if (req.answeredBy) Object.assign(req.answeredBy, { provider: p.id, model: req.model });
+    // Who answers is written here — by this router, then by the wrapper if another writer takes over.
+    const by: { provider: string; model?: string } = req.answeredBy ?? { provider: p.id };
+    Object.assign(by, { provider: p.id, model: req.model });
+    req = { ...req, answeredBy: by };
     for await (const chunk of p.stream(req)) yield chunk;
-    // No token counts on a stream, and a mid-stream fallback isn't visible
-    // here — the row says who was asked.
-    await meterAi({ workspaceId: req.workspaceId, action: "ai.text", provider: p.id, model: req.model, purpose: req.purpose });
+    // No token counts on a stream. The row says who was asked — or, when the
+    // second writer took over (roadmap step 3b), the second, which is what ran.
+    const second = by.provider !== p.id && by.provider !== "mock";
+    await meterAi({ workspaceId: req.workspaceId, action: "ai.text", provider: second ? by.provider : p.id, model: second ? (by.model ?? req.model) : req.model, purpose: req.purpose });
   },
   invalidateKeyCache,
 };
@@ -372,6 +440,59 @@ export async function openRouterChoices(workspaceId?: string): Promise<ModelChoi
 export async function lightModelChoices(workspaceId: string): Promise<ModelChoice[]> {
   const extra = await Promise.all(LIGHT_ONLY_MODELS.map(async (m) => ({ ...m, keyed: await providerKeyed(m.provider, workspaceId) })));
   return [...(await modelChoices(workspaceId)), ...extra];
+}
+
+/**
+ * The second writer's picker (roadmap step 3b): Claude and Gemini, and OpenRouter's structured-capable models, each
+ * marked keyed only when the workspace has that provider's key AS ITS OWN (saved here, or shared with it) — the
+ * platform's keys never count here, because the second writer never runs on them.
+ */
+export async function secondWriterChoices(workspaceId: string): Promise<ModelChoice[]> {
+  const own = new Map<string, boolean>();
+  for (const p of ["anthropic", "google", "openrouter"] as const) own.set(p, Boolean(await getOwnApiKey(p, workspaceId).catch(() => "")));
+  const base = PICKABLE_MODELS.map((m) => ({ ...m, keyed: own.get(m.provider) ?? false }));
+  if (!own.get("openrouter")) return base;
+  const list = await getOpenRouterModels();
+  return [...base, ...pickerModels(list.models).map((m) => ({ ...getModel(openrouterModelId(m.slug))!, keyed: true }))];
+}
+
+/** Why `next` can't be the second writer here, or null. Blank (none) and the stored value are always fine. */
+export async function secondWriterProblem(next: string, workspaceId: string, current: string): Promise<string | null> {
+  if (!next || next === current) return null;
+  const { canBeSecondWriter } = await import("./second-writer");
+  const m = getModel(next);
+  if (!m || !canBeSecondWriter(next)) return `“${next}” can't be the second writer — pick a Claude, Gemini or OpenRouter model.`;
+  const name = PROVIDER_LABEL[m.provider] ?? m.provider;
+  if (!(await getOwnApiKey(m.provider as "anthropic" | "google" | "openrouter", workspaceId).catch(() => ""))) {
+    return `${m.label} can't be the second writer: this workspace has no ${name} key of its own. The second writer runs only on the workspace's own keys (or one shared with it) — add one under Settings → Keys.`;
+  }
+  if (isOpenRouterModel(next)) {
+    const { known, model } = await lookupOpenRouterModel(openrouterSlug(next));
+    if (known && !model) return `OpenRouter doesn't list “${openrouterSlug(next)}” any more — pick another model.`;
+    if (model && !canAnswerStructured(model)) return `${m.label} can't give the structured answers parts of Publisher need — pick another model.`;
+  }
+  return null;
+}
+
+/**
+ * One short real call to a model on the workspace's OWN key, before it is saved as the second writer — the house rule
+ * that no model is chosen until it has answered on the key it will run on (lib/llm/probe.ts). Called directly, not
+ * through the router, whose fallback would make a failure look like an answer.
+ */
+export async function probeSecondWriter(model: string, workspaceId: string): Promise<{ ok: true } | { ok: false; why: string }> {
+  const m = getModel(model);
+  if (!m) return { ok: false, why: "it isn't a model this app knows" };
+  const key = await getOwnApiKey(m.provider as "anthropic" | "google" | "openrouter", workspaceId).catch(() => "");
+  if (!key) return { ok: false, why: "there's no key of this workspace's own for it" };
+  const provider = m.provider === "anthropic" ? createAnthropicProvider(key) : m.provider === "google" ? createGoogleProvider(key) : createOpenRouterProvider(key);
+  try {
+    const out = await withTimeout(provider.complete({ model, messages: [{ role: "user", content: "Reply with the one word: ready" }], maxTokens: 16, timeoutMs: 30_000, workspaceId }), 30_000, m.provider);
+    await meterAi({ workspaceId, action: "ai.text", provider: m.provider, model, inputTokens: out.inputTokens, outputTokens: out.outputTokens, purpose: "model.check", costUsd: out.costUsd });
+    return { ok: true };
+  } catch (e) {
+    const why = errText(e).replace(/AIza[\w-]+|AQ\.[\w.-]+|sk-ant-[\w-]+|sk-[\w-]{8,}/g, "[key]").replace(/\s+/g, " ").slice(0, 200);
+    return { ok: false, why: why || "no answer" };
+  }
 }
 
 /**

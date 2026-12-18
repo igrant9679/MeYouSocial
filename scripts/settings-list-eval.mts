@@ -36,7 +36,7 @@ check("about two dozen settings", SETTINGS.length >= 20 && SETTINGS.length <= 30
 check("every row has a name, a note and a page that holds it", SETTINGS.every((s) => s.name && s.note && s.href.startsWith("/") && !s.href.startsWith("//")));
 check("names are not repeated", new Set(SETTINGS.map((s) => s.name)).size === SETTINGS.length);
 check("a page row posts nothing; every other row posts to an action, with a field", SETTINGS.every((s) => (s.kind === "page" ? !s.form : !!s.form && !!s.form.field)));
-const ACTIONS = ["approval", "autonomy", "mode", "weekly", "socialWeekly", "timezone", "videoBudget", "rename", "studio"];
+const ACTIONS = ["approval", "autonomy", "mode", "weekly", "socialWeekly", "timezone", "videoBudget", "rename", "studio", "madeWithAi"];
 check("every in-place row's action is one the page maps", SETTINGS.every((s) => !s.form || ACTIONS.includes(s.form.action)), SETTINGS.map((s) => s.form?.action));
 check("every action the page maps is used by a row", ACTIONS.every((a) => SETTINGS.some((s) => s.form?.action === a)));
 check("only an admin changes a setting in place", SETTINGS.every((s) => s.kind === "page" || s.who === "admin"));

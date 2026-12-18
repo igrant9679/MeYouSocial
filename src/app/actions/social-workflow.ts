@@ -316,6 +316,10 @@ export async function saveSocialWorkflowSettingsAction(formData: FormData) {
   const { ARTICLE_SHARE_KEY, parseShareMode, shareModeLabel } = await import("@/lib/social/article-share-options");
   const articleShare = parseShareMode(String(formData.get("articleShare") ?? ""));
   await setWorkspaceSetting(workspace.id, ARTICLE_SHARE_KEY, articleShare === "off" ? "" : articleShare);
+  // Made with AI (roadmap step 3c): off | engine | all; unset reads as engine, so every choice is written as itself.
+  const { MADE_WITH_AI_KEY, MADE_WITH_AI_MODES, readMadeWithAi } = await import("@/lib/social/platform-options");
+  const madeWithAi = formData.has("madeWithAi") ? readMadeWithAi(String(formData.get("madeWithAi") ?? "")) : null;
+  if (madeWithAi) await setWorkspaceSetting(workspace.id, MADE_WITH_AI_KEY, madeWithAi);
   // Rollback dial: the page only offers "Use ideas" when the workspace is on
   // rotation; the rotation itself is set by an operator (a script or a DB
   // row), never from this form, so nobody switches a feed back by accident.
@@ -325,7 +329,7 @@ export async function saveSocialWorkflowSettingsAction(formData: FormData) {
   revalidatePath("/social", "layout");
   revalidatePath("/ideas", "layout");
   backTo(
-    `Auto-queue on approval ${autoqueue ? "on" : "off"} · evergreen fill ${evergreen ? "on" : "off"} · auto-image ${autoImage ? "on" : "off"} · auto-generate ${autogen ? `${autogenWeekly}/week` : "off"} · social ideas ${socialGate === "human" ? "wait for a person" : "approve themselves"} · new articles: ${shareModeLabel(articleShare).toLowerCase()}.`,
+    `Auto-queue on approval ${autoqueue ? "on" : "off"} · evergreen fill ${evergreen ? "on" : "off"} · auto-image ${autoImage ? "on" : "off"} · auto-generate ${autogen ? `${autogenWeekly}/week` : "off"} · social ideas ${socialGate === "human" ? "wait for a person" : "approve themselves"} · new articles: ${shareModeLabel(articleShare).toLowerCase()}${madeWithAi ? ` · AI label: ${MADE_WITH_AI_MODES.find((m) => m.value === madeWithAi)!.label.toLowerCase()}` : ""}.`,
     "ok",
   );
 }
@@ -462,4 +466,20 @@ export async function setSocialPerWeekAction(formData: FormData) {
   if (n > 0) await setWorkspaceSetting(workspace.id, "social:autogen_weekly", String(n));
   revalidatePath("/setup", "layout");
   backTo(n > 0 ? `The engine writes up to ${n} post${n === 1 ? "" : "s"} of its own a week.` : "The engine writes no posts of its own.", "ok");
+}
+
+/**
+ * Made with AI (roadmap step 3c) from the Settings list: off · engine · all, written as itself (unset reads as engine).
+ * The Automation form writes the same key through `saveSocialWorkflowSettingsAction`.
+ */
+export async function setMadeWithAiAction(formData: FormData) {
+  const backTo: Flash = settingsOr(formData, "/setup/automation");
+  const { workspace } = await requireRole("ADMIN");
+  const { MADE_WITH_AI_KEY, MADE_WITH_AI_MODES } = await import("@/lib/social/platform-options");
+  const raw = String(formData.get("madeWithAi") ?? "").trim();
+  const mode = MADE_WITH_AI_MODES.find((m) => m.value === raw);
+  if (!mode) backTo("Pick one of the Made with AI choices offered.");
+  await setWorkspaceSetting(workspace.id, MADE_WITH_AI_KEY, mode!.value);
+  revalidatePath("/setup", "layout");
+  backTo(mode!.value === "off" ? "No post carries the networks' AI label now." : `The networks' AI label now goes on ${mode!.value === "all" ? "every post" : "the posts an AI wrote"}.`, "ok");
 }

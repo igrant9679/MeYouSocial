@@ -313,9 +313,14 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
   // this the engine just goes quiet.
   {
     const { providerRefusals, refusedModelLabel } = await import("@/lib/llm/provider-health");
+    const { coverNote, lastCover } = await import("@/lib/llm/second-writer");
+    const { modelLabel } = await import("@/lib/llm/models");
     const NAME: Record<string, string> = { anthropic: "Anthropic", google: "Google", deepseek: "DeepSeek", openrouter: "OpenRouter" };
     const WHERE: Record<string, string> = { anthropic: "console.anthropic.com", google: "ai.studio/projects", deepseek: "platform.deepseek.com", openrouter: "openrouter.ai/settings/credits" };
     for (const r of await providerRefusals(workspaceId).catch(() => [])) {
+      // Roadmap step 3b: the first refusal is still named, and why; when the second writer is covering it, the card
+      // says so instead of "nothing is written" — which would no longer be true.
+      const covered = coverNote(r, await lastCover(workspaceId, r.provider).catch(() => null), modelLabel);
       if (r.kind === "model") {
         // A retired model is fixed by choosing another, not at the provider's console.
         const label = refusedModelLabel(r);
@@ -324,19 +329,20 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
           kind: `ai-model-gone-${r.provider}`,
           severity: "warn",
           title: `${NAME[r.provider] ?? r.provider} no longer offers ${label}`,
-          detail: `Since ${formatZonedMoment(new Date(r.since), homeTz)} every call to ${label} gets a placeholder and nothing is written. Pick another model under Settings → Workspace, and on any channel, article or script set to it. Last reply: ${r.message}`.slice(0, 400),
+          detail: `Since ${formatZonedMoment(new Date(r.since), homeTz)} ${covered ? `every call to ${label} is refused. ${covered}` : `every call to ${label} gets a placeholder and nothing is written.`} Pick another model under Settings → Workspace, and on any channel, article or script set to it. Last reply: ${r.message}`.slice(0, 400),
           href: "/admin/settings",
           cta: "Open Workspace",
         });
         continue;
       }
       const why = r.kind === "credits" ? "its prepaid credits are used up" : r.kind === "quota" ? "it's over its rate or quota limit" : "it rejected the key";
+      const name = NAME[r.provider] ?? r.provider;
       decisions.push({
         module: "Setup",
         kind: `ai-provider-refusing-${r.provider}`,
         severity: "warn",
-        title: `${NAME[r.provider] ?? r.provider} is refusing this workspace's AI calls`,
-        detail: `Since ${formatZonedMoment(new Date(r.since), homeTz)} ${why}, so every ${NAME[r.provider] ?? r.provider} model call gets a placeholder and nothing is written.${r.kind === "key" ? " Check the key under Settings → Keys." : ` Fix it at ${WHERE[r.provider] ?? "the provider's console"}.`} Last reply: ${r.message}`.slice(0, 400),
+        title: `${name} is refusing this workspace's AI calls`,
+        detail: `Since ${formatZonedMoment(new Date(r.since), homeTz)} ${why}, so ${covered ? `every ${name} model call is refused. ${covered}` : `every ${name} model call gets a placeholder and nothing is written.`}${r.kind === "key" ? " Check the key under Settings → Keys." : ` Fix it at ${WHERE[r.provider] ?? "the provider's console"}.`} Last reply: ${r.message}`.slice(0, 400),
         href: "/admin/api-keys",
         cta: "Open Keys",
       });

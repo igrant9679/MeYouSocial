@@ -65,6 +65,42 @@ export function nextPublishDay(now: Date, raw: string | null | undefined, tz: st
   return { today: ahead === 0, label: ahead === 0 ? `today, ${label}` : label, weekday: DAY_NAMES[day] };
 }
 
+/** The next time publishing by itself may run, in words (roadmap step 3a: the publish day has hours). */
+export type PublishRun = {
+  /** The run is today (now, or later today). */
+  today: boolean;
+  /** "today, Thursday 18 Dec" or "Thursday 24 Dec". */
+  label: string;
+  weekday: string;
+  /** It may run right now. */
+  open: boolean;
+  /** A publish day is set (else every day, inside the hours). */
+  dayIsSet: boolean;
+  /** The hours, or null for any time of day. */
+  hours: { start: number; end: number } | null;
+};
+
+const hh = (n: number) => `${String(n).padStart(2, "0")}:00`;
+
+/**
+ * When publishing by itself next runs — now, or the next opening `win` gives (lib/publish-hours `publishWindow`).
+ * Null when nothing holds it: no publish day and no hours.
+ */
+export function nextPublishRun(
+  now: Date, dayRaw: string | null | undefined, tz: string,
+  win: { open: true } | { open: false; opens: Date }, hours: { start: number; end: number } | null,
+): PublishRun | null {
+  const day = Number.parseInt(String(dayRaw ?? ""), 10);
+  const dayIsSet = Number.isInteger(day) && day >= 0 && day <= 6;
+  if (!dayIsSet && !hours) return null;
+  const at = win.open ? now : win.opens;
+  const p = partsIn(at, tz);
+  const n = partsIn(now, tz);
+  const today = p.y === n.y && p.m === n.m && p.d === n.d;
+  const date = `${DAY_NAMES[p.wd]} ${p.d} ${MONTHS[p.m - 1]}`;
+  return { today, label: today ? `today, ${date}` : date, weekday: DAY_NAMES[p.wd], open: win.open, dayIsSet, hours };
+}
+
 /** Words in stored HTML — the count the old overview showed. */
 export function wordsIn(html: string | null | undefined): number {
   const text = (html ?? "").replace(/<[^>]+>/g, " ").trim();
@@ -153,7 +189,7 @@ export function stepTiles(i: {
   held: number;
   heldAtFinal: number;
   newestPublished: Date | null;
-  when: { today: boolean; label: string; weekday: string } | null;
+  when: { today: boolean; label: string; weekday: string; open?: boolean; hours?: { start: number; end: number } | null } | null;
   auto: boolean;
   tz: string;
 }): Tile[] {
@@ -171,7 +207,7 @@ export function stepTiles(i: {
       line: c.final_approval === 0
         ? (i.auto && i.when ? `Nothing goes out on ${i.when.weekday}` : "Nothing waiting to go out")
         : i.heldAtFinal > 0 ? `${i.heldAtFinal} held by a check`
-        : i.auto && i.when ? `Goes out ${i.when.today ? "today" : `on ${i.when.weekday}`}` : "Waiting for a person",
+        : i.auto && i.when ? `Goes out ${i.when.today ? (i.when.open === false && i.when.hours ? `today from ${hh(i.when.hours.start)}` : "today") : `on ${i.when.weekday}`}` : "Waiting for a person",
       warn: (c.final_approval === 0 && i.auto && !!i.when) || i.heldAtFinal > 0, href: href("final_approval"),
     },
     {
@@ -214,10 +250,22 @@ export function headSentence(i: { site: string | null; mode: string; day: string
   return `Publishing is ${i.mode}: a person sets the date or presses Publish.`;
 }
 
-/** The line under the head: the next publish day and how many are ready. Null unless publishing is automatic. */
-export function nextLine(i: { auto: boolean; when: { label: string } | null; ready: number }): string | null {
+/**
+ * The line under the head: when publishing by itself next runs and how many are ready — and, outside the publishing
+ * hours, that what is ready waits until then (roadmap step 3a). Null unless publishing is automatic.
+ */
+export function nextLine(i: { auto: boolean; when: { label: string; open?: boolean; dayIsSet?: boolean; hours?: { start: number; end: number } | null } | null; ready: number }): string | null {
   if (!i.auto) return null;
-  return `Publish day: ${i.when ? i.when.label : "any day"} · ${i.ready === 0 ? "nothing ready" : `${i.ready} ready`}`;
+  const w = i.when;
+  const ready = i.ready === 0 ? "nothing ready" : `${i.ready} ready`;
+  if (!w) return `Publish day: any day · ${ready}`;
+  const h = w.hours ?? null;
+  const closed = w.open === false;
+  const span = h ? (closed ? `, from ${hh(h.start)}` : `, until ${hh(h.end)}`) : "";
+  const head = w.dayIsSet === false
+    ? `Publishing hours: ${h ? `${hh(h.start)} to ${hh(h.end)}` : "any time"}, ${closed ? `next ${w.label}${h ? `, ${hh(h.start)}` : ""}` : "now"}`
+    : `Publish day: ${w.label}${span}`;
+  return `${head} · ${ready}${closed && i.ready > 0 ? ", waiting until then" : ""}`;
 }
 
 /** Final approval with nothing in it. */
@@ -553,6 +601,8 @@ export function goingGroup(i: {
   sharing: boolean; liveUrl: string | null;
   /** At final approval, something stops it publishing (`publishStops`): no date here may read as a promise. */
   held?: boolean;
+  /** The publishing hours in words ("08:00 to 17:00", roadmap step 3a); absent or null = any time of day. */
+  hours?: string | null;
 }): GroupState {
   if (i.status === "published") {
     if (!i.liveUrl) return { summary: "Published, but Publisher has no live link for it", state: "Link missing", warn: true };
@@ -564,7 +614,10 @@ export function goingGroup(i: {
   if (i.held && i.scheduled) return { summary: `Set for ${i.scheduled}, but a check holds it${share}`, state: "Held", warn: true };
   if (i.scheduled) return { summary: `Set for ${i.scheduled}${share}`, state: "Scheduled", warn: false };
   if (!i.site) return { summary: `No website connected: Download HTML and add it by hand${share}`, state: "By hand", warn: false };
-  if (i.mode === "auto") return { summary: `${i.day ? `${i.day}s` : "The next cycle"}, once every check passes${share}`, state: "Automatic", warn: false };
+  if (i.mode === "auto") {
+    const when = i.day ? `${i.day}s${i.hours ? `, ${i.hours}` : ""}` : i.hours ? `Any day, ${i.hours}` : "The next cycle";
+    return { summary: `${when}, once every check passes${share}`, state: "Automatic", warn: false };
+  }
   return { summary: `A person sets the date or presses Publish${share}`, state: "By a person", warn: false };
 }
 

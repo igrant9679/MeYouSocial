@@ -58,3 +58,32 @@ export async function saveModelTiersAction(formData: FormData) {
   const saved = on ? "Saved — each kind of job now uses its tier's model." : "Saved — matching is off, so every job uses the default model.";
   back(`flash=${encodeURIComponent([saved, ...notes].join(" "))}`);
 }
+
+/**
+ * Settings → Workspace → "A second writer" (roadmap step 3b, lib/llm/second-writer.ts). Admin-only. Blank turns it
+ * off. A new pick must be a Claude, Gemini or OpenRouter model whose provider has a key of this workspace's OWN, and
+ * it must answer one short call on that key before it is saved — a second writer that has never answered would only
+ * be found out on the day the first refuses.
+ */
+export async function saveSecondWriterAction(formData: FormData) {
+  const { workspace } = await requireRole("ADMIN");
+  const next = String(formData.get("secondModel") ?? "").trim().slice(0, 120);
+  const back = (query: string): never => redirect(`/admin/settings?${query}#second-writer`);
+  const { SECOND_WRITER_KEY, readSecondWriter } = await import("@/lib/llm/second-writer");
+  const { probeSecondWriter, secondWriterProblem } = await import("@/lib/llm");
+  const current = await readSecondWriter(workspace.id);
+  const problem = await secondWriterProblem(next, workspace.id, current);
+  if (problem) back(`flashErr=${encodeURIComponent(`Nothing was saved. ${problem}`)}`);
+  const notes: string[] = [];
+  if (next && next !== current) {
+    const probe = await probeSecondWriter(next, workspace.id);
+    if (!probe.ok) back(`flashErr=${encodeURIComponent(`Nothing was saved. ${modelLabel(next)} didn't answer a test call on this workspace's key (${probe.why}), so it wasn't picked.`)}`);
+    notes.push(`${modelLabel(next)} answered a test call on this workspace's key.`);
+  }
+  await setWorkspaceSetting(workspace.id, SECOND_WRITER_KEY, next);
+  revalidatePath("/admin/settings");
+  const saved = next
+    ? `Saved — when a model is refused, ${modelLabel(next)} writes in its place.`
+    : "Saved — no second writer: a refused model's work waits, and the Inbox says why.";
+  back(`flash=${encodeURIComponent([saved, ...notes].join(" "))}`);
+}

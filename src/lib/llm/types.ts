@@ -91,6 +91,11 @@ export type LLMResponse = {
    * "money only at the operator's prices"): never computed here, never guessed.
    */
   costUsd?: number;
+  /**
+   * Set by the router when the workspace's SECOND WRITER answered (roadmap step 3b, lib/llm/second-writer.ts): `for`
+   * is the provider that refused, `model` the second that wrote. `provider` and `model` above then name the second.
+   */
+  standIn?: { model: string; for: string };
 };
 
 export interface LLMProvider {

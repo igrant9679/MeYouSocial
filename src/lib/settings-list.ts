@@ -25,10 +25,13 @@
  * promise a difference. On keeps whichever of the two is stored (`ON_MODE`).
  */
 
+import { ANY_TIME, HOUR_PRESETS } from "@/lib/publish-hours";
+import { MADE_WITH_AI_MODES } from "@/lib/social/platform-options";
+
 export type SettingGroupId = "who" | "runs" | "when" | "keys" | "workspace";
 export type SettingKind = "page" | "choice" | "number" | "text";
 /** The actions an in-place row posts to; the page maps each to its server action. */
-export type SettingAction = "approval" | "autonomy" | "mode" | "weekly" | "socialWeekly" | "timezone" | "videoBudget" | "rename" | "studio";
+export type SettingAction = "approval" | "autonomy" | "mode" | "weekly" | "socialWeekly" | "timezone" | "videoBudget" | "rename" | "studio" | "madeWithAi";
 
 export type SettingOption = { value: string; label: string; means: string; effect: string };
 
@@ -157,6 +160,18 @@ export const SETTINGS: readonly SettingDef[] = [
     effect: "The engine writes no more than this many posts of its own in a week. 0 means it writes none of its own.",
     form: { action: "socialWeekly", field: "perWeek" },
   },
+  {
+    // Roadmap step 3c (2026-12-18): each network's own AI label, where Zernio passes one (lib/social/platform-options.ts).
+    id: "madeWithAi", group: "runs", kind: "choice", name: "Made with AI label", note: "Which posts carry the networks' AI label",
+    href: "/setup/automation", more: "All of Automation", who: "admin", words: "ai label disclosure synthetic generated made with ai tiktok youtube instagram",
+    form: { action: "madeWithAi", field: "madeWithAi" },
+    options: MADE_WITH_AI_MODES.map((m) => ({
+      value: m.value, label: m.label, means: m.means,
+      effect: m.value === "off"
+        ? "No post carries a network's AI label. A tick on a post's TikTok card still labels that video."
+        : `${m.value === "all" ? "Every post" : "Every post an AI wrote (the engine, Elsie, Caption Studio, an AI app)"} carries the AI label on TikTok (videos), YouTube, Instagram, Facebook (videos), Pinterest and X (with a picture or video). LinkedIn and Threads have none to set.`,
+    })),
+  },
 
   // ── When things go out ─────────────────────────────────────────────────────
   {
@@ -171,6 +186,19 @@ export const SETTINGS: readonly SettingDef[] = [
       { value: "", label: "Any day", means: "As soon as it passes", effect: "When publishing runs by itself, an article goes live as soon as it passes every check." },
     ],
   },
+  {
+    // Roadmap step 3a (2026-12-18): the publish day has hours. The presets are lib/publish-hours HOUR_PRESETS; each holds 09:00.
+    id: "publishHours", group: "when", kind: "choice", name: "Publishing hours for articles", note: "When in the day articles publish by themselves",
+    href: "/setup/automation", more: "All of Automation", who: "admin", words: "hours time clock morning publish window",
+    form: { action: "weekly", field: "publishHours" },
+    options: [
+      ...HOUR_PRESETS.filter((p) => p.value !== ANY_TIME).map((p) => ({
+        value: p.value, label: p.label, means: p.means,
+        effect: `When publishing runs by itself, an article goes live between ${p.label.replace(" to ", " and ")} in the posting time zone; outside them it waits, and Articles says until when. One given a time by a person goes at that time.`,
+      })),
+      { value: ANY_TIME, label: "Any time of day", means: "As soon as it passes", effect: "When publishing runs by itself, an article goes live at any hour of the publish day." },
+    ],
+  },
   { id: "slots", group: "when", kind: "page", name: "Posting slots", note: "The times social posts can go out", href: "/setup/schedule", who: "anyone", words: "slots schedule times queue calendar" },
   {
     id: "tz", group: "when", kind: "text", name: "Time zone", note: "Every slot and date in the app uses it",
@@ -181,6 +209,8 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // ── Keys and connections ───────────────────────────────────────────────────
   { id: "connections", group: "keys", kind: "page", name: "Connections", note: "Social accounts, website, mail and the AI the work needs", href: "/setup/connections", who: "anyone", words: "zernio wordpress instagram mailbox connect reconnect" },
+  // Roadmap step 3b: the second writer, on Settings → Workspace beside the model tiers.
+  { id: "secondWriter", group: "keys", kind: "page", name: "Second writer", note: "The model that writes when the first is refused", href: "/admin/settings#second-writer", who: "admin", words: "backup fallback model refused credits quota second writer ai" },
   { id: "aikeys", group: "keys", kind: "page", name: "AI keys", note: "Whose keys the writing runs on", href: "/admin/api-keys", who: "admin", words: "api key keys claude gemini openrouter anthropic google llm" },
   { id: "usage", group: "keys", kind: "page", name: "Usage and limits", note: "This month's AI use against its budget", href: "/admin/usage", who: "admin", words: "budget spend tokens cost limits" },
   {

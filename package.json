@@ -74,6 +74,8 @@
     "eval:team-chats": "tsx scripts/team-chats-eval.mts",
     "eval:client-article": "tsx scripts/client-article-eval.mts",
     "eval:step2-db": "tsx scripts/step2-db-eval.mts",
+    "eval:safe-alone": "tsx scripts/safe-alone-eval.mts",
+    "eval:step3-db": "tsx scripts/step3-db-eval.mts",
     "make:icons": "tsx scripts/make-icons.mts",
     "make:wp-helper": "tsx scripts/make-wp-helper.mts"
   },

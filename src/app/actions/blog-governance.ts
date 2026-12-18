@@ -65,31 +65,44 @@ export async function setFunctionModeAction(formData: FormData) {
 }
 
 /** Admin: cap how many articles the autopilot drafts per rolling 7 days
- *  (0 / empty clears the cap — pool- and budget-bounded, as before), and pick
- *  the day auto-publishing fires (empty = any day). One form saves both. */
+ *  (0 / empty clears the cap — pool- and budget-bounded, as before), pick
+ *  the day auto-publishing fires (empty = any day), and its hours (roadmap
+ *  step 3a, one of HOUR_PRESETS). One form saves all three. */
 export async function saveWeeklyArticleTargetAction(formData: FormData) {
   const { user, workspace } = await requireRole("ADMIN");
   const { getSetting, setWorkspaceSetting } = await import("@/lib/settings");
+  const { PUBLISH_HOURS_KEY, hoursLabel, isHoursPreset, publishHours } = await import("@/lib/publish-hours");
   // A field the form didn't send keeps its value: the Settings list sends one row at a time
   // (2026-12-06), and a missing publishDay used to mean "any day".
   const sentWeekly = formData.has("weeklyArticles");
   const sentDay = formData.has("publishDay");
+  const sentHours = formData.has("publishHours");
+  const rawHours = String(formData.get("publishHours") ?? "").trim();
+  // Only a preset is saved (each holds 09:00, the hour a client's Approve gives an article); anything else is refused.
+  if (sentHours && !isHoursPreset(rawHours)) {
+    const msg = "Pick one of the publishing hours offered.";
+    toSettings(formData, msg, "err");
+    redirect(`/setup/automation?err=${encodeURIComponent(msg)}`);
+  }
   const raw = parseInt(String(sentWeekly ? formData.get("weeklyArticles") : await getSetting("autopilot:weekly_articles", workspace.id).catch(() => "")), 10);
   const value = Number.isFinite(raw) && raw > 0 ? String(Math.min(50, raw)) : "";
   const rawDay = String(sentDay ? formData.get("publishDay") ?? "" : await getSetting("autopilot:publish_day", workspace.id).catch(() => "")).trim();
   const publishDay = /^[0-6]$/.test(rawDay) ? rawDay : "";
   if (sentWeekly) await setWorkspaceSetting(workspace.id, "autopilot:weekly_articles", value);
   if (sentDay) await setWorkspaceSetting(workspace.id, "autopilot:publish_day", publishDay);
+  if (sentHours) await setWorkspaceSetting(workspace.id, PUBLISH_HOURS_KEY, rawHours);
+  const hours = publishHours(sentHours ? rawHours : await getSetting(PUBLISH_HOURS_KEY, workspace.id).catch(() => ""), publishDay !== "");
   await writeAudit({
     workspaceId: workspace.id,
     actorId: user.id,
     action: "governance.weekly_articles_set",
     entityType: "workspace",
-    meta: { weeklyArticles: value || "unlimited", publishDay: publishDay || "any day" },
+    meta: { weeklyArticles: value || "unlimited", publishDay: publishDay || "any day", publishHours: hoursLabel(hours) },
   });
   revalidatePath("/setup/automation");
   revalidatePath("/setup");
-  const said = `Saved: ${value ? `${value} article${value === "1" ? "" : "s"} a week` : "no weekly article cap"}, publishing ${publishDay ? ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][Number(publishDay)] : "on any day"}.`;
+  revalidatePath("/publish");
+  const said = `Saved: ${value ? `${value} article${value === "1" ? "" : "s"} a week` : "no weekly article cap"}, publishing ${publishDay ? ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][Number(publishDay)] : "on any day"}, ${hoursLabel(hours)}.`;
   toSettings(formData, said);
   redirect(`/setup/automation?ok=${encodeURIComponent(said)}`);
 }

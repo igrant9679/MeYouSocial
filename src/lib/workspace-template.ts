@@ -29,7 +29,8 @@ export const TEMPLATE_DIAL_KEYS = [
   "social:require_approval", "social:autoqueue", "social:autogen", "social:autogen_weekly", "social:evergreen_fill",
   "social:auto_image", "social:source", "social:timezone", "social:categories",
   "social:utm_enabled", "social:utm_source", "social:utm_medium", "social:utm_campaign",
-  "autopilot:publish_day", "autopilot:weekly_articles", "ideas:social_gate", "blog:auto_seo",
+  "autopilot:publish_day", "autopilot:publish_hours", "autopilot:weekly_articles", "ideas:social_gate", "blog:auto_seo",
+  "social:made_with_ai",
   "keywords:country", "image:quality", "digest:enabled", "digest:hour", "production:autotasks",
 ] as const;
 

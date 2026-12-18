@@ -17,7 +17,57 @@ import { normaliseSubFormat } from "@/lib/social/sub-formats";
  *                  A per-entry `platformSpecificData.tiktokSettings`
  *                  overrides the request root, so it lives per target here.
  *   contentType    story | reel — via social/sub-formats.ts, as before.
+ *   AI labels      "Made with AI" (roadmap step 3c, `aiLabelFields`): tiktokSettings.video_made_with_ai (video only —
+ *                  photo posts reject true), youtube containsSyntheticMedia, instagram isAiGenerated (feed, reels,
+ *                  stories, carousels), facebook isAiGenerated (video only — feed videos, reels, video stories),
+ *                  pinterest isAiGenerated, twitter madeWithAi (with a picture or video; not for text). Zernio
+ *                  documents none for LinkedIn or Threads, so nothing is sent there. Read in Zernio's docs 2026-12-18.
  */
+
+// ── Made with AI (roadmap step 3c, 2026-12-18) ───────────────────────────────
+
+/** `social:made_with_ai`: off · engine (posts an AI wrote — the default) · all (every post). */
+export const MADE_WITH_AI_KEY = "social:made_with_ai";
+export const MADE_WITH_AI_MODES = [
+  { value: "off", label: "Off", means: "No post is labelled" },
+  { value: "engine", label: "Posts the engine wrote", means: "The engine's, Elsie's, Caption Studio's and AI apps' posts (suggested)" },
+  { value: "all", label: "Every post", means: "Every post, whoever wrote it" },
+] as const;
+export type MadeWithAiMode = (typeof MADE_WITH_AI_MODES)[number]["value"];
+
+export function readMadeWithAi(raw: string | null | undefined): MadeWithAiMode {
+  return raw === "off" || raw === "all" ? raw : "engine";
+}
+
+/**
+ * The post sources an AI wrote (lib/social/post-list-view.ts `SOURCES`): the engine, Elsie, Caption Studio, an AI app.
+ * Not a person's (manual), a CSV import, an RSS feed's title and link, or Producer Studio's video (a person's footage).
+ * An evergreen repost takes the source of the post it repeats.
+ */
+export const AI_WRITTEN_SOURCES: ReadonlySet<string> = new Set(["engine", "assistant", "captions", "agent"]);
+
+/** Does this post carry the networks' AI label? `source` is `sourceOf` of the post (of the original, for a repost). */
+export function wantsAiLabel(mode: MadeWithAiMode, source: string): boolean {
+  if (mode === "off") return false;
+  if (mode === "all") return true;
+  return AI_WRITTEN_SOURCES.has(source);
+}
+
+/** The networks Publisher can label, for the Help and the dial's words. */
+export const AI_LABEL_NETWORKS = ["TikTok (videos)", "YouTube", "Instagram", "Facebook (videos)", "Pinterest", "X (with a picture or video)"] as const;
+
+/**
+ * The AI-label fields for one target, outside TikTok (whose flag rides in `tiktokSettings`). Empty when the network
+ * takes none, or none for this kind of post.
+ */
+export function aiLabelFields(provider: string, i: { isVideo: boolean; hasMedia: boolean }): Record<string, unknown> {
+  const p = provider.trim().toLowerCase();
+  if (p === "youtube") return { containsSyntheticMedia: true };
+  if (p === "instagram" || p === "pinterest") return { isAiGenerated: true };
+  if (p === "facebook") return i.isVideo ? { isAiGenerated: true } : {};
+  if (p === "twitter" || p === "x") return i.hasMedia ? { madeWithAi: true } : {};
+  return {};
+}
 
 /** Networks Zernio documents a first comment for. */
 export const FIRST_COMMENT_NETWORKS = new Set(["facebook", "instagram", "linkedin", "youtube"]);
@@ -108,14 +158,15 @@ export function tiktokRefusal(o: TikTokOptions | undefined | null): string | nul
   return null;
 }
 
-function tiktokSettings(o: TikTokOptions, isVideo: boolean): Record<string, unknown> {
+function tiktokSettings(o: TikTokOptions, isVideo: boolean, aiLabel = false): Record<string, unknown> {
   return {
     privacy_level: o.privacy,
     allow_comment: o.allowComment,
     // Duet and stitch do not apply to photo carousels.
     ...(isVideo ? { allow_duet: o.allowDuet, allow_stitch: o.allowStitch } : {}),
     // "Direct photo posts reject true" — only send the disclosure for video.
-    ...(isVideo && o.aiGenerated ? { video_made_with_ai: true } : {}),
+    // The person's tick on the TikTok card, or the workspace's Made with AI dial (roadmap step 3c).
+    ...(isVideo && (o.aiGenerated || aiLabel) ? { video_made_with_ai: true } : {}),
     commercialContentType: o.commercial,
     ...(o.draft ? { draft: true } : {}),
     // TikTok legal requirements, both must be true. They are true because the
@@ -137,6 +188,10 @@ export function buildPlatformData(input: {
   options: TargetOptions;
   /** True when every media item this target sends is a video. */
   isVideo: boolean;
+  /** The target sends a picture or a video. */
+  hasMedia?: boolean;
+  /** The workspace's Made with AI dial says this post carries the networks' AI label (`wantsAiLabel`). */
+  aiLabel?: boolean;
 }): Record<string, unknown> | null {
   const p = input.provider.trim().toLowerCase();
   const out: Record<string, unknown> = {};
@@ -144,7 +199,8 @@ export function buildPlatformData(input: {
   if (sf) out.contentType = sf;
   const fc = (input.firstComment ?? "").trim();
   if (fc && supportsFirstComment(p, sf)) out.firstComment = fc.slice(0, 2000);
-  if (p === "tiktok" && input.options.tiktok) out.tiktokSettings = tiktokSettings(input.options.tiktok, input.isVideo);
+  if (p === "tiktok" && input.options.tiktok) out.tiktokSettings = tiktokSettings(input.options.tiktok, input.isVideo, input.aiLabel === true);
+  if (input.aiLabel) Object.assign(out, aiLabelFields(p, { isVideo: input.isVideo, hasMedia: input.hasMedia === true }));
   return Object.keys(out).length ? out : null;
 }
 

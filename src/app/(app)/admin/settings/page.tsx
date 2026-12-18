@@ -12,6 +12,7 @@ import { getSetting } from "@/lib/settings";
 import { CHANNEL_CREATORS_SETTING } from "@/lib/channel-drafts";
 import { saveWorkspaceAccentAction, uploadWorkspaceLogoAction, clearWorkspaceLogoAction, copyBrandingFromAction } from "@/app/actions/branding";
 import { ModelTiersCard } from "@/components/ModelTiersCard";
+import { SecondWriterCard } from "@/components/SecondWriterCard";
 import { getPostingTimeZone } from "@/lib/social/slots";
 
 // Workspace settings: name, defaults, and per-company branding (accent color +
@@ -95,6 +96,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
 
       {/* A model for each kind of job (lib/llm/tiers.ts) — its own form and save. */}
       <ModelTiersCard workspaceId={workspace.id} timeZone={timeZone} />
+      <SecondWriterCard workspaceId={workspace.id} timeZone={timeZone} />
 
       {/* Branding — per-company chrome. Only THIS workspace sees it. */}
       <div className="flex items-center gap-3 mb-2 mt-8">

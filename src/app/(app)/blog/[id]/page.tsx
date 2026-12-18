@@ -98,6 +98,7 @@ import { SHARE_LABEL, canMarkPosted, canPost, shareNote, shareState, type ShareS
 import { variantShares } from "@/lib/social/variant-share-data";
 import { ARTICLE_SHARE_KEY, AUTO_SHARE_WINDOW_DAYS, parseShareMode, shareModeLabel } from "@/lib/social/article-share-options";
 import { getSetting as readSetting } from "@/lib/settings";
+import { PUBLISH_HOURS_KEY, hoursLabel, publishHours } from "@/lib/publish-hours";
 import { getModes } from "@/lib/governance";
 import { daysAgo } from "@/lib/request-time";
 import {
@@ -217,12 +218,15 @@ export default async function BlogPostPage({
   // Shown when it's live with a link (what became of the share), and while it waits to go live (skip it in advance).
   const shareLive = post.status === "published" && Boolean(post.publishedUrl);
   const shareSoon = post.status === "final_approval" || post.status === "publishing";
-  const [share, shareMode, modes, publishDayRaw] = await Promise.all([
+  const [share, shareMode, modes, publishDayRaw, publishHoursRaw] = await Promise.all([
     shareLive || shareSoon ? shareStateFor(workspace.id, post.id).catch(() => null) : Promise.resolve(null),
     readSetting(ARTICLE_SHARE_KEY, workspace.id).catch(() => "").then(parseShareMode),
     getModes(workspace.id),
     readSetting("autopilot:publish_day", workspace.id).catch(() => ""),
+    readSetting(PUBLISH_HOURS_KEY, workspace.id).catch(() => ""),
   ]);
+  // The publishing hours (roadmap step 3a), in words, or null for any time of day.
+  const hoursWords = ((h) => (h ? hoursLabel(h) : null))(publishHours(publishHoursRaw, publishDayName(publishDayRaw) != null));
   const shareInWindow = post.publishedAt != null && post.publishedAt.getTime() >= daysAgo(AUTO_SHARE_WINDOW_DAYS).getTime();
   // A refresh of an article published by hand goes out by hand, even with a
   // website connected — WordPress would make it a second article.
@@ -415,7 +419,7 @@ export default async function BlogPostPage({
     pictures: picturesGroup({ featured: pictureState("featured"), og: pictureState("og"), featuredSize: `${featuredSpec.width}×${featuredSpec.height}`, ogSize: `${ogSpec.width}×${ogSpec.height}`, failing: failingIn(checks, "pictures") }),
     writing: writingGroup({ topic: post.topic?.name ?? null, template: BLOG_TEMPLATES.find((t) => t.key === post.templateKey)?.name ?? null, model: post.model }),
     voice: voiceGroup({ own: postMotifs.length ? motifSummaryLabel(postMotifs) : null, inherited: effectiveMotifs.length ? motifSummaryLabel(effectiveMotifs) : null }),
-    going: goingGroup({ status: post.status, mode: modes.publishing, day: publishDayName(publishDayRaw), site: !!wpConn, scheduled: post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null, sharing: shareMode !== "off" && share?.state !== "skipped", liveUrl: post.publishedUrl, held: stopped }),
+    going: goingGroup({ status: post.status, mode: modes.publishing, day: publishDayName(publishDayRaw), site: !!wpConn, scheduled: post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null, sharing: shareMode !== "off" && share?.state !== "skipped", liveUrl: post.publishedUrl, held: stopped, hours: hoursWords }),
     review: reviewGroup({ reviewer: post.reviewerId ? (memberName.get(post.reviewerId) ?? "a former member") : null, openComments, citations: post.citations.length, unverified, failing: failingIn(checks, "review") }),
     results: resultsGroup({ status: post.status, publishedAt: post.publishedAt, tz }),
   };
@@ -1148,7 +1152,7 @@ export default async function BlogPostPage({
                 {!wpConn
                   ? <>No website is connected: at final approval, Download HTML and add it to your site by hand, then record its live link. <Link href="/website" className="underline">Connect WordPress</Link> to publish directly.</>
                   : modes.publishing === "auto"
-                    ? `At final approval it goes to ${wpConn.baseUrl.replace(/^https?:\/\//, "")} ${publishDayName(publishDayRaw) ? `on the next ${publishDayName(publishDayRaw)}` : "on the next cycle"} by itself. An admin can set a date instead, or publish now.`
+                    ? `At final approval it goes to ${wpConn.baseUrl.replace(/^https?:\/\//, "")} ${publishDayName(publishDayRaw) ? `on the next ${publishDayName(publishDayRaw)}` : "on the next cycle"}${hoursWords ? `, between ${hoursWords.replace(" to ", " and ")}` : ""} by itself. An admin can set a date instead, or publish now.`
                     : "At final approval an admin sets a date or presses Publish to WordPress."}
                 {wpConn && " Dry run and Publish to WordPress open at final approval."}
               </p>

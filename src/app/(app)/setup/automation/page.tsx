@@ -24,6 +24,8 @@ import { DialNote } from "@/components/DialNote";
 import { lastModeChanges, lastSettingChanges } from "@/lib/setting-history";
 import { AUTONOMY_KEY } from "@/lib/autonomy";
 import { KEEP_DAYS, timeline } from "@/lib/engine-timeline";
+import { HOUR_PRESETS, PUBLISH_HOURS_KEY, hoursChoice, hoursLabel, publishHours } from "@/lib/publish-hours";
+import { AI_LABEL_NETWORKS, MADE_WITH_AI_KEY, MADE_WITH_AI_MODES, readMadeWithAi } from "@/lib/social/platform-options";
 
 // Settings → Automation: what runs by itself. The master switch, the global
 // pause, the function modes, the article cadence and publish day, SEO and
@@ -41,7 +43,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const { workspace, membership } = await requireMembership();
   const { ok, err, confirmUnschedule } = await searchParams;
   const admin = canAdmin(membership.role);
-  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare] = await Promise.all([
+  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi] = await Promise.all([
     getModes(workspace.id),
     isPauseSwitchOn(workspace.id),
     db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: { in: ["autopilot.cycle", "autopilot.manual_run"] } }, orderBy: { createdAt: "desc" } }),
@@ -61,7 +63,11 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     getSetting("ideas:social_gate", workspace.id).catch(() => "").then((v) => (v === "human" ? "human" : "auto")),
     getSetting("social:source", workspace.id).catch(() => "").then((v) => (v === "rotation" ? "rotation" : "ideas")),
     getSetting(ARTICLE_SHARE_KEY, workspace.id).catch(() => "").then(parseShareMode),
+    getSetting(PUBLISH_HOURS_KEY, workspace.id).catch(() => ""),
+    getSetting(MADE_WITH_AI_KEY, workspace.id).catch(() => "").then(readMadeWithAi),
   ]);
+  // Roadmap step 3a: the publish day's hours, the unset default spelled out (08:00–17:00 with a day, any time without).
+  const publishHoursChoice = hoursChoice(hoursRaw, /^[0-6]$/.test(publishDay));
   const autoSeo = autoSeoRaw !== "false";
   const intervalMin = Math.max(5, parseInt(process.env.AUTOPILOT_INTERVAL_MIN ?? "30", 10) || 30);
   const autopilotOff = process.env.AUTOPILOT === "off";
@@ -80,7 +86,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     // E-ENG-04: the week's cycles, newest first.
     db.engineCycle.findMany({ where: { workspaceId: workspace.id, at: { gte: new Date(requestNow() - KEEP_DAYS * 86_400_000) } }, orderBy: { at: "desc" }, take: 3000, select: { at: true, skipped: true, budgetReached: true, activity: true, failed: true, report: true } }).catch(() => []),
     // E-SET-05: who last changed each dial here, and from what.
-    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY]).catch(() => new Map()),
+    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY]).catch(() => new Map()),
     lastModeChanges(workspace.id).catch(() => new Map()),
   ]);
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -250,11 +256,12 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
         <h2 className="text-sm font-semibold mb-1">Articles</h2>
         <div className="flex flex-wrap items-center gap-3 py-2 border-b border-[var(--line)]">
           <div className="flex-1 min-w-56">
-            <div className="text-sm">Weekly target and publish day</div>
+            <div className="text-sm">Weekly target, publish day and hours</div>
             {note("autopilot:weekly_articles", (v) => (v ? `${v} a week` : "no cap"))}
             {note("autopilot:publish_day", dayLabel)}
+            {note(PUBLISH_HOURS_KEY, (v) => hoursLabel(publishHours(v, /^[0-6]$/.test(publishDay))))}
             <div className="text-xs text-[var(--mute)]">
-              The target caps how many articles the autopilot drafts in any rolling 7 days (empty = no cap, bounded by approved ideas and the daily AI budget). The publish day holds auto-publishing to one weekday in your posting timezone; a date set on a post by hand is always honoured.
+              The target caps how many articles the autopilot drafts in any rolling 7 days (empty = no cap, bounded by approved ideas and the daily AI budget). The publish day holds auto-publishing to one weekday in your posting timezone, and the hours to part of that day — outside them an approved article waits, and Articles says until when. A date set on a post by hand is always honoured.
             </div>
           </div>
           {admin ? (
@@ -264,10 +271,13 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
                 <option value="">Any day</option>
                 <option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option>
               </select>
+              <select key={`publishHours:${publishHoursChoice}`} name="publishHours" defaultValue={publishHoursChoice} className="border border-[var(--line-2)] rounded-lg p-2 text-sm" aria-label="Publishing hours">
+                {HOUR_PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
               <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
             </form>
           ) : (
-            <span className="font-mono text-sm">{weeklyArticles || "no cap"} · {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][parseInt(publishDay, 10)] ?? "any day"}</span>
+            <span className="font-mono text-sm">{weeklyArticles || "no cap"} · {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][parseInt(publishDay, 10)] ?? "any day"} · {hoursLabel(publishHours(hoursRaw, /^[0-6]$/.test(publishDay)))}</span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3 py-2">
@@ -316,6 +326,20 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
                 {" "}<span className="text-[var(--mute)]">{SHARE_MODES.find((m) => m.id === articleShare)?.blurb}</span>{" "}
                 Only articles that went live in the last {AUTO_SHARE_WINDOW_DAYS} days are shared by themselves, once each, and posts still wait for approval when it&apos;s required. Articles already live when you turn it on aren&apos;t shared by themselves. An article&apos;s Going out group has <b>Don&apos;t share this one</b> while it waits at final approval, and <b>Share it now</b>{" "}once it&apos;s live.
                 {note(ARTICLE_SHARE_KEY, (v) => shareModeLabel(parseShareMode(v)).toLowerCase())}
+              </span>
+            </div>
+            {/* Made with AI (roadmap step 3c). A sibling select, like Share new articles. */}
+            <div className="flex items-start gap-2 text-xs" data-made-with-ai={madeWithAi}>
+              <b className="whitespace-nowrap">Made with AI.</b>
+              <span className="flex-1">
+                Label posts with each network&apos;s own AI label:{" "}
+                <select key={`madeWithAi:${madeWithAi}`} name="madeWithAi" defaultValue={madeWithAi} aria-label="Made with AI"
+                  className="border border-[var(--line-2)] rounded px-1 py-0.5 text-xs">
+                  {MADE_WITH_AI_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                </select>
+                {" "}<span className="text-[var(--mute)]">{MADE_WITH_AI_MODES.find((m) => m.value === madeWithAi)?.means}.</span>{" "}
+                Networks that take one: {AI_LABEL_NETWORKS.join(", ")}. LinkedIn and Threads have none Zernio passes. The networks&apos; labels are about pictures and video, so a post the engine wrote is labelled even when the picture is your own. A tick on a post&apos;s TikTok card labels that video whatever this says.
+                {note(MADE_WITH_AI_KEY, (v) => MADE_WITH_AI_MODES.find((m) => m.value === readMadeWithAi(v))!.label.toLowerCase())}
               </span>
             </div>
             <div className="flex items-start gap-2 text-xs">

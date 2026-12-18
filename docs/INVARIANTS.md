@@ -6057,3 +6057,42 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   fetch) and `npm run eval:step2-db` against a THROWAWAY database (it refuses anything but localhost): a stand-in SMTP
   server for 2c, the Telegram webhook called directly, the weekly sweep at fixed times, the engine's hold, the review hold.
   Mutation-tested: the email link, the engine's hold and a personal kind sent to a chat each fail them.
+
+## ⚠ Safe to leave alone: publishing hours, a second writer, the Made with AI label (2026-12-18, the owner's "Start step 3", roadmap step 3)
+
+- **3a — publishing hours.** `autopilot:publish_hours` holds `"<start>-<end>"` (whole hours, end exclusive, 24 = midnight)
+  or `"any"`; only `HOUR_PRESETS` can be saved (`lib/publish-hours.ts`, pure). ⚠ Unset reads as 08:00–17:00 **only where a
+  publish day is set** (`publishHours(raw, hasDay)`), the owner's decision; unset with no day stays any time, as before.
+  Every preset must hold 09:00 (`CLIENT_DEFAULT_MINUTE`, the hour a client's Approve gives an article) — the eval fails a
+  preset that doesn't. `publishCandidates` in auto mode decides with `publishWindow(now, tz, day, hours, …)`; outside the
+  window only `scheduledAt ≤ now` (a person's time) goes, as on any other day. ⚠ Assisted and Manual never read the hours.
+  The words are `nextPublishRun` / `nextLine` / `stepTiles` (`lib/articles-view.ts`) and NextSweepCard's
+  `data-sweep-publish-window` line; `nextPublishDay` is kept for its eval. Only zone conversion through `social/slots.ts`
+  (`zonedParts`, `zonedTimeToUtc`) — the window crosses DST correctly because of it.
+- **3b — the second writer.** `ai:second_model` is in `WORKSPACE_ONLY_KEYS` and read by `readSecondWriter` (a global row
+  never names one). ⚠ Its key is read by `getOwnApiKey` → `getOwnSetting` (`lib/settings.ts`): the workspace's row, then
+  a key another workspace SHARES, **never the global row or env** — the owner's decision that a second writer never
+  spends the platform's keys. `wrapWithFallback` (`lib/llm/index.ts`) hands over only on a REFUSAL (`refusalKind` non-null:
+  credits / quota / key / model), never on a one-off error or a timeout; `secondWriterTakes` refuses the model that
+  failed, DeepSeek, the mock and anything `canBeSecondWriter` rejects, and a second from the same provider unless the kind
+  is `"model"`. The first refusal is still recorded (the Inbox keeps saying who refused and why); a cover is recorded
+  (`llm:covered:<provider>`, at most once per 10 min) and `coverNote` adds a sentence to the Inbox card only when the cover
+  is from THIS refusal (`at ≥ since − 60 s`). The answer is `{ provider: <second's>, model: <second's id>, standIn }`, and
+  `llm.complete` / `llm.stream` meter the second's model — never the asked-for one. A stream hands over only before its
+  first chunk. If the second refuses too, its refusal is recorded and the mock answers, as before. A new pick is saved only
+  after `probeSecondWriter` (one short call on the own key, `model.check`).
+- **3c — Made with AI.** `social:made_with_ai` = `off` | `engine` (unset, the default) | `all` (`readMadeWithAi`). "The
+  engine wrote" = `AI_WRITTEN_SOURCES` (engine, assistant, captions, agent; `sourceOf` makes a legacy null-source row with
+  no author the engine's); an evergreen repost is judged by its ORIGINAL (`recycledFromId`). The fields are Zernio's, from
+  its docs (`aiLabelFields`): YouTube `containsSyntheticMedia`, Instagram / Pinterest `isAiGenerated`, Facebook
+  `isAiGenerated` on video only, X `madeWithAi` with media only, TikTok `tiktokSettings.video_made_with_ai` on video only
+  (TikTok rejects it on photo posts); LinkedIn, Threads and the rest get nothing. ⚠ Zernio stores an unknown key silently,
+  so a wrong field name would fail quietly — not yet confirmed by a real post. `aiLabel` is part of the send fingerprint.
+  The TikTok card's own tick still labels its post whatever the dial says.
+- **Checked:** `npm run eval:safe-alone` (pure: the window in New York across the March change, the overview's words, the
+  Settings rows, the second writer's rules, each network's fields) and `npm run eval:step3-db` against a THROWAWAY
+  database (localhost only): publishCandidates at fixed times, a platform-only key refused and a shared key accepted, the
+  router end-to-end with a stand-in fetch (Anthropic 402 → OpenRouter answers, the refusal and the cover recorded, the
+  usage row metered as the second, a stream handed over, a 400 not handed over, both refusing → mock, same provider →
+  mock), and a real `publishSocialPost` whose Zernio body carries the labels by dial and source. Mutation-tested: the
+  hours, the hand-over and the label each fail it (15 failures).

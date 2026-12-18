@@ -4,7 +4,9 @@ import { pausedWorkspaceIds } from "@/lib/governance";
 import { storage } from "@/lib/storage";
 import { readJson } from "@/lib/db/json";
 import { tagLinksForNetwork } from "@/lib/social/utm";
-import { buildPlatformData, readTargetOptions, splitLinks, supportsFirstComment } from "@/lib/social/platform-options";
+import { MADE_WITH_AI_KEY, buildPlatformData, readMadeWithAi, readTargetOptions, splitLinks, supportsFirstComment, wantsAiLabel } from "@/lib/social/platform-options";
+import { sourceOf } from "@/lib/social/post-list-view";
+import { getSetting } from "@/lib/settings";
 import { normaliseWatermark, watermarkerFor } from "@/lib/social/watermark";
 import {
   createZernioPost,
@@ -279,6 +281,13 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
     // URLs, so an id over the specs changed on every retry and Zernio's
     // duplicate guard never matched one (audit SOC-12).
     const fingerprint: unknown[] = [];
+    // Made with AI (roadmap step 3c): the workspace's dial and who wrote the post — for a repost, who wrote the
+    // original. The label goes on each network that takes one, as platform-options.ts builds it.
+    const aiMode = readMadeWithAi(await getSetting(MADE_WITH_AI_KEY, post.workspaceId).catch(() => ""));
+    const original = post.recycledFromId && aiMode === "engine"
+      ? await db.socialPost.findUnique({ where: { id: post.recycledFromId }, select: { source: true, recycledFromId: true, createdById: true } }).catch(() => null)
+      : null;
+    const aiLabel = wantsAiLabel(aiMode, sourceOf(original ?? post));
     for (const t of sending) {
       let text = await tagLinksForNetwork(
         t.text ?? post.text, post.workspaceId, t.provider, post.campaign?.utmCampaign,
@@ -317,6 +326,8 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
         firstComment,
         options: readTargetOptions(t.options),
         isVideo,
+        hasMedia: effectiveKeys.length > 0,
+        aiLabel,
       });
       specs.push({
         platform: t.provider.toLowerCase(),

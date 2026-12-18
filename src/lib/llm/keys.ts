@@ -1,5 +1,5 @@
 import { env } from "@/lib/env";
-import { getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getOwnSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 
 // Resolves an API key for a given provider. Multi-tenant resolution order:
 // WorkspaceSetting (the company's own key, set via /admin/api-keys) → global
@@ -45,6 +45,14 @@ const ENV_KEY: Record<Provider, string> = {
 export async function getApiKey(provider: Provider, workspaceId?: string | null): Promise<string> {
   const value = await getSetting(SETTING_KEY[provider], workspaceId);
   return value || (ENV_KEY[provider] ?? "");
+}
+
+/**
+ * The provider's key ONLY if it is the workspace's own — saved there, or shared with it by another of its admins'
+ * workspaces. Never the platform's row, never an env var. "" when there is none. For the second writer.
+ */
+export async function getOwnApiKey(provider: Provider, workspaceId: string): Promise<string> {
+  return getOwnSetting(workspaceId, SETTING_KEY[provider]);
 }
 
 export function invalidateKeyCache() {

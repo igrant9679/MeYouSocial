@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SweepPreview } from "@/lib/sweep-plan";
 import { formatInZone } from "@/lib/social/slots";
+import { hoursLabel } from "@/lib/publish-hours";
 
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const unattended = (mode: string) => mode === "assisted" || mode === "auto";
@@ -84,8 +85,11 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
                 {pub.ready.length === 0 && pub.held.length === 0 && (
                   <p className="m-0 text-[var(--mute)]">Nothing — {pub.autoToday ? "no article at final approval is waiting." : "no article at final approval has a time that has come."}</p>
                 )}
-                {preview.modes.publishing === "auto" && pub.publishDay != null && !pub.autoToday && (
-                  <p className="m-0 mt-0.5 text-[var(--mute)]">{DAY[pub.publishDay]} is the publish day; today only an article with a time a person set goes out.</p>
+                {preview.modes.publishing === "auto" && pub.window && !pub.window.open && (
+                  <p className="m-0 mt-0.5 text-[var(--mute)]" data-sweep-publish-window>
+                    Publishing by itself next runs {formatInZone(pub.window.opens, timeZone)}
+                    {pub.publishDay != null ? ` (${DAY[pub.publishDay]}s, ${hoursLabel(pub.hours)})` : pub.hours ? ` (${hoursLabel(pub.hours)})` : ""}; until then only an article with a time a person set goes out.
+                  </p>
                 )}
               </>
             )}
