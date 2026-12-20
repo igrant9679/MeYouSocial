@@ -165,72 +165,46 @@ export async function pushSeoMetaAction(formData: FormData) {
   const back = (msg: string, ok = false): never =>
     redirect(`/blog/${postId}?open=going&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg.slice(0, 300))}`);
 
-  const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId: workspace.id } });
+  const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId: workspace.id }, select: { id: true } });
   if (!post) return;
-  if (!post.wpPostId) back("This post isn't on WordPress yet — publish it first.");
-  const conn = await db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id } });
-  const creds = conn && (await credentialsFor(workspace.id));
-  if (!conn || !creds) back("No WordPress connection — set one up on Articles → Website.");
+  // The body is shared with Re-send SEO fields to these N (get found, part A): `lib/live-seo.ts`.
+  const { pushSeoFields } = await import("@/lib/live-seo");
+  const out = await pushSeoFields(workspace.id, post.id, user.id);
+  back(out.message, out.ok);
+}
 
-  const { effectiveFieldMap, buildSeoMeta, verifySeoMeta, isSeoPlugin: isPlugin } = await import("@/lib/seo-plugins");
-  const plugin = isPlugin(conn!.seoPlugin) ? conn!.seoPlugin : "none";
-  if (plugin === "none") back("Pick your site's SEO plugin on Articles → Website first — with None selected there is nowhere to put the metadata.");
-
-  const fieldMap = effectiveFieldMap(plugin, conn!.seoFieldMap);
-  const seoValues = {
-    title: post!.metaTitle ?? post!.title,
-    description: post!.metaDescription ?? undefined,
-    focusKeyword: post!.focusKeyword ?? undefined,
-    canonical: post!.canonicalUrl ?? undefined,
-    ogTitle: post!.ogTitle ?? post!.metaTitle ?? post!.title,
-    ogDescription: post!.ogDescription ?? post!.metaDescription ?? undefined,
-    // Only a PUBLIC og image: the one the last publish put in the media library
-    // (publishReport.ogImageUrl, ART-06). Our stored urls are session-gated; with
-    // none, Yoast falls back to the featured image, which IS in the library.
-    ogImage: (() => {
-      try {
-        const u = (JSON.parse(post!.publishReport ?? "{}") as { ogImageUrl?: unknown }).ogImageUrl;
-        return typeof u === "string" && /^https?:\/\//.test(u) ? u : undefined;
-      } catch {
-        return undefined;
-      }
-    })(),
-  };
-  const meta = buildSeoMeta(fieldMap, seoValues);
-  if (!Object.keys(meta).length) back("Nothing to push — the post has no SEO metadata yet.");
-
-  const { wpUpdatePostMeta, wpReadPost } = await import("@/lib/wordpress");
-  const sent = await wpUpdatePostMeta(creds!, post!.wpPostId!, meta);
-  if (!sent.ok) {
-    // `rest_invalid_param` on meta keys = no plugin registered them = the
-    // plugin isn't installed (or is outdated) on the site. Say that.
-    const looksUnregistered = /rest_invalid_param|not one of/i.test(sent.detail ?? "");
-    back(
-      looksUnregistered
-        ? `The site refused the ${plugin} meta fields — that usually means ${plugin} isn't installed (or is outdated) on the site. Site said: ${sent.detail}`
-        : `The site rejected the meta update. Site said: ${sent.detail ?? "no detail"}`,
-    );
+/**
+ * Get found, part A: Re-send SEO fields to these N — the live articles whose page shows Google a different title
+ * or description from the one Publisher wrote, one after another, each read back from the site and its page read
+ * again. ADMIN, like Re-push SEO meta: it changes what live pages tell Google. Only the articles the server itself
+ * finds mismatched are sent, whatever the form lists.
+ */
+export async function resendSeoFieldsAction(formData: FormData) {
+  const { user, workspace } = await requireRole("ADMIN");
+  const back = (msg: string, ok: boolean): never =>
+    redirect(`/website?${ok ? "ok" : "err"}=${encodeURIComponent(msg.slice(0, 300))}#live-seo`);
+  const asked = new Set(formData.getAll("postId").map(String));
+  const { liveSeoMismatches, pushSeoFields, recheckLivePage } = await import("@/lib/live-seo");
+  const { seoChecksOff } = await import("@/lib/live-head");
+  const { mismatched } = await liveSeoMismatches(workspace.id);
+  const todo = mismatched.filter((m) => asked.has(m.postId)).slice(0, 50);
+  if (!todo.length) back("Nothing to send: no listed article still shows Google a different title or description.", false);
+  let stored = 0;
+  let nowRight = 0;
+  const problems: string[] = [];
+  for (const m of todo) {
+    const out = await pushSeoFields(workspace.id, m.postId, user.id);
+    if (out.ok) stored++;
+    else problems.push(`“${m.title.slice(0, 50)}”: ${out.message}`);
+    const live = await recheckLivePage(workspace.id, m.postId);
+    if (live && !live.error && !seoChecksOff(live).length) nowRight++;
   }
-
-  const readBack = await wpReadPost(creds!, post!.wpPostId!);
-  const outcomes = verifySeoMeta(fieldMap, seoValues, readBack?.meta ?? null);
-  const landed = outcomes.filter((o) => o.accepted).length;
-  await writeAudit({
-    workspaceId: workspace.id,
-    actorId: user.id,
-    action: "blog.seo_meta_pushed",
-    entityType: "blog_post",
-    entityId: post!.id,
-    meta: { plugin, sent: outcomes.length, landed, dropped: outcomes.filter((o) => !o.accepted).map((o) => o.field) },
-  });
-  if (landed === outcomes.length) {
-    back(`SEO meta pushed — the site stored all ${landed} field(s).`, true);
-  }
-  back(
-    landed === 0
-      ? `The site stored NONE of the ${outcomes.length} fields — is ${plugin} actually installed and up to date on the site?`
-      : `Partial: ${landed} of ${outcomes.length} fields stored. Dropped: ${outcomes.filter((o) => !o.accepted).map((o) => o.field).join(", ")}.`,
-  );
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.seo_fields_resent", entityType: "wordpress_connection", meta: { asked: todo.length, stored, nowRight } });
+  revalidatePath("/website");
+  const n = todo.length;
+  const lead = `Sent ${n === 1 ? "one article's" : `${n} articles'`} SEO fields: the site stored ${stored === n ? "all of them" : `${stored} of ${n}`}, and ${nowRight} page${nowRight === 1 ? " now shows" : "s now show"} Google what Publisher wrote.`;
+  const cache = nowRight < stored ? " A page cache can keep the old title for a while; the weekly check reads them again." : "";
+  back(`${lead}${cache}${problems.length ? ` ${problems.slice(0, 2).join(" ")}` : ""}`, problems.length === 0 && nowRight === n);
 }
 
 /**
@@ -243,26 +217,41 @@ export async function checkLiveSocialTagsAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const back = (msg: string, ok = false): never =>
     redirect(`/blog/${postId}?open=going&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg.slice(0, 300))}`);
-  const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId: workspace.id }, select: { id: true, publishedUrl: true, publishReport: true } });
+  const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId: workspace.id }, select: { id: true, publishedUrl: true } });
   if (!post) redirect("/blog");
   if (!post.publishedUrl) back("This article isn't live yet — there's no page to read.");
-  const conn = await db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id }, select: { baseUrl: true } });
+  const conn = await db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id }, select: { id: true } });
   if (!conn) back("No WordPress connection — set one up on Articles → Website.");
-  let report: Record<string, unknown> = {};
-  try {
-    report = JSON.parse(post.publishReport ?? "{}") as Record<string, unknown>;
-  } catch {
-    report = {};
-  }
-  const { checkLiveHead } = await import("@/lib/live-head");
-  const ogImageUrl = typeof report.ogImageUrl === "string" ? report.ogImageUrl : null;
-  const live = await checkLiveHead(post.publishedUrl!, conn!.baseUrl, ogImageUrl);
-  await db.blogPost.update({ where: { id: post.id }, data: { publishReport: JSON.stringify({ ...report, liveHead: live }) } });
+  // The same read the weekly check makes: share card, and the title and description Google is shown.
+  const { recheckLivePage } = await import("@/lib/live-seo");
+  const live = await recheckLivePage(workspace.id, post.id);
   revalidatePath(`/blog/${post.id}`);
   revalidatePath("/website");
-  if (live.error) back(`Couldn't check the live page: ${live.error}`);
-  const off = (live.checks ?? []).filter((c) => c.state !== "ok");
-  back(off.length ? `Checked the live page: ${off.map((c) => c.tag).join(", ")} ${off.length === 1 ? "needs" : "need"} a look.` : "Checked the live page: og:image, og:url and twitter:card are right.", off.length === 0);
+  if (!live) back("Couldn't check the live page: the article or the site's connection is gone.");
+  if (live!.error) back(`Couldn't check the live page: ${live!.error}`);
+  const checks = live!.checks ?? [];
+  const off = checks.filter((c) => c.state !== "ok");
+  back(off.length ? `Checked the live page: ${off.map((c) => c.tag).join(", ")} ${off.length === 1 ? "needs" : "need"} a look.` : `Checked the live page: ${checks.map((c) => c.tag).join(", ")} are right.`, off.length === 0);
+}
+
+/**
+ * Get found, part B: ask Google's URL Inspection about this live article now, rather than at the weekly read — after
+ * a fix, or to see. Only Google is asked; nothing on the site changes.
+ */
+export async function askGoogleIndexAction(formData: FormData) {
+  const postId = String(formData.get("postId"));
+  const { workspace } = await requireRole("EDITOR");
+  const back = (msg: string, ok = false): never =>
+    redirect(`/blog/${postId}?open=results&${ok ? "flash" : "flashErr"}=${encodeURIComponent(msg.slice(0, 300))}`);
+  const { inspectArticle } = await import("@/lib/analytics/url-inspection");
+  const { isIndexed } = await import("@/lib/get-found");
+  const read = await inspectArticle(workspace.id, postId);
+  revalidatePath(`/blog/${postId}`);
+  revalidatePath("/measure");
+  if (!read) back("This article isn't live, so there's no page to ask Google about.");
+  if (read!.error) back(`Google didn't answer: ${read!.error}`);
+  const indexed = isIndexed(read);
+  back(indexed ? `Google has it indexed${read!.coverage ? ` (“${read!.coverage}”)` : ""}.` : `Google says: ${read!.coverage ?? "not indexed"}.`, indexed === true);
 }
 
 export async function publishToWordPressAction(formData: FormData) {

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19-get-found",
+    date: "2026-12-19",
+    title: "Checks that your articles can be found",
+    body: "Every week Publisher reads each live article's title and description as Google sees them and asks Google whether it's indexed. Measure says how many are in Google, and Keywords lists the searches you're nearly winning, each with one next step. The Inbox tells you when a page shows Google the wrong title, when an article isn't indexed after two weeks, or when GA4 measures another site.",
+    href: "/blog/keywords#nearly",
+    cta: "Open Keywords",
+  },
+  {
     id: "2026-12-18-kept-posts",
     date: "2026-12-18",
     title: "Your post is kept when you switch tabs",

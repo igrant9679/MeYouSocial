@@ -1,0 +1,78 @@
+import { db } from "@/lib/db";
+import { getSetting, setWorkspaceSetting } from "@/lib/settings";
+import { explainGoogleError } from "@/lib/google/service-account";
+import { ga4RunReport, ga4WebStreams, getGa4Config } from "@/lib/analytics/ga4";
+import { siteHost, type Ga4SiteCheck } from "@/lib/get-found";
+
+/**
+ * Get found, part D (2026-12-19): is analytics measuring the right site?
+ *
+ * CommunityForce's GA4 property recorded one visit in ten days while it worked without an error — very likely not the
+ * property its website sends to — and nothing said so: a refused sync reaches the Inbox, a property that answers
+ * and measures another site (or almost nothing) did not. The web streams were compared with the site once, at
+ * Save (`ga4StreamWarning`, E-MEA-11), in a banner that is gone on the next page. Each sync now reads which websites the property's web
+ * streams measure and how many visits it recorded over 28 days, beside the site's Search Console clicks over the same
+ * days (our own `SearchPage` rows). `ga4SiteVerdict` (`lib/get-found.ts`) judges it; the Inbox and Settings →
+ * Analytics say it. Only GA4 is read: nothing is changed in GA4 or on any website.
+ */
+
+export const GA4_SITE_KEY = "ga4:site_check";
+
+export async function readGa4SiteCheck(workspaceId: string): Promise<Ga4SiteCheck | null> {
+  try {
+    const v = JSON.parse((await getSetting(GA4_SITE_KEY, workspaceId)) || "null") as Ga4SiteCheck | null;
+    return v && typeof v.at === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The website Publisher publishes to, as a host: the connect-time check's best evidence (WordPress, then where the
+ * articles live, then the site pages — `workspaceSiteHost`, E-MEA-11), else the Search Console property's.
+ */
+export async function connectedSiteHost(workspaceId: string): Promise<string | null> {
+  const { workspaceSiteHost } = await import("@/lib/analytics/site-check");
+  const own = await workspaceSiteHost(workspaceId);
+  if (own) return own.host;
+  return siteHost(await getSetting("gsc:site_url", workspaceId).catch(() => ""));
+}
+
+/** Read the property's websites and its 28 days of visits, and keep them. Null when GA4 isn't connected here. */
+export async function refreshGa4SiteCheck(workspaceId: string): Promise<Ga4SiteCheck | null> {
+  const cfg = await getGa4Config(workspaceId);
+  if (!cfg) {
+    await setWorkspaceSetting(workspaceId, GA4_SITE_KEY, "");
+    return null;
+  }
+  let streams: Ga4SiteCheck["streams"] = null;
+  let streamsError: string | null = null;
+  try {
+    streams = await ga4WebStreams(workspaceId);
+  } catch (e) {
+    streamsError = explainGoogleError(e instanceof Error ? e.message : String(e), {
+      grantHint: cfg.cred.kind === "oauth"
+        ? `The connected Google account (${cfg.identity}) needs at least Viewer access to this GA4 property.`
+        : `Grant ${cfg.identity} the Viewer role on this property (GA4 → Admin → Property access management).`,
+    }).slice(0, 300);
+  }
+  let sessions28: number | null = null;
+  try {
+    const rows = await ga4RunReport(workspaceId, { startDate: "28daysAgo", endDate: "yesterday", dimensions: [], metrics: ["sessions"], limit: 1 });
+    sessions28 = rows.length ? Number(rows[0].metrics[0] ?? 0) || 0 : 0;
+  } catch {
+    sessions28 = null;
+  }
+  // The site's Search Console clicks over the stored 28-day window (every page, not only articles). No rows = not known.
+  const pages = await db.searchPage.aggregate({ where: { workspaceId }, _sum: { clicks: true }, _count: { _all: true } });
+  const searchClicks28 = pages._count._all ? pages._sum.clicks ?? 0 : null;
+  const check: Ga4SiteCheck = { at: new Date().toISOString(), streams, streamsError, sessions28, searchClicks28 };
+  await setWorkspaceSetting(workspaceId, GA4_SITE_KEY, JSON.stringify(check));
+  return check;
+}
+
+/** The events the site recorded over 28 days, with their counts — for Settings → Analytics. Throws when GA4 refuses. */
+export async function ga4EventCounts(workspaceId: string): Promise<Array<{ name: string; count: number }>> {
+  const rows = await ga4RunReport(workspaceId, { startDate: "28daysAgo", endDate: "yesterday", dimensions: ["eventName"], metrics: ["eventCount"], limit: 200 });
+  return rows.map((r) => ({ name: r.dimensions[0] ?? "", count: Number(r.metrics[0] ?? 0) || 0 })).filter((r) => r.name);
+}

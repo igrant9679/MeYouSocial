@@ -13,22 +13,10 @@ import { getGa4Config } from "@/lib/analytics/ga4";
  * workspace's website is inferred, not declared.
  */
 
-/** "https://www.Example.com/blog" or "sc-domain:example.com" → "example.com". */
-export function bareHost(input: string): string | null {
-  const raw = input.trim().toLowerCase();
-  if (!raw) return null;
-  if (raw.startsWith("sc-domain:")) return raw.slice("sc-domain:".length).replace(/^www\./, "") || null;
-  try {
-    return new URL(/^https?:\/\//.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./, "") || null;
-  } catch {
-    return null;
-  }
-}
-
-/** Same site, allowing a subdomain either way (blog.example.com ↔ example.com). */
-export function sameSite(a: string, b: string): boolean {
-  return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
-}
+/** "https://www.Example.com/blog" or "sc-domain:example.com" → "example.com". Same site allows a subdomain either way. */
+// One copy since 2026-12-19: the sync's GA4 check (get found, part D) judges with the same two (`lib/get-found.ts`).
+export { siteHost as bareHost, sameSite } from "@/lib/get-found";
+import { siteHost as bareHost, sameSite } from "@/lib/get-found";
 
 export type SiteHost = { host: string; from: string };
 

@@ -253,6 +253,24 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["ai", "ai overviews", "ai mode", "chatgpt", "perplexity", "gemini", "copilot", "claude", "assistants", "generative", "search console", "ga4"],
       },
       {
+        q: "Is Google showing my articles the way Publisher wrote them — and has it indexed them?",
+        a: "Two checks run by themselves, once a week, and only read:\n\n· **What the live page shows Google**: after each publish, and weekly for every live article, Publisher reads the page's own `<title>` and meta description and compares them with the SEO title and description it sent. A theme or SEO plugin that cuts them, replaces them or drops them is caught. Articles → Website lists the articles that differ, with what each page shows; an admin can **Re-send SEO fields** to all of them in one press, and the pages are read again. The Inbox says so once for the workspace.\n· **In Google**: Search Console's URL Inspection says, per live article, whether Google has indexed it, when it last read it, and Google's own reason when it hasn't. The article's **Results** group shows it (an editor can **Ask Google again**), Measure shows **N of M articles in Google**, and an article still not indexed two weeks after it went out reaches the Inbox with what usually helps.\n\nNothing on the website is changed by these checks; only Re-send changes it, and only when an admin presses it.",
+        links: [{ label: "Website →", href: "/website#live-seo" }, { label: "Measure →", href: "/measure" }],
+        tags: ["seo title", "meta description", "title", "description", "indexed", "index", "indexing", "url inspection", "crawl", "not indexed", "noindex", "google", "re-send", "squirrly", "yoast"],
+      },
+      {
+        q: "Which searches am I nearly winning?",
+        a: "**Keywords** opens with **Searches you're nearly winning**, from Search Console's last 28 days:\n\n· **Nearly on page one**: a page at positions 8 to 20 with 20 or more appearances.\n· **Shown but not clicked**: on page one, 50 or more appearances and no click — usually a title or description that doesn't earn it.\n\nEach row has one button. **Track it** adds the search to Keywords. Once it's tracked and the page is an article, it becomes **Make a refresh idea** or, for one shown but not clicked, **Suggest a new title**. Both are ideas on the Ideas board that wait for a person to approve them.\n\nA keyword Google hasn't shown your site for in eight weeks is marked **Google doesn't show you for this yet**, with the closest search it does show you for.",
+        links: [{ label: "Keywords →", href: "/blog/keywords#nearly" }],
+        tags: ["nearly", "page two", "page one", "position", "not clicked", "ctr", "refresh", "title", "track", "keywords", "search console", "opportunities"],
+      },
+      {
+        q: "Is GA4 measuring the right website?",
+        a: "Each sync reads which websites your GA4 property measures (its web data streams) and how many visits it recorded over 28 days. The Inbox warns when none of them is the website Publisher publishes to, when the property measures no website, or when it recorded under 10 visits a week and fewer than Google search alone sent. Settings → Analytics shows the answer, with **Check now**, and lists the events your site records, the ones that look like leads first, and how to mark one as a key event in GA4.\n\nWhen Search Console refuses Publisher, the Inbox names the exact fix: which email to add, to which property, and that **Restricted** permission is enough.",
+        links: [{ label: "Analytics settings →", href: "/admin/analytics#ga4-site" }],
+        tags: ["ga4", "property", "data stream", "wrong site", "visits", "sessions", "key events", "leads", "events", "search console", "permission", "restricted", "403"],
+      },
+      {
         q: "Can I use my own picture for an article's featured or OG image?",
         a: "Yes — in the article's **Pictures** group (beside its text), each image has **Or from your device or Media**: upload a file (PNG, JPEG, GIF, WebP, AVIF or TIFF, up to 15 MB) or pick one already in **Media**. It is cropped to the brand's size for that image (Brand → Tone & motifs sets them; 1920×1080 and 1200×630 by default) around what the picture is about — never stretched or letterboxed — and re-saved as a JPEG a site will accept. The **OG image** gets your logo lockup composited on, exactly like a generated one (and the featured image too when the brand puts its mark on body images); if the lockup can't be added, the image says so and the publish gate holds it. A picture you chose counts as reviewed, and an upload is also kept in Media to use again. Attaching by URL still works as before.",
         links: [{ label: "Articles →", href: "/blog" }],

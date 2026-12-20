@@ -6128,3 +6128,40 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   Calendar — the same place its "←" and its Save go), never the Overview; opened from a post's own page, no tab.
 - `npm run eval:keep-smooth` (the real functions and the real stage tabs; no browser, no database).
 
+
+## ⚠ Get found: the live page says what we wrote, Google's index, searches nearly won, analytics on the right site (2026-12-19, the owner's "Approve A to D")
+
+Pure decisions in `lib/get-found.ts` (`npm run eval:get-found`: made-up data, no database, no network). Every check
+here only READS a website, Google or GA4; the one thing that writes is an admin's Re-send.
+
+- **A. The live page says what we wrote.** `checkLiveHead` reads the page's own `<title>` and meta description beside
+  the share tags and judges them against what Publisher sent (`judgeSeoHead`: `titleVerdict` — the title alone, or with
+  the site's name after/before a spaced separator, is right; the start of it is `cut`; `descriptionVerdict` the same).
+  publishCore passes the sent values (none when the SEO plugin is `none`). The weekly read (`recheckAllLiveWeekly`,
+  `lib/live-seo.ts`, at most 150 a run, oldest-read first, `live:seo_rechecked_at`) runs from the analytics sweep.
+  `liveSeoMismatches` feeds ONE Inbox item per workspace (`live-seo-mismatch-<setMark(ids)>`, so Not now holds for
+  that set only) and Articles → Website `#live-seo`, where an ADMIN re-sends all of them in one press
+  (`resendSeoFieldsAction`: only the posted ids the server itself finds mismatched, 50 at most; each re-sent through
+  `pushSeoFields`, the body Re-push SEO meta always had, then read again). ⚠ Never re-send from the sweep.
+- **B. Is Google indexing it?** `lib/analytics/url-inspection.ts`: Search Console's URL Inspection per live article,
+  weekly (`inspectAllWeekly`, 300 a run, 150 ms apart, stops after 3 refusals in a row; a run refused every time is
+  tried again in a day), kept as ONE setting `search:index_status` (article id → `IndexRead`, Google's own fields —
+  `readInspection` invents nothing; an unknown verdict is unspecified; a refusal is `ERROR` with the reason).
+  `isIndexed` is true / false / null (not known), so a refusal is never "not indexed". `indexAdvice` reads only NAMED
+  blocking states (`BLOCKED_BY_…`, `DISALLOWED`) — ⚠ Google's `*_UNSPECIFIED` means "not reported", never a block.
+  Shown on the article's Results (an editor's Ask Google again, `askGoogleIndexAction`), Measure's "N of M articles in
+  Google" (`indexedCount`, over the answered ones), and the Inbox once an article is not indexed 14 days after going out
+  (`staleNotIndexed`, keyed by the set).
+- **C. Searches nearly won** (Keywords `#nearly`): from the 28-day `SearchQuery` snapshot, one row per search (the page
+  shown most): positions 8–20 with 20+ appearances, or ON PAGE ONE (≤ 10) with 50+ and no click (`nearlyWinning`;
+  thresholds `NEARLY` / `UNCLICKED`). ONE button a row (`nearlyAction`): Track it until tracked, then Make a refresh
+  idea, or Suggest a new title for one never clicked — both through `createRefreshIdea` (one refresh idea per article),
+  Discovered, a person approves. `nearlyWinningAction` measures the row again and refuses one that changed. A keyword
+  with all of its last 8 kept weeks unseen is marked, with `closestShown`.
+- **D. Analytics on the right site.** Each sync stores `ga4:site_check` (`lib/analytics/ga4-site.ts`: the property's
+  web streams via the Admin API, 28-day sessions, the site's `SearchPage` clicks); `ga4SiteVerdict` against
+  `connectedSiteHost` (`workspaceSiteHost` first) gives wrong-site / no-web-stream / thin (under 10 visits a week AND
+  fewer than search alone sent) — each an Inbox item, and Settings → Analytics `#ga4-site` with Check now and the
+  site's events, likely leads first (`orderEvents`; GA4's automatic events never count as leads). A refused Search
+  Console sync names the exact grant (`gscGrantLine`: the email, the property, Restricted) unless the API is off.
+  `bareHost` / `sameSite` in `site-check.ts` are these same two functions.

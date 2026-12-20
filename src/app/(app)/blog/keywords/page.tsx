@@ -23,6 +23,8 @@ import {
   updateKeywordAction,
 } from "@/app/actions/blog-keywords";
 import { formatDay } from "@/lib/zoned-dates";
+import { NEARLY, NEARLY_BUTTON, UNCLICKED, UNSEEN_WEEKS, closestShown, nearlyAction, nearlyWinning, unseenForWeeks, type NearlyRow } from "@/lib/get-found";
+import { nearlyWinningAction } from "@/app/actions/get-found";
 import { keywordRanks, normQuery, queryWindow } from "@/lib/search-queries";
 import { KEYWORD_CHIPS, keywordAddOpen, keywordMatches, keywordsHref, keywordsMenu, keywordsPrimary, keywordsSentence, readKeywordsState, type KeywordChip } from "@/lib/research-tabs-view";
 
@@ -82,6 +84,57 @@ function Dash({ reason }: { reason: string }) {
   return <span className="text-[var(--mute)]" title={reason}>—</span>;
 }
 
+/** Get found, part C: the searches nearly won, one button a row (`nearlyAction`; the action measures the row again). */
+function NearlyTable({ rows, editor, back }: { rows: NearlyRow[]; editor: boolean; back: string }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-left text-[var(--mute)] border-b border-[var(--line)]">
+            <th className="py-1.5 pr-3 font-semibold">Search</th>
+            <th className="py-1.5 pr-3 font-semibold">Page Google showed</th>
+            <th className="py-1.5 pr-3 font-semibold text-right">Position</th>
+            <th className="py-1.5 pr-3 font-semibold text-right" title="How many times Google showed the page for this search, 28 days">Shown</th>
+            <th className="py-1.5 pr-3 font-semibold text-right">Clicks</th>
+            {editor && <th className="py-1.5 font-semibold relative"><span className="sr-only">Next step</span></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const act = nearlyAction(r);
+            return (
+              <tr key={r.query} className="border-b border-[var(--line)] last:border-0 align-middle" data-nearly-row={r.kind}>
+                <td className="py-1.5 pr-3">
+                  <span className="font-semibold">{r.query}</span>
+                  <span className="block text-micro text-[var(--mute)]">{r.kind === "nearly" ? "Nearly on page one" : "Shown but not clicked"}{r.tracked ? " · tracked" : ""}</span>
+                </td>
+                <td className="py-1.5 pr-3 max-w-60">
+                  {r.postId
+                    ? <Link href={`/blog/${r.postId}?open=results`} className="underline block truncate">{r.postTitle ?? r.page}</Link>
+                    : <span className="block truncate text-[var(--mute)]" title={r.page}>{r.page}</span>}
+                </td>
+                <td className="py-1.5 pr-3 font-mono tabular-nums text-right">#{r.position.toFixed(1)}</td>
+                <td className="py-1.5 pr-3 font-mono tabular-nums text-right">{r.impressions.toLocaleString("en-US")}</td>
+                <td className="py-1.5 pr-3 font-mono tabular-nums text-right">{r.clicks.toLocaleString("en-US")}</td>
+                {editor && (
+                  <td className="py-1.5 text-right">
+                    <form action={nearlyWinningAction}>
+                      <input type="hidden" name="query" value={r.query} />
+                      <input type="hidden" name="op" value={act} />
+                      <input type="hidden" name="back" value={back} />
+                      <SubmitButton className="btn sm whitespace-nowrap" pendingText="…" title={NEARLY_BUTTON[act].title}>{NEARLY_BUTTON[act].label}</SubmitButton>
+                    </form>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default async function KeywordsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; q?: string; only?: string; edit?: string; all?: string; add?: string }> }) {
   const { workspace, membership } = await requireMembership();
   const editor = canEdit(membership.role);
@@ -109,6 +162,22 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
   // Week by week (roadmap step 1b): each keyword's kept Search Console positions, newest week first.
   const { latest: latestWeek, history } = await keywordHistory(workspace.id);
   const weeksOf = new Map(history.map((h) => [h.keywordId, h.weeks]));
+  // Get found, part C (2026-12-19): the searches the site is nearly winning, from the same 28-day snapshot, and for
+  // each keyword Google hasn't shown in eight weeks the closest search it does show the site for.
+  const searchRows = qWindow
+    ? (await db.searchQuery.findMany({
+      where: { workspaceId: workspace.id, impressions: { gte: 5 } },
+      select: { query: true, page: true, postId: true, clicks: true, impressions: true, position: true, post: { select: { title: true } } },
+      orderBy: { impressions: "desc" },
+      take: 5000,
+    })).map((r) => ({ query: r.query, page: r.page, postId: r.postId, postTitle: r.post?.title ?? null, clicks: r.clicks, impressions: r.impressions, position: r.position }))
+    : [];
+  const trackedPhrases = new Set(keywords.map((k) => normQuery(k.phrase)));
+  const nearly = nearlyWinning(searchRows, trackedPhrases);
+  const unseenNote = (k: { id: string; phrase: string }) => {
+    if (!unseenForWeeks(weeksOf.get(k.id) ?? [], latestWeek)) return null;
+    return { closest: closestShown(k.phrase, searchRows) };
+  };
   const rankReason = qWindow
     ? `No impressions in Google for this phrase in ${formatDay(qWindow.start, "UTC")} – ${formatDay(qWindow.end, "UTC")}.`
     : "Search Console isn't synced yet — connect it under Settings → Analytics.";
@@ -275,6 +344,28 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
+      {nearly.length > 0 && (
+        <details id="nearly" className="card mb-3 scroll-mt-20" open data-kw-nearly={nearly.length}>
+          <summary className="min-h-11 flex items-center gap-2 cursor-pointer flex-wrap">
+            <span className="text-sm font-semibold">Searches you&apos;re nearly winning</span>
+            <span className="text-xs text-[var(--mute)]">
+              {nearly.filter((r) => r.kind === "nearly").length} nearly on page one · {nearly.filter((r) => r.kind === "unclicked").length} shown but not clicked
+            </span>
+          </summary>
+          <p className="text-xs text-[var(--mute)] mt-1 mb-2">
+            From Search Console&apos;s last 28 days{qWindow ? ` (${formatDay(qWindow.start, "UTC")} – ${formatDay(qWindow.end, "UTC")})` : ""}: positions {NEARLY.minPos}–{NEARLY.maxPos} with {NEARLY.minImpressions}+
+            appearances, or on page one with {UNCLICKED.minImpressions}+ appearances and no click. Each has one next step; ideas wait on the Ideas board for a person to approve.
+          </p>
+          <NearlyTable rows={nearly.slice(0, 10)} editor={editor} back={back} />
+          {nearly.length > 10 && (
+            <details className="mt-2">
+              <summary className="text-xs underline cursor-pointer" style={{ color: "var(--accent-on)" }}>Show the other {nearly.length - 10}</summary>
+              <NearlyTable rows={nearly.slice(10)} editor={editor} back={back} />
+            </details>
+          )}
+        </details>
+      )}
+
       {keywords.length === 0 ? (
         <div className="card text-center py-10">
           <p className="text-sm mb-1">No keywords yet.</p>
@@ -401,6 +492,16 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                             <td className="py-1.5 pr-3">
                               <span className="font-semibold">{k.phrase}</span>
                               {k.status === "paused" && <span className="ml-1 text-[var(--mute)]">(paused)</span>}
+                              {(() => {
+                                const u = unseenNote(k);
+                                if (!u) return null;
+                                return (
+                                  <span className="block text-2xs mt-0.5" style={{ color: "var(--amber-on)" }} data-kw-unseen title={`No impressions in any of the last ${UNSEEN_WEEKS} weeks Search Console reported`}>
+                                    Google doesn&apos;t show you for this yet.
+                                    {u.closest && <span className="text-[var(--mute)]"> Closest it does: “{u.closest.query}” (#{u.closest.position.toFixed(1)}, {u.closest.impressions.toLocaleString("en-US")} appearances).</span>}
+                                  </span>
+                                );
+                              })()}
                               {/* Edit in place (E-IDE-13): tier, intent and cluster —
                                   a person's intent replaces the AI's — plus Pause and
                                   Delete. One row at a time (PRF-02). */}

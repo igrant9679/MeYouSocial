@@ -88,7 +88,10 @@ import {
   updateBlogPostAction,
   verifyCitationAction,
 } from "@/app/actions/blog";
-import { checkLiveSocialTagsAction, publishToWordPressAction, pushSeoMetaAction } from "@/app/actions/blog-wp";
+import { askGoogleIndexAction, checkLiveSocialTagsAction, publishToWordPressAction, pushSeoMetaAction } from "@/app/actions/blog-wp";
+import { readIndexStatus } from "@/lib/analytics/url-inspection";
+import { gscConfigured } from "@/lib/analytics/gsc";
+import { indexAdvice, isIndexed } from "@/lib/get-found";
 import type { LiveHead } from "@/lib/live-head";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { AddLiveLink } from "@/components/AddLiveLink";
@@ -360,6 +363,13 @@ export default async function BlogPostPage({
     .filter((m) => m.handles.length > 0);
   // E-SHL-09: comment times in the reader's own zone (schedules on this page keep the posting zone).
   const readTz = await displayTimeZone(workspace.id);
+  // Get found, part B (2026-12-19): whether Google has indexed it, as last asked (weekly, or "Ask Google again").
+  const [indexRead, gscOn] = post.publishedUrl
+    ? await Promise.all([
+      readIndexStatus(workspace.id).then((s) => s?.pages[post.id] ?? null).catch(() => null),
+      gscConfigured(workspace.id).catch(() => false),
+    ])
+    : [null, false];
   // E-ART-18: what the editor's toolbar can insert — this article's images and
   // the workspace's media, and the site's own live articles to link to.
   const [mediaItems, liveArticles] = editor
@@ -1706,7 +1716,7 @@ export default async function BlogPostPage({
                   {editor && wpConn && (
                     <form action={checkLiveSocialTagsAction}>
                       <input type="hidden" name="postId" value={post.id} />
-                      <SubmitButton className="btn sm" pendingText="Reading the page…" title="Read the article's page on the site and check the tags networks use for the share card">Check the live page</SubmitButton>
+                      <SubmitButton className="btn sm" pendingText="Reading the page…" title="Read the article's page on the site: the title and description Google is shown, and the tags networks use for the share card">Check the live page</SubmitButton>
                     </form>
                   )}
                 </div>
@@ -1722,8 +1732,36 @@ export default async function BlogPostPage({
                     ))}
                   </ul>
                 ) : (
-                  <p className="m-0 text-[var(--mute)]">Published before the page was read after each publish — check it to see what the share card will use.</p>
+                  <p className="m-0 text-[var(--mute)]">Published before the page was read after each publish — check it to see what Google and the share card are shown. The engine also reads it once a week.</p>
                 )}
+              </div>
+            )}
+            {post.publishedUrl && gscOn && (
+              // Get found, part B: Google's own answer from URL Inspection — indexed or not, and why not.
+              <div className="text-xs flex flex-col gap-1" data-index-status={indexRead ? (indexRead.error ? "refused" : String(isIndexed(indexRead))) : "unasked"}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xs font-semibold m-0">In Google</h3>
+                  <span className="text-[var(--mute)]">{indexRead ? <>asked {formatZonedMoment(new Date(indexRead.at), readTz)}</> : "not asked yet: the engine asks once a week"}</span>
+                  <span className="flex-1" />
+                  {editor && (
+                    <form action={askGoogleIndexAction}>
+                      <input type="hidden" name="postId" value={post.id} />
+                      <SubmitButton className="btn sm" pendingText="Asking Google…" title="Ask Search Console's URL Inspection whether Google has indexed this page">Ask Google again</SubmitButton>
+                    </form>
+                  )}
+                </div>
+                {indexRead?.error ? (
+                  <p className="m-0" style={{ color: "var(--amber-on)" }}>Google didn&apos;t answer: {indexRead.error}</p>
+                ) : indexRead ? (
+                  isIndexed(indexRead) ? (
+                    <p className="m-0"><Check className="w-3.5 h-3.5 inline -mt-0.5" style={{ color: "var(--green-on)" }} /> Indexed{indexRead.coverage ? <> · <span className="text-[var(--mute)]">“{indexRead.coverage}”</span></> : null}{indexRead.lastCrawl ? <span className="text-[var(--mute)]"> · Google last read it {formatZonedMoment(new Date(indexRead.lastCrawl), readTz)}</span> : null}</p>
+                  ) : (
+                    <>
+                      <p className="m-0"><CircleAlert className="w-3.5 h-3.5 inline -mt-0.5" style={{ color: "var(--amber-on)" }} /> <b>Not indexed.</b> Google says: “{indexRead.coverage ?? "no reason given"}”{indexRead.lastCrawl ? <span className="text-[var(--mute)]"> · last read {formatZonedMoment(new Date(indexRead.lastCrawl), readTz)}</span> : null}</p>
+                      <p className="m-0 text-[var(--mute)]">{indexAdvice(indexRead)}</p>
+                    </>
+                  )
+                ) : null}
               </div>
             )}
             {post.status === "published" ? (
@@ -1734,7 +1772,7 @@ export default async function BlogPostPage({
                 <Link href={articleHref(post.id, "results")} className="text-xs underline" data-results-link>Show search by day and the social posts that pointed here</Link>
               )
             ) : (
-              <p className="text-xs text-[var(--mute)] m-0">Once it is live: clicks, position and visits from search, the share-card check of the live page, and the social posts that pointed here.</p>
+              <p className="text-xs text-[var(--mute)] m-0">Once it is live: clicks, position and visits from search, whether Google has indexed it, the check of what the live page shows Google and the share card, and the social posts that pointed here.</p>
             )}
           </Group>
         </aside>

@@ -95,6 +95,18 @@ export async function saveGa4Action(formData: FormData) {
   back(`${warn ? `${result.message} ⚠ ${warn}` : result.message}${history}`, result.ok && !warn);
 }
 
+/** Get found, part D: read the GA4 property's websites and its 28 days of visits now, as the sync does. Read only. */
+export async function checkGa4SiteAction() {
+  const { workspace } = await requireRole("ADMIN");
+  const { refreshGa4SiteCheck, connectedSiteHost } = await import("@/lib/analytics/ga4-site");
+  const { ga4SiteVerdict, ga4VerdictLine } = await import("@/lib/get-found");
+  const check = await refreshGa4SiteCheck(workspace.id).catch(() => null);
+  revalidatePath("/admin/analytics");
+  if (!check) back("GA4 isn't connected here, so there's nothing to check.");
+  const v = ga4SiteVerdict(check, await connectedSiteHost(workspace.id).catch(() => null));
+  redirect(`/admin/analytics?${v.kind === "ok" ? "ok" : "err"}=${encodeURIComponent(ga4VerdictLine(v).slice(0, 600))}#ga4-site`);
+}
+
 export async function clearGa4Action() {
   const { workspace } = await requireRole("ADMIN");
   await setWorkspaceSetting(workspace.id, "ga4:service_account", "");

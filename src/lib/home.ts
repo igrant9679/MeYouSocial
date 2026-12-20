@@ -357,15 +357,116 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     for (const src of ["gsc", "ga4"] as const) {
       const st = status[src];
       if (!st || st.ok || st.failures < 2) continue;
+      // Get found, part D: a refused Search Console names the exact fix — who to add, to which property, with what
+      // permission — unless Google said the API itself is off (a different fix, already in the message).
+      let fix = "";
+      if (src === "gsc" && /403|permission|not shared|access/i.test(st.message) && !/disabled|has not been used|enable it/i.test(st.message)) {
+        const { getGscConfig } = await import("@/lib/analytics/gsc");
+        const { gscGrantLine } = await import("@/lib/get-found");
+        const cfg = await getGscConfig(workspaceId).catch(() => null);
+        if (cfg) fix = ` ${gscGrantLine(cfg.identity, cfg.siteUrl, cfg.cred.kind)}`;
+      }
       decisions.push({
         module: "Setup",
         kind: `analytics-sync-failing-${src}`,
         severity: "warn",
         title: `${SOURCE_LABEL[src]} sync is failing`,
-        detail: `${st.failures} attempts in a row${st.lastOkAt ? `, last good ${formatDay(new Date(st.lastOkAt), homeTz)}` : ", never succeeded"}: ${st.message}`.slice(0, 300),
+        detail: fix
+          ? `${st.failures} attempts in a row${st.lastOkAt ? `, last good ${formatDay(new Date(st.lastOkAt), homeTz)}` : ", never succeeded"}.${fix}`.slice(0, 400)
+          : `${st.failures} attempts in a row${st.lastOkAt ? `, last good ${formatDay(new Date(st.lastOkAt), homeTz)}` : ", never succeeded"}: ${st.message}`.slice(0, 300),
         href: "/admin/analytics",
         cta: "See why",
       });
+    }
+  }
+
+  // Get found (2026-12-19, the owner's "Approve A to D"). From our own rows only, like everything here.
+  {
+    const { liveSeoTitle, setMark } = await import("@/lib/get-found");
+    // A. Live pages that show Google a different title or description from the one Publisher wrote — one item for
+    // the workspace; its key follows the set, so "Not now" holds for these pages and a new one brings it back.
+    const { liveSeoMismatches } = await import("@/lib/live-seo");
+    const seo = await liveSeoMismatches(workspaceId).catch(() => null);
+    if (seo?.mismatched.length) {
+      const m = seo.mismatched;
+      decisions.push({
+        module: "Blog",
+        kind: `live-seo-mismatch-${setMark(m.map((x) => x.postId))}`,
+        severity: "warn",
+        title: liveSeoTitle(m.length),
+        detail: `${m.slice(0, 3).map((x) => `“${x.title.slice(0, 60)}” (${x.checks.map((c) => c.tag).join(" and ")})`).join(", ")}${m.length > 3 ? `, and ${m.length - 3} more` : ""}. Read from the live pages; an admin can send their SEO fields again in one press.`.slice(0, 400),
+        href: "/website#live-seo",
+        cta: "See them",
+      });
+    }
+
+    // B. Live articles Google still hasn't indexed two weeks after going out, with Google's reason (weekly URL Inspection).
+    {
+      const { readIndexStatus } = await import("@/lib/analytics/url-inspection");
+      const { staleNotIndexed, indexAdvice, setMark } = await import("@/lib/get-found");
+      const status = await readIndexStatus(workspaceId).catch(() => null);
+      if (status) {
+        const live = await db.blogPost.findMany({
+          where: { workspaceId, status: "published", publishedUrl: { not: null }, retiredAt: null, id: { in: Object.keys(status.pages) } },
+          select: { id: true, title: true, publishedAt: true },
+        });
+        const stale = staleNotIndexed(live.map((p) => ({ ...p, read: status.pages[p.id] })), new Date());
+        if (stale.length) {
+          const first = stale[0];
+          decisions.push({
+            module: "Blog",
+            kind: `not-indexed-${setMark(stale.map((s) => s.id))}`,
+            severity: "warn",
+            title: stale.length === 1
+              ? `Google hasn't indexed “${first.title}” two weeks after it went out`
+              : `Google hasn't indexed ${stale.length} articles two weeks after they went out`,
+            detail: `Google says: “${first.read!.coverage ?? "not indexed"}”${stale.length > 1 ? ` (for “${first.title}”)` : ""}. ${indexAdvice(first.read!)}`.slice(0, 400),
+            href: stale.length === 1 ? `/blog/${first.id}?open=results` : "/measure",
+            cta: stale.length === 1 ? "Open it" : "See which",
+          });
+        }
+      }
+    }
+
+    // D. A GA4 property that answers but measures another website, no website at all, or almost nothing while
+    // Search Console reports clicks for the site. Read by the sync; nothing here asks Google.
+    if (ga4Property) {
+      const { readGa4SiteCheck, connectedSiteHost } = await import("@/lib/analytics/ga4-site");
+      const { ga4SiteVerdict } = await import("@/lib/get-found");
+      const [check, site] = await Promise.all([readGa4SiteCheck(workspaceId).catch(() => null), connectedSiteHost(workspaceId).catch(() => null)]);
+      const v = ga4SiteVerdict(check, site);
+      const where = "In GA4: Admin → Data streams shows the websites a property measures; the right property's ID goes in Settings → Analytics.";
+      if (v.kind === "wrong-site") {
+        decisions.push({
+          module: "Setup",
+          kind: `ga4-wrong-site-${v.measures.join(",")}`,
+          severity: "warn",
+          title: `This GA4 property measures ${v.measures.slice(0, 2).join(" and ")}, not ${v.site}`,
+          detail: `GA4 property ${String(ga4Property).replace(/\D/g, "")} records visits to ${v.measures.join(", ")}, so the visits and leads Measure shows aren't ${v.site}'s. ${where}`.slice(0, 400),
+          href: "/admin/analytics#ga4-site",
+          cta: "Open Analytics",
+        });
+      } else if (v.kind === "no-web-stream") {
+        decisions.push({
+          module: "Setup",
+          kind: "ga4-no-web-stream",
+          severity: "warn",
+          title: `This GA4 property measures no website, so nothing from ${v.site} reaches it`,
+          detail: `It has no web data stream. ${where}`,
+          href: "/admin/analytics#ga4-site",
+          cta: "Open Analytics",
+        });
+      } else if (v.kind === "thin") {
+        decisions.push({
+          module: "Setup",
+          kind: "ga4-thin",
+          severity: "warn",
+          title: `GA4 recorded ${v.sessions28} visit${v.sessions28 === 1 ? "" : "s"} in 28 days while Google sent ${v.searchClicks28} click${v.searchClicks28 === 1 ? "" : "s"}`,
+          detail: `Search alone brought more visits than the property recorded, so it is very likely not the one the website sends to, or the site's tag is missing from some pages. ${where}`.slice(0, 400),
+          href: "/admin/analytics#ga4-site",
+          cta: "Open Analytics",
+        });
+      }
     }
   }
 

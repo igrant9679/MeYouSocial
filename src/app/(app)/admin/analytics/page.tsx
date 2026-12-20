@@ -22,8 +22,11 @@ import {
   syncAnalyticsNowAction,
   backfillAnalyticsAction,
   linkUnmatchedPageAction,
+  checkGa4SiteAction,
 } from "@/app/actions/analytics-connections";
 import { readSyncStatus, readUnmatched, SOURCE_LABEL, BACKFILL_SETTING } from "@/lib/analytics/sync";
+import { connectedSiteHost, ga4EventCounts, readGa4SiteCheck } from "@/lib/analytics/ga4-site";
+import { ga4SiteVerdict, ga4VerdictLine, looksLikeLead, orderEvents } from "@/lib/get-found";
 import { keyEventSetupLine, readKeyEventSetup } from "@/lib/key-events";
 import { readAiSearchStatus } from "@/lib/ai-search";
 import { getSetting } from "@/lib/settings";
@@ -77,6 +80,18 @@ export default async function AnalyticsConnectionsPage({
     }),
   ]);
   const val = new Map(rows.map((r) => [r.key, r.value]));
+  // Get found, part D (2026-12-19): which websites the property measures (kept by the sync), and the events the site
+  // records — read live here, since only an admin opens this page.
+  const [ga4Check, siteHostNow, events] = ga4
+    ? await Promise.all([
+      readGa4SiteCheck(workspace.id).catch(() => null),
+      connectedSiteHost(workspace.id).catch(() => null),
+      ga4EventCounts(workspace.id).then((r) => ({ rows: r, error: null as string | null })).catch((e: unknown) => ({ rows: [] as Array<{ name: string; count: number }>, error: (e instanceof Error ? e.message : String(e)).slice(0, 200) })),
+    ])
+    : [null, null, null];
+  const ga4V = ga4 ? ga4SiteVerdict(ga4Check, siteHostNow) : null;
+  const keyNames = new Set(keySetup?.names ?? []);
+  const orderedEvents = events ? orderEvents(events.rows, keyNames) : [];
   const sharedSaEmail = (() => {
     try {
       return (JSON.parse(driveSa?.value ?? "{}") as { client_email?: string }).client_email ?? "";
@@ -284,6 +299,60 @@ export default async function AnalyticsConnectionsPage({
           )}
         </div>
       </form>
+
+      {/* ── Get found, part D: is GA4 measuring the right site? ────────── */}
+      {ga4 && ga4V && (
+        <section id="ga4-site" className="card mb-3 scroll-mt-20" data-ga4-site={ga4V.kind}>
+          <div className="flex items-center gap-2 mb-1">
+            <BarChart3 className="w-4 h-4" style={{ color: "var(--amber-on)" }} />
+            <h2 className="font-mono font-bold text-sm flex-1">Is GA4 measuring the right site?</h2>
+            <form action={checkGa4SiteAction}>
+              <SubmitButton className="btn sm" pendingText="Reading GA4…">Check now</SubmitButton>
+            </form>
+          </div>
+          <p className="text-sm m-0 mb-1" style={{ color: ga4V.kind === "ok" ? "var(--green-on)" : ga4V.kind === "unknown" ? "var(--mute)" : "var(--amber-on)" }}>
+            {ga4VerdictLine(ga4V)}
+          </p>
+          {ga4Check && (
+            <p className="text-2xs text-[var(--mute)] m-0 mb-2">
+              {ga4Check.streams ? <>Websites it measures: {ga4Check.streams.length ? ga4Check.streams.map((s) => s.uri ?? s.name).join(", ") : "none"}. </> : null}
+              {ga4Check.sessions28 !== null ? <>{ga4Check.sessions28} visits in 28 days. </> : null}
+              {ga4Check.searchClicks28 !== null ? <>Google search sent the site {ga4Check.searchClicks28} clicks over the same days. </> : null}
+              {siteHostNow ? <>The connected site: {siteHostNow}. </> : null}
+              Read {formatZonedMoment(new Date(ga4Check.at), tz)}; the sync reads it again every few hours.
+            </p>
+          )}
+          <details className="rounded-lg border border-[var(--line)]" data-ga4-events open={orderedEvents.some((e) => looksLikeLead(e.name) && !e.key)}>
+            <summary className="min-h-11 flex items-center px-3 cursor-pointer text-sm font-semibold">
+              The events the site records{orderedEvents.length ? ` (${orderedEvents.length})` : ""}, the ones that look like leads first
+            </summary>
+            <div className="px-3 pb-3 flex flex-col gap-2">
+              {events?.error ? (
+                <p className="text-xs m-0" style={{ color: "var(--amber-on)" }}>GA4 didn&apos;t list them: {events.error}</p>
+              ) : orderedEvents.length === 0 ? (
+                <p className="text-xs text-[var(--mute)] m-0">GA4 recorded no events in the last 28 days.</p>
+              ) : (
+                <ul className="m-0 p-0 list-none flex flex-col text-xs">
+                  {orderedEvents.slice(0, 40).map((e) => (
+                    <li key={e.name} className="flex items-center gap-2 min-h-8 border-b border-[var(--line)] last:border-0" data-ga4-event={e.name}>
+                      <span className="font-code flex-1 min-w-0 truncate">{e.name}</span>
+                      <span className="text-[var(--mute)] shrink-0">{e.count.toLocaleString("en-US")} in 28 days</span>
+                      {e.key
+                        ? <span className="tag shrink-0" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>Key event</span>
+                        : looksLikeLead(e.name) ? <span className="tag shrink-0" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>Looks like a lead</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-xs text-[var(--mute)] m-0">
+                A lead counts in Measure only once GA4 marks its event as a key event. Publisher only reads GA4, so marking is
+                yours: in GA4, Admin → Data display → Events, then the star (Mark as key event) beside the event. The next
+                sync counts it.
+              </p>
+            </div>
+          </details>
+        </section>
+      )}
 
       {/* ── YouTube OAuth ──────────────────────────────────────────────── */}
       <div className="card mb-3">

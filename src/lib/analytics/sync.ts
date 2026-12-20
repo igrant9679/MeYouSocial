@@ -579,6 +579,28 @@ export async function syncAllWorkspaces(): Promise<{ workspaces: number; rowsWri
     } catch (e) {
       console.error(`[analytics] sync failed for ${w.id}:`, e instanceof Error ? e.message : e);
     }
+    // Get found (2026-12-19): once a week, every live article's page read again (A) and asked of Google's URL
+    // Inspection (B); the GA4 property's websites checked on every sync (D). Each its own try; the scheduler's only.
+    try {
+      const { recheckAllLiveWeekly } = await import("@/lib/live-seo");
+      const r = await recheckAllLiveWeekly(w.id);
+      if (typeof r === "object") console.log(`[live-seo] ${w.id}: ${r.checked} live pages read, ${r.off} show Google something else, ${r.unread} unread`);
+    } catch (e) {
+      console.error(`[live-seo] weekly read failed for ${w.id}:`, e instanceof Error ? e.message : e);
+    }
+    try {
+      const { inspectAllWeekly } = await import("@/lib/analytics/url-inspection");
+      const r = await inspectAllWeekly(w.id);
+      if (typeof r === "object") console.log(`[index] ${w.id}: ${r.asked} asked, ${r.indexed} indexed, ${r.refused} refused`);
+    } catch (e) {
+      console.error(`[index] weekly inspection failed for ${w.id}:`, e instanceof Error ? e.message : e);
+    }
+    try {
+      const { refreshGa4SiteCheck } = await import("@/lib/analytics/ga4-site");
+      await refreshGa4SiteCheck(w.id);
+    } catch (e) {
+      console.error(`[ga4-site] check failed for ${w.id}:`, e instanceof Error ? e.message : e);
+    }
     // Keyword volumes once a month by themselves (roadmap step 1b) — the scheduler's job only, never "Sync now".
     try {
       const { refreshVolumesMonthly } = await import("@/lib/keyword-positions");

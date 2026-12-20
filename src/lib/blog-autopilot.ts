@@ -883,7 +883,10 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
     // And "stored" is not "shown": read the live page's social tags (E-ART-05).
     // A draft hand-off has no public page to read.
     const { checkLiveHead } = await import("@/lib/live-head");
-    const liveHead = status === "publish" ? await checkLiveHead(created.link, conn.baseUrl, ogPublicUrl) : null;
+    // With an SEO plugin chosen, its title and description too (get found, part A): what Google is shown.
+    const liveHead = status === "publish"
+      ? await checkLiveHead(created.link, conn.baseUrl, ogPublicUrl, plugin === "none" ? null : { title: seoValues.title, description: seoValues.description ?? null })
+      : null;
     const report = {
       at: new Date().toISOString(),
       wpPostId: created.id,

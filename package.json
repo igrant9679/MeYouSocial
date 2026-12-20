@@ -60,6 +60,7 @@
     "eval:measure-tabs": "tsx scripts/measure-tabs-eval.mts",
     "eval:production-tabs": "tsx scripts/production-tabs-eval.mts",
     "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
+    "eval:get-found": "tsx scripts/get-found-eval.mts",
     "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
     "eval:intel-cadence": "tsx scripts/intel-cadence-eval.mts",
     "eval:video-to-post": "tsx scripts/video-to-post-eval.mts",

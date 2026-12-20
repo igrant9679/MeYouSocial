@@ -233,11 +233,13 @@ export function reportRows(r: ReportInput, opts: { seoPluginNeedsLook?: boolean 
   });
   if (r.missedTerms.length) rows.push({ tone: "warn", what: "Not found on the site", detail: r.missedTerms.join(", ") });
   if (r.live) rows.push(r.live.error
-    ? { tone: "warn", what: "Share card on the live page: couldn't read it", detail: r.live.error.slice(0, 160) }
+    ? { tone: "warn", what: "The live page: couldn't read it", detail: r.live.error.slice(0, 160) }
     : {
       tone: r.live.right === r.live.of ? "ok" : "warn",
-      what: `Share card on the live page: ${r.live.right} of ${r.live.of} right`,
-      detail: r.live.off.length ? `${r.live.off.join(", ")} need${r.live.off.length === 1 ? "s" : ""} a look.` : "What a share shows is what was set.",
+      // Since 2026-12-19 (get found, part A) the read covers the title and description Google is shown as well as
+      // the share card, so it is named for the page.
+      what: `The live page: ${r.live.right} of ${r.live.of} right`,
+      detail: r.live.off.length ? `${r.live.off.join(", ")} need${r.live.off.length === 1 ? "s" : ""} a look.` : "What Google and a share show is what was set.",
     });
   return rows;
 }

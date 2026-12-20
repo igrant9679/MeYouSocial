@@ -25,6 +25,8 @@ export type SocialHead = {
   ogSiteName?: string | null;
   /** The page's <title>, when it has no og:title. */
   title?: string | null;
+  /** The page's own `<meta name="description">` — what Google may show under the title (get found, part A). */
+  metaDescription?: string | null;
 };
 
 export type HeadCheck = { tag: string; state: "ok" | "warn" | "missing"; note: string };
@@ -79,7 +81,101 @@ export function parseSocialHead(html: string): SocialHead {
     ogDescription: get("og:description") ?? get("twitter:description") ?? get("description"),
     ogSiteName: get("og:site_name"),
     title: decode(head.match(/<title\b[^>]*>([^<]*)<\/title>/i)?.[1] ?? "") || null,
+    metaDescription: get("description"),
   };
+}
+
+/** What Publisher sent the site's SEO plugin as the title and description Google is meant to show. */
+export type SeoExpected = { title: string; description: string | null };
+
+/** Compared as a reader would: entities decoded, one kind of quote and dash, single spaces, any case. */
+export const seoText = (s: string) =>
+  s
+    .replace(/[‘’‛′]/g, "'")
+    .replace(/[“”„″]/g, '"')
+    .replace(/[‐‑‒–—―]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+/** "…" or "..." at the end, and what came before it. */
+const withoutEllipsis = (s: string) => s.replace(/\s*(?:…|\.\.\.)$/, "").trim();
+
+/** The separators themes and SEO plugins put between a title and the site's name ("-" only with spaces round it). */
+const SEPARATOR = /^\s+[|\-·•»]\s+\S|^\s*[|·•»]\s*\S/;
+
+/**
+ * Does the page's `<title>` say what was sent? Yes when it is the title, or the title with the site's name after
+ * (or before) a separator — "How to X | LSI Media". `cut` when the page shows only the start of it (Squirrly cut
+ * LSI's titles mid-sentence for weeks before 18 Dec 2026).
+ */
+export function titleVerdict(page: string | null | undefined, sent: string): "same" | "cut" | "missing" | "different" {
+  if (!page?.trim()) return "missing";
+  const p = seoText(page);
+  const s = seoText(sent);
+  if (!s) return "same";
+  if (p === s) return "same";
+  if (p.startsWith(s) && SEPARATOR.test(p.slice(s.length))) return "same";
+  if (p.endsWith(s)) {
+    const before = p.slice(0, p.length - s.length).trimEnd();
+    if (before && /(?:\s-|[|·•»])$/.test(before)) return "same";
+  }
+  // The start of the title, cut — with or without an ellipsis, and the site name may still follow.
+  const head = withoutEllipsis(p.split(/\s+[|·•»~]\s+/)[0] ?? p);
+  if (head.length >= 12 && head.length < s.length && s.startsWith(head)) return "cut";
+  return "different";
+}
+
+/** The same for the meta description: exact, or the start of it with an ellipsis. */
+export function descriptionVerdict(page: string | null | undefined, sent: string): "same" | "cut" | "missing" | "different" {
+  if (!page?.trim()) return "missing";
+  const p = seoText(page);
+  const s = seoText(sent);
+  if (!s || p === s) return "same";
+  const head = withoutEllipsis(p);
+  if (head.length >= 20 && head.length < s.length && s.startsWith(head)) return "cut";
+  return "different";
+}
+
+const quoteShort = (s: string, n = 90) => `“${s.length > n ? `${s.slice(0, n - 1)}…` : s}”`;
+
+/**
+ * Judge the page's title and description against what Publisher sent (get found, part A, 2026-12-19). Tags
+ * `title` and `meta description` — the Inbox and the Website page read those two by name (`SEO_TAGS`).
+ */
+export function judgeSeoHead(head: SocialHead, expected: SeoExpected): HeadCheck[] {
+  const out: HeadCheck[] = [];
+  const t = titleVerdict(head.title, expected.title);
+  out.push(
+    t === "same"
+      ? { tag: "title", state: "ok", note: "The SEO title Publisher wrote." }
+      : t === "missing"
+        ? { tag: "title", state: "missing", note: `The page has no <title>, so Google makes one up. Publisher wrote ${quoteShort(expected.title)}.` }
+        : t === "cut"
+          ? { tag: "title", state: "warn", note: `The page shows Google only the start of it: ${quoteShort(head.title ?? "")}. Publisher wrote ${quoteShort(expected.title)}.` }
+          : { tag: "title", state: "warn", note: `The page shows Google ${quoteShort(head.title ?? "")}, not the SEO title Publisher wrote (${quoteShort(expected.title)}).` },
+  );
+  if (expected.description?.trim()) {
+    const d = descriptionVerdict(head.metaDescription, expected.description);
+    out.push(
+      d === "same"
+        ? { tag: "meta description", state: "ok", note: "The description Publisher wrote." }
+        : d === "missing"
+          ? { tag: "meta description", state: "missing", note: "The page has no meta description, so Google writes its own snippet from the text." }
+          : d === "cut"
+            ? { tag: "meta description", state: "warn", note: `The page has only the start of the description Publisher wrote: ${quoteShort(head.metaDescription ?? "", 120)}.` }
+            : { tag: "meta description", state: "warn", note: `The page's description is ${quoteShort(head.metaDescription ?? "", 120)}, not the one Publisher wrote.` },
+    );
+  }
+  return out;
+}
+
+/** The two checks that are about what Google shows, by tag. */
+export const SEO_TAGS = ["title", "meta description"] as const;
+
+/** A stored live check's title/description checks that aren't right — empty when they are, or weren't checked. */
+export function seoChecksOff(live: { checks?: HeadCheck[] | null } | null | undefined): HeadCheck[] {
+  return (live?.checks ?? []).filter((c) => (SEO_TAGS as readonly string[]).includes(c.tag) && c.state !== "ok");
 }
 
 /** The file an image URL names, without WordPress's "-1200x630" size suffix. */
@@ -126,10 +222,10 @@ export function judgeSocialHead(head: SocialHead, expected: { ogImageUrl: string
 const sameHost = (a: URL, b: URL) => a.hostname.replace(/^www\./, "") === b.hostname.replace(/^www\./, "");
 
 /**
- * Read the live page and judge its social tags. Never throws: a page that
- * can't be read comes back with `error` and no checks.
+ * Read the live page and judge its social tags — and, given `seo` (what was sent to the site's SEO plugin), its
+ * title and description too. Never throws: a page that can't be read comes back with `error` and no checks.
  */
-export async function checkLiveHead(link: string, siteBaseUrl: string, ogImageUrl: string | null): Promise<LiveHead> {
+export async function checkLiveHead(link: string, siteBaseUrl: string, ogImageUrl: string | null, seo?: SeoExpected | null): Promise<LiveHead> {
   const at = new Date().toISOString();
   let url: URL;
   let site: URL;
@@ -158,7 +254,8 @@ export async function checkLiveHead(link: string, siteBaseUrl: string, ogImageUr
     if (!res.ok) return { at, url: link, error: `The page answered ${res.status}.` };
     const html = (await res.text()).slice(0, 1_000_000);
     const head = parseSocialHead(html);
-    return { at, url: url.toString(), head, checks: judgeSocialHead(head, { ogImageUrl, permalink: link }) };
+    const checks = [...(seo ? judgeSeoHead(head, seo) : []), ...judgeSocialHead(head, { ogImageUrl, permalink: link })];
+    return { at, url: url.toString(), head, checks };
   } catch (e) {
     return { at, url: link, error: e instanceof Error && e.name === "TimeoutError" ? "The page took longer than 15 seconds." : `Couldn't read the page: ${e instanceof Error ? e.message : String(e)}` };
   }

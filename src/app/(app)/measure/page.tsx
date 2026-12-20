@@ -17,6 +17,8 @@ import {
 import { getGa4Config } from "@/lib/analytics/ga4";
 import { keyEventsReason, marksNone, readKeyEventSetup } from "@/lib/key-events";
 import { keywordMovers, posText } from "@/lib/keyword-positions";
+import { readIndexStatus } from "@/lib/analytics/url-inspection";
+import { indexedCount, isIndexed } from "@/lib/get-found";
 import {
   METRICS, barsFor, bucketSpans, buildRows, channelRows, chartAlt, chartNote, chartPlan, chipCounts, emptyRowsLine, figuresFor, filterRows,
   goalsTitle, lettersFor, madeHref, madeNotice, measureHref, parseMade, parseView, productionLine, rangeLine, seriesEnd, shortDay, unmeasuredBars,
@@ -67,6 +69,13 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
     keywordMovers(workspace.id).catch(() => null),
     db.keyword.count({ where: { workspaceId: workspace.id, status: "active" } }),
   ]);
+  // Get found, part B (2026-12-19): how many live articles Google has indexed, as last asked (weekly).
+  const [indexStatus, livePosts] = await Promise.all([
+    readIndexStatus(workspace.id).catch(() => null),
+    db.blogPost.findMany({ where: { workspaceId: workspace.id, status: "published", publishedUrl: { not: null }, retiredAt: null }, select: { id: true, title: true } }),
+  ]);
+  const inGoogle = indexStatus ? indexedCount(livePosts.map((p) => indexStatus.pages[p.id])) : null;
+  const notInGoogle = indexStatus ? livePosts.filter((p) => isIndexed(indexStatus.pages[p.id]) === false) : [];
 
   const card = (k: string) => cards.find((c) => c.key === k)!;
   const search = card("search");
@@ -248,6 +257,23 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
                 down: movers.down.map((m) => ({ phrase: m.phrase, text: `${posText(m.before)} → ${posText(m.after)}`, change: `▼ ${Math.abs(m.change!).toFixed(1)}` })),
               } : null}
             />
+          )}
+          {inGoogle && (
+            <section className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-4 flex flex-col gap-1.5" aria-label="In Google" data-in-google={`${inGoogle.indexed}/${inGoogle.of}`}>
+              <h2 className="m-0 text-sm font-bold">{inGoogle.indexed} of {inGoogle.of} article{inGoogle.of === 1 ? "" : "s"} in Google</h2>
+              <p className="m-0 text-xs text-[var(--mute)]">
+                As Google&apos;s URL Inspection said, {shortDay(new Date(indexStatus!.at), tz)}.
+                {inGoogle.unknown ? ` ${inGoogle.unknown} more weren't answered.` : ""}
+              </p>
+              {notInGoogle.length > 0 && (
+                <ul className="m-0 pl-4 text-xs flex flex-col gap-0.5">
+                  {notInGoogle.slice(0, 5).map((p) => (
+                    <li key={p.id}><Link href={`/blog/${p.id}?open=results`} className="underline">{p.title}</Link></li>
+                  ))}
+                  {notInGoogle.length > 5 && <li className="text-[var(--mute)] list-none -ml-4">and {notInGoogle.length - 5} more</li>}
+                </ul>
+              )}
+            </section>
           )}
           <NotesBox notes={notes} editor={editor} back={back} today={today} />
         </aside>

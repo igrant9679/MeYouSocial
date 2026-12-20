@@ -3,8 +3,9 @@ import { ChevronDown, Download } from "lucide-react";
 import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
-import { connectWordPressAction, disconnectWordPressAction, savePublishSettingsAction, testWordPressAction } from "@/app/actions/blog-wp";
+import { connectWordPressAction, disconnectWordPressAction, resendSeoFieldsAction, savePublishSettingsAction, testWordPressAction } from "@/app/actions/blog-wp";
 import { lastProbe, lastSeoDetection, latestPublishReport } from "@/lib/wp-health";
+import { liveSeoMismatches } from "@/lib/live-seo";
 import { HELPER_DOWNLOAD, seoPluginAdvice } from "@/lib/wp-seo-detect";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { formatZonedMoment } from "@/lib/zoned-dates";
@@ -76,9 +77,9 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
     }),
   ]);
   const can = websiteControls(membership.role, Boolean(conn));
-  const [probe, report, tz, detection] = conn
-    ? await Promise.all([lastProbe(workspace.id), latestPublishReport(workspace.id), getPostingTimeZone(workspace.id).catch(() => "UTC"), lastSeoDetection(workspace.id)])
-    : [null, null, "UTC", null];
+  const [probe, report, tz, detection, liveSeo] = conn
+    ? await Promise.all([lastProbe(workspace.id), latestPublishReport(workspace.id), getPostingTimeZone(workspace.id).catch(() => "UTC"), lastSeoDetection(workspace.id), liveSeoMismatches(workspace.id).catch(() => null)])
+    : [null, null, "UTC", null, null];
   const plugin = conn && isSeoPlugin(conn.seoPlugin) ? conn.seoPlugin : "none";
   // Whether the SEO plugin chosen is the one the site was last seen running (2026-12-10, LSI's "0 of 6 arrived").
   const seoAdvice = conn ? seoPluginAdvice(plugin, detection) : null;
@@ -412,6 +413,50 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
               </>
             ) : (
               <p className="text-sm text-[var(--mute)] m-0">Nothing published to it from here yet.</p>
+            )}
+
+            {/* Get found, part A (2026-12-19): what each live page shows Google, read after each publish and weekly. */}
+            {liveSeo && liveSeo.live > 0 && plugin !== "none" && (
+              <section id="live-seo" className="border-t border-[var(--line)] pt-3 flex flex-col gap-2 scroll-mt-20" data-live-seo={liveSeo.mismatched.length ? "off" : "ok"}>
+                <h3 className="text-sm font-bold m-0">What the live pages show Google</h3>
+                <p className="text-sm m-0">
+                  {liveSeo.read === 0
+                    ? "No live page's title has been read yet. The engine reads every live article once a week."
+                    : liveSeo.mismatched.length === 0
+                      ? <><b style={{ color: "var(--green-on)" }}>✓</b> All {liveSeo.read} live page{liveSeo.read === 1 ? "" : "s"} read show Google the title and description Publisher wrote.</>
+                      : <><b style={{ color: "var(--amber-on)" }}>{liveSeo.mismatched.length} of {liveSeo.read}</b> live page{liveSeo.read === 1 ? "" : "s"} show Google something else:</>}
+                  {liveSeo.read > 0 && liveSeo.read < liveSeo.live && <span className="text-[var(--mute)]"> ({liveSeo.live - liveSeo.read} not read yet.)</span>}
+                </p>
+                {liveSeo.mismatched.length > 0 && (
+                  <>
+                    <ul className="m-0 p-0 list-none flex flex-col gap-2 text-sm" data-live-seo-list>
+                      {liveSeo.mismatched.slice(0, 25).map((m) => (
+                        <li key={m.postId} className="flex flex-col gap-0.5" data-live-seo-row={m.postId}>
+                          <Link href={`/blog/${m.postId}?open=results`} className="font-semibold hover:underline">{m.title.slice(0, 100)}</Link>
+                          {m.checks.map((c) => (
+                            <span key={c.tag} className="text-xs text-[var(--mute)]"><span className="font-code">{c.tag}</span> · {c.note}</span>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                    {liveSeo.mismatched.length > 25 && <p className="text-xs text-[var(--mute)] m-0">and {liveSeo.mismatched.length - 25} more.</p>}
+                    {membership.role === "ADMIN" ? (
+                      <form action={resendSeoFieldsAction} className="flex flex-col gap-1.5">
+                        {liveSeo.mismatched.slice(0, 50).map((m) => <input key={m.postId} type="hidden" name="postId" value={m.postId} />)}
+                        <div>
+                          <SubmitButton className="btn primary" pendingText="Sending and reading back…">
+                            Re-send SEO fields to {Math.min(liveSeo.mismatched.length, 50) === 1 ? "this one" : `these ${Math.min(liveSeo.mismatched.length, 50)}`}
+                          </SubmitButton>
+                        </div>
+                        <span className="text-xs text-[var(--mute)]">Sends each article&apos;s SEO title and description to the site again, as Re-push SEO meta does, reads back what the site kept, and reads each page again. It changes what these pages tell Google.</span>
+                      </form>
+                    ) : (
+                      <p className="text-xs text-[var(--mute)] m-0">An admin can send their SEO fields again from here.</p>
+                    )}
+                  </>
+                )}
+                {liveSeo.lastRun && <span className="text-xs text-[var(--mute)]">Last weekly read {formatZonedMoment(new Date(liveSeo.lastRun.at), tz)}: {liveSeo.lastRun.checked} page{liveSeo.lastRun.checked === 1 ? "" : "s"}{liveSeo.lastRun.unread ? `, ${liveSeo.lastRun.unread} couldn't be read` : ""}.</span>}
+              </section>
             )}
           </aside>
         )}

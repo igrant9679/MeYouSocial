@@ -138,6 +138,33 @@ export async function ga4RunReport(
 }
 
 /**
+ * The websites this property measures (get found, part D, 2026-12-19) — Admin API v1beta
+ * `properties/{id}/dataStreams`, its web streams' default addresses. `analytics.readonly` is enough. An app-only
+ * property comes back as an empty list. Null when GA4 isn't connected here; throws when Google refuses.
+ */
+export async function ga4WebStreams(workspaceId: string | null | undefined): Promise<Array<{ name: string; uri: string | null }> | null> {
+  const cfg = await getGa4Config(workspaceId);
+  if (!cfg) return null;
+  const token = await analyticsCredentialToken(workspaceId, cfg.cred, SCOPE);
+  const out: Array<{ name: string; uri: string | null }> = [];
+  let pageToken = "";
+  for (let i = 0; i < 5; i++) {
+    const q = new URLSearchParams({ pageSize: "50", ...(pageToken ? { pageToken } : {}) });
+    const data = await googleApi<{
+      dataStreams?: Array<{ type?: string; displayName?: string; webStreamData?: { defaultUri?: string } }>;
+      nextPageToken?: string;
+    }>(`https://analyticsadmin.googleapis.com/v1beta/properties/${encodeURIComponent(cfg.propertyId)}/dataStreams?${q}`, token, { method: "GET" });
+    for (const s of data.dataStreams ?? []) {
+      if (s.type !== "WEB_DATA_STREAM") continue;
+      out.push({ name: s.displayName ?? "", uri: s.webStreamData?.defaultUri ?? null });
+    }
+    if (!data.nextPageToken) break;
+    pageToken = data.nextPageToken;
+  }
+  return out;
+}
+
+/**
  * The events this property marks as key events (2026-12-17, roadmap step 1a) — Admin API v1beta
  * `properties/{id}/keyEvents`, `analytics.readonly` is enough. An empty list is real: the site marks none, so
  * every key-event figure is "not measured", never 0. Null when GA4 isn't connected here.
