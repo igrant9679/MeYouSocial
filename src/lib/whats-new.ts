@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20-what-to-write",
+    date: "2026-12-20",
+    title: "Keyword difficulty and the questions people ask",
+    body: "With a DataForSEO key, Keywords shows how hard each keyword is to reach page one for, and idea scores favour the ones your site can win. Under a keyword, \"Questions people ask\" fetches the questions Google lists for it: make any of them an idea, and an article with that focus keyword is outlined to answer the ones that fit. Lookups cost a little at DataForSEO and stop at a monthly cap an admin sets.",
+    href: "/blog/keywords",
+    cta: "Open Keywords",
+  },
+  {
     id: "2026-12-19-get-found",
     date: "2026-12-19",
     title: "Checks that your articles can be found",

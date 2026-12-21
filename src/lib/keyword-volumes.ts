@@ -19,7 +19,7 @@ export async function keywordCountry(workspaceId: string): Promise<string> {
 }
 
 export type VolumeSyncResult =
-  | { ok: true; vendor: string; country: string; updated: number; noData: number }
+  | { ok: true; vendor: string; country: string; updated: number; noData: number; difficulty: string | null }
   | { ok: false; reason: "no_provider" | "nothing_to_fetch" | "failed"; error?: string };
 
 /**
@@ -70,7 +70,19 @@ export async function syncKeywordVolumes(workspaceId: string, phrases?: string[]
     else noData++;
   }
   await writeAudit({ workspaceId, action: "keywords.volume_synced", entityType: "keyword", meta: { vendor: provider.vendor, country, updated, noData } });
-  return { ok: true, vendor: provider.vendor, country, updated, noData };
+  // Get found, part E: difficulty rides on every volume refresh, within the month's cap. Its failure never fails the
+  // volumes; the sentence says what happened.
+  let difficulty: string | null = null;
+  try {
+    const { syncKeywordDifficulty } = await import("@/lib/what-to-write-data");
+    const d = await syncKeywordDifficulty(workspaceId, phrases);
+    difficulty = d.ok
+      ? `difficulty for ${d.measured}${d.noData ? ` (${d.noData} with none)` : ""}${d.skipped ? `; ${d.skipped} left for next month by the cap` : ""}`
+      : d.reason === "no provider" ? null : `no difficulty: ${d.reason}`;
+  } catch (e) {
+    difficulty = `no difficulty: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  return { ok: true, vendor: provider.vendor, country, updated, noData, difficulty };
 }
 
 /** Best-effort volumes for freshly written phrases; never fails the caller. */

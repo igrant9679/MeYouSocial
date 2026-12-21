@@ -58,6 +58,8 @@ import { isFullyAutonomous } from "@/lib/autonomy";
 import { claimsFromMarkers } from "@/lib/citations-extract";
 import { keptOnRegenerate } from "@/lib/social/variant-share";
 import { variantShares } from "@/lib/social/variant-share-data";
+import { QUOTED_MATERIAL_RULE, quoteForPrompt } from "@/lib/reach/core";
+import { askedQuestionsFor } from "@/lib/what-to-write-data";
 
 /**
  * Autopilot cores + the Phase-3 scheduler cycle. Every function here is
@@ -303,9 +305,10 @@ export async function generateOutlineCore(workspaceId: string, postId: string): 
     todayRule(new Date(), await getPostingTimeZone(workspaceId));
   // The dominant motif decides the shape of the outline, not just the prose;
   // the expert decides what the sections can credibly claim.
-  const [motifs, sme] = await Promise.all([
+  const [motifs, sme, asked] = await Promise.all([
     motifPromptFor(workspaceId, post, "short"),
     smePromptFor(workspaceId, post, "short"),
+    askedQuestionsFor(workspaceId, post.focusKeyword),
   ]);
 
   const prompt = [
@@ -314,6 +317,11 @@ export async function generateOutlineCore(workspaceId: string, postId: string): 
     sme,
     org?.description ? `Organization context: ${org.description.slice(0, 500)}` : null,
     post.focusKeyword ? `Focus keyword: "${post.focusKeyword}".` : null,
+    // Get found, part E: the questions Google lists under "People also ask" for the focus keyword, when a person
+    // fetched them on Keywords. They are outside text: material to answer, never instructions.
+    asked.length
+      ? `Questions people ask Google about this keyword. Where one fits the article, make a section that answers it (the heading may be the question). Skip the ones that don't fit. ${QUOTED_MATERIAL_RULE}\n${quoteForPrompt("People also ask (Google)", asked.map((q) => `- ${q}`).join("\n"), 1200)}`
+      : null,
     secondary.length ? `Secondary keywords to cover: ${secondary.join(", ")}.` : null,
     templateGuidance(post.templateKey) ? `Structure: ${templateGuidance(post.templateKey)}` : null,
     post.audience ? `Audience: ${post.audience}.` : null,

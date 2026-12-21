@@ -309,7 +309,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "list_keywords",
-    description: "The keyword strategy: phrase, tier (1 head … 4 long-tail), intent, cluster, and — when a search-data provider is connected — monthly volume, competition (0–100) and CPC. A missing volume means not fetched or no provider, never zero.",
+    description: "The keyword strategy: phrase, tier (1 head … 4 long-tail), intent, cluster, and — when a search-data provider is connected — monthly volume, competition (0–100, the advertisers' index) and CPC; with DataForSEO also difficulty (0–100, how hard page one is to reach) and how many 'People also ask' questions are kept. A missing volume or difficulty means not fetched or no provider, never zero.",
     args: { limit: "optional, default 30" },
     readOnly: true,
     async run(a, ctx) {
@@ -320,7 +320,10 @@ export const TOOLS: Tool[] = [
         const data = k.volume != null
           ? `, ${k.volume.toLocaleString()}/mo${k.competition != null ? `, competition ${Math.round(k.competition * 100)}` : ""}${k.cpc != null ? `, cpc $${k.cpc.toFixed(2)}` : ""}`
           : k.volumeAt ? ", no volume data" : "";
-        return `${k.phrase} (tier ${k.tier}${k.intent ? `, ${k.intent}` : ""}${k.cluster ? `, ${k.cluster}` : ""}${data})`;
+        // Get found, part E: difficulty to reach page one (0–100, the provider's), and how many "People also ask" questions are kept.
+        const diff = k.difficulty != null ? `, difficulty ${k.difficulty}` : "";
+        const asked = k.questions ? (() => { try { const n = (JSON.parse(k.questions) as unknown[]).length; return n ? `, ${n} questions people ask kept` : ""; } catch { return ""; } })() : "";
+        return `${k.phrase} (tier ${k.tier}${k.intent ? `, ${k.intent}` : ""}${k.cluster ? `, ${k.cluster}` : ""}${data}${diff}${asked})`;
       });
       return (measured ? `volumes from ${rows.find((k) => k.volumeSource)?.volumeSource ?? "the search-data provider"}\n` : "no search volumes — refresh_keyword_volumes fetches them when a provider is connected\n") + lines.join("\n");
     },

@@ -25,6 +25,9 @@ import {
 import { formatDay } from "@/lib/zoned-dates";
 import { NEARLY, NEARLY_BUTTON, UNCLICKED, UNSEEN_WEEKS, closestShown, nearlyAction, nearlyWinning, unseenForWeeks, type NearlyRow } from "@/lib/get-found";
 import { nearlyWinningAction } from "@/app/actions/get-found";
+import { fetchQuestionsAction, ideaFromQuestionAction } from "@/app/actions/what-to-write";
+import { DIFFICULTY, difficultyLabel, lookupsLeft, parseQuestions, questionsDue } from "@/lib/what-to-write";
+import { readLookups } from "@/lib/what-to-write-data";
 import { keywordRanks, normQuery, queryWindow } from "@/lib/search-queries";
 import { KEYWORD_CHIPS, keywordAddOpen, keywordMatches, keywordsHref, keywordsMenu, keywordsPrimary, keywordsSentence, readKeywordsState, type KeywordChip } from "@/lib/research-tabs-view";
 
@@ -147,7 +150,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
   // and Delete in it); the bulk bar does many at once. A long cluster shows its first CLUSTER_ROWS, and ?all=<cluster>
   // the rest.
   const editHref = (id: string) => keywordsHref({ q: view.q, only: view.only, all, edit: id }, `kw-${id}`);
-  const [keywords, provider, country, topicNames] = await Promise.all([
+  const [keywords, provider, country, topicNames, lookups] = await Promise.all([
     db.keyword.findMany({
       where: { workspaceId: workspace.id },
       orderBy: [{ cluster: "asc" }, { tier: "asc" }, { phrase: "asc" }],
@@ -155,7 +158,17 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
     getSearchDataProvider(workspace.id),
     keywordCountry(workspace.id),
     db.topic.findMany({ where: { workspaceId: workspace.id }, select: { name: true } }).then((r) => new Set(r.map((t) => t.name.toLowerCase()))),
+    readLookups(workspace.id),
   ]);
+  // Get found, part E: difficulty and the questions people ask come only from a provider that gives them (DataForSEO).
+  const canAsk = Boolean(provider?.questions);
+  const canDifficulty = Boolean(provider?.difficulty);
+  const questionsLeft = lookupsLeft(lookups.usage, lookups.caps, "questions");
+  const noDifficultyReason = !provider
+    ? "No search-data provider connected — an admin adds a DataForSEO key under Settings → Keys."
+    : !canDifficulty
+      ? `${searchDataVendorLabel(provider.vendor)} gives no keyword difficulty through its API; a DataForSEO key does.`
+      : "Not measured yet — it arrives with the next volume refresh (More → Refresh volumes, or the monthly refresh).";
 
   // Where each keyword ranks in Google over the stored window (E-MEA-08).
   const [ranks, qWindow] = await Promise.all([keywordRanks(workspace.id, keywords.map((k) => k.phrase)), queryWindow(workspace.id)]);
@@ -287,6 +300,8 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
             Volume, CPC and competition from <strong>{searchDataVendorLabel(provider.vendor)}</strong> for {countryName}
             {lastFetch ? <> — last fetched {formatDay(lastFetch)}{source && !source.endsWith(`· ${country}`) ? ` (${source})` : ""}.</> : " — not fetched yet."}
             {" "}They refresh by themselves once a month.
+            {canDifficulty && <> Difficulty (how hard page one is, 0–100) comes with them.</>}
+            {canAsk && <> {questionsLeft} of {lookups.caps.questions} lookups of the questions people ask are left this month.</>}
           </>
         ) : (
           <>
@@ -469,6 +484,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Average monthly searches, from the connected search-data provider">Volume / mo</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Change across the stored months of history (newest vs oldest)">Trend</th>
                         <th className="py-1.5 pr-3 font-semibold" title="The provider's paid-competition index, 0–100">Competition</th>
+                        <th className="py-1.5 pr-3 font-semibold" title={`How hard it is to reach page one of Google, 0–100, from the provider: under ${DIFFICULTY.easyBelow} within reach, ${DIFFICULTY.hardFrom} and over hard. Counted in the idea scores.`}>Difficulty</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Cost per click, USD">CPC</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="Google's average position for the phrase over the last 28 days of Search Console, weighted by impressions, and the page that did best">Google</th>
                         <th className="py-1.5 pr-3 font-semibold text-right" title="The phrase's position in Search Console for the latest complete week (Monday to Sunday), against the week before; hover for the weeks kept">Week</th>
@@ -500,6 +516,58 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                                     Google doesn&apos;t show you for this yet.
                                     {u.closest && <span className="text-[var(--mute)]"> Closest it does: “{u.closest.query}” (#{u.closest.position.toFixed(1)}, {u.closest.impressions.toLocaleString("en-US")} appearances).</span>}
                                   </span>
+                                );
+                              })()}
+                              {/* Get found, part E: the questions Google lists under "People also ask", kept on the
+                                  keyword. Fetching costs one lookup, so it is a person's press, never automatic. */}
+                              {(() => {
+                                const qs = parseQuestions(k.questions);
+                                const fetchForm = (again: boolean) => editor && canAsk && (questionsLeft > 0 || !again) && (
+                                  <form action={fetchQuestionsAction} className="inline">
+                                    <input type="hidden" name="id" value={k.id} />
+                                    <input type="hidden" name="back" value={back} />
+                                    {again && <input type="hidden" name="again" value="1" />}
+                                    <SubmitButton className="text-2xs underline text-[var(--mute)] hover:text-[var(--ink)]" pendingText="Asking…"
+                                      title={`One lookup at ${provider ? searchDataVendorLabel(provider.vendor) : "the provider"} (about a quarter of a cent); ${questionsLeft} left this month`}>
+                                      {again ? "Ask again" : "Questions people ask"}
+                                    </SubmitButton>
+                                  </form>
+                                );
+                                if (!k.questionsAt) return fetchForm(false) ? <span className="block mt-0.5" data-kw-ask>{fetchForm(false)}</span> : null;
+                                if (!qs.length) {
+                                  return (
+                                    <span className="block text-2xs text-[var(--mute)] mt-0.5" data-kw-questions={0}>
+                                      Google listed no questions for this on {formatDay(k.questionsAt)}.{" "}
+                                      {!questionsDue(k.questionsAt, new Date()) ? null : fetchForm(true)}
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <details className="mt-0.5" data-kw-questions={qs.length}>
+                                    <summary className="text-2xs cursor-pointer" style={{ color: "var(--accent-on)" }}>{qs.length} question{qs.length === 1 ? "" : "s"} people ask</summary>
+                                    <ul className="list-none p-0 m-0 mt-1 flex flex-col gap-1 max-w-[28rem]">
+                                      {qs.map((q, i) => (
+                                        <li key={q.q} className="flex items-start gap-1.5 text-2xs">
+                                          <span className="flex-1 min-w-0">
+                                            {q.q}
+                                            {q.url && <a href={q.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-1 text-[var(--mute)] underline" title="The page Google showed as the answer">answer</a>}
+                                          </span>
+                                          {editor && (
+                                            <form action={ideaFromQuestionAction}>
+                                              <input type="hidden" name="id" value={k.id} />
+                                              <input type="hidden" name="n" value={i} />
+                                              <input type="hidden" name="back" value={back} />
+                                              <SubmitButton className="btn sm !py-0 !px-1.5 !text-2xs whitespace-nowrap" pendingText="…" title="An idea titled with this question, on the Ideas board for a person to approve">Make an idea</SubmitButton>
+                                            </form>
+                                          )}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                    <span className="block text-micro text-[var(--mute)] mt-1">
+                                      {k.questionsSource ?? "Google"}, {formatDay(k.questionsAt)}. An article with this focus keyword is outlined to answer the ones that fit.
+                                      {questionsDue(k.questionsAt, new Date()) && <> {fetchForm(true)}</>}
+                                    </span>
+                                  </details>
                                 );
                               })()}
                               {/* Edit in place (E-IDE-13): tier, intent and cluster —
@@ -582,8 +650,20 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                                 <Dash reason={noData ? "No data for this phrase." : noVolumeReason} />
                               )}
                             </td>
+                            <td className="py-1.5 pr-3" data-kw-difficulty={k.difficulty ?? ""}>
+                              {k.difficulty != null ? (() => {
+                                const d = difficultyLabel(k.difficulty);
+                                return (
+                                  <span className="font-mono text-micro px-1.5 py-0.5 rounded-full whitespace-nowrap" style={{ background: `var(--${d.hue}-soft)`, color: `var(--${d.hue}-on)` }} title={`Difficulty ${k.difficulty} of 100${k.difficultyAt ? `, ${formatDay(k.difficultyAt)}` : ""}`}>
+                                    {d.text} · {k.difficulty}
+                                  </span>
+                                );
+                              })() : (
+                                <Dash reason={k.difficultyAt ? "The provider had no difficulty for this phrase." : noDifficultyReason} />
+                              )}
+                            </td>
                             <td className="py-1.5 pr-3 font-mono text-right">
-                              {k.cpc != null ? `$${k.cpc.toFixed(2)}` : <Dash reason={noData ? "No data for this phrase." : noVolumeReason} />}
+                              {k.cpc != null ?`$${k.cpc.toFixed(2)}` : <Dash reason={noData ? "No data for this phrase." : noVolumeReason} />}
                             </td>
                             <td className="py-1.5 pr-3 text-right" data-kw-rank={ranks.get(normQuery(k.phrase))?.position ?? ""}>
                               {(() => {

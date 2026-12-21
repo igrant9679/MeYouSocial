@@ -33,7 +33,7 @@ export async function refreshKeywordVolumesAction(formData: FormData) {
   const res = await syncKeywordVolumes(workspace.id);
   revalidatePath("/blog/keywords");
   if (res.ok) {
-    redirect(`/blog/keywords?ok=${encodeURIComponent(`${searchDataVendorLabel(res.vendor)} returned volumes for ${res.updated} keyword${res.updated === 1 ? "" : "s"}${res.noData ? ` (${res.noData} with no data)` : ""}.`)}`);
+    redirect(`/blog/keywords?ok=${encodeURIComponent(`${searchDataVendorLabel(res.vendor)} returned volumes for ${res.updated} keyword${res.updated === 1 ? "" : "s"}${res.noData ? ` (${res.noData} with no data)` : ""}${res.difficulty ? `; ${res.difficulty}` : ""}.`)}`);
   }
   const msg =
     res.reason === "no_provider"

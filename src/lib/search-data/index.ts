@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { readDifficultyAnswer, readQuestionsAnswer, type AskedQuestion } from "@/lib/what-to-write";
 
 // Search-data seam: monthly search volume, CPC and competition for a list of
 // phrases. This is the "real numbers" side of the keyword strategy — the
@@ -32,6 +33,10 @@ export interface SearchDataProvider {
   vendor: SearchDataVendor;
   /** Phrases are lowercased and deduped by the caller; the map is keyed by phrase. */
   metrics(phrases: string[], country: string): Promise<Map<string, KeywordMetrics>>;
+  /** Get found, part E: how hard each phrase is to reach page one for, 0–100. DataForSEO only. */
+  difficulty?(phrases: string[], country: string): Promise<Map<string, number | null>>;
+  /** Get found, part E: Google's "People also ask" questions for one phrase. DataForSEO only. */
+  questions?(phrase: string, country: string): Promise<AskedQuestion[]>;
 }
 
 export type SearchDataVendor = "dataforseo" | "keywordseverywhere";
@@ -156,6 +161,34 @@ function dataForSeoProvider(auth: string): SearchDataProvider {
         }
       }
       return out;
+    },
+    // Labs bulk_keyword_difficulty (docs.dataforseo.com/v3/dataforseo_labs/google/bulk_keyword_difficulty/live):
+    // up to 1000 phrases a call, countries only. $0.012 a call + $0.00012 a keyword (read 2026-12-20).
+    async difficulty(phrases, country) {
+      const out = new Map<string, number | null>();
+      const location = SEARCH_DATA_COUNTRIES.find((c) => c.code === country)?.name ?? "United States";
+      for (const batch of chunk(phrases.filter((p) => p.length <= 80), 1000)) {
+        const res = await fetch("https://api.dataforseo.com/v3/dataforseo_labs/google/bulk_keyword_difficulty/live", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Basic ${basic}` },
+          body: JSON.stringify([{ keywords: batch, location_name: location, language_code: "en" }]),
+          signal: AbortSignal.timeout(60_000),
+        });
+        for (const [k, v] of readDifficultyAnswer(await readJson(res, "DataForSEO"))) out.set(k, v);
+      }
+      return out;
+    },
+    // SERP google/organic/live/advanced (the "regular" one leaves People also ask out), one results page, and one
+    // click into the box for the questions it opens. $0.002 + at most $0.00015 a click (read 2026-12-20).
+    async questions(phrase, country) {
+      const location = SEARCH_DATA_COUNTRIES.find((c) => c.code === country)?.name ?? "United States";
+      const res = await fetch("https://api.dataforseo.com/v3/serp/google/organic/live/advanced", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Basic ${basic}` },
+        body: JSON.stringify([{ keyword: phrase.slice(0, 700), location_name: location, language_code: "en", device: "desktop", depth: 10, people_also_ask_click_depth: 1 }]),
+        signal: AbortSignal.timeout(90_000),
+      });
+      return readQuestionsAnswer(await readJson(res, "DataForSEO"));
     },
   };
 }

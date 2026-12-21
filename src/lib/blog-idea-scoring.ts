@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { difficultyPoints } from "@/lib/what-to-write";
 
 /**
  * FR-5 — idea prioritisation and dedupe.
@@ -55,7 +56,7 @@ type PublishedPost = { id: string; title: string; position: number | null };
 /** Everything the scorer needs, loaded once for a whole batch. */
 export async function loadScoringContext(workspaceId: string) {
   const [keywords, pages, published] = await Promise.all([
-    db.keyword.findMany({ where: { workspaceId, status: "active" }, select: { phrase: true, tier: true } }),
+    db.keyword.findMany({ where: { workspaceId, status: "active" }, select: { phrase: true, tier: true, difficulty: true } }),
     db.sitePage.findMany({ where: { workspaceId }, select: { url: true, title: true, topic: true } }),
     db.blogPost.findMany({
       where: { workspaceId, status: "published" },
@@ -64,7 +65,7 @@ export async function loadScoringContext(workspaceId: string) {
     }),
   ]);
   return {
-    keywords: keywords.map((k) => ({ phrase: k.phrase.toLowerCase(), tier: k.tier })),
+    keywords: keywords.map((k) => ({ phrase: k.phrase.toLowerCase(), tier: k.tier, difficulty: k.difficulty })),
     pages,
     published: published.map<PublishedPost>((p) => ({
       id: p.id,
@@ -90,6 +91,13 @@ export function scoreIdea(idea: IdeaLike, ctx: ScoringContext): ScoreResult {
     const pts = TIER_POINTS[match.tier] ?? 10;
     score += pts;
     reasons.push(`+${pts} keyword "${kw}" is tier ${match.tier} in the strategy`);
+    // Get found, part E: a keyword the site can win counts for more than one it can't (difficulty from the
+    // provider; an unmeasured keyword adds nothing and loses nothing).
+    const diff = difficultyPoints(match.difficulty, kw!);
+    if (diff) {
+      score += diff.pts;
+      reasons.push(diff.reason);
+    }
   } else if (tier) {
     const pts = TIER_POINTS[tier] ?? 10;
     score += pts;

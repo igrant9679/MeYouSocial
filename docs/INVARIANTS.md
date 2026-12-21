@@ -6165,3 +6165,25 @@ here only READS a website, Google or GA4; the one thing that writes is an admin'
   site's events, likely leads first (`orderEvents`; GA4's automatic events never count as leads). A refused Search
   Console sync names the exact grant (`gscGrantLine`: the email, the property, Restricted) unless the API is off.
   `bareHost` / `sameSite` in `site-check.ts` are these same two functions.
+## ⚠ Get found, part E: keyword difficulty and the questions people ask, within a monthly cap (2026-12-20, the owner's "Approve part E")
+
+Pure decisions in `lib/what-to-write.ts` (`npm run eval:what-to-write`); reads and writes in `lib/what-to-write-data.ts`.
+- **DataForSEO only.** `SearchDataProvider.difficulty` (Labs `bulk_keyword_difficulty/live`) and `.questions` (SERP
+  `google/organic/live/advanced`, `people_also_ask_click_depth: 1` — the "regular" endpoint leaves the box out) exist
+  only on the DataForSEO provider; Keywords Everywhere's API has neither (checked 2026-12-20). Answers are read by
+  `readDifficultyAnswer` / `readQuestionsAnswer`: 20000 on the answer AND its task, else the vendor's own words;
+  difficulty items come back in another order, keyed by the lowercased phrase.
+- **Difficulty is not competition.** `Keyword.difficulty` (0–100, null = not measured) rides on every volume refresh
+  (`syncKeywordVolumes` → `syncKeywordDifficulty`, the oldest measured first); its failure never fails the volumes.
+  Idea scores: +10 under 30, 0 for 30–59, −10 from 60 (`difficultyPoints`); an unmeasured keyword adds and loses nothing.
+- **Questions are a person's press.** "Questions people ask" under a keyword (editors) fetches one results page and
+  keeps at most 12 questions on the keyword (`questions` JSON, `questionsAt`, `questionsSource`); a list under 90 days
+  old is not fetched again (`questionsDue`). Make an idea reads the question from the KEPT list by its place, never
+  from the form, and makes a Discovered idea. The outline writer gets the first six for its focus keyword as outside
+  text (`quoteForPrompt` + `QUOTED_MATERIAL_RULE`).
+- **Every lookup is counted and capped.** `search_data:lookups` holds this UTC month's counts. `reserveLookups` takes
+  them BEFORE the call (the vendor charges whatever it finds), reads the row itself (never `getSetting`, whose cache and
+  "" on a failed read would let a lookup past the cap) and writes only over the value it read, so two presses at once
+  can't share the last one (`npm run eval:part-e-db`, throwaway DB only); `search_data:monthly_cap` an admin's caps (Settings → Keys
+  `#search-data-caps`; defaults 100 question lookups, 1,000 difficulties; 0 turns one off). At the cap a lookup is
+  refused with `capReachedLine`, never spent.

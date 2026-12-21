@@ -378,6 +378,14 @@ model Keyword {
   trend        String?   // JSON [{year, month, volume}] oldest → newest, ≤12
   volumeSource String?   // "dataforseo · us" — vendor and country the numbers came from
   volumeAt     DateTime?
+  // Get found, part E (2026-12-20, lib/what-to-write.ts): how hard the phrase is to reach page one for, 0–100,
+  // from the provider (null = not measured), and the questions Google lists under "People also ask" for it —
+  // JSON [{q, url}] — fetched when a person asks. Both cost a lookup at the provider, counted per month.
+  difficulty      Int?
+  difficultyAt    DateTime?
+  questions       String?
+  questionsAt     DateTime?
+  questionsSource String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

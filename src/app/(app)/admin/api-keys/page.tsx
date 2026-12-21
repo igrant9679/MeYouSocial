@@ -29,6 +29,8 @@ import { rotationChecklistAction } from "@/app/actions/api-keys";
 import { removeTelegramBotAction, saveTelegramBotAction } from "@/app/actions/team-chats";
 import { formatDay } from "@/lib/zoned-dates";
 import { requestNow } from "@/lib/request-time";
+import { saveLookupCapsAction } from "@/app/actions/what-to-write";
+import { readLookups } from "@/lib/what-to-write-data";
 
 // In-app API key management. Admins can paste provider keys here
 // instead of editing Railway env vars. DB-stored keys override env vars; env vars
@@ -104,6 +106,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
   const rotationSince = byKey.get(ROTATION_SETTING) ? new Date(byKey.get(ROTATION_SETTING)!) : null;
   const storedKeys = wsRows.filter((r) => r.key.startsWith("api_key:") && r.value).map((r) => r.key.slice("api_key:".length)).sort();
   const now = requestNow();
+  const lookups = await readLookups(workspace.id, new Date(now));
   // Key sharing (lib/key-shares.ts): what this workspace gives and takes, and the
   // other workspaces this admin could share with.
   const [given, taken, targets] = await Promise.all([sharesGiven(workspace.id), sharesTaken(workspace.id), shareTargets(user.id, workspace.id)]);
@@ -479,7 +482,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         [
           { vendor: "tavily", label: "Tavily", envVar: "TAVILY_API_KEY", envValue: env.TAVILY_API_KEY, helpUrl: "https://app.tavily.com", helpText: "app.tavily.com (free tier available)", note: "Web search." },
           { vendor: "serper", label: "Serper (Google results)", envVar: "SERPER_API_KEY", envValue: env.SERPER_API_KEY, helpUrl: "https://serper.dev", helpText: "serper.dev (free tier available)", note: "Web search." },
-          { vendor: "dataforseo", label: "DataForSEO (keyword volume)", envVar: "DATAFORSEO_AUTH", envValue: env.DATAFORSEO_AUTH, helpUrl: "https://app.dataforseo.com/api-access", helpText: "app.dataforseo.com → API Access", note: "Search data: Google Ads monthly volume, CPC and competition for the keyword strategy, up to 1,000 phrases per refresh. Paste login and API password as one value: login:password." },
+          { vendor: "dataforseo", label: "DataForSEO (keyword volume)", envVar: "DATAFORSEO_AUTH", envValue: env.DATAFORSEO_AUTH, helpUrl: "https://app.dataforseo.com/api-access", helpText: "app.dataforseo.com → API Access", note: "Search data: Google Ads monthly volume, CPC and competition for the keyword strategy, up to 1,000 phrases per refresh, plus each keyword's difficulty and the questions people ask Google (within the caps below). Paste login and API password as one value: login:password." },
           { vendor: "keywordseverywhere", label: "Keywords Everywhere (keyword volume)", envVar: "KEYWORDS_EVERYWHERE_API_KEY", envValue: env.KEYWORDS_EVERYWHERE_API_KEY, helpUrl: "https://keywordseverywhere.com/api-documentation.html", helpText: "keywordseverywhere.com → API", note: "Search data: Google Keyword Planner volume, CPC and competition, 100 phrases per call, one credit per phrase. Used when no DataForSEO login is set." },
           { vendor: "exa", label: "Exa (search and reading — optional)", envVar: "EXA_API_KEY", envValue: process.env.EXA_API_KEY ?? "", helpUrl: "https://dashboard.exa.ai/api-keys", helpText: "dashboard.exa.ai → API keys", note: "Live sources: web search when no Tavily or Serper key is set, Reddit threads and public social posts (found through Exa), and a fallback for reading pages. Without a key the free hosted Exa is used, at its rate limit." },
           { vendor: "jina", label: "Jina Reader (reading pages — optional)", envVar: "JINA_API_KEY", envValue: process.env.JINA_API_KEY ?? "", helpUrl: "https://jina.ai/reader", helpText: "jina.ai → Reader → API key", note: "Live sources: reads any page as clean text, including pages built by scripts. Works without a key at a lower rate limit." },
@@ -510,6 +513,31 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           </form>
         );
       })}
+
+      {/* Get found, part E (2026-12-20): what this workspace may spend at the search-data provider each month. */}
+      <form action={saveLookupCapsAction} id="search-data-caps" className="card mb-3 scroll-mt-20 text-xs flex flex-col gap-2" data-search-data-caps>
+        <div className="font-mono font-bold text-sm">Search data: lookups a month</div>
+        <p className="m-0 text-[var(--mute)] leading-relaxed">
+          With a DataForSEO key, Keywords also shows each keyword&apos;s difficulty (with every volume refresh) and, when someone
+          asks, the questions Google lists under &quot;People also ask&quot;. Each costs a little at DataForSEO: about a quarter of a
+          cent a question lookup, about $0.13 for a thousand difficulty lookups (prices read 20 Dec 2026). These caps stop
+          spending for the month; 0 turns that lookup off. Keywords Everywhere gives neither through its API.
+        </p>
+        <p className="m-0" data-search-data-used>
+          Used this month: {lookups.usage.questions} of {lookups.caps.questions} question lookups, {lookups.usage.difficulty.toLocaleString("en-US")} of {lookups.caps.difficulty.toLocaleString("en-US")} difficulty lookups.
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-micro text-[var(--mute)]">Question lookups a month</span>
+            <input type="number" name="questions" required min={0} max={100000} step={1} defaultValue={lookups.caps.questions} className="w-28 text-xs" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-micro text-[var(--mute)]">Difficulty lookups a month</span>
+            <input type="number" name="difficulty" required min={0} max={100000} step={1} defaultValue={lookups.caps.difficulty} className="w-28 text-xs" />
+          </label>
+          <SubmitButton className="btn sm" pendingText="Saving…">Save caps</SubmitButton>
+        </div>
+      </form>
 
       {/* Live sources (Reach — the hosted port of Agent-Reach): what reads pages,
           finds discussions and fills ideas, its two dials, and how each source last did. */}
