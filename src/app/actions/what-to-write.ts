@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { setWorkspaceSetting } from "@/lib/settings";
-import { keywordsReturn, withMessage } from "@/lib/research-tabs-view";
+import { keywordRowDone } from "@/lib/research-tabs-view";
 import { LOOKUP_CAP_KEY, parseCaps, parseQuestions, questionIdeaTitle } from "@/lib/what-to-write";
 import { fetchQuestions, readLookups } from "@/lib/what-to-write-data";
 
@@ -16,15 +16,16 @@ import { fetchQuestions, readLookups } from "@/lib/what-to-write-data";
  * Discovered, for a person to approve. The cap is an admin's, on Settings → Keys.
  */
 
-const backTo = (formData: FormData, kind: "ok" | "err", msg: string, anchor: string): never =>
-  redirect(`${withMessage(keywordsReturn(String(formData.get("back") ?? "")), kind, msg)}#${anchor}`);
+/** Back to the keyword's own row, the message beside it and its questions open. */
+const backTo = (formData: FormData, kind: "ok" | "err", msg: string, id: string): never =>
+  redirect(keywordRowDone(String(formData.get("back") ?? ""), kind, msg, id, true));
 
 export async function fetchQuestionsAction(formData: FormData) {
   const { workspace, user } = await requireRole("EDITOR");
   const id = String(formData.get("id") ?? "");
   const res = await fetchQuestions(workspace.id, id);
   revalidatePath("/blog/keywords");
-  if (!res.ok) backTo(formData, "err", res.reason, `kw-${id}`);
+  if (!res.ok) backTo(formData, "err", res.reason, id);
   const r = res as Extract<typeof res, { ok: true }>;
   if (r.fresh) {
     await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "keywords.questions_asked", entityType: "keyword", entityId: id, meta: { count: r.count } });
@@ -37,7 +38,7 @@ export async function fetchQuestionsAction(formData: FormData) {
       : r.count
         ? `${r.vendor} found ${r.count} question${r.count === 1 ? "" : "s"} people ask Google about it. One lookup used.`
         : `${r.vendor} found no “People also ask” questions on Google's page for it. One lookup used.`,
-    `kw-${id}`,
+    id,
   );
 }
 
@@ -46,16 +47,16 @@ export async function ideaFromQuestionAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const n = Number(formData.get("n"));
   const kw = await db.keyword.findFirst({ where: { id, workspaceId: workspace.id } });
-  if (!kw) backTo(formData, "err", "That keyword isn't in this workspace.", "nearly");
+  if (!kw) backTo(formData, "err", "That keyword isn't in this workspace.", id);
   // The question is read from the stored list by its place, never taken from the form.
   const q = parseQuestions(kw!.questions)[Number.isInteger(n) ? n : -1];
-  if (!q) backTo(formData, "err", "That question isn't in the kept list any more — the list was fetched again.", `kw-${id}`);
+  if (!q) backTo(formData, "err", "That question isn't in the kept list any more — the list was fetched again.", id);
   const title = questionIdeaTitle(q!.q);
   const open = await db.blogIdea.findFirst({
     where: { workspaceId: workspace.id, title: { equals: title, mode: "insensitive" }, status: { in: ["discovered", "approved"] } },
     select: { id: true },
   });
-  if (open) backTo(formData, "err", `“${title}” is already on the Ideas board.`, `kw-${id}`);
+  if (open) backTo(formData, "err", `“${title}” is already on the Ideas board.`, id);
   const topics = await db.topic.findMany({ where: { workspaceId: workspace.id, status: "active" }, select: { id: true, name: true, keywords: true } });
   let topic = kw!.cluster ? topics.find((t) => t.name.toLowerCase() === kw!.cluster!.toLowerCase()) ?? null : null;
   if (!topic) {
@@ -79,7 +80,7 @@ export async function ideaFromQuestionAction(formData: FormData) {
   await rescoreIdeas(workspace.id).catch(() => 0);
   revalidatePath("/blog/keywords");
   revalidatePath("/ideas");
-  backTo(formData, "ok", `“${title}” is on the Ideas board${topic ? ` under ${topic.name}` : ""} — approve it to draft.`, `kw-${id}`);
+  backTo(formData, "ok", `“${title}” is on the Ideas board${topic ? ` under ${topic.name}` : ""} — approve it to draft.`, id);
 }
 
 /** Settings → Keys, Search data: how many lookups a month this workspace may spend. Admins. */

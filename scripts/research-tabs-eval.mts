@@ -18,7 +18,7 @@ const {
   readIntelState, intelHref, intelFiltersOpen, intelShow, intelOffer, intelSentence,
   BOOKMARK_CHIPS, readBookmarksState, bookmarksHref, bookmarkCounts, bookmarkShown, bookmarkParts,
   TOPIC_CHIPS, readTopicsState, topicsHref, topicsReturn, topicChips, topicAddOpen, topicParts, topicsSentence,
-  readKeywordsState, keywordsHref, keywordsReturn, keywordMatches, keywordsPrimary, keywordsMenu, keywordAddOpen, keywordsSentence,
+  readKeywordsState, keywordsHref, keywordsReturn, keywordRowDone, keywordMessageRow, keywordMatches, keywordsPrimary, keywordsMenu, keywordAddOpen, keywordsSentence,
   readExpertsState, expertsHref, expertAddOpen, answeredHue, expertsSentence,
 } = V;
 
@@ -134,6 +134,11 @@ check("Keywords' address and hash", keywordsHref({ q: "a b", only: "unclassified
 check("an action comes back to the same search", keywordsReturn(`/blog/keywords?q=gift&only=paused&all=Giving&edit=${ID}&add=1&ok=x#kw-1`) === "/blog/keywords?q=gift&only=paused&all=Giving", keywordsReturn(`/blog/keywords?q=gift&only=paused&all=Giving&edit=${ID}&add=1&ok=x#kw-1`));
 check("…a row's #anchor never joins the search", keywordsReturn("/blog/keywords?q=gift#kw-1") === "/blog/keywords?q=gift");
 check("…another page comes back to the bare page", keywordsReturn("/ideas?q=1") === "/blog/keywords" && keywordsReturn("https://evil.test/blog/keywords") === "/blog/keywords");
+const rowDone = keywordRowDone("/blog/keywords?q=gift&at=old&asked=1&ok=x#kw-old", "err", "No & no", "k1", true);
+check("a press on a keyword comes back to its row, the message with it", rowDone === "/blog/keywords?q=gift&err=No%20%26%20no&at=k1&asked=1#kw-k1", rowDone);
+check("…the questions unfold only when they were the press", keywordRowDone(null, "ok", "Saved.", "k1") === "/blog/keywords?ok=Saved.&at=k1#kw-k1");
+check("…another page's address is not followed", keywordRowDone("https://evil.test/x", "ok", "a", "k1").startsWith("/blog/keywords?ok=a&at=k1"));
+check("the message goes on the row that is drawn, else to the head", keywordMessageRow("k1", ["k0", "k1"]) === "k1" && keywordMessageRow("k9", ["k0"]) === null && keywordMessageRow(undefined, ["k0"]) === null);
 check("…nothing given, the bare page", keywordsReturn(null) === "/blog/keywords" && keywordsReturn("") === "/blog/keywords");
 const kw = (p: Partial<{ phrase: string; intent: string | null; cluster: string | null; status: string }>) => ({ phrase: "donor retention", intent: "commercial", cluster: "Giving", status: "active", ...p });
 check("the search finds a part of the phrase, any case", keywordMatches(kw({}), { q: "RETEN", only: "all" }));

@@ -6179,7 +6179,12 @@ Pure decisions in `lib/what-to-write.ts` (`npm run eval:what-to-write`); reads a
   connected, and a refusal by either is said, never quietly sent to the other. `readSerpApiQuestions`: an `error` beside status
   "Success" is a search that found nothing; any other status or HTTP code is a refusal, in its words. ⚠ Its key can only
   travel in the address: no error, log or audit row may carry the address, and the key is cut out of what it says back.
-  Same monthly cap, same kept list. `serpapi` is not `serper` (web search).
+  Same monthly cap, same kept list. `serpapi` is not `serper` (web search). Proven by a real search on 2026-12-21.
+- **What a press on a keyword did is said on its row** (2026-12-21, the owner's "Fix both"): the list is long and the
+  landing scrolls to `#kw-<id>`, so a message at the head was two screens out of sight, a refusal included. Actions pressed
+  on a row return through `keywordRowDone` (`at`, and `asked=1` to unfold the questions); `keywordMessageRow` puts the
+  message on that row when it is drawn, else at the head, never both. It and the kept questions sit in a second table row
+  across every column (`data-kw-under`), as wide as the scroll box (`100cqw`, `sticky left-0`), not the table.
 - **Difficulty is not competition.** `Keyword.difficulty` (0–100, null = not measured) rides on every volume refresh
   (`syncKeywordVolumes` → `syncKeywordDifficulty`, the oldest measured first); its failure never fails the volumes.
   Idea scores: +10 under 30, 0 for 30–59, −10 from 60 (`difficultyPoints`); an unmeasured keyword adds and loses nothing.

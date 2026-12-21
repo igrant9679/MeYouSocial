@@ -221,6 +221,22 @@ export function keywordsReturn(raw: string | null | undefined): string {
   return keywordsHref({ q: s.q, only: s.only, all: s.all });
 }
 
+/**
+ * An action pressed ON a keyword comes back to that row, so its message must be drawn there: the head of the page can be
+ * thousands of pixels up (found on production, 2026-12-21). `at` names the row, `asked` unfolds its questions. Both are
+ * read once, off this landing: `keywordsHref` and `keywordsReturn` never carry them on.
+ */
+export function keywordRowDone(back: string | null | undefined, kind: "ok" | "err", msg: string, id: string, asked = false): string {
+  return `${withMessage(keywordsReturn(back), kind, msg)}&at=${encodeURIComponent(id)}${asked ? "&asked=1" : ""}#kw-${id}`;
+}
+
+/** The drawn row the message belongs on, or null: the message then shows at the head of the page. */
+export function keywordMessageRow(at: string | null | undefined, drawn: Iterable<string>): string | null {
+  if (!at) return null;
+  for (const id of drawn) if (id === at) return id;
+  return null;
+}
+
 export function keywordMatches(k: { phrase: string; intent: string | null; cluster: string | null; status: string }, v: { q: string; only: KeywordChip }): boolean {
   if (v.q && !k.phrase.toLowerCase().includes(v.q.toLowerCase())) return false;
   if (v.only === "unclassified") return !k.intent || !k.cluster;

@@ -1,5 +1,6 @@
+import { Fragment } from "react";
 import Link from "next/link";
-import { Lightbulb, Plus, RefreshCw, Search, Sparkles, Tags, Trash2, Wand2, X } from "lucide-react";
+import { Check, Lightbulb, Plus, RefreshCw, Search, Sparkles, Tags, Trash2, Wand2, X } from "lucide-react";
 import { createTopicAction } from "@/app/actions/brand-hub";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { importIdeasCsvAction } from "@/app/actions/ideas-csv";
@@ -29,7 +30,7 @@ import { fetchQuestionsAction, ideaFromQuestionAction } from "@/app/actions/what
 import { DIFFICULTY, difficultyLabel, lookupsLeft, parseQuestions, questionCostLine, questionsDue } from "@/lib/what-to-write";
 import { readLookups } from "@/lib/what-to-write-data";
 import { keywordRanks, normQuery, queryWindow } from "@/lib/search-queries";
-import { KEYWORD_CHIPS, keywordAddOpen, keywordMatches, keywordsHref, keywordsMenu, keywordsPrimary, keywordsSentence, readKeywordsState, type KeywordChip } from "@/lib/research-tabs-view";
+import { KEYWORD_CHIPS, keywordAddOpen, keywordMatches, keywordMessageRow, keywordsHref, keywordsMenu, keywordsPrimary, keywordsSentence, readKeywordsState, type KeywordChip } from "@/lib/research-tabs-view";
 
 // Keyword strategy (Wave A′). Tiers are editorial priority; intent + clusters
 // are AI-classified — the page says so. Volume / competition come only from a
@@ -138,7 +139,7 @@ function NearlyTable({ rows, editor, back }: { rows: NearlyRow[]; editor: boolea
   );
 }
 
-export default async function KeywordsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; q?: string; only?: string; edit?: string; all?: string; add?: string }> }) {
+export default async function KeywordsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; q?: string; only?: string; edit?: string; all?: string; add?: string; at?: string; asked?: string }> }) {
   const { workspace, membership } = await requireMembership();
   const editor = canEdit(membership.role);
   const sp = await searchParams;
@@ -215,6 +216,11 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
   for (const list of clusters.values()) {
     list.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1) || a.tier - b.tier || a.phrase.localeCompare(b.phrase));
   }
+  // A press on a keyword comes back to its row (`keywordRowDone`), and its message shows there, not at the head.
+  const messageRow = keywordMessageRow(sp.at, shownRows.map((k) => k.id));
+  // The row being edited, and the one a message is for, always show, even past the cut.
+  const shownIn = (cluster: string, list: typeof keywords) =>
+    all === cluster || list.length <= CLUSTER_ROWS ? list : list.filter((k, i) => i < CLUSTER_ROWS || k.id === edit || k.id === messageRow);
   const allClusters = [...new Set(keywords.map((k) => k.cluster).filter((c): c is string => !!c))];
   // Unclassified = no intent OR no cluster. Counting only intent hid the other
   // half of the problem: 42 rows all sitting in one "unclustered" heap (A4).
@@ -317,8 +323,8 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
         {asker && <> {questionsLeft} of {lookups.caps.questions} lookups of the questions people ask ({searchDataVendorLabel(asker.vendor)}) are left this month.</>}
       </p>
 
-      {sp.ok && <Banner kind="ok" text={sp.ok} />}
-      {sp.err && <Banner kind="err" text={sp.err} />}
+      {!messageRow && sp.ok && <Banner kind="ok" text={sp.ok} />}
+      {!messageRow && sp.err && <Banner kind="err" text={sp.err} />}
 
       {addOpen && (
         <form action={addKeywordAction} className="card mb-3 flex flex-wrap items-end gap-2" data-kw-add>
@@ -453,8 +459,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           )}
 
           {[...clusters.entries()].map(([cluster, list]) => {
-            // The row being edited always shows, even past the cut.
-            const shown = all === cluster || list.length <= CLUSTER_ROWS ? list : list.filter((k, i) => i < CLUSTER_ROWS || k.id === edit);
+            const shown = shownIn(cluster, list);
             return (
               <section key={cluster} className="card mb-3" data-kw-cluster={cluster}>
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--mute)] mb-2 flex items-center gap-2 flex-wrap">
@@ -474,7 +479,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                     <Link href="/ideas/topics" className="font-normal normal-case tracking-normal text-2xs underline">a Topic</Link>
                   )}
                 </h2>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto @container">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="text-left text-[var(--mute)] border-b border-[var(--line)]">
@@ -499,8 +504,26 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                         const delta = trendDelta(parseTrend(k.trend));
                         const noData = k.volumeAt && k.volume == null;
                         const comp = k.competition != null ? competitionLabel(k.competition) : null;
+                        // The row under it, across the whole table (2026-12-21, the owner's "Fix both"): what the last press
+                        // on this keyword did, and the questions kept for it — a cell of its own squeezed them to two words a line.
+                        const qs = parseQuestions(k.questions);
+                        const says = messageRow === k.id ? (sp.err ? { kind: "err" as const, text: sp.err } : sp.ok ? { kind: "ok" as const, text: sp.ok } : null) : null;
+                        const under = qs.length > 0 || !!says;
+                        // Fetching costs one lookup, so it is a person's press, never automatic.
+                        const fetchForm = (again: boolean) => editor && canAsk && (questionsLeft > 0 || !again) && (
+                          <form action={fetchQuestionsAction} className="inline">
+                            <input type="hidden" name="id" value={k.id} />
+                            <input type="hidden" name="back" value={back} />
+                            {again && <input type="hidden" name="again" value="1" />}
+                            <SubmitButton className="text-2xs underline text-[var(--mute)] hover:text-[var(--ink)]" pendingText="Asking…"
+                              title={asker ? `One lookup at ${searchDataVendorLabel(asker.vendor)} (${questionCostLine(asker.vendor)}); ${questionsLeft} left this month` : undefined}>
+                              {again ? "Ask again" : "Questions people ask"}
+                            </SubmitButton>
+                          </form>
+                        );
                         return (
-                          <tr key={k.id} id={`kw-${k.id}`} className="border-b border-[var(--line)] last:border-0 align-middle scroll-mt-20" data-kw-row={k.id}>
+                          <Fragment key={k.id}>
+                          <tr id={`kw-${k.id}`} className={`${under ? "" : "border-b border-[var(--line)] last:border-0 "}align-middle scroll-mt-20`} data-kw-row={k.id}>
                             {editor && (
                               <td className="py-1.5 pr-2">
                                 <input type="checkbox" name="ids" value={k.id} form="kw-bulk" aria-label={`Select ${k.phrase}`} />
@@ -520,57 +543,14 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                                 );
                               })()}
                               {/* Get found, part E: the questions Google lists under "People also ask", kept on the
-                                  keyword. Fetching costs one lookup, so it is a person's press, never automatic. */}
-                              {(() => {
-                                const qs = parseQuestions(k.questions);
-                                const fetchForm = (again: boolean) => editor && canAsk && (questionsLeft > 0 || !again) && (
-                                  <form action={fetchQuestionsAction} className="inline">
-                                    <input type="hidden" name="id" value={k.id} />
-                                    <input type="hidden" name="back" value={back} />
-                                    {again && <input type="hidden" name="again" value="1" />}
-                                    <SubmitButton className="text-2xs underline text-[var(--mute)] hover:text-[var(--ink)]" pendingText="Asking…"
-                                      title={asker ? `One lookup at ${searchDataVendorLabel(asker.vendor)} (${questionCostLine(asker.vendor)}); ${questionsLeft} left this month` : undefined}>
-                                      {again ? "Ask again" : "Questions people ask"}
-                                    </SubmitButton>
-                                  </form>
-                                );
-                                if (!k.questionsAt) return fetchForm(false) ? <span className="block mt-0.5" data-kw-ask>{fetchForm(false)}</span> : null;
-                                if (!qs.length) {
-                                  return (
-                                    <span className="block text-2xs text-[var(--mute)] mt-0.5" data-kw-questions={0}>
-                                      Google listed no questions for this on {formatDay(k.questionsAt)}.{" "}
-                                      {!questionsDue(k.questionsAt, new Date()) ? null : fetchForm(true)}
-                                    </span>
-                                  );
-                                }
-                                return (
-                                  <details className="mt-0.5" data-kw-questions={qs.length}>
-                                    <summary className="text-2xs cursor-pointer" style={{ color: "var(--accent-on)" }}>{qs.length} question{qs.length === 1 ? "" : "s"} people ask</summary>
-                                    <ul className="list-none p-0 m-0 mt-1 flex flex-col gap-1 max-w-[28rem]">
-                                      {qs.map((q, i) => (
-                                        <li key={q.q} className="flex items-start gap-1.5 text-2xs">
-                                          <span className="flex-1 min-w-0">
-                                            {q.q}
-                                            {q.url && <a href={q.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-1 text-[var(--mute)] underline" title="The page Google showed as the answer">answer</a>}
-                                          </span>
-                                          {editor && (
-                                            <form action={ideaFromQuestionAction}>
-                                              <input type="hidden" name="id" value={k.id} />
-                                              <input type="hidden" name="n" value={i} />
-                                              <input type="hidden" name="back" value={back} />
-                                              <SubmitButton className="btn sm !py-0 !px-1.5 !text-2xs whitespace-nowrap" pendingText="…" title="An idea titled with this question, on the Ideas board for a person to approve">Make an idea</SubmitButton>
-                                            </form>
-                                          )}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                    <span className="block text-micro text-[var(--mute)] mt-1">
-                                      {k.questionsSource ?? "Google"}, {formatDay(k.questionsAt)}. An article with this focus keyword is outlined to answer the ones that fit.
-                                      {questionsDue(k.questionsAt, new Date()) && <> {fetchForm(true)}</>}
-                                    </span>
-                                  </details>
-                                );
-                              })()}
+                                  keyword; the kept list is in the row under this one. */}
+                              {!k.questionsAt && fetchForm(false) && <span className="block mt-0.5" data-kw-ask>{fetchForm(false)}</span>}
+                              {k.questionsAt && !qs.length && (
+                                <span className="block text-2xs text-[var(--mute)] mt-0.5" data-kw-questions={0}>
+                                  Google listed no questions for this on {formatDay(k.questionsAt)}.{" "}
+                                  {questionsDue(k.questionsAt, new Date()) && fetchForm(true)}
+                                </span>
+                              )}
                               {/* Edit in place (E-IDE-13): tier, intent and cluster —
                                   a person's intent replaces the AI's — plus Pause and
                                   Delete. One row at a time (PRF-02). */}
@@ -702,6 +682,51 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                               </td>
                             )}
                           </tr>
+                          {under && (
+                            <tr className="border-b border-[var(--line)] last:border-0" data-kw-under={k.id}>
+                              {/* The table can be wider than its box and scroll sideways, so what's in here is as wide as the
+                                  BOX (`@container`) and stays at its left edge. */}
+                              <td colSpan={editor ? 12 : 10} className="pb-2">
+                                <div className={`sticky left-0 w-[100cqw] ${editor ? "pl-5" : ""}`}>
+                                  {says && (
+                                    <p role="status" className="m-0 mb-1 inline-flex items-start gap-1.5 text-xs rounded-lg px-2 py-1" data-kw-says={says.kind}
+                                      style={{ background: says.kind === "ok" ? "var(--green-soft)" : "var(--rose-soft)", color: says.kind === "ok" ? "var(--green-on)" : "var(--rose-on)" }}>
+                                      {says.kind === "ok" ? <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" /> : <X className="w-3.5 h-3.5 mt-0.5 shrink-0" />}
+                                      <span>{says.text}</span>
+                                    </p>
+                                  )}
+                                  {qs.length > 0 && k.questionsAt && (
+                                    <details open={messageRow === k.id && sp.asked === "1"} data-kw-questions={qs.length}>
+                                      <summary className="text-2xs cursor-pointer w-fit" style={{ color: "var(--accent-on)" }}>{qs.length} question{qs.length === 1 ? "" : "s"} people ask</summary>
+                                      <ul className="list-none p-0 m-0 mt-1 flex flex-col gap-1 max-w-[44rem]">
+                                        {qs.map((q, i) => (
+                                          <li key={q.q} className="flex items-center gap-2 text-xs">
+                                            <span className="flex-1 min-w-0">
+                                              {q.q}
+                                              {q.url && <a href={q.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-1 text-[var(--mute)] underline" title="The page Google showed as the answer">answer</a>}
+                                            </span>
+                                            {editor && (
+                                              <form action={ideaFromQuestionAction}>
+                                                <input type="hidden" name="id" value={k.id} />
+                                                <input type="hidden" name="n" value={i} />
+                                                <input type="hidden" name="back" value={back} />
+                                                <SubmitButton className="btn sm !py-0 !px-1.5 !text-2xs whitespace-nowrap" pendingText="…" title="An idea titled with this question, on the Ideas board for a person to approve">Make an idea</SubmitButton>
+                                              </form>
+                                            )}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                      <span className="block text-micro text-[var(--mute)] mt-1">
+                                        {k.questionsSource ?? "Google"}, {formatDay(k.questionsAt)}. An article with this focus keyword is outlined to answer the ones that fit.
+                                        {questionsDue(k.questionsAt, new Date()) && <> {fetchForm(true)}</>}
+                                      </span>
+                                    </details>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                          </Fragment>
                         );
                       })}
                     </tbody>
