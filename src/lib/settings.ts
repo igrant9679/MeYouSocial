@@ -105,6 +105,7 @@ export const SHAREABLE_KEYS: ReadonlySet<string> = new Set([
   "api_key:serper",
   "api_key:dataforseo",
   "api_key:keywordseverywhere",
+  "api_key:serpapi",
   "api_key:exa",
   "api_key:jina",
   "api_key:github",

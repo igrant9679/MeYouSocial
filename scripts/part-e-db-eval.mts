@@ -5,7 +5,8 @@
 //   DATABASE_URL=<a THROWAWAY database> npx tsx scripts/part-e-db-eval.mts   (npm run eval:part-e-db)
 //
 // ⚠ It writes and deletes its own workspace — never point it at production. It refuses a URL that isn't localhost.
-// DataForSEO is a stand-in for fetch: nothing leaves this machine. Keys and data are made up.
+// SerpApi (2026-12-21): asked before DataForSEO, for the questions only, on the same cap, its key never in an error.
+// DataForSEO and SerpApi are a stand-in for fetch: nothing leaves this machine. Keys and data are made up.
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
@@ -18,6 +19,12 @@ let refuse = false;
 const okAnswer = (result: unknown) => Response.json({ status_code: 20000, tasks: [{ status_code: 20000, result: [result] }] });
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = String(input instanceof Request ? input.url : input);
+  if (u.startsWith("https://serpapi.com/search.json?")) {
+    calls.push(u);
+    const key = new URL(u).searchParams.get("api_key");
+    if (refuse) return Response.json({ error: `Invalid API key ${key}.` }, { status: 401 });
+    return Response.json({ search_metadata: { status: "Success" }, related_questions: [{ question: "What do grant reviewers look for?", link: "https://example.org/r" }] });
+  }
   if (!u.startsWith("https://api.dataforseo.com/")) throw new Error(`unexpected request to ${u}`);
   calls.push(u);
   if (refuse) return Response.json({ status_code: 40200, status_message: "Payment Required." });
@@ -32,9 +39,14 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch;
 
 const { db } = await import("../src/lib/db");
+delete process.env.DATAFORSEO_AUTH;
+delete process.env.KEYWORDS_EVERYWHERE_API_KEY;
+delete process.env.SERPAPI_API_KEY;
 const { setWorkspaceSetting } = await import("../src/lib/settings");
 const W = await import("../src/lib/what-to-write");
 const D = await import("../src/lib/what-to-write-data");
+const S = await import("../src/lib/search-data");
+const { connectionRows } = await import("../src/lib/setup-status");
 const { loadScoringContext, scoreIdea } = await import("../src/lib/blog-idea-scoring");
 
 let pass = 0;
@@ -95,6 +107,37 @@ try {
   const off = await D.fetchQuestions(ws.id, plain.id);
   check("a cap of 0 is off", !off.ok && off.reason.includes("turned off"), off);
   check("the counter is no one's changed dial", (await db.auditLog.count({ where: { workspaceId: ws.id, action: "setting.changed", entityId: W.LOOKUPS_KEY } })) === 0);
+
+  // SerpApi: first in line for the questions, and for nothing else.
+  const SECRET = "made-up-serpapi-key-0123456789abcdef";
+  await caps(10, 100);
+  check("serpapi: DataForSEO answers without it", (await S.getQuestionsSource(ws.id))?.vendor === "dataforseo");
+  await setWorkspaceSetting(ws.id, "api_key:serpapi", SECRET);
+  check("serpapi: asked first when both have a key", (await S.getQuestionsSource(ws.id))?.vendor === "serpapi");
+  check("serpapi: volume and difficulty stay with DataForSEO", (await S.getSearchDataProvider(ws.id))?.vendor === "dataforseo");
+  refuse = true;
+  calls.length = 0;
+  const bad = await D.fetchQuestions(ws.id, hard.id);
+  check("serpapi: its refusal is never sent to DataForSEO", calls.length === 1 && calls[0]!.includes("serpapi.com"), calls.length);
+  check("serpapi: a refusal is said, without the key", !bad.ok && bad.reason.startsWith("SerpApi: Invalid API key") && !bad.reason.includes(SECRET), bad);
+  const logged = await db.auditLog.findMany({ where: { workspaceId: ws.id } });
+  check("serpapi: the key is in no audit row", logged.length > 0 && !logged.some((r) => JSON.stringify(r).includes(SECRET)));
+  refuse = false;
+  calls.length = 0;
+  const before = (await D.readLookups(ws.id)).usage.questions;
+  const s = await D.fetchQuestions(ws.id, hard.id);
+  check("serpapi: the questions are kept", s.ok && s.fresh && s.count === 1 && s.vendor === "SerpApi", s);
+  const p = new URL(calls[0] ?? "https://x.invalid").searchParams;
+  check("serpapi: one search, for the workspace's country", calls.length === 1 && p.get("q") === "hard grants" && p.get("gl") === "us" && p.get("location") === "United States", calls.length);
+  check("serpapi: counted on the same cap", (await D.readLookups(ws.id)).usage.questions === before + 1);
+  check("serpapi: the source is on the keyword", (await db.keyword.findUnique({ where: { id: hard.id } }))?.questionsSource === "SerpApi · us");
+  await setWorkspaceSetting(ws.id, "api_key:dataforseo", "");
+  check("serpapi: it is no volume provider", (await S.getSearchDataProvider(ws.id)) === null && !(await D.syncKeywordDifficulty(ws.id)).ok);
+  const row = (await connectionRows(ws.id)).find((r) => r.key === "search-data");
+  check("serpapi: Keyword volume still reads missing, and says what it gives", row?.state === "missing" && row.detail.includes("SerpApi"), row);
+  await setWorkspaceSetting(ws.id, "api_key:serpapi", "");
+  const none = await D.fetchQuestions(ws.id, plain.id);
+  check("no key at all: says which to add", !none.ok && none.reason.includes("SerpApi") && none.reason.includes("DataForSEO"), none);
 } finally {
   await db.workspace.delete({ where: { id: ws.id } });
 }

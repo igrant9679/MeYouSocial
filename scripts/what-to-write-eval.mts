@@ -85,6 +85,28 @@ threw = "";
 try { W.readQuestionsAnswer({ status_code: 40100, status_message: "You are not authorized." }); } catch (e) { threw = (e as Error).message; }
 check("questions: a refusal is said", threw.includes("not authorized"), threw);
 
+// ── SerpApi's answer ─────────────────────────────────────────────────────────
+const sa = (extra: Record<string, unknown>, status = "Success") => ({ search_metadata: { id: "x", status }, ...extra });
+const sqs = W.readSerpApiQuestions(sa({ related_questions: [
+  { question: "How do community foundations review grants?", type: "featured_snippet", link: "https://example.org/a" },
+  { question: "What is grant management software?", type: "ai_overview", text_blocks: [] },
+  { question: "how do community foundations review grants" },
+  { question: "Is it free?", link: "javascript:alert(1)" },
+  null,
+  { type: "featured_snippet" },
+] }), 200);
+check("serpapi: three kept, the repeat and the empty ones dropped", sqs.length === 3, sqs);
+check("serpapi: the answer's page, or none", sqs[0]?.url === "https://example.org/a" && sqs[1]?.url === null && sqs[2]?.url === null, sqs);
+check("serpapi: no box = none", W.readSerpApiQuestions(sa({ organic_results: [] }), 200).length === 0);
+check("serpapi: nothing found is not a failure", W.readSerpApiQuestions(sa({ error: "Google hasn't returned any results for this query." }), 200).length === 0);
+const refusal = (json: unknown, http: number) => { try { W.readSerpApiQuestions(json, http); return "(no error)"; } catch (e) { return (e as Error).message; } };
+check("serpapi: a refusal is said in its words", refusal({ error: "Your account has run out of searches." }, 429) === "SerpApi: Your account has run out of searches.");
+check("serpapi: a failed search is a failure", refusal(sa({ error: "Proxy timeout." }, "Error"), 200) === "SerpApi: Proxy timeout.");
+check("serpapi: an unfinished search is a failure", refusal(sa({}, "Processing"), 200).includes("Processing"));
+check("serpapi: not JSON says the status", refusal(null, 503) === "SerpApi: status 503", refusal(null, 503));
+check("serpapi: a page that isn't an answer is a failure", refusal(null, 200).startsWith("SerpApi: ") && refusal([], 200).startsWith("SerpApi: "));
+check("cost line: a price for one, a plan for the other", W.questionCostLine("dataforseo").includes("cent") && W.questionCostLine("serpapi").includes("plan"));
+
 // ── Cleaning and keeping ──────────────────────────────────────────────────────
 const many = Array.from({ length: 20 }, (_, i) => ({ q: `Question number ${i} about grants?` }));
 check("clean: at most MAX_QUESTIONS", W.cleanQuestions(many).length === W.MAX_QUESTIONS);

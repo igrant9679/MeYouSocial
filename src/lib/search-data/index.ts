@@ -1,5 +1,5 @@
 import { env } from "@/lib/env";
-import { readDifficultyAnswer, readQuestionsAnswer, type AskedQuestion } from "@/lib/what-to-write";
+import { readDifficultyAnswer, readQuestionsAnswer, readSerpApiQuestions, type AskedQuestion } from "@/lib/what-to-write";
 
 // Search-data seam: monthly search volume, CPC and competition for a list of
 // phrases. This is the "real numbers" side of the keyword strategy — the
@@ -16,6 +16,10 @@ import { readDifficultyAnswer, readQuestionsAnswer, type AskedQuestion } from "@
 //   keywordseverywhere  — Bearer key, GKP data, 100 phrases per call, one
 //                         credit per phrase returned. keywordseverywhere.com
 // DataForSEO is checked first when both are present (bigger batches).
+//
+// One more, for "People also ask" ONLY (2026-12-21, the owner's "Add SerpApi"):
+//   serpapi             — a key from serpapi.com; it reads Google's results page, so it has no volume or difficulty.
+// It is never a SearchDataProvider: `getQuestionsSource` asks it first and DataForSEO without it.
 
 export type KeywordMetrics = {
   phrase: string;
@@ -35,7 +39,7 @@ export interface SearchDataProvider {
   metrics(phrases: string[], country: string): Promise<Map<string, KeywordMetrics>>;
   /** Get found, part E: how hard each phrase is to reach page one for, 0–100. DataForSEO only. */
   difficulty?(phrases: string[], country: string): Promise<Map<string, number | null>>;
-  /** Get found, part E: Google's "People also ask" questions for one phrase. DataForSEO only. */
+  /** Get found, part E: Google's "People also ask" questions for one phrase. Asked through `getQuestionsSource`. */
   questions?(phrase: string, country: string): Promise<AskedQuestion[]>;
 }
 
@@ -69,15 +73,17 @@ export function isSearchDataCountry(code: string): boolean {
 
 // ── Key resolution ───────────────────────────────────────────────────────────
 
-async function resolveKeys(workspaceId?: string | null): Promise<Record<SearchDataVendor, string>> {
+async function resolveKeys(workspaceId?: string | null): Promise<Record<SearchDataVendor | "serpapi", string>> {
   const { getSetting } = await import("@/lib/settings");
-  const [dataforseo, ke] = await Promise.all([
+  const [dataforseo, ke, serpapi] = await Promise.all([
     getSetting("api_key:dataforseo", workspaceId),
     getSetting("api_key:keywordseverywhere", workspaceId),
+    getSetting("api_key:serpapi", workspaceId),
   ]);
   return {
     dataforseo: dataforseo || env.DATAFORSEO_AUTH,
     keywordseverywhere: ke || env.KEYWORDS_EVERYWHERE_API_KEY,
+    serpapi: serpapi || env.SERPAPI_API_KEY,
   };
 }
 
@@ -86,6 +92,21 @@ export async function getSearchDataProvider(workspaceId?: string | null): Promis
   const keys = await resolveKeys(workspaceId);
   if (keys.dataforseo) return dataForSeoProvider(keys.dataforseo);
   if (keys.keywordseverywhere) return keywordsEverywhereProvider(keys.keywordseverywhere);
+  return null;
+}
+
+/** Who answers "Questions people ask". */
+export type QuestionsSource = { vendor: "dataforseo" | "serpapi"; questions(phrase: string, country: string): Promise<AskedQuestion[]> };
+
+/**
+ * SerpApi whenever its key resolves (the owner's "SerpApi first", 2026-12-21: its searches are already paid for), else
+ * DataForSEO, else null. ⚠ A refusal (no searches left, a bad key) is said, never quietly sent to the other one: which
+ * account pays for a lookup is decided by the keys, not by a failure.
+ */
+export async function getQuestionsSource(workspaceId?: string | null): Promise<QuestionsSource | null> {
+  const keys = await resolveKeys(workspaceId);
+  if (keys.serpapi) return serpApiQuestions(keys.serpapi);
+  if (keys.dataforseo) return { vendor: "dataforseo", questions: dataForSeoProvider(keys.dataforseo).questions! };
   return null;
 }
 
@@ -240,7 +261,38 @@ function keywordsEverywhereProvider(apiKey: string): SearchDataProvider {
   };
 }
 
+// ── SerpApi: "People also ask" only ───────────────────────────────────────────
+// GET /search.json?engine=google — `related_questions[]` {question, link}. One search of the account's plan (failed
+// and cached ones are free there). Country names are the same as DataForSEO's: all fifteen checked against
+// serpapi.com/locations.json on 2026-12-21. ⚠ The key can only travel in the address, so no error may carry the address,
+// and the key is cut out of anything the vendor says back.
+
+function serpApiQuestions(apiKey: string): QuestionsSource {
+  return {
+    vendor: "serpapi",
+    async questions(phrase, country) {
+      const place = SEARCH_DATA_COUNTRIES.find((c) => c.code === country) ?? SEARCH_DATA_COUNTRIES[0]!;
+      const params = new URLSearchParams({
+        engine: "google", q: phrase.slice(0, 700), location: place.name, gl: place.code, hl: "en", device: "desktop", api_key: apiKey,
+      });
+      const res = await fetch(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(90_000) });
+      const text = await res.text();
+      let json: unknown = null;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        /* said below, as the status */
+      }
+      try {
+        return readSerpApiQuestions(json, res.status);
+      } catch (e) {
+        throw new Error((e instanceof Error ? e.message : String(e)).split(apiKey).join("•••"));
+      }
+    },
+  };
+}
+
 /** Human label for a vendor id, for the page and the audit trail. */
-export function searchDataVendorLabel(vendor: SearchDataVendor | string): string {
-  return vendor === "dataforseo" ? "DataForSEO" : vendor === "keywordseverywhere" ? "Keywords Everywhere" : vendor;
+export function searchDataVendorLabel(vendor: SearchDataVendor | "serpapi" | string): string {
+  return vendor === "dataforseo" ? "DataForSEO" : vendor === "keywordseverywhere" ? "Keywords Everywhere" : vendor === "serpapi" ? "SerpApi" : vendor;
 }

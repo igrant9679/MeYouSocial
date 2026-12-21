@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
-import { getSearchDataProvider, searchDataVendorLabel } from "@/lib/search-data";
+import { getQuestionsSource, getSearchDataProvider, searchDataVendorLabel } from "@/lib/search-data";
 import { keywordCountry } from "@/lib/keyword-volumes";
 import {
   LOOKUPS_KEY,
@@ -79,11 +79,8 @@ export async function fetchQuestions(workspaceId: string, keywordId: string, opt
   if (!opts.force && !questionsDue(kw.questionsAt, now)) {
     return { ok: true, count: parseQuestions(kw.questions).length, vendor: "", fresh: false };
   }
-  const provider = await getSearchDataProvider(workspaceId);
-  if (!provider) return { ok: false, reason: "No search-data provider is connected. An admin adds a DataForSEO key under Settings → Keys." };
-  if (!provider.questions) {
-    return { ok: false, reason: `${searchDataVendorLabel(provider.vendor)} doesn't give Google's "People also ask" questions through its API. A DataForSEO key does.` };
-  }
+  const provider = await getQuestionsSource(workspaceId);
+  if (!provider) return { ok: false, reason: "Nothing connected here gives Google's \"People also ask\" questions. An admin adds a DataForSEO or SerpApi key under Settings → Keys." };
   const country = await keywordCountry(workspaceId);
   let list;
   try {

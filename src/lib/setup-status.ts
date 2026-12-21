@@ -46,7 +46,7 @@ const hasValue = (v: string | null | undefined) => !!(v && v.trim());
 
 export async function connectionRows(workspaceId: string): Promise<ConnRow[]> {
   const [
-    llmKeys, tavily, serper, dataforseo, keywordsEverywhere, elevenlabs, heygen, youtube, imageProvider, videoProvider, ttsProvider, storageRow,
+    llmKeys, tavily, serper, dataforseo, keywordsEverywhere, serpapi, elevenlabs, heygen, youtube, imageProvider, videoProvider, ttsProvider, storageRow,
     social, socialConnected, mailboxes, wp, gscSite, gaToken, channels, ytChannels,
   ] = await Promise.all([
     Promise.all(KEY_PROVIDERS.map(async (p) => ({ p, ok: hasValue(await getApiKey(p, workspaceId).catch(() => "")) }))),
@@ -56,6 +56,7 @@ export async function connectionRows(workspaceId: string): Promise<ConnRow[]> {
     getSetting("api_key:serper", workspaceId).then((v) => v || process.env.SERPER_API_KEY || "", () => ""),
     getSetting("api_key:dataforseo", workspaceId).then((v) => v || process.env.DATAFORSEO_AUTH || "", () => ""),
     getSetting("api_key:keywordseverywhere", workspaceId).then((v) => v || process.env.KEYWORDS_EVERYWHERE_API_KEY || "", () => ""),
+    getSetting("api_key:serpapi", workspaceId).then((v) => v || process.env.SERPAPI_API_KEY || "", () => ""),
     getApiKey("elevenlabs", workspaceId).catch(() => ""),
     getApiKey("heygen", workspaceId).catch(() => ""),
     getApiKey("youtube", workspaceId).catch(() => ""),
@@ -127,7 +128,10 @@ export async function connectionRows(workspaceId: string): Promise<ConnRow[]> {
     {
       key: "search-data", label: "Keyword volume (search data)", href: "/admin/api-keys",
       state: hasValue(dataforseo) || hasValue(keywordsEverywhere) ? "ok" : "missing",
-      detail: [hasValue(dataforseo) && "DataForSEO", hasValue(keywordsEverywhere) && "Keywords Everywhere"].filter(Boolean).join(" · ") || "no search-data key — the keyword strategy shows no volume or competition (optional)",
+      // SerpApi answers only the questions people ask: it never makes volume "ok".
+      detail: hasValue(dataforseo) || hasValue(keywordsEverywhere)
+        ? [hasValue(dataforseo) && "DataForSEO", hasValue(keywordsEverywhere) && "Keywords Everywhere", hasValue(serpapi) && "SerpApi for the questions people ask"].filter(Boolean).join(" · ")
+        : `no volume key — the keyword strategy shows no volume or competition (optional)${hasValue(serpapi) ? "; SerpApi gives the questions people ask" : ""}`,
     },
     {
       key: "images", label: "Images", href: "/admin/api-keys",

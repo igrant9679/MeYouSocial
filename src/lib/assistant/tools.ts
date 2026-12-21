@@ -309,7 +309,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "list_keywords",
-    description: "The keyword strategy: phrase, tier (1 head … 4 long-tail), intent, cluster, and — when a search-data provider is connected — monthly volume, competition (0–100, the advertisers' index) and CPC; with DataForSEO also difficulty (0–100, how hard page one is to reach) and how many 'People also ask' questions are kept. A missing volume or difficulty means not fetched or no provider, never zero.",
+    description: "The keyword strategy: phrase, tier (1 head … 4 long-tail), intent, cluster, and — when a search-data provider is connected — monthly volume, competition (0–100, the advertisers' index) and CPC; with DataForSEO also difficulty (0–100, how hard page one is to reach), and with DataForSEO or SerpApi how many 'People also ask' questions are kept. A missing volume or difficulty means not fetched or no provider, never zero.",
     args: { limit: "optional, default 30" },
     readOnly: true,
     async run(a, ctx) {

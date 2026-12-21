@@ -9,7 +9,7 @@ import { SelectAllBox } from "@/components/SelectAllBox";
 import { TickedBar } from "@/components/TickedBar";
 import { RowMenu, RowMenuDone } from "@/components/RowMenu";
 import { Banner } from "@/components/SocialPostCard";
-import { getSearchDataProvider, searchDataVendorLabel, SEARCH_DATA_COUNTRIES } from "@/lib/search-data";
+import { getQuestionsSource, getSearchDataProvider, searchDataVendorLabel, SEARCH_DATA_COUNTRIES } from "@/lib/search-data";
 import { keywordCountry } from "@/lib/keyword-volumes";
 import { keywordHistory, weekLine } from "@/lib/keyword-positions";
 import {
@@ -26,7 +26,7 @@ import { formatDay } from "@/lib/zoned-dates";
 import { NEARLY, NEARLY_BUTTON, UNCLICKED, UNSEEN_WEEKS, closestShown, nearlyAction, nearlyWinning, unseenForWeeks, type NearlyRow } from "@/lib/get-found";
 import { nearlyWinningAction } from "@/app/actions/get-found";
 import { fetchQuestionsAction, ideaFromQuestionAction } from "@/app/actions/what-to-write";
-import { DIFFICULTY, difficultyLabel, lookupsLeft, parseQuestions, questionsDue } from "@/lib/what-to-write";
+import { DIFFICULTY, difficultyLabel, lookupsLeft, parseQuestions, questionCostLine, questionsDue } from "@/lib/what-to-write";
 import { readLookups } from "@/lib/what-to-write-data";
 import { keywordRanks, normQuery, queryWindow } from "@/lib/search-queries";
 import { KEYWORD_CHIPS, keywordAddOpen, keywordMatches, keywordsHref, keywordsMenu, keywordsPrimary, keywordsSentence, readKeywordsState, type KeywordChip } from "@/lib/research-tabs-view";
@@ -150,18 +150,19 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
   // and Delete in it); the bulk bar does many at once. A long cluster shows its first CLUSTER_ROWS, and ?all=<cluster>
   // the rest.
   const editHref = (id: string) => keywordsHref({ q: view.q, only: view.only, all, edit: id }, `kw-${id}`);
-  const [keywords, provider, country, topicNames, lookups] = await Promise.all([
+  const [keywords, provider, asker, country, topicNames, lookups] = await Promise.all([
     db.keyword.findMany({
       where: { workspaceId: workspace.id },
       orderBy: [{ cluster: "asc" }, { tier: "asc" }, { phrase: "asc" }],
     }),
     getSearchDataProvider(workspace.id),
+    getQuestionsSource(workspace.id),
     keywordCountry(workspace.id),
     db.topic.findMany({ where: { workspaceId: workspace.id }, select: { name: true } }).then((r) => new Set(r.map((t) => t.name.toLowerCase()))),
     readLookups(workspace.id),
   ]);
-  // Get found, part E: difficulty and the questions people ask come only from a provider that gives them (DataForSEO).
-  const canAsk = Boolean(provider?.questions);
+  // Get found, part E: difficulty comes only from DataForSEO; the questions people ask from SerpApi, or from DataForSEO without it.
+  const canAsk = Boolean(asker);
   const canDifficulty = Boolean(provider?.difficulty);
   const questionsLeft = lookupsLeft(lookups.usage, lookups.caps, "questions");
   const noDifficultyReason = !provider
@@ -301,7 +302,6 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
             {lastFetch ? <> — last fetched {formatDay(lastFetch)}{source && !source.endsWith(`· ${country}`) ? ` (${source})` : ""}.</> : " — not fetched yet."}
             {" "}They refresh by themselves once a month.
             {canDifficulty && <> Difficulty (how hard page one is, 0–100) comes with them.</>}
-            {canAsk && <> {questionsLeft} of {lookups.caps.questions} lookups of the questions people ask are left this month.</>}
           </>
         ) : (
           <>
@@ -314,6 +314,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
             . No invented numbers.
           </>
         )}
+        {asker && <> {questionsLeft} of {lookups.caps.questions} lookups of the questions people ask ({searchDataVendorLabel(asker.vendor)}) are left this month.</>}
       </p>
 
       {sp.ok && <Banner kind="ok" text={sp.ok} />}
@@ -528,7 +529,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                                     <input type="hidden" name="back" value={back} />
                                     {again && <input type="hidden" name="again" value="1" />}
                                     <SubmitButton className="text-2xs underline text-[var(--mute)] hover:text-[var(--ink)]" pendingText="Asking…"
-                                      title={`One lookup at ${provider ? searchDataVendorLabel(provider.vendor) : "the provider"} (about a quarter of a cent); ${questionsLeft} left this month`}>
+                                      title={asker ? `One lookup at ${searchDataVendorLabel(asker.vendor)} (${questionCostLine(asker.vendor)}); ${questionsLeft} left this month` : undefined}>
                                       {again ? "Ask again" : "Questions people ask"}
                                     </SubmitButton>
                                   </form>

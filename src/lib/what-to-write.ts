@@ -112,8 +112,8 @@ export function questionsForOutline(questions: AskedQuestion[], max = 6): string
 }
 
 // ── Reading DataForSEO's answers ──────────────────────────────────────────────
-// Only DataForSEO gives either through its API (checked 2026-12-20: Keywords Everywhere's API has no difficulty and
-// no "People also ask" — its "People also search for" is phrases, not questions). 20000 = ok, on the answer and on
+// Keywords Everywhere's API gives neither (checked 2026-12-20: its "People also search for" is phrases, not questions),
+// and SerpApi gives the questions only (below). 20000 = ok, on the answer and on
 // its one task; anything else is the vendor refusing, said in its own words.
 
 type D4sAnswer = {
@@ -159,6 +159,29 @@ export function readQuestionsAnswer(json: unknown): AskedQuestion[] {
     }
   }
   return cleanQuestions(raw);
+}
+
+// ── Reading SerpApi's answer (2026-12-21, the owner's "Add SerpApi") ──────────
+// Asked first wherever it has a key. It reads Google's results page, so it gives the questions and nothing else.
+
+/**
+ * engine=google: `related_questions[]` {question, link}. A refusal is its own `error` sentence. ⚠ `error` also comes
+ * with a search that worked and found nothing (status "Success"): that is no questions, not a failure.
+ */
+export function readSerpApiQuestions(json: unknown, httpStatus: number): AskedQuestion[] {
+  const a = (json && typeof json === "object" ? json : {}) as { error?: unknown; search_metadata?: { status?: unknown } | null; related_questions?: unknown };
+  const said = typeof a.error === "string" && a.error.trim() ? a.error.trim().slice(0, 250) : null;
+  const status = a.search_metadata?.status;
+  if (httpStatus !== 200 || status !== "Success") {
+    throw new Error(`SerpApi: ${said ?? (httpStatus !== 200 ? `status ${httpStatus}` : typeof status === "string" ? `the search ended as "${status.slice(0, 40)}"` : "an answer it doesn't document")}`);
+  }
+  if (!Array.isArray(a.related_questions)) return [];
+  return cleanQuestions((a.related_questions as Array<Record<string, unknown> | null>).map((r) => ({ q: r?.question, url: r?.link })));
+}
+
+/** What one question lookup costs, for the button's hint. SerpApi bills a plan of searches, never a price per search. */
+export function questionCostLine(vendor: "dataforseo" | "serpapi"): string {
+  return vendor === "serpapi" ? "one search of the SerpApi plan" : "about a quarter of a cent";
 }
 
 // ── What it costs: lookups per month ──────────────────────────────────────────

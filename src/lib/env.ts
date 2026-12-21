@@ -75,6 +75,8 @@ export const env = {
   // Search data (keyword volume) — lib/search-data. DataForSEO is `login:password`.
   DATAFORSEO_AUTH: str(process.env.DATAFORSEO_AUTH),
   KEYWORDS_EVERYWHERE_API_KEY: str(process.env.KEYWORDS_EVERYWHERE_API_KEY),
+  // "People also ask" only, asked before DataForSEO. Not Serper (SERPER_API_KEY), which is web search.
+  SERPAPI_API_KEY: str(process.env.SERPAPI_API_KEY),
   // NOTE: there is deliberately no USE_MOCK_EMAIL and no USE_MOCK_PRODUCTION.
   // Both existed, both defaulted true, and both were read by NOTHING — while the
   // UI and a code comment told operators to set them false to "send for real" /

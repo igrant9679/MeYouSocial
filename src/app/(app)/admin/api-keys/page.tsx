@@ -474,7 +474,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           <p className="text-xs text-[var(--mute)]">
             A web-search key turns on live search: content-gap analysis, competitor comparison, research, sourcing claims
             (Tavily is checked first, then Serper). A search-data key puts real monthly volume, CPC and competition on the
-            keyword strategy (DataForSEO first, then Keywords Everywhere). No env changes needed — takes effect within ~30s.
+            keyword strategy (DataForSEO first, then Keywords Everywhere); SerpApi gives only the questions people ask. No env changes needed — takes effect within ~30s.
           </p>
         </div>
       </div>
@@ -484,6 +484,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           { vendor: "serper", label: "Serper (Google results)", envVar: "SERPER_API_KEY", envValue: env.SERPER_API_KEY, helpUrl: "https://serper.dev", helpText: "serper.dev (free tier available)", note: "Web search." },
           { vendor: "dataforseo", label: "DataForSEO (keyword volume)", envVar: "DATAFORSEO_AUTH", envValue: env.DATAFORSEO_AUTH, helpUrl: "https://app.dataforseo.com/api-access", helpText: "app.dataforseo.com → API Access", note: "Search data: Google Ads monthly volume, CPC and competition for the keyword strategy, up to 1,000 phrases per refresh, plus each keyword's difficulty and the questions people ask Google (within the caps below). Paste login and API password as one value: login:password." },
           { vendor: "keywordseverywhere", label: "Keywords Everywhere (keyword volume)", envVar: "KEYWORDS_EVERYWHERE_API_KEY", envValue: env.KEYWORDS_EVERYWHERE_API_KEY, helpUrl: "https://keywordseverywhere.com/api-documentation.html", helpText: "keywordseverywhere.com → API", note: "Search data: Google Keyword Planner volume, CPC and competition, 100 phrases per call, one credit per phrase. Used when no DataForSEO login is set." },
+          { vendor: "serpapi", label: "SerpApi (questions people ask — optional)", envVar: "SERPAPI_API_KEY", envValue: env.SERPAPI_API_KEY, helpUrl: "https://serpapi.com/manage-api-key", helpText: "serpapi.com → API key (free plan available)", note: "Search data: only the questions Google lists under \"People also ask\". Asked before DataForSEO when both are set. One search of your SerpApi plan each time someone asks; the free plan had 250 a month on 21 Dec 2026. It gives no volume and no difficulty. Not the same company as Serper." },
           { vendor: "exa", label: "Exa (search and reading — optional)", envVar: "EXA_API_KEY", envValue: process.env.EXA_API_KEY ?? "", helpUrl: "https://dashboard.exa.ai/api-keys", helpText: "dashboard.exa.ai → API keys", note: "Live sources: web search when no Tavily or Serper key is set, Reddit threads and public social posts (found through Exa), and a fallback for reading pages. Without a key the free hosted Exa is used, at its rate limit." },
           { vendor: "jina", label: "Jina Reader (reading pages — optional)", envVar: "JINA_API_KEY", envValue: process.env.JINA_API_KEY ?? "", helpUrl: "https://jina.ai/reader", helpText: "jina.ai → Reader → API key", note: "Live sources: reads any page as clean text, including pages built by scripts. Works without a key at a lower rate limit." },
           { vendor: "github", label: "GitHub token (optional)", envVar: "GITHUB_API_KEY", envValue: process.env.GITHUB_API_KEY ?? "", helpUrl: "https://github.com/settings/personal-access-tokens/new", helpText: "github.com → fine-grained token, no permissions needed", note: "Live sources: repository search and reading READMEs and issues for research. Public data only; raises GitHub's limit from 60 to 5,000 requests an hour." },
@@ -519,9 +520,10 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         <div className="font-mono font-bold text-sm">Search data: lookups a month</div>
         <p className="m-0 text-[var(--mute)] leading-relaxed">
           With a DataForSEO key, Keywords also shows each keyword&apos;s difficulty (with every volume refresh) and, when someone
-          asks, the questions Google lists under &quot;People also ask&quot;. Each costs a little at DataForSEO: about a quarter of a
-          cent a question lookup, about $0.13 for a thousand difficulty lookups (prices read 20 Dec 2026). These caps stop
-          spending for the month; 0 turns that lookup off. Keywords Everywhere gives neither through its API.
+          asks, the questions Google lists under &quot;People also ask&quot;. A SerpApi key gives the questions only, and is
+          asked first when both are set: one search of its plan each. At DataForSEO each lookup costs a little: about a quarter of a
+          cent a question lookup, about $0.13 for a thousand difficulty lookups (prices read 20 Dec 2026). These caps are
+          for this workspace and stop its lookups for the month; 0 turns that lookup off. Keywords Everywhere gives neither through its API.
         </p>
         <p className="m-0" data-search-data-used>
           Used this month: {lookups.usage.questions} of {lookups.caps.questions} question lookups, {lookups.usage.difficulty.toLocaleString("en-US")} of {lookups.caps.difficulty.toLocaleString("en-US")} difficulty lookups.

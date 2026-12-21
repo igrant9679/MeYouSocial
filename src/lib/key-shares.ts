@@ -39,6 +39,7 @@ const LABELS: Record<string, string> = {
   "api_key:serper": "Serper",
   "api_key:dataforseo": "DataForSEO",
   "api_key:keywordseverywhere": "Keywords Everywhere",
+  "api_key:serpapi": "SerpApi",
   "api_key:exa": "Exa",
   "api_key:jina": "Jina Reader",
   "api_key:github": "GitHub",

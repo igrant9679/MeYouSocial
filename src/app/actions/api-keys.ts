@@ -53,9 +53,9 @@ export async function saveMediaSettingAction(formData: FormData) {
 }
 
 // Web search (tavily, serper — lib/search) and search data / keyword volume
-// (dataforseo, keywordseverywhere — lib/search-data) share this one save path.
+// (dataforseo, keywordseverywhere, serpapi for the questions people ask — lib/search-data) share this one save path.
 // exa, jina and github feed Reach — live sources for search, reading, research and ideas (2026-11-09).
-const SEARCH_VENDORS = ["tavily", "serper", "dataforseo", "keywordseverywhere", "exa", "jina", "github"] as const;
+const SEARCH_VENDORS = ["tavily", "serper", "dataforseo", "keywordseverywhere", "serpapi", "exa", "jina", "github"] as const;
 
 /** Admin-only: save / clear a search provider key (same DB-first pattern). */
 /**

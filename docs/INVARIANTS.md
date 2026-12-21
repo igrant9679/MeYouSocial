@@ -2607,7 +2607,7 @@ before changing code in that area.
   reaches every taker within the 30 s cache, a removed one reaches none. A giver that has been deleted (even inside its
   restore window) gives nothing.
 - **`SHAREABLE_KEYS` is an allowlist of services** — Anthropic, Google, OpenAI, ElevenLabs, HeyGen, Tavily, Serper,
-  DataForSEO, Keywords Everywhere, Exa, Jina, GitHub. ⚠ Never add a credential that is an identity (`zernio:api_key`
+  DataForSEO, Keywords Everywhere, SerpApi, Exa, Jina, GitHub. ⚠ Never add a credential that is an identity (`zernio:api_key`
   posts as a company's social accounts; mailboxes, OAuth tokens and service accounts read one tenant's own property) or
   a platform-managed key (`api_key:youtube`).
 - **Who** (`lib/key-shares.ts`, checked on the server): only a person who is an active ADMIN of BOTH workspaces can start
@@ -6168,11 +6168,18 @@ here only READS a website, Google or GA4; the one thing that writes is an admin'
 ## ⚠ Get found, part E: keyword difficulty and the questions people ask, within a monthly cap (2026-12-20, the owner's "Approve part E")
 
 Pure decisions in `lib/what-to-write.ts` (`npm run eval:what-to-write`); reads and writes in `lib/what-to-write-data.ts`.
-- **DataForSEO only.** `SearchDataProvider.difficulty` (Labs `bulk_keyword_difficulty/live`) and `.questions` (SERP
+- **Difficulty is DataForSEO only; the questions are SerpApi's, or DataForSEO's without it.** `SearchDataProvider.difficulty` (Labs `bulk_keyword_difficulty/live`) and `.questions` (SERP
   `google/organic/live/advanced`, `people_also_ask_click_depth: 1` — the "regular" endpoint leaves the box out) exist
-  only on the DataForSEO provider; Keywords Everywhere's API has neither (checked 2026-12-20). Answers are read by
+  on the DataForSEO provider; Keywords Everywhere's API has neither (checked 2026-12-20). Answers are read by
   `readDifficultyAnswer` / `readQuestionsAnswer`: 20000 on the answer AND its task, else the vendor's own words;
   difficulty items come back in another order, keyed by the lowercased phrase.
+- **SerpApi answers "People also ask" and nothing else** (2026-12-21, the owner's "Add SerpApi" and "SerpApi first"). `getQuestionsSource`
+  (`lib/search-data`) is the ONE way to ask: SerpApi whenever its key resolves, else DataForSEO, else null. SerpApi is
+  never a `SearchDataProvider` (it reads a results page: no volume, no difficulty), never makes "Keyword volume" read
+  connected, and a refusal by either is said, never quietly sent to the other. `readSerpApiQuestions`: an `error` beside status
+  "Success" is a search that found nothing; any other status or HTTP code is a refusal, in its words. ⚠ Its key can only
+  travel in the address: no error, log or audit row may carry the address, and the key is cut out of what it says back.
+  Same monthly cap, same kept list. `serpapi` is not `serper` (web search).
 - **Difficulty is not competition.** `Keyword.difficulty` (0–100, null = not measured) rides on every volume refresh
   (`syncKeywordVolumes` → `syncKeywordDifficulty`, the oldest measured first); its failure never fails the volumes.
   Idea scores: +10 under 30, 0 for 30–59, −10 from 60 (`difficultyPoints`); an unmeasured keyword adds and loses nothing.

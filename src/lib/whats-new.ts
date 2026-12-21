@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21-serpapi",
+    date: "2026-12-21",
+    title: "Questions people ask, from SerpApi",
+    body: "A SerpApi key now gives the questions Google lists for a keyword, with or without a DataForSEO key; when both are set, SerpApi is asked. It has a free plan. It doesn't give keyword difficulty or search volume: those still need DataForSEO, or Keywords Everywhere for volume.",
+    href: "/admin/api-keys#key-serpapi",
+    cta: "Add a SerpApi key",
+    admin: true,
+  },
+  {
     id: "2026-12-20-what-to-write",
     date: "2026-12-20",
     title: "Keyword difficulty and the questions people ask",
