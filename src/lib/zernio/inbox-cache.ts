@@ -1,3 +1,4 @@
+import type { FailedAccount } from "@/lib/zernio/inbox";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 
@@ -28,21 +29,26 @@ export type CachedList<T> = {
   refreshing: boolean;
   /** The read that failed this time, if one did. */
   error: string | null;
+  /** Accounts Zernio couldn't read while it read the others: said beside the list, never counted as silent. */
+  failed: FailedAccount[];
 };
+/** What a list's reader returns: its rows, or its rows with the accounts it couldn't read. */
+type Loaded<T> = T[] | { rows: T[]; failed: FailedAccount[] };
 
 const FRESH_MS = 2 * 60_000;
 const KEEP_MS = 24 * 60 * 60_000;
 const PREFIX = "zernio:inbox:";
 
-type Stored<T> = { rows: T[]; readAt: string; stale?: boolean };
+type Stored<T> = { rows: T[]; readAt: string; stale?: boolean; failed?: FailedAccount[] };
 
 const keyFor = (workspaceId: string, list: InboxListName, net?: string) => `${PREFIX}${workspaceId}:${list}:${net || "all"}`;
 
 // One re-read per list at a time in this process.
 const inFlight = new Set<string>();
 
-async function readAndStore<T>(key: string, load: () => Promise<T[]>): Promise<Stored<T>> {
-  const stored: Stored<T> = { rows: await load(), readAt: new Date().toISOString() };
+async function readAndStore<T>(key: string, load: () => Promise<Loaded<T>>): Promise<Stored<T>> {
+  const got = await load();
+  const stored: Stored<T> = { ...(Array.isArray(got) ? { rows: got } : got), readAt: new Date().toISOString() };
   const value = JSON.stringify(stored);
   const expiresAt = new Date(Date.now() + KEEP_MS);
   await db.apiCache.upsert({ where: { key }, update: { value, expiresAt }, create: { key, value, expiresAt } }).catch(() => undefined);
@@ -66,7 +72,7 @@ export async function cachedInboxList<T>(opts: {
   net?: string;
   /** Read Zernio now (the Refresh link). */
   fresh?: boolean;
-  load: () => Promise<T[]>;
+  load: () => Promise<Loaded<T>>;
 }): Promise<CachedList<T>> {
   const key = keyFor(opts.workspaceId, opts.list, opts.net);
   const copy = await storedCopy<T>(key);
@@ -81,18 +87,18 @@ export async function cachedInboxList<T>(opts: {
         finally { inFlight.delete(key); }
       });
     }
-    return { rows: copy.rows, readAt: new Date(copy.readAt), refreshing: old, error: null };
+    return { rows: copy.rows, readAt: new Date(copy.readAt), refreshing: old, error: null, failed: copy.failed ?? [] };
   }
 
   try {
     const s = await readAndStore(key, opts.load);
-    return { rows: s.rows, readAt: new Date(s.readAt), refreshing: false, error: null };
+    return { rows: s.rows, readAt: new Date(s.readAt), refreshing: false, error: null, failed: s.failed ?? [] };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     // A failed Refresh keeps what was there, saying when it was read.
     return copy
-      ? { rows: copy.rows, readAt: new Date(copy.readAt), refreshing: false, error }
-      : { rows: [], readAt: null, refreshing: false, error };
+      ? { rows: copy.rows, readAt: new Date(copy.readAt), refreshing: false, error, failed: copy.failed ?? [] }
+      : { rows: [], readAt: null, refreshing: false, error, failed: [] };
   }
 }
 

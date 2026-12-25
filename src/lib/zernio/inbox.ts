@@ -43,7 +43,8 @@ export const INBOX_SUPPORT: Record<string, InboxSupport> = {
     note: "no inbox at all — Zernio's inbox capability is switched off on the account, even though its token carries dm.read and dm.write",
   },
   pinterest: { dms: false, comments: false, note: "no inbox through Zernio" },
-  youtube: { dms: false, comments: false, note: "no inbox through Zernio" },
+  // Since 2026-12-25 (roadmap step 4): Zernio reads and answers YouTube comments with the channel connected there.
+  youtube: { dms: false, comments: true, note: "comments only — YouTube has no direct messages" },
 };
 
 export function inboxSupportFor(platform: string): InboxSupport {
@@ -107,7 +108,12 @@ export type InboxComment = {
   canReply: boolean;
   /** The NETWORK's verdict on whether we may remove this one — not ours. */
   canDelete: boolean;
+  /** The answers under it Zernio sent along (at most three); `replyCount` is the network's own count. */
+  replies: Array<{ id: string; message: string; authorName: string | null; authorIsOwner: boolean; createdTime: string | null }>;
 };
+
+/** A connected account whose posts Zernio couldn't list this time: its comments are unread, not absent. */
+export type FailedAccount = { platform: string; name: string | null; error: string };
 
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -183,12 +189,18 @@ export async function listCommentablePosts(opts: {
   workspaceId: string;
   platform?: string;
   limit?: number;
-}): Promise<InboxCommentablePost[]> {
+}): Promise<{ rows: InboxCommentablePost[]; failed: FailedAccount[] }> {
   const qs = new URLSearchParams({ page: "1", limit: String(Math.min(100, opts.limit ?? 100)) });
   if (opts.platform) qs.set("platform", opts.platform);
   const body = await zernioJson(`/inbox/comments?${qs}`, opts.workspaceId);
+  // ⚠ Zernio answers 200 with the accounts it couldn't read named beside the rest (YouTube past its daily quota, a
+  // sign-in that ran out). Without them an empty list would say "no comments" about a channel nobody read.
+  const missed = (body?.meta as { failedAccounts?: unknown } | undefined)?.failedAccounts;
+  const failed = (Array.isArray(missed) ? (missed as Record<string, unknown>[]) : [])
+    .map((f) => ({ platform: String(f.platform ?? "").toLowerCase(), name: str(f.accountUsername), error: (str(f.error) ?? "no reason given").slice(0, 200) }))
+    .filter((f) => inboxSupportFor(f.platform).comments);
   const rows = (body?.data ?? []) as Record<string, unknown>[];
-  return (Array.isArray(rows) ? rows : []).map((r) => ({
+  return { failed, rows: (Array.isArray(rows) ? rows : []).map((r) => ({
     id: String(r.id ?? ""),
     accountId: String(r.accountId ?? ""),
     accountUsername: str(r.accountUsername),
@@ -199,7 +211,7 @@ export async function listCommentablePosts(opts: {
     picture: str(r.picture),
     commentCount: num(r.commentCount),
     likeCount: num(r.likeCount),
-  }));
+  })) };
 }
 
 /**
@@ -285,14 +297,10 @@ export async function sendInboxMessage(opts: {
 }
 
 /**
- * Comment on one of our own posts — this is how a comment gets answered.
- *
- * ⚠ It posts a NEW top-level comment on the post; it does not thread under the
- * comment being answered. Zernio's comment rows carry `canReply` and a
- * `replies` array, so a threaded form may exist, but determining its shape
- * would have meant POSTing a valid message to find out — i.e. publishing a
- * test comment on a real company page. Not worth it; the UI says plainly what
- * this does instead.
+ * Comment on one of our own posts, or — with `commentId` — answer one comment
+ * under it. The threaded form is documented now ("Reply to specific comment",
+ * read 2026-12-25; roadmap step 4); without it this posts a new top-level
+ * comment, and the UI says which of the two it is about to do.
  *
  * Same warning as above: this is public and immediate.
  */
@@ -301,10 +309,11 @@ export async function replyOnPost(opts: {
   postId: string;
   accountId: string;
   message: string;
+  commentId?: string | null;
 }): Promise<void> {
   await zernioSend(
     `/inbox/comments/${encodeURIComponent(opts.postId)}`,
-    { accountId: opts.accountId, message: opts.message },
+    { accountId: opts.accountId, message: opts.message, ...(opts.commentId ? { commentId: opts.commentId } : {}) },
     opts.workspaceId,
   );
 }
@@ -408,6 +417,10 @@ export async function listInboxComments(opts: {
       url: str(r.url),
       canReply: r.canReply === true,
       canDelete: r.canDelete === true,
+      replies: (Array.isArray(r.replies) ? (r.replies as Record<string, unknown>[]) : []).slice(0, 10).map((a) => {
+        const by = (a.from ?? {}) as Record<string, unknown>;
+        return { id: String(a.id ?? ""), message: readableText(String(a.message ?? "")), authorName: str(by.name), authorIsOwner: by.isOwner === true, createdTime: str(a.createdTime) };
+      }),
     };
   });
 }

@@ -6,6 +6,12 @@ import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { readJson, writeJson } from "@/lib/db/json";
 import { STUDIO_TIMEOUT_MS, placeholderProblem } from "@/lib/studio-ai";
+import { promoArticle } from "@/lib/script-promo";
+import { markdownToHtml } from "@/lib/markdown-paste";
+import { stripExecutableHtml } from "@/lib/html-safety";
+import { cleanTitle } from "@/lib/list-marker";
+import { writeAudit } from "@/lib/governance";
+import { redirect } from "next/navigation";
 
 type PromoKind =
   | "titles"           // title variants
@@ -31,6 +37,27 @@ const PROMPTS: Record<PromoKind, string> = {
   blog: "Adapt the script into a blog post (~700 words). Add an intro, structured H2 sections matching the script, and a short conclusion. Light markdown headings.",
   shotlist: "Produce a shot list & B-roll guide for filming this script. Group by script section. For each: shot type (talking head / B-roll / animation), description, suggested duration. Table-like.",
 };
+
+/** The script's blog version becomes an article in drafting, once: pressed again, it opens the one it made. */
+export async function articleFromPromoAction(formData: FormData) {
+  const { workspace, user } = await requireRole("EDITOR");
+  const script = await db.script.findFirst({ where: { id: String(formData.get("scriptId")), channel: { workspaceId: workspace.id } } });
+  if (!script) return;
+  const here = `/scripts/${script.id}/publish`;
+  const outline = readJson<{ publish?: Record<string, string> }>(script.outline ?? null, {});
+  const made = outline.publish?.blog_article;
+  if (made && (await db.blogPost.count({ where: { id: made, workspaceId: workspace.id } }))) redirect(`/blog/${made}`);
+  const text = outline.publish?.blog?.trim();
+  if (!text) redirect(`${here}?flashErr=${encodeURIComponent("There is no blog version yet. Generate it first.")}`);
+  const { title, markdown } = promoArticle(text, script.title);
+  const post = await db.blogPost.create({
+    data: { workspaceId: workspace.id, title: cleanTitle(title, 300) || script.title, body: stripExecutableHtml(markdownToHtml(markdown)), status: "drafting", createdById: user.id },
+  });
+  await db.script.update({ where: { id: script.id }, data: { outline: writeJson({ ...outline, publish: { ...outline.publish, blog_article: post.id } }) } });
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.from_script", entityType: "blog_post", entityId: post.id, meta: { scriptId: script.id } });
+  revalidatePath("/blog");
+  redirect(`/blog/${post.id}`);
+}
 
 export async function generatePromoAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
@@ -58,7 +85,9 @@ Follow the user instruction below and return ONLY the requested asset, no preamb
 
   // Stash the latest assets on the script outline JSON under a publish slot.
   const outline = readJson<{ publish?: Record<string, string> }>(script.outline ?? null, {});
-  outline.publish = { ...(outline.publish ?? {}), [kind]: result.content };
+  // A new blog version is a new text: the article made from the old one stays, and this one makes its own.
+  const { blog_article, ...kept } = outline.publish ?? {};
+  outline.publish = { ...kept, ...(blog_article && kind !== "blog" ? { blog_article } : {}), [kind]: result.content };
   await db.script.update({ where: { id: script.id }, data: { outline: writeJson(outline) } });
   revalidatePath(`/scripts/${script.id}/publish`);
 }

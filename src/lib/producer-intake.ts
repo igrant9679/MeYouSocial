@@ -1,3 +1,5 @@
+import { titledOptions } from "@/lib/social/platform-options";
+
 /**
  * A finished video sent from Producer Studio (2026-12-11, Producer's roadmap step 12: "Publish through Publisher",
  * built with the owner's standing yes to that roadmap). `POST /api/v1/social-posts` with a write token: Publisher
@@ -62,6 +64,8 @@ export const PICTURE_NETWORKS: Record<string, { sizes: PictureSize[]; max: numbe
 export type Intake = {
   externalId: string;
   title: string;
+  /** The title Producer gave, when it gave one: what a video or a pin is called. `title` may be a stand-in. */
+  ownTitle: string | null;
   text: string;
   /** Per network (Zernio's slug): the caption written for it. */
   captions: Record<string, string>;
@@ -121,7 +125,7 @@ export function parseIntake(body: unknown, origins: string[]): { ok: true; intak
     }
   }
   const title = str(b.title, 200) || ("pictures" in media ? "Pictures from Producer" : "Video from Producer");
-  return { ok: true, intake: { externalId, title, text, captions, ...media } };
+  return { ok: true, intake: { externalId, title, ownTitle: str(b.title, 200) || null, text, captions, ...media } };
 }
 
 /** The pictures checked: each size a list of Producer's addresses, every list the same length; or what is wrong. */
@@ -179,11 +183,11 @@ export function pictureKind(b: Buffer): "jpg" | "png" | null {
 }
 
 /** One target per connected account, with the caption written for its network when there is one. */
-export function targetsFor(accounts: Array<{ accountId: string; platform: string; displayName: string | null; username: string | null }>, captions: Record<string, string>, mediaKeys?: Record<string, string[]>) {
+export function targetsFor(accounts: Array<{ accountId: string; platform: string; displayName: string | null; username: string | null }>, captions: Record<string, string>, mediaKeys?: Record<string, string[]>, title?: string | null) {
   return accounts.map((a) => {
     const provider = a.platform.toLowerCase();
     const own = mediaKeys?.[a.accountId];
-    return { provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username ?? a.platform, text: captions[provider] ?? null, ...(own ? { mediaKeys: JSON.stringify(own) } : {}) };
+    return { provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username ?? a.platform, text: captions[provider] ?? null, ...(titledOptions(provider, title) ? { options: titledOptions(provider, title) } : {}), ...(own ? { mediaKeys: JSON.stringify(own) } : {}) };
   });
 }
 

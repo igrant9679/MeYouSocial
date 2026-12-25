@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-25-full-post",
+    date: "2026-12-25",
+    title: "Threads, titles, boards and YouTube comments",
+    body: "In Compose, a long post can go out as a thread on X, Threads and Bluesky, and each network's card has its own fields: a YouTube title, a Pinterest board, title and link, a title for a Facebook Reel. Engage reads YouTube comments, and you can answer one comment under it. A script's promotion posts open in Compose, and its blog version becomes an article.",
+    href: "/social/compose",
+    cta: "Open Compose",
+  },
+  {
     id: "2026-12-21-serpapi",
     date: "2026-12-21",
     title: "Questions people ask, from SerpApi",

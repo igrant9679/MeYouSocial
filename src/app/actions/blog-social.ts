@@ -8,6 +8,7 @@ import { generateVariantsCore } from "@/lib/blog-autopilot";
 import { canMarkPosted, canPost, shareKey, shareNote, shareProvider, shareState, shareText } from "@/lib/social/variant-share";
 import { variantShares } from "@/lib/social/variant-share-data";
 import { sendNotice } from "@/lib/social/send-notice";
+import { titledOptions } from "@/lib/social/platform-options";
 
 const BEING_SENT = "That share is already being sent. Look again in a moment.";
 
@@ -69,7 +70,7 @@ export async function postSocialVariantAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
   const variant = await db.socialVariant.findFirst({
     where: { id, post: { workspaceId: workspace.id } },
-    include: { post: { select: { status: true, publishedUrl: true, topicId: true } } },
+    include: { post: { select: { status: true, publishedUrl: true, topicId: true, title: true } } },
   });
   if (!variant) return;
   if (variant.status === "draft") return; // must be approved first
@@ -122,7 +123,7 @@ export async function postSocialVariantAction(formData: FormData) {
         status: "draft",
         approval,
         externalId: shareKey(id),
-        targets: { create: [{ provider: platform, accountId: account.accountId, accountName: account.name }] },
+        targets: { create: [{ provider: platform, accountId: account.accountId, accountName: account.name, options: titledOptions(platform, variant.post.title) }] },
       },
       select: { id: true },
     }).then((p) => p.id, (e: unknown) => {

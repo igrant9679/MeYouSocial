@@ -36,6 +36,10 @@ export type PreviewPost = {
   media: PreviewMedia[];
   /** "story" | "reel" | null. */
   subFormat: string | null;
+  /** The network's own title, when the post gives one (YouTube, Pinterest). */
+  title?: string | null;
+  /** The posts this goes out as, when it is sent as a thread. */
+  thread?: string[] | null;
   /** True when no account on this network is ticked yet — shown, but marked. */
   unselected?: boolean;
 };
@@ -153,7 +157,7 @@ export function PostPreviewPane({
   const vertical = skin.layout === "vertical";
   // Counted the way the network counts (X weights links and wide characters), the same count the composer and the send use.
   const limit = networkFor(post.provider)?.charLimit ?? 3000;
-  const over = postLength(post.provider, post.text) - limit;
+  const over = Math.max(...(post.thread ?? [post.text]).map((t) => postLength(post.provider, t))) - limit;
   const weightedNote = lengthNote(post.provider);
 
   return (
@@ -180,7 +184,15 @@ export function PostPreviewPane({
           </p>
         )}
         <div className="mx-auto" style={{ width: vertical ? 360 : wide ? 600 : 400, maxWidth: "100%" }} data-preview-network={post.provider.toLowerCase()}>
-          <NetworkPost key={`${post.provider}-${tab}`} post={post} skin={skin} avatarUrl={avatarUrl} brandName={brandName} card={card} />
+          {post.thread ? (
+            <div className="flex flex-col gap-2" data-preview-thread={post.thread.length}>
+              {post.thread.map((t, i) => (
+                <NetworkPost key={`${post.provider}-${tab}-${i}`} post={{ ...post, text: t, media: i === 0 ? post.media : [] }} skin={skin} avatarUrl={avatarUrl} brandName={brandName} card={card && firstLink(t) === link ? card : null} />
+              ))}
+            </div>
+          ) : (
+            <NetworkPost key={`${post.provider}-${tab}`} post={post} skin={skin} avatarUrl={avatarUrl} brandName={brandName} card={card} />
+          )}
         </div>
       </div>
       <p className={`text-micro text-[var(--mute)] ${inline ? "mt-2 m-0" : "px-3 py-2 border-t border-[var(--line)]"}`}>
@@ -462,7 +474,8 @@ function NetworkPost({ post, skin, avatarUrl, brandName, card }: { post: Preview
 
   // ── YouTube: the video, its title (the caption's first line) and the description ──
   if (skin.layout === "video") {
-    const [title, ...rest] = post.text.split("\n");
+    // Its own title when the post has one, else the text's first line.
+    const [title, ...rest] = post.title ? [post.title, post.text] : post.text.split("\n");
     return (
       <div style={shell} className="rounded-xl overflow-hidden">
         {media[0] ? <Shot m={media[0]} skin={skin} aspect={16 / 9} /> : <Needs skin={skin} video />}
@@ -484,7 +497,7 @@ function NetworkPost({ post, skin, avatarUrl, brandName, card }: { post: Preview
 
   // ── Pinterest: the pin ──
   if (skin.layout === "pin") {
-    const [title, ...rest] = post.text.split("\n");
+    const [title, ...rest] = post.title ? [post.title, post.text] : post.text.split("\n");
     return (
       <div style={shell} className="p-3 rounded-2xl">
         <div style={{ borderRadius: 16, overflow: "hidden" }}>{media[0] ? <Shot m={media[0]} skin={skin} /> : <Needs skin={skin} />}</div>

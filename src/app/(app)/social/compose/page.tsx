@@ -18,15 +18,17 @@ import { saveSnippetAction, deleteSnippetAction } from "@/app/actions/social-sni
 import { Banner, SocialHeader } from "@/components/SocialPostCard";
 import { DeleteButton } from "@/components/DeleteButton";
 import { composerExtras } from "@/lib/social/composer-extras";
+import { PROMO_POSTS, promoSeed } from "@/lib/script-promo";
+import { networkFor } from "@/lib/social/networks";
 
 // Composing, and the bulk path that skips composing. Everything that CREATES a
 // post lives here; everything that manages one lives on the other tabs.
 
-type SP = { ok?: string; err?: string; media?: string | string[]; template?: string };
+type SP = { ok?: string; err?: string; media?: string | string[]; template?: string; script?: string; promo?: string };
 
 export default async function SocialComposePage({ searchParams }: { searchParams: Promise<SP> }) {
   const { workspace, membership, user } = await requireRole("EDITOR");
-  const { ok, err, media, template: templateId } = await searchParams;
+  const { ok, err, media, template: templateId, script: scriptId, promo } = await searchParams;
   // ?media=<id>&media=<id> — images and videos picked on Distribute → Media.
   const mediaIds = (Array.isArray(media) ? media : media ? [media] : []).slice(0, 4);
   const picked = mediaIds.length
@@ -85,6 +87,12 @@ export default async function SocialComposePage({ searchParams }: { searchParams
     optimalTime(workspace.id).catch(() => ({ ok: false as const, reason: "The best-time report couldn't be read." })),
   ]);
 
+  // ?script=<id>&promo=<kind> — a script's promotion post, from its Publish & promote page (roadmap step 4).
+  const script = scriptId && promo && PROMO_POSTS[promo]
+    ? await db.script.findFirst({ where: { id: scriptId, channel: { workspaceId: workspace.id } }, select: { id: true, title: true, outline: true } })
+    : null;
+  const promoted = script ? promoSeed(promo!, readJson<{ publish?: Record<string, string> }>(script.outline ?? null, {}).publish?.[promo!], composerAccounts) : null;
+
   return (
     <div className="p-6 w-full">
       <SocialHeader
@@ -99,6 +107,9 @@ export default async function SocialComposePage({ searchParams }: { searchParams
       {err && <Banner kind="err" text={err} />}
       {template && <Banner kind="ok" text={`Started from the template “${template.name}” — choose the accounts, change anything, then send or save.${templateMedia.length < templateKeys.length ? " An image it used is no longer in Media, so it's left out." : ""}`} />}
       {templateId && !template && <Banner kind="err" text="That template isn't here any more." />}
+
+      {promoted && script && <Banner kind="ok" text={`Started from the ${PROMO_POSTS[promo!].what} of “${script.title}”.${promoted.accountIds.length ? "" : ` No ${networkFor(PROMO_POSTS[promo!].network)?.label ?? "matching"} account is connected, so tick where it goes.`}`} />}
+      {scriptId && !promoted && <Banner kind="err" text="That promotion post isn't there any more. Generate it again on the script's Publish & promote page." />}
 
       {accounts.length === 0 && (
         <div className="card mb-4 text-xs" style={{ borderColor: "var(--amber)" }}>
@@ -118,7 +129,8 @@ export default async function SocialComposePage({ searchParams }: { searchParams
         queue={{ nextFree: nextFreeLabel, hasSlots, timeZone: queue.timeZone }}
         watermarkAvailable={watermarkAvailable}
         preloadMedia={(template ? templateMedia : picked).map((m) => ({ key: m.key, url: storage.url(m.key), video: !!m.contentType?.startsWith("video/") }))}
-        seed={template ? { text: template.text, firstComment: template.firstComment, category: template.category } : undefined}
+        seed={template ? { text: template.text, firstComment: template.firstComment, category: template.category } : promoted ? { ...promoted, firstComment: null, category: null } : undefined}
+        canKeepBoard={canAdmin(membership.role)}
         optimal={optimal.ok ? { label: optimal.label, why: optimal.why } : { reason: optimal.reason }}
         snippets={snippets}
         defaultAccountIds={defaultAccountIds}

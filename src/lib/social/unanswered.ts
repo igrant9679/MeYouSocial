@@ -27,7 +27,8 @@
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { ZERNIO_FAILED, ZERNIO_POSTED, inFlightNote, rollUpPostStatus } from "@/lib/social/leg-outcome";
-import { mayHavePosted } from "@/lib/social/unknown-outcome";
+import { legFailure, mayHavePosted } from "@/lib/social/unknown-outcome";
+import { threadLeg } from "@/lib/social/publish";
 import { listZernioPosts, zernioConfigured, type ZernioListedPost } from "@/lib/zernio";
 
 const DAY = 86_400_000;
@@ -58,7 +59,7 @@ export type UnansweredOutcome = {
   detail?: string;
 };
 
-type Leg = { id: string; accountId: string; provider: string; status: string; providerPostId: string | null; error: string | null };
+type Leg = { id: string; accountId: string; provider: string; text: string | null; options: string | null; status: string; providerPostId: string | null; error: string | null };
 
 /** A leg whose send was never answered: failed, no Zernio id, and a reason that says it may be out. */
 export function isUnanswered(leg: { status: string; providerPostId: string | null; error: string | null }): boolean {
@@ -233,7 +234,7 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
     } else if (o.kind === "failed") {
       failed += (await db.socialPostTarget.updateMany({
         where: guard,
-        data: { providerPostId: o.postId, error: (o.reason ?? `Zernio reports this ${o.zernioStatus}.`).slice(0, 500) },
+        data: { providerPostId: o.postId, error: legFailure(o.reason ?? `Zernio reports this ${o.zernioStatus}.`, threadLeg(t, post.text)) },
       })).count;
     } else {
       failed += (await db.socialPostTarget.updateMany({ where: guard, data: { error: NO_ENTRY } })).count;

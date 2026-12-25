@@ -4,6 +4,7 @@ import { networkFor } from "@/lib/social/networks";
 import { subFormatsFor } from "@/lib/social/sub-formats";
 import { readTargetOptions, tiktokRefusal } from "@/lib/social/platform-options";
 import { lengthNote, postLength } from "@/lib/social/text-length";
+import { takesThread, threadFor, threadProblem } from "@/lib/social/thread";
 import { formatSeconds } from "@/lib/media-probe";
 
 /**
@@ -82,11 +83,14 @@ export function legProblem(leg: LegInput, post: { text: string; mediaKeys: strin
     if (refusal) return refusal;
   }
   const text = sendText ?? leg.text ?? post.text;
+  // Sent as a thread (roadmap step 4): each post of it is judged, not the whole text.
+  const thread = threadFor(leg.provider, text, readTargetOptions(leg.options).thread);
+  if (thread) return threadProblem(leg.provider, thread);
   // As the network counts it — X weighs links as 23 and emoji / most non-Latin letters as 2 (E-SOC-09).
   const length = postLength(leg.provider, text);
   if (net && length > net.charLimit) {
     const how = lengthNote(leg.provider);
-    return `Too long for ${label}: ${length} characters${how ? ` (${how})` : ""}, the limit is ${net.charLimit}. Shorten it or customize the ${label} text.`;
+    return `Too long for ${label}: ${length} characters${how ? ` (${how})` : ""}, the limit is ${net.charLimit}. ${takesThread(leg.provider) ? `Shorten it, customize the ${label} text, or send it as a thread.` : `Shorten it or customize the ${label} text.`}`;
   }
   return null;
 }

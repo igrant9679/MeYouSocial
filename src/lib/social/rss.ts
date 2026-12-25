@@ -3,6 +3,7 @@ import { safeFetch } from "@/lib/net/safe-fetch";
 import { writeAudit } from "@/lib/governance";
 import { cleanTitle } from "@/lib/list-marker";
 import { networkFor } from "@/lib/social/networks";
+import { titledOptions } from "@/lib/social/platform-options";
 import { itemSkipReason, parseWords } from "@/lib/social/rss-filter";
 import { feedItemImage, storeItemImage } from "@/lib/social/rss-image";
 
@@ -149,7 +150,7 @@ export async function pollFeed(feedId: string): Promise<{ made: number; seen: nu
             // Nobody wrote this; with the workflow on, a person approves it
             // before full autonomy may queue it (audit SOC-02).
             approval: requireApproval ? "pending" : null,
-            ...(targets.length ? { targets: { create: targets.map((a) => ({ provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username })) } } : {}),
+            ...(targets.length ? { targets: { create: targets.map((a) => ({ provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username, options: titledOptions(a.platform, it.title) })) } } : {}),
           },
         });
         if (requireApproval) held++;

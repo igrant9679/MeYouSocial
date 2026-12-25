@@ -15,7 +15,8 @@
  *   Pictures already stored (Media, AI) come back.
  * - Kept for 7 days.
  */
-import type { TikTokOptions } from "@/lib/social/platform-options";
+import type { PinterestBoard, TargetOptions, TikTokOptions } from "@/lib/social/platform-options";
+import type { ThreadOptions } from "@/lib/social/thread";
 
 export const KEEP_PREFIX = "mys:keep:";
 export const KEEP_DAYS = 7;
@@ -26,6 +27,33 @@ export type KeptImage = {
   key: string; url: string; provider: string; video?: boolean;
   baseKey?: string; frame?: string; headline?: string | null; style?: string;
 };
+
+/** The networks' own fields (roadmap step 4). Boards by the composer's account id, threads by UPPERCASED network. */
+export type ComposerFields = {
+  youtubeTitle: string;
+  facebookTitle: string;
+  pinterestTitle: string;
+  pinterestLink: string;
+  boards: Record<string, PinterestBoard | null>;
+  threads: Record<string, ThreadOptions>;
+};
+export const NO_FIELDS: ComposerFields = { youtubeTitle: "", facebookTitle: "", pinterestTitle: "", pinterestLink: "", boards: {}, threads: {} };
+
+/** The fields as a saved post holds them, for the editor. */
+export function fieldsFromLegs(legs: Array<{ provider: string; accountRow: string | null; options: TargetOptions }>): ComposerFields {
+  const f: ComposerFields = { ...NO_FIELDS, boards: {}, threads: {} };
+  for (const { provider, accountRow, options: o } of legs) {
+    if (o.youtube) f.youtubeTitle = o.youtube.title;
+    if (o.facebook) f.facebookTitle = o.facebook.title;
+    if (o.pinterest) {
+      f.pinterestTitle = o.pinterest.title;
+      f.pinterestLink = o.pinterest.link;
+      if (accountRow && o.pinterest.board) f.boards[accountRow] = o.pinterest.board;
+    }
+    if (o.thread) f.threads[provider.toUpperCase()] = o.thread;
+  }
+  return f;
+}
 
 /** Everything a person can change in the composer, as plain values. */
 export type KeptState = {
@@ -46,6 +74,8 @@ export type KeptState = {
   ownComments: Record<string, string>;
   subFormats: Record<string, string>;
   tiktok: TikTokOptions;
+  /** Absent on a post kept before 2026-12-25. */
+  fields?: ComposerFields;
   watermark: string;
   clearMedia: boolean;
   images: KeptImage[];

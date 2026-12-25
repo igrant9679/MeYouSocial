@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Send, CalendarClock, ImagePlus, X, Pencil, RotateCcw, Tags, Plus, ListPlus, Megaphone, Recycle, Sparkles, Loader2, Eye, Wand2, Check, Hash, Link2, RefreshCw, ChevronDown } from "lucide-react";
 import { PostPreviewDialog, type PreviewPost } from "@/components/PostPreview";
+import { ComposerNetworkFields } from "@/components/ComposerNetworkFields";
+import { threadFor, tooLong } from "@/lib/social/thread";
 import { suggestHashtagsAction, type HashtagSuggestion } from "@/app/actions/social-hashtags";
 import { TAG_RE, tagsIn, appendTags, removeTag, insertLinkAt } from "@/lib/social/hashtag-text";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -23,7 +25,7 @@ import { SOCIAL_TIPS } from "@/lib/help-tips";
 import { AiAssist } from "@/components/AiAssist";
 import {
   entryToKeep, expiredKeys, filesLine, fitKept, keepStorageKey, offerLine, parseKept, restoreCase, restoredLine,
-  stableJson, STALE_LINE, WHEN_ORDER, whenAllowed, type KeptEntry, type KeptState, type WhenContext,
+  stableJson, STALE_LINE, WHEN_ORDER, whenAllowed, NO_FIELDS, type ComposerFields, type KeptEntry, type KeptState, type WhenContext,
 } from "@/lib/social/composer-keep";
 
 /** A composer-generated AI image, already stored server-side. */
@@ -132,6 +134,8 @@ export type ComposerInitial = {
   /** UPPERCASED slugs whose target has its own images. */
   ownMedia?: string[];
   tiktok?: TikTokOptions | null;
+  /** The networks' own fields already saved: titles, boards, threads. */
+  fields?: ComposerFields;
   /** The post's own pictures and videos, for "Preview as posted" (kept unless replaced or removed). */
   existingMediaPreview?: PreviewMedia[];
   /** Each network's own saved pictures, keyed by UPPERCASED slug. */
@@ -220,7 +224,10 @@ function ComposerForm({
   back,
   keep,
   onDiscard,
+  canKeepBoard = false,
 }: {
+  /** An admin: the Pinterest card offers to keep a board for every post that names none. */
+  canKeepBoard?: boolean;
   /** Editing: the list the editor was opened from, where saving returns (lib/social/list-back.ts). */
   back?: string;
   /** Keep what is written in this browser, and bring it back (2026-12-18). Absent = nothing kept. */
@@ -256,7 +263,7 @@ function ComposerForm({
   /** Saved hashtag sets and snippets (E-SOC-10); a category narrows where one is offered. */
   snippets?: Array<{ id: string; name: string; body: string; category: string | null }>;
   /** A template's content to start a NEW post from (E-SOC-23) — unlike `initial`, this isn't editing. */
-  seed?: { text: string; firstComment: string | null; category: string | null };
+  seed?: { text: string; firstComment: string | null; category: string | null; accountIds?: string[]; fields?: ComposerFields };
   /** The workspace's link tagging (E-SOC-09): previews show links as the send will tag them. */
   utm?: UtmConfig;
   /** This person's saved starting selection (tracker #32), already narrowed to connected accounts. */
@@ -266,7 +273,7 @@ function ComposerForm({
   // second implementation would drift from the composer's per-network rules.
   const editing = Boolean(initial);
   const [selected, setSelected] = useState<Set<string>>(
-    new Set(initial ? initial.accountIds : defaultAccountIds.length ? defaultAccountIds : accounts.length === 1 ? [accounts[0].id] : []),
+    new Set(initial ? initial.accountIds : seed?.accountIds ? seed.accountIds : defaultAccountIds.length ? defaultAccountIds : accounts.length === 1 ? [accounts[0].id] : []),
   );
   // "Make this my default": saved without leaving the page, so the post being written survives.
   const [defaultNote, setDefaultNote] = useState<string | null>(null);
@@ -321,6 +328,8 @@ function ComposerForm({
   const [ownComments, setOwnComments] = useState<Record<string, string>>(initial?.firstComments ?? {});
   const [subFormats, setSubFormats] = useState<Record<string, string>>(initial?.subFormats ?? {});
   const [tiktok, setTiktok] = useState<TikTokOptions>(initial?.tiktok ?? TIKTOK_DEFAULTS);
+  // The networks' own fields (roadmap step 4): components/ComposerNetworkFields.tsx draws them on each card.
+  const [fields, setFields] = useState<ComposerFields>(initial?.fields ?? seed?.fields ?? NO_FIELDS);
   // Held as state since 2026-12-18 (they were defaultValue fields), so they are kept and brought back with the rest.
   const [watermark, setWatermark] = useState(watermarkAvailable ? (initial?.watermark ?? "") : "");
   const [recycleEveryDays, setRecycleEveryDays] = useState(String(initial?.recycleEveryDays ?? 30));
@@ -552,7 +561,7 @@ function ComposerForm({
     }
     return { text: out, comment };
   };
-  const anyOver = selectedProviders.some((p) => postLength(p, sendFor(p).text) > (networkFor(p)?.charLimit ?? 3000));
+  const anyOver = selectedProviders.some((p) => tooLong(p, sendFor(p).text, fields.threads[p]));
   // Over-limit blocks SENDING (the network would refuse) but never PARKING:
   // "save as draft and trim later" is the whole point of drafts. Editing an
   // existing post with when="draft" is the same parking action.
@@ -622,6 +631,8 @@ function ComposerForm({
         comment: sent.comment,
         media: previewMediaFor(p),
         subFormat: fmt === "story" || fmt === "reel" ? fmt : null,
+        title: p === "YOUTUBE" ? fields.youtubeTitle.trim() || null : p === "PINTEREST" ? fields.pinterestTitle.trim() || null : null,
+        thread: threadFor(p, sent.text, fields.threads[p]),
         unselected: accounts.length > 0 && !selectedProviders.includes(p),
       };
     });
@@ -688,7 +699,7 @@ function ComposerForm({
   // ── The one send button (2026-12-05) ──
   // The ticked networks the post is too long for, named under the message.
   const overNames = selectedProviders
-    .filter((p) => postLength(p, sendFor(p).text) > (networkFor(p)?.charLimit ?? 3000))
+    .filter((p) => tooLong(p, sendFor(p).text, fields.threads[p]))
     .map((p) => networkFor(p)?.label ?? p);
   // What the button's menu offers — the same choices, on the same conditions, the radios had: a new post can go
   // out now or on a date once an account exists; an existing post is saved, never sent from here; the queue only
@@ -711,7 +722,7 @@ function ComposerForm({
   const snapshot: KeptState = {
     selected: [...selected], text, topicId, campaignId, evergreen, recycleEveryDays, variants,
     customizing: [...customizing], when, scheduledAt, category, categoryNew, firstComment, linkToComment, ownComments,
-    subFormats, tiktok, watermark, clearMedia, images: genImages.map((g) => ({ ...g })), deviceFiles,
+    subFormats, tiktok, fields, watermark, clearMedia, images: genImages.map((g) => ({ ...g })), deviceFiles,
   };
   // The screen as it opened: nothing is kept until something differs from it.
   const [start] = useState(snapshot);
@@ -755,7 +766,7 @@ function ComposerForm({
     setEvergreen(s.evergreen); setRecycleEveryDays(s.recycleEveryDays); setVariants(s.variants);
     setCustomizing(new Set(s.customizing)); setWhen(s.when as When); setScheduledAt(s.scheduledAt); setCategory(s.category);
     setCategoryNew(s.categoryNew); setFirstComment(s.firstComment); setLinkToComment(s.linkToComment);
-    setOwnComments(s.ownComments); setSubFormats(s.subFormats); setTiktok(s.tiktok);
+    setOwnComments(s.ownComments); setSubFormats(s.subFormats); setTiktok(s.tiktok); setFields(s.fields ?? NO_FIELDS);
     setWatermark(watermarkAvailable ? s.watermark : ""); setClearMedia(s.clearMedia);
     setGenImages(s.images.map((g) => ({ ...g, frame: g.frame as FrameLayout | undefined })));
     setFiles([]); setVariantFiles({});
@@ -1522,7 +1533,8 @@ function ComposerForm({
             const isCustom = customizing.has(p);
             const sent = sendFor(p);
             const sentLen = postLength(p, sent.text);
-            const over = sentLen > limit;
+            const thread = threadFor(p, sent.text, fields.threads[p]);
+            const over = tooLong(p, sent.text, fields.threads[p]);
             const how = lengthNote(p);
             const mediaCount = effectiveMediaCount(p);
             const media = previewImagesFor(p);
@@ -1535,7 +1547,7 @@ function ComposerForm({
                   <span className="text-xs font-semibold">{net?.label ?? p}</span>
                   <WithTip text={SOCIAL_TIPS.charCount} side="bottom" wide>
                     <span className="font-mono text-2xs" style={{ color: over ? "var(--rose-on)" : "var(--mute)" }} title={how ?? "As sent, links tagged"} data-char-count={p}>
-                      {sentLen}/{limit}{how ? " weighted" : ""}{over ? " — over limit" : ""}
+                      {thread ? `a thread of ${thread.length}${over ? " — one post is over the limit" : ""}` : <>{sentLen}/{limit}{how ? " weighted" : ""}{over ? " — over limit" : ""}</>}
                     </span>
                   </WithTip>
                   {mediaCount > 0 && (
@@ -1594,7 +1606,7 @@ function ComposerForm({
                     always in sight beside the message. A customized network shows its own text in its box below. */}
                 {!isCustom && (
                   <div className="mt-1.5" data-card-text={p}>
-                    {sent.text.trim() ? (
+                    {thread ? null : sent.text.trim() ? (
                       <p className="text-xs whitespace-pre-wrap break-words m-0 line-clamp-5 text-[var(--slate)]">{sent.text}</p>
                     ) : (
                       <p className="text-xs m-0 text-[var(--mute)]">Nothing written yet.</p>
@@ -1604,6 +1616,16 @@ function ComposerForm({
                     )}
                   </div>
                 )}
+                <ComposerNetworkFields
+                  provider={p}
+                  accounts={accounts.filter((a) => a.provider.toUpperCase() === p && selected.has(a.id))}
+                  fields={fields}
+                  onChange={setFields}
+                  text={sent.text}
+                  thread={thread}
+                  reel={subFormats[p] === "reel"}
+                  canKeepBoard={canKeepBoard}
+                />
                 {/* A proposed AI variant for this network — accept or discard;
                     the author's own text is never overwritten silently. */}
                 {proposed[p.toLowerCase()] && (

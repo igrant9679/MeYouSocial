@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ArrowLeft, Download, FileText, Tv, Sparkles } from "lucide-react";
-import { requireMembership } from "@/lib/acl";
+import { canEdit, requireMembership } from "@/lib/acl";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
-import { generatePromoAction } from "@/app/actions/publish";
+import { articleFromPromoAction, generatePromoAction } from "@/app/actions/publish";
+import { PROMO_POSTS, promoHref } from "@/lib/script-promo";
 import { generateChapterMarkersAction } from "@/app/actions/growth";
 import { CopyButton } from "@/components/CopyButton";
 
@@ -36,7 +37,8 @@ const PROMO_GROUPS = [
 
 export default async function PublishPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { workspace } = await requireMembership();
+  const { workspace, membership } = await requireMembership();
+  const editor = canEdit(membership.role);
   const script = await db.script.findFirst({
     where: { id, channel: { workspaceId: workspace.id } },
     include: { channel: true },
@@ -98,6 +100,8 @@ export default async function PublishPage({ params }: { params: Promise<{ id: st
                 title={it.title}
                 color={it.color}
                 value={publish[it.kind]}
+                editor={editor}
+                article={it.kind === "blog" ? publish.blog_article : undefined}
               />
             ))}
           </div>
@@ -107,7 +111,7 @@ export default async function PublishPage({ params }: { params: Promise<{ id: st
   );
 }
 
-function PromoCard({ scriptId, kind, title, color, value }: { scriptId: string; kind: string; title: string; color: string; value?: string }) {
+function PromoCard({ scriptId, kind, title, color, value, editor, article }: { scriptId: string; kind: string; title: string; color: string; value?: string; editor: boolean; article?: string }) {
   return (
     <div className="border border-[var(--line)] rounded-xl p-3 flex flex-col gap-2">
       <div className="flex items-center gap-2">
@@ -123,6 +127,16 @@ function PromoCard({ scriptId, kind, title, color, value }: { scriptId: string; 
       </div>
       {value && (
         <div className="bg-[var(--zebra)] rounded-md p-3 text-xs whitespace-pre-wrap font-mono max-h-64 overflow-auto">{value}</div>
+      )}
+      {/* Where it goes next (roadmap step 4): Compose with its network ticked, or an article in drafting. */}
+      {value && editor && PROMO_POSTS[kind] && (
+        <Link href={promoHref(scriptId, kind)} className="btn sm self-start" data-promo-compose={kind}>Open in Compose</Link>
+      )}
+      {value && editor && kind === "blog" && (
+        <form action={articleFromPromoAction}>
+          <input type="hidden" name="scriptId" value={scriptId} />
+          <SubmitButton className="btn sm" pendingText="Making…" data-promo-article>{article ? "Open the article" : "Make it an article"}</SubmitButton>
+        </form>
       )}
     </div>
   );

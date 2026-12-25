@@ -7,6 +7,15 @@
  */
 export const MAY_HAVE_POSTED = "may have posted anyway";
 
+/**
+ * Why a leg failed, as it is stored. ⚠ A thread is posted one by one: when one is refused the ones before it stay live,
+ * and a retry posts them all again (Zernio's docs, 2026-12-25). So a failed thread always reads as "may have posted".
+ */
+export function legFailure(error: string, thread: boolean): string {
+  if (!thread || mayHavePosted(error)) return error.slice(0, 500);
+  return `${error.slice(0, 380).replace(/[.\s]+$/, "")}. It was a thread, so its first posts ${MAY_HAVE_POSTED}: a retry sends them all again.`;
+}
+
 export function mayHavePosted(error: string | null | undefined): boolean {
   return !!error && (error.includes(MAY_HAVE_POSTED) || /timed? ?out|aborted/i.test(error));
 }

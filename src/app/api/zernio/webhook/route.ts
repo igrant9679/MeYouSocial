@@ -289,10 +289,18 @@ export async function POST(req: NextRequest) {
         const platform = typeof data.platform === "string" ? data.platform.toLowerCase() : null;
         const scope = accountId ? { accountId } : platform ? { provider: platform } : {};
         if (failed) {
-          ({ count } = await db.socialPostTarget.updateMany({
-            where: { providerPostId: postId, ...scope, status: { not: "posted" }, ...inOrder },
-            data: { status: "failed", error: String(data.errorMessage ?? "Zernio reported the post failed").slice(0, 500), ...stamp },
-          }));
+          const why = String(data.errorMessage ?? "Zernio reported the post failed");
+          const where = { providerPostId: postId, ...scope, status: { not: "posted" }, ...inOrder };
+          // A thread that failed partway left its first posts up, and its reason says so (roadmap step 4).
+          const { threadLeg } = await import("@/lib/social/publish");
+          const { legFailure } = await import("@/lib/social/unknown-outcome");
+          const legs = await db.socialPostTarget.findMany({ where, select: { id: true, provider: true, text: true, options: true, post: { select: { text: true } } } });
+          for (const l of legs) {
+            count += (await db.socialPostTarget.updateMany({
+              where: { ...where, id: l.id },
+              data: { status: "failed", error: legFailure(why, threadLeg(l, l.post.text)), ...stamp },
+            })).count;
+          }
         } else {
           // A leg becomes posted once: its posted time is when it first went out,
           // never moved by a later event. One already posted only learns its URL.

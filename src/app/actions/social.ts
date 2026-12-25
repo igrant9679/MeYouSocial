@@ -13,7 +13,8 @@ import { sendNotice } from "@/lib/social/send-notice";
 import { probeVideo, VIDEO_BYTES, VIDEO_TYPES, videoKind, type VideoFacts } from "@/lib/media-probe";
 import { networkFor } from "@/lib/social/networks";
 import { normaliseSubFormat, subFormatsFor } from "@/lib/social/sub-formats";
-import { readTargetOptions, supportsFirstComment, tiktokOptionsFromForm, tiktokRefusal, type TargetOptions } from "@/lib/social/platform-options";
+import { networkOptionsFromForm, readTargetOptions, supportsFirstComment, tiktokOptionsFromForm, tiktokRefusal } from "@/lib/social/platform-options";
+import { setUsualBoard } from "@/lib/social/pinterest-boards";
 import { normaliseWatermark } from "@/lib/social/watermark";
 import { addCategory } from "@/lib/social/categories";
 import { claimNextFreeSlot, formatInZone, getPostingTimeZone, parseZonedInput, queueFailureMessage } from "@/lib/social/slots";
@@ -141,8 +142,8 @@ function assertNetworkRules(
   refuse: (msg: string) => never = backTo,
 ): void {
   for (const provider of new Set(providers)) {
-    const tiktok = tiktokOptionsFromForm(formData, provider.toUpperCase());
-    const problem = legProblem({ provider, ...leg(provider), options: tiktok ? JSON.stringify({ tiktok }) : null }, post);
+    // No account row here: a Pinterest board is never a reason to refuse, and everything else is the network's.
+    const problem = legProblem({ provider, ...leg(provider), options: optionsFor(formData, { provider, id: "" }) }, post);
     if (problem) refuse(problem);
   }
 }
@@ -229,15 +230,20 @@ function firstCommentFor(formData: FormData, provider: string, base: string | nu
   return v && v !== (base ?? "") ? v : null;
 }
 
-/** The target's options JSON (TikTok today), or null when there are none. */
-function optionsFor(formData: FormData, provider: string, existing?: string | null): string | null {
-  const p = provider.toLowerCase();
-  const opts: TargetOptions = readTargetOptions(existing);
-  if (p === "tiktok") {
-    const t = tiktokOptionsFromForm(formData, provider.toUpperCase());
-    if (t) opts.tiktok = t;
-  }
+/** The target's options JSON — TikTok's settings, a network's own title or board, the thread — or null for none. */
+function optionsFor(formData: FormData, account: { provider: string; id: string }, existing?: string | null): string | null {
+  const opts = networkOptionsFromForm(formData, account.provider, account.id, readTargetOptions(existing));
   return Object.keys(opts).length ? writeJson(opts) : null;
+}
+
+/** "Use this board when a post names none" (an admin's tick beside the board): kept per Pinterest account. */
+async function keepUsualBoards(workspaceId: string, role: string, formData: FormData, accounts: Array<{ id: string; accountId: string; provider: string }>): Promise<void> {
+  if (role !== "ADMIN") return;
+  for (const a of accounts) {
+    if (a.provider.toLowerCase() !== "pinterest" || formData.get(`pinterest_usual_${a.id}`) !== "on") continue;
+    const board = networkOptionsFromForm(formData, a.provider, a.id).pinterest?.board;
+    if (board) await setUsualBoard(workspaceId, a.accountId, board);
+  }
 }
 
 /** Refuse a SEND whose TikTok options TikTok would reject. Drafts are exempt. */
@@ -418,7 +424,7 @@ export async function createSocialPostAction(formData: FormData) {
           mediaKeys: mediaByProvider.get(a.provider.toUpperCase()) ?? null,
           subFormat: subFormatFor(a.provider),
           firstComment: firstCommentFor(formData, a.provider, firstComment),
-          options: optionsFor(formData, a.provider),
+          options: optionsFor(formData, a),
         })),
       },
     },
@@ -428,6 +434,7 @@ export async function createSocialPostAction(formData: FormData) {
   // once the post is saved, so a refused one leaves nothing there. Videos go
   // with what was read from them, before a send that reads them (E-SOC-08).
   await keepFresh(workspace.id, user.id, fresh);
+  await keepUsualBoards(workspace.id, membership.role, formData, accounts);
   const images = uploaded.filter((k) => !fresh.has(k));
   if (images.length) {
     await db.mediaItem.createMany({
@@ -769,7 +776,7 @@ export async function updateSocialPostAction(formData: FormData) {
             text: variantFor(a.provider),
             subFormat: subFormatFor(a.provider),
             firstComment: firstCommentFor(formData, a.provider, firstComment),
-            options: optionsFor(formData, a.provider, existing.options),
+            options: optionsFor(formData, a, existing.options),
             // undefined = leave as-is; a fresh upload replaces it.
             ...(overrideMedia === undefined ? {} : { mediaKeys: overrideMedia }),
             status: "pending",
@@ -786,7 +793,7 @@ export async function updateSocialPostAction(formData: FormData) {
             text: variantFor(a.provider),
             subFormat: subFormatFor(a.provider),
             firstComment: firstCommentFor(formData, a.provider, firstComment),
-            options: optionsFor(formData, a.provider),
+            options: optionsFor(formData, a),
             mediaKeys: overrideMedia ?? null,
           },
         });
@@ -817,6 +824,7 @@ export async function updateSocialPostAction(formData: FormData) {
     }
   });
   await keepFresh(workspace.id, user.id, fresh);
+  await keepUsualBoards(workspace.id, membership.role, formData, accounts);
   if (sentForReview) approval = "pending";
 
   // Same default-to-image rule on edit: clearing the images (or never having

@@ -165,6 +165,9 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     getPostingTimeZone(workspace.id),
   ]);
 
+  // The one comment being answered (`to` in the address, left behind by every other link): only one the network lets us answer.
+  const toId = first(sp.to);
+  const replyTo = toId ? comments.find((c) => c.id === toId && c.canReply && !c.authorIsOwner) ?? null : null;
   const conversations = convoList.rows;
   const posts = postList.rows;
   const reviews = reviewList.rows;
@@ -246,6 +249,12 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
             </div>
           </details>
         )}
+        {/* Accounts Zernio named as unread while it read the others (YouTube past its daily quota, a sign-in that ran out). */}
+        {postList.failed.filter((f) => !net || f.platform === net).map((f, i) => (
+          <span key={`unread-${i}`} style={{ color: "var(--amber-on)" }} data-unread-account={f.platform}>
+            The comments on {netLabel(f.platform)}{f.name ? ` (${f.name})` : ""} couldn&apos;t be read this time, so none of them are in this list: {f.error}
+          </span>
+        ))}
         {failed.map(([name, l]) => (
           <span key={name} style={{ color: "var(--amber-on)" }}>Couldn&apos;t read {name}: {(l.error ?? "").slice(0, 200)}</span>
         ))}
@@ -475,6 +484,20 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                           {c.likeCount > 0 && <> · {c.likeCount} like{c.likeCount === 1 ? "" : "s"}</>}
                         </div>
                         <p className="whitespace-pre-wrap break-words text-[var(--slate)] m-0">{c.message}</p>
+                        {c.replies.length > 0 && (
+                          <ul className="list-none m-0 mt-1 pl-2 flex flex-col gap-1" data-comment-replies={c.replies.length}>
+                            {c.replies.map((r) => (
+                              <li key={r.id}>
+                                <span className="font-mono text-micro text-[var(--mute)]">{r.authorName ?? "Unknown"}{r.authorIsOwner ? " (you)" : ""} · {at(r.createdTime)}</span>
+                                <span className="block whitespace-pre-wrap break-words text-[var(--slate)]">{r.message}</span>
+                              </li>
+                            ))}
+                            {c.replyCount > c.replies.length && <li className="text-micro text-[var(--mute)]">{c.replyCount} answers in all, on {netLabel(openPost.platform)}</li>}
+                          </ul>
+                        )}
+                        {c.canReply && !c.authorIsOwner && replyTo?.id !== c.id && (
+                          <Link href={`${here}&to=${encodeURIComponent(c.id)}#answer`} scroll={false} className="text-2xs underline text-[var(--mute)] hover:text-[var(--ink)]" data-answer={c.id}>Answer</Link>
+                        )}
                       </div>
                       {commentState(c.authorIsOwner) && (
                         <span className="flex-shrink-0">
@@ -515,12 +538,19 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
               const pending = pendingOn(openPost.id);
               const mode = replyMode({ kind: "comment", admin: isAdmin, requireApproval, pending: !!pending, replied: false });
               const as = openPost.accountUsername ?? netLabel(openPost.platform);
+              const answering: Record<string, string> = replyTo ? { commentId: replyTo.id, commentAuthor: replyTo.authorName ?? "" } : {};
+              const answerLine = replyTo && (
+                <p id="answer" className="text-xs m-0 scroll-mt-20" data-answering={replyTo.id}>
+                  Answering <b>{replyTo.authorName ?? "this comment"}</b>: “{replyTo.message.slice(0, 90)}{replyTo.message.length > 90 ? "…" : ""}”{" "}
+                  <Link href={here} scroll={false} className="underline text-[var(--mute)]">Comment on the post instead</Link>
+                </p>
+              );
               if (mode === "approve" && pending) {
                 // E-SOC-17: a public reply an editor wrote while posts are reviewed waits here for an admin.
                 return (
                   <div className="rounded-lg p-3 flex flex-col gap-2 text-xs" style={{ background: "var(--amber-soft)", boxShadow: "inset 0 0 0 1px var(--amber)" }} data-pending-reply="">
                     <p className="m-0">
-                      <b>{pending.authorName ?? "An editor"}</b>&apos;s reply, waiting for your approval
+                      <b>{pending.authorName ?? "An editor"}</b>&apos;s{" "}{pending.commentId ? `answer to ${pending.commentAuthor ?? "a comment"}` : "reply"}, waiting for your approval
                       <span className="text-[var(--mute)]"> · {at(pending.updatedAt.toISOString())} · nothing is public yet</span>
                     </p>
                     <form action={approveCommentReplyAction} className="flex flex-col gap-1.5" data-approve-reply="">
@@ -553,31 +583,35 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       This workspace reviews posts before they go out, so a public comment from you waits for an admin to approve it.
                       Direct-message replies are still yours to send.
                     </p>
+                    {answerLine}
                     <InboxReply
                       key={pending?.updatedAt.toISOString() ?? "no-pending"}
                       draftAction={submitCommentForApprovalAction}
                       draftLabel="Submit for approval"
                       draftTitle="An admin approves it before it's posted. Nothing is public yet."
                       initialText={pending?.message}
-                      hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here }}
+                      hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here, ...answering }}
                       asLabel={as}
-                      placeholder="Write a comment for an admin to approve…"
-                      publicNote="posts publicly once approved, as a new comment on the post"
+                      placeholder={replyTo ? `Write an answer to ${replyTo.authorName ?? "them"} for an admin to approve…` : "Write a comment for an admin to approve…"}
+                      publicNote={replyTo ? "posts publicly once approved, as an answer to this comment" : "posts publicly once approved, as a new comment on the post"}
                       savedReplies={savedReplies}
                     />
                   </>
                 );
               }
               return (
-                <InboxReply
-                  action={replyOnPostAction}
-                  hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here }}
-                  asLabel={as}
-                  placeholder="Add a comment on this post…"
-                  // Not a threaded reply — say so, because "reply" implies one.
-                  publicNote="posts publicly as a new comment on the post, not threaded under a reply"
-                  savedReplies={savedReplies}
-                />
+                <>
+                  {answerLine}
+                  <InboxReply
+                    action={replyOnPostAction}
+                    hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here, ...answering }}
+                    asLabel={as}
+                    placeholder={replyTo ? `Answer ${replyTo.authorName ?? "them"}…` : "Add a comment on this post…"}
+                    // Which of the two it is: under one person's comment, or a new one on the post.
+                    publicNote={replyTo ? "posts publicly under this comment" : "posts publicly as a new comment on the post, not under anyone's; press Answer on a comment for that"}
+                    savedReplies={savedReplies}
+                  />
+                </>
               );
             })()}
           </article>

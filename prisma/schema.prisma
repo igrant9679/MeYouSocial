@@ -2424,6 +2424,9 @@ model InboxReplyDraft {
   targetId    String
   accountId   String
   message     String
+  /** A comment reply that answers ONE comment under the post (roadmap step 4): its id at the network, and who wrote it. */
+  commentId     String?
+  commentAuthor String?
   /** Snapshot, like an audit row: who wrote it survives the user being removed. */
   authorId    String?
   authorName  String?

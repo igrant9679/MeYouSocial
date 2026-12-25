@@ -62,6 +62,8 @@
     "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
     "eval:get-found": "tsx scripts/get-found-eval.mts",
     "eval:what-to-write": "tsx scripts/what-to-write-eval.mts",
+    "eval:full-post": "tsx scripts/full-post-eval.mts",
+    "eval:step4-db": "tsx scripts/step4-db-eval.mts",
     "eval:part-e-db": "tsx scripts/part-e-db-eval.mts",
     "eval:blog-checks": "tsx scripts/blog-checks-eval.mts",
     "eval:intel-cadence": "tsx scripts/intel-cadence-eval.mts",

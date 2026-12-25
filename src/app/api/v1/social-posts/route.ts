@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
         approval: "pending",
         createdById: userId,
         externalId: intake.externalId,
-        targets: { create: targetsFor(accounts, intake.captions, s.legKeys) },
+        targets: { create: targetsFor(accounts, intake.captions, s.legKeys, intake.ownTitle) },
       },
       select: { id: true },
     });

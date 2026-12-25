@@ -6199,3 +6199,28 @@ Pure decisions in `lib/what-to-write.ts` (`npm run eval:what-to-write`); reads a
   can't share the last one (`npm run eval:part-e-db`, throwaway DB only); `search_data:monthly_cap` an admin's caps (Settings → Keys
   `#search-data-caps`; defaults 100 question lookups, 1,000 difficulties; 0 turns one off). At the cap a lookup is
   refused with `capReachedLine`, never spent.
+
+## ⚠ Every network gets a full post: threads, own fields, one comment answered (2026-12-25, roadmap step 4, the owner's "Start step 4")
+
+Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-post` (pure), `eval:step4-db` (throwaway DB only).
+- **A thread is cut in ONE place**: `lib/social/thread.ts` `threadFor(provider, text, options.thread)` — X, Threads, Bluesky.
+  The composer's count and buttons (`tooLong`), its card, the preview (`post-preview-data.ts` too), `legProblem` and the send
+  all ask it with the text AS SENT, so what is shown is what goes out. The stored text stays whole. A link is never cut; a
+  part with one too long is refused. At most `THREAD_MAX` posts. Zernio publishes `threadItems` and neither the text nor the
+  media beside it, so the pictures ride on the first item.
+- **A thread that fails may be half out**: the posts before the refused one stay live and a retry sends them all again.
+  Every place that records a failed leg writes `legFailure(error, threadLeg(t, text))`, which reads as `mayHavePosted`, so
+  Retry warns; at the send it keeps Zernio's post id, so it is never looked up as a send without an answer.
+- **A network's own fields** live in `SocialPostTarget.options` (`TargetOptions`; no column of their own), read from the
+  form only by `networkOptionsFromForm` and sent only by `buildPlatformData`. `fields_<NETWORK>` says the card was on the
+  form: an emptied box clears the field, a card not drawn leaves it. A Pinterest board belongs to one ACCOUNT (its form
+  field is named by the account's row); `social:pinterest_boards` keeps an admin's usual board per account, used at the send
+  by any pin without one. A pin leads to its own link, else the text's first. Never a guess at a title: posts nobody
+  composed carry the article's, the feed item's or the video's own (`titledOptions`), never an idea's working title.
+- **Reddit is left out on purpose**: Reddit shut third-party apps out on 2026-10-19 and Zernio answers PLATFORM_DISABLED.
+- **Engage answers one comment**: Answer (where the network's `canReply` says so) puts `to=<comment>` in the address, which no
+  other link carries; the box says whether it posts under that comment or on the post. An editor's waiting answer keeps whose
+  comment it is for (`InboxReplyDraft.commentId`, `commentAuthor`). YouTube's comments come through Zernio, with no new
+  Google permission. Accounts Zernio couldn't read (`meta.failedAccounts`, beside a 200) are named, never an empty list.
+- **A script's promotion posts** open Compose (`?script=&promo=`, `lib/script-promo.ts`): their network's accounts ticked, the
+  X thread on, one post per paragraph (`threadText`). The blog version becomes ONE article in drafting (`publish.blog_article`).

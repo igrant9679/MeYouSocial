@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getUtmConfig } from "@/lib/social/utm";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
-import { requireRole } from "@/lib/acl";
+import { canAdmin, requireRole } from "@/lib/acl";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
@@ -12,6 +12,7 @@ import { listCategories } from "@/lib/social/categories";
 import { canWatermark } from "@/lib/social/watermark";
 import { optimalTime } from "@/lib/social/optimal";
 import { readTargetOptions } from "@/lib/social/platform-options";
+import { fieldsFromLegs } from "@/lib/social/composer-keep";
 import { threadsFor } from "@/lib/social/post-comments";
 import { PostThread } from "@/components/SocialPostCard";
 import { composerExtras } from "@/lib/social/composer-extras";
@@ -33,7 +34,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   // go back there, filters and page kept, where its ticks are remembered. Saving
   // always landed on the Calendar before (2026-12-04).
   const back = safeListBack((await searchParams).back) ?? "/social/calendar";
-  const { workspace, user } = await requireRole("EDITOR");
+  const { workspace, user, membership } = await requireRole("EDITOR");
 
   // E-SOC-09: the previews show links as the send will tag them.
   const utm = await getUtmConfig(workspace.id);
@@ -114,6 +115,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
     firstComments,
     ownMedia,
     tiktok: tiktokTarget ? readTargetOptions(tiktokTarget.options).tiktok ?? null : null,
+    fields: fieldsFromLegs(post.targets.map((t) => ({ provider: t.provider, accountRow: byAccountId.get(t.accountId) ?? null, options: readTargetOptions(t.options) }))),
   };
 
   const nextFree = queue.free[0] ? formatInZone(queue.free[0].at, queue.timeZone) : null;
@@ -181,6 +183,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
           imageStyle={extras.imageStyle}
           frameLayout={extras.frameLayout}
           back={back}
+          canKeepBoard={canAdmin(membership.role)}
           // Unsaved changes are kept in this browser, and come back only onto the post as it was (2026-12-18).
           keep={{ key: `${workspace.id}:${user.id}:${post.id}`, version: post.updatedAt.toISOString() }}
         />

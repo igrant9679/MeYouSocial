@@ -248,7 +248,14 @@ export async function discardReviewReplyDraftAction(formData: FormData) {
   back(count > 0 ? "Draft discarded." : "There was no draft to discard.", "ok");
 }
 
-/** Answer a comment by commenting on the post it sits under. */
+/** The comment being answered, from the reply box; null = a new comment on the post. */
+function answered(formData: FormData): { commentId: string | null; commentAuthor: string | null } {
+  const id = String(formData.get("commentId") ?? "").trim();
+  const ok = id.length > 0 && id.length <= 300;
+  return { commentId: ok ? id : null, commentAuthor: ok ? String(formData.get("commentAuthor") ?? "").trim().slice(0, 120) || null : null };
+}
+
+/** Answer a comment, or comment on the post it sits under. */
 export async function replyOnPostAction(formData: FormData) {
   const { workspace, membership } = await requireRole("EDITOR");
   const postId = String(formData.get("postId") ?? "");
@@ -272,9 +279,10 @@ export async function replyOnPostAction(formData: FormData) {
   }
 
   const message = requireMessage(formData.get("message"), back);
+  const { commentId, commentAuthor } = answered(formData);
 
   try {
-    await replyOnPost({ workspaceId: workspace.id, postId, accountId, message });
+    await replyOnPost({ workspaceId: workspace.id, postId, accountId, message, commentId });
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e);
     await writeAudit({
@@ -292,7 +300,7 @@ export async function replyOnPostAction(formData: FormData) {
   });
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
-  back(`Comment posted on ${account.platform}.`, "ok");
+  back(commentId ? `Your answer${commentAuthor ? ` to ${commentAuthor}` : ""} is posted on ${account.platform}.` : `Comment posted on ${account.platform}.`, "ok");
 }
 
 // ── Team inbox (E-SOC-17) ─────────────────────────────────────────────────────
@@ -370,11 +378,12 @@ export async function submitCommentForApprovalAction(formData: FormData) {
   if (!postId || !accountId) back("Couldn't tell which post that was.");
   await requireOwnAccount(workspace.id, accountId, back);
   const message = requireMessage(formData.get("message"), back);
+  const to = answered(formData);
   const existing = await db.inboxReplyDraft.findUnique({ where: { workspaceId_kind_targetId: { workspaceId: workspace.id, kind: "comment", targetId: postId } }, select: { id: true } });
   await db.inboxReplyDraft.upsert({
     where: { workspaceId_kind_targetId: { workspaceId: workspace.id, kind: "comment", targetId: postId } },
-    create: { workspaceId: workspace.id, kind: "comment", targetId: postId, accountId, message, authorId: membership.userId, authorName: user.name ?? user.email ?? null },
-    update: { accountId, message, authorId: membership.userId, authorName: user.name ?? user.email ?? null },
+    create: { workspaceId: workspace.id, kind: "comment", targetId: postId, accountId, message, ...to, authorId: membership.userId, authorName: user.name ?? user.email ?? null },
+    update: { accountId, message, ...to, authorId: membership.userId, authorName: user.name ?? user.email ?? null },
   });
   await writeAudit({ workspaceId: workspace.id, actorId: membership.userId, action: "social.comment_submitted", entityType: "zernio_post", entityId: postId, meta: { chars: message.length, replaced: !!existing } });
   const { notify } = await import("@/lib/notify");
@@ -404,7 +413,7 @@ export async function approveCommentReplyAction(formData: FormData) {
   const account = await requireOwnAccount(workspace.id, draft.accountId, back);
   const message = requireMessage(formData.get("message") ?? draft.message, back);
   try {
-    await replyOnPost({ workspaceId: workspace.id, postId: draft.targetId, accountId: draft.accountId, message });
+    await replyOnPost({ workspaceId: workspace.id, postId: draft.targetId, accountId: draft.accountId, message, commentId: draft.commentId });
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e);
     await writeAudit({

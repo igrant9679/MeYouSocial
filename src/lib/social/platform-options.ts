@@ -1,5 +1,6 @@
 import { readJson } from "@/lib/db/json";
 import { normaliseSubFormat } from "@/lib/social/sub-formats";
+import { readThreadOptions, takesThread, type ThreadOptions } from "@/lib/social/thread";
 
 /**
  * Per-network posting options beyond text and media — the Socialmonials
@@ -22,6 +23,11 @@ import { normaliseSubFormat } from "@/lib/social/sub-formats";
  *                  stories, carousels), facebook isAiGenerated (video only — feed videos, reels, video stories),
  *                  pinterest isAiGenerated, twitter madeWithAi (with a picture or video; not for text). Zernio
  *                  documents none for LinkedIn or Threads, so nothing is sent there. Read in Zernio's docs 2026-12-18.
+ *   its own fields (roadmap step 4, read 2026-12-25) youtube `title` (≤ 100; blank = the text's first line), pinterest
+ *                  `boardId`, `title` (≤ 100) and `link`, facebook `title` (Reels only). Reddit has a subreddit and a
+ *                  title too, but Reddit shut third-party apps out on 2026-10-19 and Zernio answers PLATFORM_DISABLED,
+ *                  so nothing is offered for it.
+ *   threadItems    twitter, threads, bluesky — cut in social/thread.ts; publish.ts adds the first post's pictures.
  */
 
 // ── Made with AI (roadmap step 3c, 2026-12-18) ───────────────────────────────
@@ -118,11 +124,89 @@ export const TIKTOK_DEFAULTS: TikTokOptions = {
   draft: false,
 };
 
-export type TargetOptions = { tiktok?: TikTokOptions };
+/** One board on a Pinterest account; the name is kept to show, the id is what is sent. */
+export type PinterestBoard = { id: string; name: string };
+export type PinterestOptions = { board: PinterestBoard | null; title: string; link: string };
+
+export type TargetOptions = {
+  tiktok?: TikTokOptions;
+  /** The video's title. */
+  youtube?: { title: string };
+  /** The Reel's title; sent only when the post goes out as a Reel. */
+  facebook?: { title: string };
+  pinterest?: PinterestOptions;
+  /** X, Threads, Bluesky: send a long post as a thread. */
+  thread?: ThreadOptions;
+};
+
+/** What YouTube, Pinterest and a Facebook Reel each take as a title. */
+export const TITLE_MAX = 100;
+
+const oneLine = (v: unknown, max: number): string => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max).trim();
+const webAddress = (v: unknown): string => {
+  const s = String(v ?? "").trim();
+  return s.length <= 2000 && /^https?:\/\/[^\s<>"']+\.[^\s<>"']+$/i.test(s) ? s : "";
+};
+
+/** A board as a form or a setting holds it, or null. Pinterest's board ids are digits. */
+export function readBoard(id: unknown, name: unknown): PinterestBoard | null {
+  const i = String(id ?? "").trim();
+  return /^\d{1,30}$/.test(i) ? { id: i, name: oneLine(name, 120) || "a board" } : null;
+}
+
+/**
+ * A network's own fields from the composer, laid over what the leg already had. A network whose card wasn't on the form
+ * (`fields_<PROVIDER>`) keeps its own. `accountRow`: a board belongs to one Pinterest account, so its field is named by it.
+ */
+export function networkOptionsFromForm(formData: FormData, provider: string, accountRow: string, before: TargetOptions = {}): TargetOptions {
+  const up = provider.trim().toUpperCase();
+  const p = up.toLowerCase();
+  const out: TargetOptions = { ...before };
+  if (p === "tiktok") {
+    const t = tiktokOptionsFromForm(formData, up);
+    if (t) out.tiktok = t;
+  }
+  if (formData.get(`fields_${up}`) == null) return out;
+  if (p === "youtube") {
+    const title = oneLine(formData.get("youtube_title"), TITLE_MAX);
+    if (title) out.youtube = { title }; else delete out.youtube;
+  }
+  if (p === "facebook") {
+    const title = oneLine(formData.get("facebook_title"), TITLE_MAX);
+    if (title) out.facebook = { title }; else delete out.facebook;
+  }
+  if (p === "pinterest") {
+    const board = readBoard(formData.get(`pinterest_board_${accountRow}`), formData.get(`pinterest_boardname_${accountRow}`));
+    const title = oneLine(formData.get("pinterest_title"), TITLE_MAX);
+    const link = webAddress(formData.get("pinterest_link"));
+    if (board || title || link) out.pinterest = { board, title, link }; else delete out.pinterest;
+  }
+  if (takesThread(p)) {
+    const thread = readThreadOptions({ split: formData.get(`thread_${up}`), number: formData.get(`threadnumber_${up}`) === "on" });
+    if (thread) out.thread = thread; else delete out.thread;
+  }
+  return out;
+}
+
+/**
+ * The titles a post made without a person at the composer can give (roadmap step 4): the article's, the feed item's or
+ * the video's own title, for the networks that show one. Null when there is none — then the network takes the first line.
+ */
+export function titledOptions(provider: string, title: string | null | undefined): string | null {
+  const t = oneLine(title, TITLE_MAX);
+  if (!t) return null;
+  const p = provider.trim().toLowerCase();
+  if (p === "youtube") return JSON.stringify({ youtube: { title: t } } satisfies TargetOptions);
+  if (p === "pinterest") return JSON.stringify({ pinterest: { board: null, title: t, link: "" } } satisfies TargetOptions);
+  return null;
+}
 
 export function readTargetOptions(raw: string | null | undefined): TargetOptions {
   const o = readJson<TargetOptions>(raw, {});
-  return o && typeof o === "object" ? o : {};
+  if (!o || typeof o !== "object") return {};
+  const thread = readThreadOptions(o.thread);
+  const { thread: _was, ...rest } = o;
+  return thread ? { ...rest, thread } : rest;
 }
 
 /** The composer's tiktok_* fields for one provider (UPPERCASED slug), or null when absent. */
@@ -190,6 +274,9 @@ export function buildPlatformData(input: {
   isVideo: boolean;
   /** The target sends a picture or a video. */
   hasMedia?: boolean;
+  /** Pinterest: where the pin leads (tagged), and the board when the post names none. */
+  pinLink?: string | null;
+  usualBoard?: PinterestBoard | null;
   /** The workspace's Made with AI dial says this post carries the networks' AI label (`wantsAiLabel`). */
   aiLabel?: boolean;
 }): Record<string, unknown> | null {
@@ -200,6 +287,15 @@ export function buildPlatformData(input: {
   const fc = (input.firstComment ?? "").trim();
   if (fc && supportsFirstComment(p, sf)) out.firstComment = fc.slice(0, 2000);
   if (p === "tiktok" && input.options.tiktok) out.tiktokSettings = tiktokSettings(input.options.tiktok, input.isVideo, input.aiLabel === true);
+  if (p === "youtube" && input.options.youtube?.title) out.title = input.options.youtube.title;
+  if (p === "facebook" && sf === "reel" && input.options.facebook?.title) out.title = input.options.facebook.title;
+  if (p === "pinterest") {
+    const pin = input.options.pinterest;
+    const board = pin?.board ?? input.usualBoard;
+    if (board) out.boardId = board.id;
+    if (pin?.title) out.title = pin.title;
+    if (input.pinLink) out.link = input.pinLink;
+  }
   if (input.aiLabel) Object.assign(out, aiLabelFields(p, { isVideo: input.isVideo, hasMedia: input.hasMedia === true }));
   return Object.keys(out).length ? out : null;
 }
@@ -207,6 +303,9 @@ export function buildPlatformData(input: {
 // ── Links → first comment ───────────────────────────────────────────────────
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"')]+[^\s<>"').,;:!?]/gi;
+
+/** The first link in a text, or null — where a pin leads when nobody said. */
+export const firstLinkIn = (text: string): string | null => text.match(URL_RE)?.[0] ?? null;
 
 /**
  * Take the links out of a caption and hand them to the first comment.

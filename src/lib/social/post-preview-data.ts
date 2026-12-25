@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { storage } from "@/lib/storage";
 import { tagLinksForNetwork } from "@/lib/social/utm";
-import { splitLinks, supportsFirstComment } from "@/lib/social/platform-options";
+import { readTargetOptions, splitLinks, supportsFirstComment } from "@/lib/social/platform-options";
+import { threadFor } from "@/lib/social/thread";
 import type { PreviewPost } from "@/components/PostPreview";
 
 type PostForPreview = {
@@ -12,7 +13,7 @@ type PostForPreview = {
   firstComment: string | null;
   linkToFirstComment: boolean;
   campaign: { utmCampaign: string | null } | null;
-  targets: Array<{ provider: string; accountId: string; accountName: string | null; text: string | null; mediaKeys: string | null; firstComment: string | null; subFormat: string | null }>;
+  targets: Array<{ provider: string; accountId: string; accountName: string | null; text: string | null; mediaKeys: string | null; firstComment: string | null; subFormat: string | null; options: string | null }>;
 };
 
 /**
@@ -53,6 +54,7 @@ export async function previewPostsFor(post: PostForPreview): Promise<PreviewPost
     }
     const ownKeys = t.mediaKeys ? readJson<string[]>(t.mediaKeys, []) : [];
     const account = byAccount.get(t.accountId);
+    const options = readTargetOptions(t.options);
     out.push({
       provider: t.provider,
       accountName: account?.displayName ?? account?.username ?? t.accountName,
@@ -61,6 +63,8 @@ export async function previewPostsFor(post: PostForPreview): Promise<PreviewPost
       comment,
       media: media(ownKeys.length ? ownKeys : baseKeys),
       subFormat: t.subFormat === "story" || t.subFormat === "reel" ? t.subFormat : null,
+      title: options.youtube?.title || options.pinterest?.title || null,
+      thread: threadFor(t.provider, text, options.thread),
     });
   }
   return out;

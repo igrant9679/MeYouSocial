@@ -10,6 +10,7 @@ import { engineTargets, pictureWillCome } from "@/lib/social/picture-networks";
 import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/social/slots";
 import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
+import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
@@ -292,6 +293,8 @@ async function writePostFromIdea(
           provider: a.platform,
           accountId: a.accountId,
           accountName: a.displayName ?? a.username ?? a.platform,
+          // An article's own title names the pin or the video (roadmap step 4); an idea's working title never does.
+          options: titledOptions(a.platform, idea.sourceBlogPost?.title),
         })),
       },
     },

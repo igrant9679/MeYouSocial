@@ -4,7 +4,7 @@ import { pausedWorkspaceIds } from "@/lib/governance";
 import { storage } from "@/lib/storage";
 import { readJson } from "@/lib/db/json";
 import { tagLinksForNetwork } from "@/lib/social/utm";
-import { MADE_WITH_AI_KEY, buildPlatformData, readMadeWithAi, readTargetOptions, splitLinks, supportsFirstComment, wantsAiLabel } from "@/lib/social/platform-options";
+import { MADE_WITH_AI_KEY, buildPlatformData, firstLinkIn, readMadeWithAi, readTargetOptions, splitLinks, supportsFirstComment, wantsAiLabel } from "@/lib/social/platform-options";
 import { sourceOf } from "@/lib/social/post-list-view";
 import { getSetting } from "@/lib/settings";
 import { normaliseWatermark, watermarkerFor } from "@/lib/social/watermark";
@@ -16,7 +16,9 @@ import {
   type ZernioMediaItem,
   type ZernioPostTargetSpec,
 } from "@/lib/zernio";
-import { MAY_HAVE_POSTED } from "@/lib/social/unknown-outcome";
+import { MAY_HAVE_POSTED, legFailure } from "@/lib/social/unknown-outcome";
+import { threadFor } from "@/lib/social/thread";
+import { usualBoards } from "@/lib/social/pinterest-boards";
 import {
   LEGACY_IN_FLIGHT_PREFIX,
   LEGACY_SETTLED_REASONS,
@@ -192,6 +194,11 @@ function makeUploader(workspaceId: string, watermark: Watermarker = null): Media
   };
 }
 
+/** Did this leg go out as a thread? Read from what is stored, for a failure recorded after the send. */
+export function threadLeg(t: { provider: string; text: string | null; options: string | null }, postText: string): boolean {
+  return threadFor(t.provider, t.text ?? postText, readTargetOptions(t.options).thread) !== null;
+}
+
 /**
  * Send one post to its networks. `claimed` is true only for the scheduler,
  * which has already moved the row scheduled → publishing. Every other caller
@@ -288,6 +295,8 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
       ? await db.socialPost.findUnique({ where: { id: post.recycledFromId }, select: { source: true, recycledFromId: true, createdById: true } }).catch(() => null)
       : null;
     const aiLabel = wantsAiLabel(aiMode, sourceOf(original ?? post));
+    // Roadmap step 4: the board a pin goes to when the post names none.
+    const boards = sending.some((t) => t.provider.toLowerCase() === "pinterest") ? await usualBoards(post.workspaceId) : {};
     for (const t of sending) {
       let text = await tagLinksForNetwork(
         t.text ?? post.text, post.workspaceId, t.provider, post.campaign?.utmCampaign,
@@ -320,15 +329,34 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
       const isVideo = effectiveKeys.length > 0 && effectiveKeys.every((k) => (contentTypeFor(k) ?? "").startsWith("video/"));
       // Story/Reel, first comment, TikTok settings — one documented builder.
       // Null when the network's defaults are wanted (a plain feed post).
-      const platformSpecificData = buildPlatformData({
+      const options = readTargetOptions(t.options);
+      const isPin = t.provider.toLowerCase() === "pinterest";
+      const thread = threadFor(t.provider, text, options.thread);
+      const built = buildPlatformData({
         provider: t.provider,
         subFormat: t.subFormat,
         firstComment,
-        options: readTargetOptions(t.options),
+        options,
+        // A caption's link isn't tappable on a pin: the pin itself leads somewhere, the text's first link unless a person said.
+        pinLink: !isPin ? null : options.pinterest?.link
+          ? await tagLinksForNetwork(options.pinterest.link, post.workspaceId, t.provider, post.campaign?.utmCampaign)
+          : firstLinkIn(text),
+        usualBoard: boards[t.accountId] ?? null,
         isVideo,
         hasMedia: effectiveKeys.length > 0,
         aiLabel,
       });
+      // A thread carries every post of it, and the pictures on the first (roadmap step 4): Zernio publishes the items and
+      // neither the text nor the media beside them.
+      const platformSpecificData = thread
+        ? {
+            ...built,
+            threadItems: await Promise.all(thread.map(async (content, i) => ({
+              content,
+              ...(i === 0 && effectiveKeys.length ? { mediaItems: await upload(effectiveKeys) } : {}),
+            }))),
+          }
+        : built;
       specs.push({
         platform: t.provider.toLowerCase(),
         accountId: t.accountId,
@@ -337,7 +365,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
         ...(ownKeys?.length ? { customMedia: await upload(ownKeys) } : {}),
         ...(platformSpecificData ? { platformSpecificData } : {}),
       });
-      fingerprint.push([t.provider.toLowerCase(), t.accountId, text, ownKeys ?? null, platformSpecificData ?? null]);
+      fingerprint.push([t.provider.toLowerCase(), t.accountId, text, ownKeys ?? null, built ?? null, ...(thread ? [thread] : [])]);
     }
 
     for (const [id, reason] of refused) {
@@ -427,7 +455,12 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
               }
             : outcome === "in_flight"
               ? { status: "pending", providerPostId: result.postId || null, error: inFlightNote(leg!.status) }
-              : { status: "failed", error: (leg?.error ?? `Zernio reported status “${leg?.status}”`).slice(0, 500) },
+              : {
+                  status: "failed",
+                  error: legFailure(leg?.error ?? `Zernio reported status “${leg?.status}”`, threadLeg(t, post.text)),
+                  // Zernio has it and has said so: it is not a send that got no answer (lib/social/unanswered.ts).
+                  ...(threadLeg(t, post.text) ? { providerPostId: result.postId || null } : {}),
+                },
       });
     }
   } catch (e) {
@@ -570,7 +603,7 @@ export async function reconcileStuckSocialPosts(): Promise<number> {
         } else if (leg && ZERNIO_FAILED.has(leg.status)) {
           await db.socialPostTarget.updateMany({
             where: { id: t.id, status: "pending" },
-            data: { status: "failed", error: (leg.error ?? `Zernio reports this ${leg.status}.`).slice(0, 500) },
+            data: { status: "failed", error: legFailure(leg.error ?? `Zernio reports this ${leg.status}.`, threadLeg(t, post.text)) },
           });
         } else if (stale) {
           await db.socialPostTarget.updateMany({
@@ -671,7 +704,7 @@ async function adoptLegacyInFlightLegs(): Promise<number> {
 export async function settleLegsFromZernio(zernioPostId: string, workspaceId: string): Promise<number> {
   const legs = await db.socialPostTarget.findMany({
     where: { providerPostId: zernioPostId, status: { not: "posted" }, post: { workspaceId } },
-    select: { id: true, accountId: true, provider: true },
+    select: { id: true, accountId: true, provider: true, text: true, options: true, post: { select: { text: true } } },
   });
   if (!legs.length) return 0;
   const remote = await getZernioPost(zernioPostId, workspaceId).catch(() => null);
@@ -689,7 +722,7 @@ export async function settleLegsFromZernio(zernioPostId: string, workspaceId: st
     } else if (leg && ZERNIO_FAILED.has(leg.status)) {
       changed += (await db.socialPostTarget.updateMany({
         where: { id: t.id, status: { not: "posted" } },
-        data: { status: "failed", error: (leg.error ?? `Zernio reports this ${leg.status}.`).slice(0, 500) },
+        data: { status: "failed", error: legFailure(leg.error ?? `Zernio reports this ${leg.status}.`, threadLeg(t, t.post.text)) },
       })).count;
     }
   }
