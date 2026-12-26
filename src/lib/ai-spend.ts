@@ -41,6 +41,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   "article.craft": "Article editing tools",
   "article.optimize": "Article optimisation",
   "article.video": "Video packages from articles",
+  "article.sources": "Finding sources for claims",
   keywords: "Keywords",
   "social.draft": "Social drafts",
   "social.tailor": "Tailoring posts per network",

@@ -1,3 +1,4 @@
+import { SourceFinder } from "@/components/SourceFinder";
 import Link from "next/link";
 import { DiffRows } from "@/components/DiffView";
 import { compareWithLive } from "@/lib/wp-update";
@@ -1650,10 +1651,11 @@ export default async function BlogPostPage({
                       {c.claim}
                       {c.sourceUrl && <> <a href={c.sourceUrl} target="_blank" rel="noreferrer" className="underline text-[var(--blue-on)] break-all">{c.sourceUrl}</a></>}
                     </span>
+                    {editor && !c.verified && <SourceFinder id={c.id} found={c.found} />}
                     {editor && !c.verified && (
                       <form action={verifyCitationAction} className="flex items-center gap-1 basis-full">
                         <input type="hidden" name="id" value={c.id} />
-                        <input name="sourceUrl" placeholder="source URL" defaultValue={c.sourceUrl ?? ""} className="flex-1 text-xs" aria-label="Source URL" />
+                        <input name="sourceUrl" placeholder="or paste a source URL" defaultValue={c.sourceUrl ?? ""} className="flex-1 text-xs" aria-label="Source URL" />
                         <button className="btn sm" title="Mark verified (needs a source URL)" aria-label="Mark verified"><Check className="w-3.5 h-3.5" /></button>
                       </form>
                     )}

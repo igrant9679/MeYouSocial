@@ -865,8 +865,20 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "find_claim_source",
+    description: "Look for a source for one unsourced claim (citation ids: inbox_items or article_checks): searches the web, reads the pages, and says which back the claim, with the exact words. It chooses nothing: show the person what it found, and verify_claim with the page they pick. Takes up to a minute.",
+    args: { citationId: "the citation id" },
+    outside: "pages found on the web",
+    async run(a, ctx) {
+      const [{ findSourceForClaim }, { VERDICT_WORDS }] = await Promise.all([import("@/lib/find-source-run"), import("@/lib/find-source")]);
+      const f = await findSourceForClaim(ctx.workspaceId, str(a.citationId, 40), ctx.userId);
+      if (!f) return "no such citation";
+      return [f.line, ...f.candidates.map((c, i) => `${i + 1}. ${VERDICT_WORDS[c.verdict].label}: ${c.title} — ${c.url}\n   "${c.passage}"${c.why ? `\n   ${c.why}` : ""}`), `It is kept under the claim on /blog/${f.postId}?open=review.`].join("\n");
+    },
+  },
+  {
     name: "verify_claim",
-    description: "Verify a claim against a source URL the person vouches for (or one search_web found that genuinely supports it). The article advances if that was the last thing holding it.",
+    description: "Verify a claim against a source URL the person vouches for (or one find_claim_source or search_web found that genuinely supports it). The article advances if that was the last thing holding it.",
     args: { citationId: "the citation id", sourceUrl: "https://… a source that actually supports the claim" },
     confirm: true,
     async run(a, ctx) {

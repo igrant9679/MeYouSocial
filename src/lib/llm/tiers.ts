@@ -67,6 +67,7 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   "article.craft": "standard",
   "article.optimize": "standard",
   "article.video": "standard",
+  "article.sources": "standard",
   "social.draft": "standard",
   captions: "standard",
   "script.builder": "standard",

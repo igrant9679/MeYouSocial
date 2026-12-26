@@ -558,6 +558,18 @@ export async function addCitationAction(formData: FormData) {
   revalidatePath(`/blog/${postId}`);
 }
 
+/** Find a source: search the web for one claim and show what each page says about it. Chooses nothing. */
+export async function findSourceAction(formData: FormData) {
+  const { workspace, user } = await requireRole("EDITOR");
+  const { findSourceForClaim } = await import("@/lib/find-source-run");
+  const found = await findSourceForClaim(workspace.id, String(formData.get("id") ?? ""), user.id);
+  if (found) revalidatePath(`/blog/${found.postId}`);
+  revalidatePath("/inbox");
+  // The result is drawn under the claim, so the Inbox only has to stay on it; a claim that is gone says so.
+  const back = found ? inboxReturn(formData.get("back")) : inboxReturn(formData.get("back"), "err", "That claim isn't here any more: someone sourced or dropped it.");
+  if (back) redirect(back);
+}
+
 export async function verifyCitationAction(formData: FormData) {
   const id = String(formData.get("id"));
   const sourceUrl = String(formData.get("sourceUrl") ?? "").trim();

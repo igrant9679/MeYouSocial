@@ -225,7 +225,7 @@ export const KEPT_BACK: Record<string, string> = {
   set_publish_day: SETTING, add_posting_slots: SETTING, set_timezone: SETTING, set_weekly_articles: SETTING, set_function_mode: SETTING,
   set_full_autonomy: SETTING, set_global_pause: SETTING, set_social_dial: SETTING, set_video_studio: SETTING,
   invite_member: SETTING, change_role: SETTING, run_autopilot_now: SETTING,
-  search_web: OWN, read_web_page: OWN, search_discussions: OWN,
+  search_web: OWN, find_claim_source: OWN, read_web_page: OWN, search_discussions: OWN,
   refresh_keyword_volumes: SHARED, research_competitor: SHARED,
 };
 

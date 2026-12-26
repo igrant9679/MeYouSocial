@@ -87,6 +87,8 @@ export type InboxCitation = {
   postTitle: string;
   claim: string;
   unsourceable: boolean;
+  /** What Find a source last found for it, as stored (lib/find-source.ts). */
+  found: string | null;
   createdAt: Date;
 };
 
@@ -314,7 +316,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const allCitations: InboxCitation[] = [];
   for (const c of unverifiedCits) {
     const unsourceable = unsourceableRows.some((r) => (r.meta ?? "").includes(c.id));
-    if (!autonomous || unsourceable || heldByMarker.includes(c.postId)) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable, createdAt: c.createdAt });
+    if (!autonomous || unsourceable || heldByMarker.includes(c.postId)) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable, found: c.found, createdAt: c.createdAt });
   }
 
   // ── Invitations (admins), with the join link that email may never carry ──

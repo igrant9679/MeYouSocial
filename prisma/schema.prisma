@@ -576,6 +576,8 @@ model BlogCitation {
   claim     String
   sourceUrl String?
   verified  Boolean  @default(false)
+  // What Find a source last found (lib/find-source.ts `Found` as JSON): pages read, and what each says. Null = never asked.
+  found     String?
   createdAt DateTime @default(now())
 
   post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -2597,6 +2599,9 @@ model SocialPost {
   // same export answers with this post instead of making another (lib/producer-intake.ts). An article's Social variant is
   // `social-variant:<variantId>` (2026-12-12): one variant, one post (lib/social/variant-share.ts).
   externalId         String?
+  // The brand check's last answer (lib/social/brand-check.ts `BrandCheck` as JSON): what was read, and the rules it
+  // breaks. Null = not read yet.
+  brandCheck         String?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

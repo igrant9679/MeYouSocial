@@ -569,6 +569,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["editor", "tabs", "gates"],
       },
       {
+        q: "How do I find a source for a claim?",
+        a: "Press **Find a source** beside the claim, in the **Inbox** or under **Citations** in the article's Review group. Publisher searches the web, reads up to six pages, and shows what each says about the claim, in up to a minute:\n\n· **Backs it**: the passage says the whole claim, its figures included.\n· **Backs part of it**: something close, or a figure is missing. Read it before you use it.\n· **Says something different**: check your sentence; this page can't be used.\n\nEach shows the exact words from the page, so you can judge without opening it. **Use this page** links it after the sentence and marks the claim verified. Nothing is chosen for you. You can still paste your own address.\n\nForums, social networks and your own site are left out. If nothing backs the claim, reword the sentence or press **Drop the claim**. To check a sentence that has no marker, add it under **Add a claim to verify** first. Elsie can look too: ask her to find a source for a claim.",
+        tags: ["find a source", "citation", "claim", "needs source", "reference", "evidence", "verify", "fact check"],
+        links: [{ label: "Open the Inbox →", href: "/inbox" }],
+      },
+      {
         q: "Why can't I publish a post?",
         a: "Look at **Before it goes out** on the article: publishing is blocked until every required check passes — SEO meta present, all citations verified, no [NEEDS SOURCE] markers, descriptive link text, and (by default) an approved featured image + branded OG image at your workspace dimensions. Each failing check has **Fix**, which opens the place you fix it. Admins can relax the image requirement under Brand → Tone & motifs → Asset policy.\n\nAn admin can override the checks, with one exception: an article with a **[NEEDS SOURCE]** marker still in its text is never published, because readers would see the marker. It waits at final approval, its page, the Inbox and Articles → Overview say so, and the articles behind it go out as usual. Give the marked sentence a source, or press **Drop the claim**, in the Inbox.\n\nThe **focus keyword** must be in the title or the meta title. It can hold several phrases separated by commas: any one of them in the title or meta title is enough, and the check says which it found.",
         tags: ["publish", "blocked", "gates", "images", "citations", "focus keyword"],

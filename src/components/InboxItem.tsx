@@ -1,3 +1,4 @@
+import { SourceFinder } from "@/components/SourceFinder";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CopyButton } from "@/components/CopyButton";
@@ -258,9 +259,10 @@ function partsFor(p: Props): Parts {
                   : "No source is attached to this sentence yet."}
               </p>
             </Panel>
+            {editor && <SourceFinder id={c.id} found={c.found} stayBack={p.stayBack} usedBack={decideBack} />}
             {editor && (
               <label className="text-xs flex flex-col gap-1">
-                <span className="font-semibold">A page that supports it</span>
+                <span className="font-semibold">Or paste a page that supports it</span>
                 <input name="sourceUrl" type="url" required form={MAIN} className="w-full text-sm" placeholder="https://… a source that actually supports it" />
               </label>
             )}

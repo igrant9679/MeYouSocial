@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-26-find-source",
+    date: "2026-12-26",
+    title: "Find a source for a claim",
+    body: "A claim that needs a source now has a Find a source button, in the Inbox and on the article's Review. It searches the web, reads the pages, and shows the ones that back the claim with the exact words that do. You pick one, and it is linked after the sentence.",
+    href: "/inbox",
+    cta: "Open the Inbox",
+  },
+  {
     id: "2026-12-25-full-post",
     date: "2026-12-25",
     title: "Threads, titles, boards and YouTube comments",
