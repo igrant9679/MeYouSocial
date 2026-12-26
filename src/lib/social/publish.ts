@@ -205,8 +205,10 @@ export function threadLeg(t: { provider: string; text: string | null; options: s
  * (Post now, Retry, the assistant) gets the same atomic claim here, so two of
  * them — or one of them and the sweep — can no longer send the same post
  * twice. Returns quietly when someone else holds the claim or it's already out.
+ * `decided`: an admin pressed send on this post now, which is the approval the
+ * brand check would otherwise ask for (lib/social/brand-hold.ts).
  */
-export async function publishSocialPost(postId: string, opts: { claimed?: boolean; only?: string[] } = {}): Promise<void> {
+export async function publishSocialPost(postId: string, opts: { claimed?: boolean; only?: string[]; decided?: boolean } = {}): Promise<void> {
   const post = await db.socialPost.findUnique({
     where: { id: postId },
     include: { targets: true, campaign: { select: { utmCampaign: true } } },
@@ -258,6 +260,14 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
   // on the post (E-SOC-07). The roll-up below still reads every leg.
   const sending = opts.only ? sendable.filter((t) => opts.only!.includes(t.id)) : sendable;
   if (sending.length === 0) return;
+
+  // The brand check (2026-12-26): a post that breaks a rule the company wrote
+  // waits on Approvals instead of going out. Already read by now, as a rule;
+  // this is for one scheduled for this very minute, or sent by an editor.
+  if (!opts.decided) {
+    const { holdIfItBreaks } = await import("@/lib/social/brand-hold");
+    if (await holdIfItBreaks(post.id, opts.claimed === true)) return;
+  }
 
   if (!opts.claimed) {
     // The claim for direct sends (the sweep claims before calling). Only one

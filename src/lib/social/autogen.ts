@@ -1,3 +1,4 @@
+import { holdNew, withinRules } from "@/lib/social/brand-hold";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { readJson } from "@/lib/db/json";
@@ -150,7 +151,19 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" came back too long to fit without cutting a sentence, or naming the wrong day, twice — skipped`);
     return false;
   }
-  const text = fitted.text;
+  const targetRows = targets.map((a) => ({ provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username ?? a.platform }));
+  // Read against the company's own rules before it is stored: rewritten once if it breaks one, else held below.
+  const branded = await withinRules({
+    workspaceId,
+    text: fitted.text,
+    targets: targetRows,
+    rewrite: async (post, request) => {
+      const next = await again(post, request);
+      const fit = next ? await fitPost({ raw: next, count: tagCount, house, limit: MAX_CHARS, rewrite: async () => null }) : null;
+      return fit && !wrongDay(fit.text, dates) ? fit.text : null;
+    },
+  });
+  const text = branded.text;
 
   // Optional campaign; validated so a stale id degrades to none.
   const campaignRaw = (await getSetting("social:autogen_campaign", workspaceId).catch(() => "")).trim();
@@ -178,15 +191,14 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
       scheduledAt,
       status,
       approval: requireApproval ? "pending" : null,
+      brandCheck: branded.check ? JSON.stringify(branded.check) : null,
       targets: {
-        create: targets.map((a) => ({
-          provider: a.platform,
-          accountId: a.accountId,
-          accountName: a.displayName ?? a.username ?? a.platform,
-        })),
+        create: targetRows,
       },
     },
   });
+  // Still breaks a rule: it waits on Approvals, keeping the slot it was given.
+  const brandHeld = await holdNew(post.id);
   const { jobs } = await import("@/lib/jobs");
   await jobs.enqueue("social.autoimage", { postId: post.id }, { refId: post.id, workspaceId });
 
@@ -195,7 +207,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     action: "social.post_generated",
     entityType: "social_post",
     entityId: post.id,
-    meta: { topic: topic.name, provider: res.provider, scheduled: Boolean(scheduledAt), ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}) },
+    meta: { topic: topic.name, provider: res.provider, scheduled: Boolean(scheduledAt) && !brandHeld, ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}) },
   });
   if (requireApproval) {
     await notify({

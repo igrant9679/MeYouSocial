@@ -47,6 +47,7 @@ export async function register() {
   const globals = globalThis as unknown as {
     __autopilotTimer?: ReturnType<typeof setInterval>;
     __socialTimer?: ReturnType<typeof setInterval>;
+    __brandCheckTimer?: ReturnType<typeof setInterval>;
     __metricsTimer?: ReturnType<typeof setInterval>;
     __accountHealthTimer?: ReturnType<typeof setInterval>;
     __analyticsTimer?: ReturnType<typeof setInterval>;
@@ -130,6 +131,15 @@ export async function register() {
   });
   globals.__socialTimer = setInterval(socialSweep, socialSec * 1000);
   console.log(`[social] scheduler armed — every ${socialSec}s`);
+
+  // The brand check: scheduled and waiting posts read against the company's own
+  // rules ahead of their time. Its own lock, so a slow model never delays a send.
+  const brandSweep = guarded("brand-check", 10 * 60_000, async () => {
+    const { checkUpcomingPosts } = await import("@/lib/social/brand-hold");
+    const { read, held } = await checkUpcomingPosts();
+    if (read) console.log(`[brand-check] read ${read} post(s), held ${held}`);
+  });
+  globals.__brandCheckTimer = setInterval(brandSweep, 60 * 1000);
 
   // Background-job worker. Two responsibilities, both impossible before the
   // queue became durable: requeue jobs abandoned mid-run (a redeploy kills the

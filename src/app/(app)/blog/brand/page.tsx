@@ -1,3 +1,5 @@
+import { BRAND_CHECK_KEY, brandCheckOn, rulesFrom } from "@/lib/social/brand-check";
+import { getSetting } from "@/lib/settings";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 import { Banner } from "@/components/SocialPostCard";
@@ -57,12 +59,14 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const { ok, err } = sp;
   const view = readToneState(sp);
+  const checkOn = brandCheckOn(await getSetting(BRAND_CHECK_KEY, workspace.id).catch(() => ""));
   const [brand, directives, defaults, platformMap] = await Promise.all([
     getBrandKit(workspace.id),
     ensureMotifDirectives(workspace.id),
     db.motifDefault.findMany({ where: { workspaceId: workspace.id }, orderBy: [{ tier: "asc" }, { createdAt: "asc" }] }),
     getPlatformMotifs(workspace.id),
   ]);
+  const rules = rulesFrom(brand.toneGuardrails).length;
   const renderRules = parseRenderRules(brand.renderRules);
   const history = await db.motifDirectiveVersion.findMany({
     where: { directiveId: { in: directives.map((d) => d.id) } },
@@ -303,6 +307,12 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
             disabled={!admin}
           />
         </label>
+        <p className="text-xs text-[var(--mute)] m-0" data-brand-check-note>
+          {!checkOn ? <>The brand check is <b>off</b>, so no post is held for breaking these. </>
+            : rules ? <>{rules === 1 ? "1 rule" : `${rules} rules`} saved. A social post that breaks one waits on <Link href="/social/approvals" className="underline">Approvals</Link>, with the rule and the words. </>
+            : <>No rules saved yet, so posts aren&apos;t checked. Write one rule to a line; a social post that breaks one will wait on Approvals. </>}
+          <Link href="/setup?open=brandCheck" className="underline">Turn the check on or off in Settings</Link>
+        </p>
         {admin && <AiAssist field="brand.guardrails" target="toneGuardrails" />}
 
         <div>

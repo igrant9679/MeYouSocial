@@ -1,3 +1,7 @@
+import { brandReason } from "@/lib/social/brand-hold";
+import { heldFoot } from "@/lib/social/brand-check";
+import { BrandReason } from "@/components/BrandReason";
+import { getSetting } from "@/lib/settings";
 import Link from "next/link";
 import { getUtmConfig } from "@/lib/social/utm";
 import { redirect } from "next/navigation";
@@ -127,6 +131,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   ]);
 
   const droppedTargets = post.targets.length - selectedIds.length;
+  const brand = post.approval === "pending" || post.approval === "changes" ? brandReason(post) : null;
   // The review thread (E-SOC-02), wherever the post is in review or has notes.
   const thread = (await threadsFor([post.id])).get(post.id) ?? [];
 
@@ -155,6 +160,12 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
           {droppedTargets} of this post&apos;s target account{droppedTargets === 1 ? " is" : "s are"} no longer connected, so
           {droppedTargets === 1 ? " it isn't" : " they aren't"} pre-selected below. Saving now would drop
           {droppedTargets === 1 ? " that target" : " those targets"}.
+        </div>
+      )}
+
+      {brand && (
+        <div className="mb-3">
+          <BrandReason {...brand} foot={heldFoot(post.brandCheck, (await getSetting("social:require_approval", workspace.id).catch(() => "")) === "true")} />
         </div>
       )}
 

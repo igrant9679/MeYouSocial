@@ -483,3 +483,15 @@ export async function setMadeWithAiAction(formData: FormData) {
   revalidatePath("/setup", "layout");
   backTo(mode!.value === "off" ? "No post carries the networks' AI label now." : `The networks' AI label now goes on ${mode!.value === "all" ? "every post" : "the posts an AI wrote"}.`, "ok");
 }
+
+/** The brand check on posts, On or Off (lib/social/brand-hold.ts reads it). */
+export async function setBrandCheckAction(formData: FormData) {
+  const backTo: Flash = settingsOr(formData, "/setup");
+  const { workspace } = await requireRole("ADMIN");
+  const { BRAND_CHECK_KEY } = await import("@/lib/social/brand-check");
+  const raw = String(formData.get("brandCheck") ?? "").trim();
+  if (raw !== "on" && raw !== "off") backTo("Pick On or Off.");
+  await setWorkspaceSetting(workspace.id, BRAND_CHECK_KEY, raw);
+  revalidatePath("/setup", "layout");
+  backTo(raw === "off" ? "Posts are no longer read against your brand rules." : "Posts are read against your brand rules before they go out.", "ok");
+}

@@ -24,7 +24,7 @@ import {
 import { SettingsList, type SettingEdit, type SettingRow } from "@/components/SettingsList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Banner } from "@/components/SocialPostCard";
-import { setMadeWithAiAction, setRequireApprovalAction, setSocialPerWeekAction } from "@/app/actions/social-workflow";
+import { setBrandCheckAction, setMadeWithAiAction, setRequireApprovalAction, setSocialPerWeekAction } from "@/app/actions/social-workflow";
 import { saveWeeklyArticleTargetAction, setFunctionModeAction, toggleFullAutonomyAction, toggleGlobalPauseAction } from "@/app/actions/blog-governance";
 import { savePostingTimeZoneAction } from "@/app/actions/social-slots";
 import { saveVideoBudgetAction } from "@/app/actions/ai-spend";
@@ -32,6 +32,7 @@ import { renameWorkspaceAction } from "@/app/actions/admin";
 import { setStudioEnabledAction } from "@/app/actions/setup";
 import { PUBLISH_HOURS_KEY, hoursChoice } from "@/lib/publish-hours";
 import { MADE_WITH_AI_KEY, readMadeWithAi } from "@/lib/social/platform-options";
+import { BRAND_CHECK_KEY, brandCheckOn, rulesFrom } from "@/lib/social/brand-check";
 
 // Settings is one list (2026-12-06, the "Settings" mock-up, the owner's "Build Settings"): every
 // setting in five groups, each row with its value now. A small one changes in place through the
@@ -51,6 +52,7 @@ const ACTIONS: Record<SettingAction, (formData: FormData) => Promise<void>> = {
   rename: renameWorkspaceAction,
   studio: setStudioEnabledAction,
   madeWithAi: setMadeWithAiAction,
+  brandCheck: setBrandCheckAction,
 };
 
 const PROVIDER_NAMES: Record<string, string> = { anthropic: "Claude", google: "Gemini", openrouter: "OpenRouter", deepseek: "DeepSeek", openai: "OpenAI", xai: "Grok" };
@@ -72,7 +74,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
   const now = new Date(requestNow());
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
 
-  const [o, modes, pauseOn, studio, me, tokens, jobsGaveUp, budgetRaw, tokensUsed, video, prices, sender, weeklyRaw, publishDayRaw, autogenRaw, hoursRaw, madeWithAiRaw] = await Promise.all([
+  const [o, modes, pauseOn, studio, me, tokens, jobsGaveUp, budgetRaw, tokensUsed, video, prices, sender, weeklyRaw, publishDayRaw, autogenRaw, hoursRaw, madeWithAiRaw, brandCheckRaw, brandKit] = await Promise.all([
     setupOverview(ws),
     getModes(ws),
     isPauseSwitchOn(ws),
@@ -90,6 +92,8 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
     getSetting("social:autogen", ws).catch(() => ""),
     getSetting(PUBLISH_HOURS_KEY, ws).catch(() => ""),
     getSetting(MADE_WITH_AI_KEY, ws).catch(() => ""),
+    getSetting(BRAND_CHECK_KEY, ws).catch(() => ""),
+    db.brandKit.findUnique({ where: { workspaceId: ws }, select: { toneGuardrails: true } }),
   ]);
   const preview = admin ? await autonomyPreview(ws).catch(() => null) : null;
   const a = o.autonomy;
@@ -122,6 +126,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
     publishDay: /^[0-6]$/.test(publishDayRaw) ? publishDayRaw : "",
     publishHours: hoursChoice(hoursRaw, /^[0-6]$/.test(publishDayRaw)),
     madeWithAi: readMadeWithAi(madeWithAiRaw),
+    brandCheck: brandCheckOn(brandCheckRaw) ? "on" : "off",
     tz: o.schedule.timeZoneConfigured ? tz : "",
     videoBudget: video?.budget ? String(video.budget) : "",
     name: workspace.name,
@@ -167,6 +172,10 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
   const hintFor = (id: string): string | undefined => {
     if (id === "perWeekSocial" && modeOf("social") === "manual") return "Social posts is Off above, so the engine writes none until it is On.";
     if (id === "publishDay" && modeOf("publishing") !== "auto") return "Publishing articles is not By itself, so the day has no effect until it is.";
+    if (id === "brandCheck" && brandCheckOn(brandCheckRaw)) {
+      const n = rulesFrom(brandKit?.toneGuardrails).length;
+      return n ? `${plural(n, "rule")} written on Tone & motifs.` : "No rules are written yet, so nothing is checked. Write them on Tone & motifs, under Tone guardrails.";
+    }
     if (id === "publishHours" && modeOf("publishing") !== "auto") return "Publishing articles is not By itself, so the hours have no effect until it is.";
     if (["ideas", "drafts", "social", "publishing"].includes(id) && a.on) return "Full autonomy is On. When it is turned off, this step goes back to what it was before.";
     if (id === "autonomy" && !a.on && a.requireApproval) return "Social post approval still holds: posts wait for an admin while it says so.";

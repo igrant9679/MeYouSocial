@@ -1,3 +1,5 @@
+import { breaksToShow, heldFoot, heldHeading, type BrandBreak, type CheckablePost } from "@/lib/social/brand-check";
+import { getSetting } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { publishStops, runBlogChecks } from "@/lib/blog-checks";
 import { publishHold } from "@/lib/blog-gates";
@@ -38,6 +40,8 @@ export type InboxSocialPost = {
   approval: string;
   /** Pictures or videos attached — the Inbox shows the text and says how many there are to look at. */
   media: number;
+  /** The brand rules it breaks, and what fixing it does (lib/social/brand-check.ts); null when that isn't why it waits. */
+  brand: { heading: string; breaks: BrandBreak[]; foot: string } | null;
 };
 
 export type InboxArticle = {
@@ -161,8 +165,9 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     where: { workspaceId, approval: "pending" },
     orderBy: { createdAt: "asc" },
     take: 12,
-    include: { targets: { select: { provider: true } } },
+    include: { targets: { select: { provider: true, text: true, firstComment: true, options: true } } },
   });
+  const workflowOn = (await getSetting("social:require_approval", workspaceId).catch(() => "")) === "true";
   const authorIds = [...new Set(pendingPosts.map((p) => p.createdById).filter((x): x is string => !!x))];
   const authors = authorIds.length
     ? await db.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true, email: true } })
@@ -177,6 +182,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     providers: [...new Set(p.targets.map((t) => t.provider))],
     approval: p.approval ?? "pending",
     media: mediaCount(p.mediaKeys),
+    brand: brandWhy(p, workflowOn),
   }));
 
   // ── Articles held at review — with the check that holds them ────────────
@@ -385,4 +391,10 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     socialPosts: awakePosts, articles: awakeArticles, questions: awakeQuestions, images: awakeImages.slice(0, 12),
     citations: awakeCitations.slice(0, 12), invitations: awakeInvitations, counts, total, autonomous, snoozed, assignees,
   };
+}
+
+/** The brand rules a waiting post breaks, for its card. */
+function brandWhy(p: CheckablePost & { brandCheck: string | null }, workflowOn: boolean): InboxSocialPost["brand"] {
+  const breaks = breaksToShow(p);
+  return breaks.length ? { heading: heldHeading(breaks.length), breaks, foot: heldFoot(p.brandCheck, workflowOn) } : null;
 }

@@ -17,6 +17,8 @@ import { cancelReconnectRetryAction, checkReconnectAction, reconnectAndRetryActi
 import { askZernioAction } from "@/app/actions/social-unanswered";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DeleteButton } from "@/components/DeleteButton";
+import { brandReason } from "@/lib/social/brand-hold";
+import { BrandReason } from "@/components/BrandReason";
 import { MediaThumbs, STATUS_STYLE } from "@/components/SocialPostCard";
 import { PostPreviewButton } from "@/components/PostPreview";
 import { previewPostsFor } from "@/lib/social/post-preview-data";
@@ -66,6 +68,7 @@ export default async function SocialPostPage({ params, searchParams }: { params:
 
   const st = STATUS_STYLE[post.status] ?? STATUS_STYLE.draft;
   const unsent = post.status === "draft" || post.status === "scheduled";
+  const brand = unsent && (post.approval === "pending" || post.approval === "changes") ? brandReason(post) : null;
   const canRetry = editor && (post.status === "failed" || post.status === "partial");
   const unsure = [...new Set(post.targets.filter((t) => t.status === "failed" && mayHavePosted(t.error)).map((t) => networkFor(t.provider)?.label ?? t.provider))];
   // Only a send with no Zernio id can be looked up in Zernio's list (lib/social/unanswered.ts).
@@ -165,6 +168,8 @@ export default async function SocialPostPage({ params, searchParams }: { params:
           )}
         </div>
       )}
+
+      {brand && <div className="mb-3"><BrandReason {...brand} foot="It waits on Approvals." /></div>}
 
       <div className="card mb-3">
         <p className="text-sm text-[var(--slate)] whitespace-pre-wrap m-0">{post.text || <span className="text-[var(--mute)] italic">(image only)</span>}</p>

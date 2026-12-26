@@ -6227,3 +6227,27 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
   error and no read time, and `listNotes` says what the network lacks.
 - **A script's promotion posts** open Compose (`?script=&promo=`, `lib/script-promo.ts`): their network's accounts ticked, the
   X thread on, one post per paragraph (`threadText`). The blog version becomes ONE article in drafting (`publish.blog_article`).
+
+## ⚠ The brand check on posts, and Find a source for a claim (2026-12-26, the owner's "Start brand check" and "give me a way to find a source")
+
+`npm run eval:brand-check`, `eval:find-source` (pure), `eval:brand-source-db` (throwaway DB only).
+- **The rules are the ones a person wrote**: `BrandKit.toneGuardrails`, parted by `rulesFrom` (`lib/social/brand-check.ts`).
+  None written = nothing to check, and Settings and Tone & motifs say so. Never rules made up from the tone or the facts.
+- **A breach is a hold on Approvals** (`approval: "pending"`, its time kept; `lib/social/brand-hold.ts`), so every path that
+  refuses an unapproved post refuses it. Its quote must be in the post, else it is dropped; the reason is `brandReason`
+  (Approvals, the Inbox, the post, its editor), and words edited out since aren't shown.
+- **Read once per words and rules** (`SocialPost.brandCheck`, `checkKey`): by the engine's writers before storing
+  (`withinRules`: rewritten once, else `holdNew`), by the minute pass (`checkUpcomingPosts`, its own lock), else at the send
+  (`holdIfItBreaks`, before the claim in `publishSocialPost`). ⚠ Recording an answer keeps `updatedAt`: an editor's kept
+  changes compare it. A retry of failed legs isn't read again.
+- **An admin's yes outranks the rules** until the words or rules change: `approvedCheck` in `approvePost` and Elsie's
+  approve; `decided` for an admin's own Post now. A new way to approve a post must write it too.
+- **A fixed text goes back by itself** only where the check alone held it (`held`), the approval workflow is off, and nobody
+  asked for changes (`takenOver`); never into a schedule its networks refuse.
+- **No answer is not an answer**: a refusing provider or the mock leaves the post unread, it goes out at its time, and
+  `social.brand_unread` is in the audit log. Never "fine", never held for an outage.
+- **Find a source chooses nothing** (`lib/find-source.ts`, `find-source-run.ts`; kept on `BlogCitation.found`): a page is
+  offered only with a passage that is on the page as read, never from a search snippet; "Backs it" needs the claim's own
+  figures in the passage; a page that says something different can't be used; forums, social networks and the company's own
+  site are left out. A search or a model that didn't answer is said, never "none backs it". Use this page is
+  `verifyCitationAction`, the same step as pasting an address. Not offered over MCP (the app has its own search).

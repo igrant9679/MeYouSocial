@@ -31,7 +31,7 @@ import { MADE_WITH_AI_MODES } from "@/lib/social/platform-options";
 export type SettingGroupId = "who" | "runs" | "when" | "keys" | "workspace";
 export type SettingKind = "page" | "choice" | "number" | "text";
 /** The actions an in-place row posts to; the page maps each to its server action. */
-export type SettingAction = "approval" | "autonomy" | "mode" | "weekly" | "socialWeekly" | "timezone" | "videoBudget" | "rename" | "studio" | "madeWithAi";
+export type SettingAction = "approval" | "autonomy" | "mode" | "weekly" | "socialWeekly" | "timezone" | "videoBudget" | "rename" | "studio" | "madeWithAi" | "brandCheck";
 
 export type SettingOption = { value: string; label: string; means: string; effect: string };
 
@@ -171,6 +171,17 @@ export const SETTINGS: readonly SettingDef[] = [
         ? "No post carries a network's AI label. A tick on a post's TikTok card still labels that video."
         : `${m.value === "all" ? "Every post" : "Every post an AI wrote (the engine, Elsie, Caption Studio, an AI app)"} carries the AI label on TikTok (videos), YouTube, Instagram, Facebook (videos), Pinterest and X (with a picture or video). LinkedIn and Threads have none to set.`,
     })),
+  },
+
+  {
+    // 2026-12-26: posts read against Tone & motifs → Tone guardrails before they go out (lib/social/brand-hold.ts).
+    id: "brandCheck", group: "runs", kind: "choice", name: "Brand check on posts", note: "Whether a post that breaks one of your written rules is held",
+    href: "/blog/brand?show=kit", more: "Your rules, on Tone & motifs", who: "admin", words: "brand check rules guardrails tone voice hold compliance banned words",
+    form: { action: "brandCheck", field: "brandCheck" },
+    options: [
+      { value: "on", label: "On", means: "A post that breaks a rule waits on Approvals", effect: "Every social post is read against your Tone guardrails before it goes out. One that breaks a rule waits on Approvals and says which rule and which words. With no rules written there is nothing to check." },
+      { value: "off", label: "Off", means: "Posts go out without the check", effect: "Posts are no longer read against your rules. The writers are still given them. A post held already keeps waiting for an admin." },
+    ],
   },
 
   // ── When things go out ─────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { holdNew, withinRules } from "@/lib/social/brand-hold";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -243,7 +244,25 @@ async function writePostFromIdea(
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} came back too long to fit without cutting a sentence, twice — skipped`);
     return { ok: false, unusable: true, message: "The post came out too long to fit without cutting a sentence in half, even after asking for a shorter one. Nothing was saved — try again, or write it in Compose." };
   }
-  const text = fitted.text;
+  const targetRows = targets.map((a) => ({
+    provider: a.platform,
+    accountId: a.accountId,
+    accountName: a.displayName ?? a.username ?? a.platform,
+    // An article's own title names the pin or the video (roadmap step 4); an idea's working title never does.
+    options: titledOptions(a.platform, idea.sourceBlogPost?.title),
+  }));
+  // Read against the company's own rules before it is stored: rewritten once if it breaks one, else held below.
+  const branded = await withinRules({
+    workspaceId,
+    text: fitted.text,
+    targets: targetRows,
+    rewrite: async (post, request) => {
+      const next = await again(post, request);
+      const fit = next ? await fitPost({ raw: next, count: tagCount, house, limit, rewrite: async () => null }) : null;
+      return fit && !wrong(fit.text) ? fit.text : null;
+    },
+  });
+  const text = branded.text;
   const stillWrong = wrong(text);
   if (stillWrong) return stillWrong;
 
@@ -288,14 +307,9 @@ async function writePostFromIdea(
       timeChosen,
       status,
       approval,
+      brandCheck: branded.check ? JSON.stringify(branded.check) : null,
       targets: {
-        create: targets.map((a) => ({
-          provider: a.platform,
-          accountId: a.accountId,
-          accountName: a.displayName ?? a.username ?? a.platform,
-          // An article's own title names the pin or the video (roadmap step 4); an idea's working title never does.
-          options: titledOptions(a.platform, idea.sourceBlogPost?.title),
-        })),
+        create: targetRows,
       },
     },
   });
@@ -309,6 +323,8 @@ async function writePostFromIdea(
     await db.socialPost.delete({ where: { id: post.id } });
     return { ok: false, message: "That idea was drafted a moment ago by someone else." };
   }
+  // Still breaks a rule: it waits on Approvals, keeping the time it was given.
+  const brandHeld = await holdNew(post.id);
   const { jobs } = await import("@/lib/jobs");
   await jobs.enqueue("social.autoimage", { postId: post.id, ...(who.headline ? { headline: who.headline } : {}) }, { refId: post.id, workspaceId });
 
@@ -318,7 +334,7 @@ async function writePostFromIdea(
     action: who.share ? "social.article_shared" : "social.post_generated",
     entityType: "social_post",
     entityId: post.id,
-    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, provider: res.provider, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}), ...(who.placement ? { placement: who.placement, status } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
+    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, provider: res.provider, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}), ...(who.placement ? { placement: who.placement, status } : {}), ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
   });
   if (approval === "pending") {
     await notify({

@@ -137,7 +137,7 @@ export async function postSocialVariantAction(formData: FormData) {
   // whose post is gone reads as "may have posted", never as ready to send.
   await db.socialVariant.update({ where: { id }, data: { status: "posting" } });
   const { publishSocialPost } = await import("@/lib/social/publish");
-  await publishSocialPost(postId).catch(() => undefined);
+  await publishSocialPost(postId, { decided: true }).catch(() => undefined);
   const sent = await db.socialPost.findUnique({
     where: { id: postId },
     select: { status: true, targets: { select: { provider: true, accountName: true, status: true, error: true, providerPostId: true } } },

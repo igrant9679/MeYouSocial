@@ -138,6 +138,8 @@ export async function recycleEvergreenPosts(): Promise<number> {
           // The source was approved (or predates the workflow); its content is
           // unchanged, so the clone inherits that standing.
           approval: source.approval,
+          // …and what the brand check said of it. Another wording, or new rules, is read again.
+          brandCheck: source.brandCheck,
           targets: {
             create: targets.map((t) => ({
               provider: t.provider,

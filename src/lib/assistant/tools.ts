@@ -958,7 +958,8 @@ export const TOOLS: Tool[] = [
           queuedAt = await nextFreeSlot(ctx.workspaceId, post.id, post.category);
         }
       }
-      await db.socialPost.update({ where: { id: post.id }, data: { approval: "approved", approvedById: ctx.userId, approvedAt: new Date(), reviewNote: null, ...(queuedAt ? { scheduledAt: queuedAt, timeChosen: false } : {}), status: scheduleIt || queuedAt ? "scheduled" : "draft" } });
+      const cleared = await (await import("@/lib/social/brand-hold")).approvedCheck(post.id);
+      await db.socialPost.update({ where: { id: post.id }, data: { ...(cleared ? { brandCheck: cleared } : {}), approval: "approved", approvedById: ctx.userId, approvedAt: new Date(), reviewNote: null, ...(queuedAt ? { scheduledAt: queuedAt, timeChosen: false } : {}), status: scheduleIt || queuedAt ? "scheduled" : "draft" } });
       await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "social.approved", entityType: "social_post", entityId: post.id, meta: { via: "assistant", ...(queuedAt ? { autoQueuedAt: queuedAt.toISOString() } : {}) } });
       return scheduleIt ? "approved — it keeps its scheduled time" : queuedAt ? `approved and queued for ${when(queuedAt)}` : "approved — it is a draft; queue_social_post or send_social_post_now next";
     },
@@ -1171,7 +1172,7 @@ export const TOOLS: Tool[] = [
       if (post.approval === "pending" || post.approval === "changes") return "not approved yet";
       if (!post.targets.length) return "no networks on this post";
       const { publishSocialPost } = await import("@/lib/social/publish");
-      await publishSocialPost(post.id);
+      await publishSocialPost(post.id, { decided: true });
       // A leg a network was certain to reject fails before sending, with why.
       const after = await db.socialPost.findUnique({ where: { id: post.id }, include: { targets: { select: { provider: true, accountName: true, status: true, error: true } } } });
       return (await import("@/lib/social/send-notice")).sendNotice(after?.status ?? "", after?.targets ?? []).text;

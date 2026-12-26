@@ -49,6 +49,14 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     cta: "Open the Inbox",
   },
   {
+    id: "2026-12-26-brand-check",
+    date: "2026-12-26",
+    title: "Posts are checked against your brand rules",
+    body: "Every social post is read against the rules you wrote under Tone guardrails before it goes out. One that breaks a rule waits on Approvals and shows the rule and the words. Fix the words and it goes back to its time by itself, or an admin approves it as it is. With no rules written, nothing is checked.",
+    href: "/blog/brand?show=kit",
+    cta: "Write your rules",
+  },
+  {
     id: "2026-12-25-full-post",
     date: "2026-12-25",
     title: "Threads, titles, boards and YouTube comments",

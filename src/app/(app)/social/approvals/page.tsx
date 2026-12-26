@@ -11,6 +11,9 @@ import {
   APPROVALS_PATH, GROUP_HEAD, HELD_MENU_TEXT, approvalsHref, byWho, canTick, countLine, heldTitle, linkLine, metaLine, nextAfter,
   openActions, orderHeld, pickOpen, rowLine, type HeldMenuKey,
 } from "@/lib/social/approvals-view";
+import { brandReason } from "@/lib/social/brand-hold";
+import { heldFoot } from "@/lib/social/brand-check";
+import { BrandReason } from "@/components/BrandReason";
 import { threadsFor } from "@/lib/social/post-comments";
 import { previewPostsFor } from "@/lib/social/post-preview-data";
 import { brandAvatarUrl } from "@/lib/brand-avatar";
@@ -103,6 +106,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
   const stayBack = approvalsHref(cur?.id);
   const actions = cur ? openActions(cur, isAdmin) : { buttons: [], menu: [] };
   const short = cur ? heldTitle(cur.text) : "";
+  const reason = cur ? brandReason(cur) : null;
   const editHref = cur ? `/social/${cur.id}/edit?back=${encodeURIComponent(stayBack)}` : "";
 
   const menu = cur && actions.menu.length > 0 && (
@@ -146,7 +150,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
       {!requireApproval && (
         <div className="card mb-3 text-xs text-[var(--mute)]" data-workflow-off>
           The approval workflow is <b>off</b>, so new posts {autoqueue ? "go straight to the queue" : "stay as drafts until someone queues them (auto-queue is off)"}. Posts from an AI app or
-          Producer Studio wait here all the same; any other listed below was held while it was on.{" "}
+          Producer Studio wait here all the same, and so does a post that breaks one of your brand rules; any other listed below was held while it was on.{" "}
           {isAdmin && <Link href="/setup/people" className="underline">Turn it on under Settings → People</Link>}
         </div>
       )}
@@ -163,7 +167,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
           tone="clear"
           icon={<Check className="w-5 h-5" style={{ color: "var(--green-on)" }} />}
           line="No post is waiting for review."
-          note="Posts wait here while the approval workflow is on; the ones an AI app or Producer Studio makes always do."
+          note="Posts wait here while the approval workflow is on. The ones an AI app or Producer Studio makes always do, and so does one that breaks a brand rule."
           action={{ label: "Compose a post", href: "/social/compose" }}
         />
         {/* The record of links sent to clients stays reachable with nothing held, as the old card's was. */}
@@ -188,7 +192,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
             ) : (
               <ul className="m-0 p-0 list-none">
                 {pending.map((p) => (
-                  <Row key={p.id} id={p.id} on={p.id === cur.id} title={heldTitle(p.text)} line={rowLine(by(p), p.scheduledAt, now, fmt)} nets={nets(p)} tick={canTick(p, isAdmin, pending.length)} />
+                  <Row key={p.id} id={p.id} on={p.id === cur.id} title={heldTitle(p.text)} line={rowLine(by(p), p.scheduledAt, now, fmt)} nets={nets(p)} breaks={!!brandReason(p)} tick={canTick(p, isAdmin, pending.length)} />
                 ))}
               </ul>
             )}
@@ -200,7 +204,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
                 </div>
                 <ul className="m-0 p-0 list-none">
                   {changes.map((p) => (
-                    <Row key={p.id} id={p.id} on={p.id === cur.id} title={heldTitle(p.text)} line={rowLine(by(p), p.scheduledAt, now, fmt)} nets={nets(p)} tick={false} />
+                    <Row key={p.id} id={p.id} on={p.id === cur.id} title={heldTitle(p.text)} line={rowLine(by(p), p.scheduledAt, now, fmt)} nets={nets(p)} breaks={!!brandReason(p)} tick={false} />
                   ))}
                 </ul>
               </>
@@ -217,6 +221,8 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
                 )}
               </div>
             )}
+
+            {reason && <BrandReason {...reason} foot={cur.approval === "pending" ? heldFoot(cur.brandCheck, requireApproval) : undefined} />}
 
             <div className="min-w-0">
               <h2 className="font-mono font-bold text-lg leading-snug m-0 break-words" data-open-title>{short}</h2>
@@ -285,13 +291,14 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
 }
 
 /** One held post in the list: a tick (an admin's, when more than one waits), and the link that opens it. */
-function Row({ id, on, title, line, nets, tick }: { id: string; on: boolean; title: string; line: string; nets: string; tick: boolean }) {
+function Row({ id, on, title, line, nets, breaks, tick }: { id: string; on: boolean; title: string; line: string; nets: string; breaks: boolean; tick: boolean }) {
   return (
     <li className="flex items-start gap-2 px-3 py-2 border-t border-[var(--line)]" style={on ? { background: "var(--accent-soft)", boxShadow: "inset 3px 0 0 var(--accent)" } : undefined} data-held-row={id} data-on={on ? "" : undefined}>
       {tick && <input type="checkbox" name="sel" value={id} form={BULK} aria-label={`Tick: ${title}`} className="mt-1 shrink-0" />}
       <Link href={approvalsHref(id)} aria-current={on ? "true" : undefined} className="min-w-0 flex-1 block">
         <span className="block text-sm font-semibold truncate">{title}</span>
         <span className="block text-2xs text-[var(--mute)] truncate">{line}</span>
+        {breaks && <span className="block text-2xs font-semibold" style={{ color: "var(--amber-on)" }} data-row-breaks>Breaks a brand rule</span>}
         {nets && <span className="block font-mono text-micro text-[var(--mute)] truncate">{nets}</span>}
       </Link>
     </li>

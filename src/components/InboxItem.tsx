@@ -1,4 +1,5 @@
 import { SourceFinder } from "@/components/SourceFinder";
+import { BrandReason } from "@/components/BrandReason";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CopyButton } from "@/components/CopyButton";
@@ -197,6 +198,7 @@ function partsFor(p: Props): Parts {
         ) : <p className={READ_ONLY} data-read-only>An admin approves this.</p>,
         body: (
           <>
+            {post.brand && <BrandReason {...post.brand} />}
             <Panel label="The post, as written">
               <p className="text-sm m-0 whitespace-pre-wrap leading-relaxed break-words" data-inbox-text>{post.text}</p>
               {post.media > 0 && (
@@ -526,7 +528,9 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
         ? `It asked for ${formatZonedMoment(at!, timeZone)}; approved, it keeps that time.`
         : `${at ? `It asked for ${formatZonedMoment(at, timeZone)}, which has passed. ` : ""}${autoqueue ? "Approved, it takes the next free posting slot." : "Approved, it becomes a draft, ready to queue or send: queue-on-approval is off."}`;
       return {
-        why: `This workspace holds posts for an admin's yes before they are scheduled or sent. ${then}`,
+        why: item.post.brand
+          ? `It breaks a rule your company wrote (Tone & motifs, Tone guardrails), so it was held instead of sent. ${then}`
+          : `This workspace holds posts for an admin's yes before they are scheduled or sent. ${then}`,
         left: "Until someone decides, it is not sent — even when its time comes.",
       };
     }

@@ -472,7 +472,7 @@ export async function createSocialPostAction(formData: FormData) {
     // the claim. Without it publish's own claim (draft/scheduled/failed only)
     // matched nothing and returned — from 2026-10-26 to 11-03 Post now sent
     // nothing, and the reconciler failed it as "interrupted" 15 minutes later.
-    await publishSocialPost(post.id, { claimed: true });
+    await publishSocialPost(post.id, { claimed: true, decided: membership.role === "ADMIN" });
     revalidatePath("/social", "layout");
     const said = await whatWasSent(post.id);
     backTo(said.text, said.kind);
@@ -515,9 +515,15 @@ async function assertApprovedForSend(
 async function whatWasSent(postId: string) {
   const after = await db.socialPost.findUnique({
     where: { id: postId },
-    select: { status: true, targets: { select: { provider: true, accountName: true, status: true, error: true } } },
+    select: { status: true, approval: true, text: true, firstComment: true, brandCheck: true, targets: { select: { provider: true, accountName: true, status: true, error: true, text: true, firstComment: true, options: true } } },
   });
   if (!after) return { kind: "err" as const, text: "Nothing was sent: that post isn't here any more." };
+  // The brand check held it instead of sending it.
+  if (after.approval === "pending") {
+    const { breaksToShow, notSentLine } = await import("@/lib/social/brand-check");
+    const breaks = breaksToShow(after);
+    if (breaks.length) return { kind: "err" as const, text: notSentLine(breaks) };
+  }
   return sendNotice(after.status, after.targets);
 }
 
@@ -528,7 +534,7 @@ export async function publishNowAction(formData: FormData) {
   const post = await db.socialPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post || post.status === "posted") backTo("Nothing to publish.");
   await assertApprovedForSend(workspace.id, membership.role, post!);
-  await publishSocialPost(post!.id);
+  await publishSocialPost(post!.id, { decided: membership.role === "ADMIN" });
   revalidatePath("/social", "layout");
   const said = await whatWasSent(post!.id);
   backTo(said.text, said.kind);

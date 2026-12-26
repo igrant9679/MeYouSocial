@@ -1,3 +1,4 @@
+import { takenOver } from "@/lib/social/brand-check";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
@@ -65,6 +66,10 @@ export async function approvePost(workspaceId: string, userId: string, id: strin
     queuedAt = await nextFreeSlot(workspaceId, post.id, post.category);
   }
 
+  // An admin's yes covers these words under these rules: the brand check doesn't hold them again.
+  const { approvedCheck } = await import("@/lib/social/brand-hold");
+  const cleared = await approvedCheck(post.id).catch(() => undefined);
+
   // Claimed in the write: a second reviewer (or a second bulk press) finds it
   // already decided and changes nothing.
   const r = await db.socialPost.updateMany({
@@ -74,6 +79,7 @@ export async function approvePost(workspaceId: string, userId: string, id: strin
       approvedById: userId,
       approvedAt: new Date(),
       reviewNote: null,
+      ...(cleared ? { brandCheck: cleared } : {}),
       ...(at ? { scheduledAt: at, timeChosen: true } : {}),
       ...(queuedAt ? { scheduledAt: queuedAt, timeChosen: false } : {}),
       status: scheduleIt || queuedAt ? "scheduled" : "draft",
@@ -124,12 +130,12 @@ export async function approvePost(workspaceId: string, userId: string, id: strin
 
 /** Send one pending post back to its author. A note is also the first entry on its review thread. */
 export async function requestChanges(workspaceId: string, userId: string, id: string, note: string): Promise<Decided> {
-  const post = await db.socialPost.findFirst({ where: { id, workspaceId }, select: { id: true, approval: true, createdById: true, text: true } });
+  const post = await db.socialPost.findFirst({ where: { id, workspaceId }, select: { id: true, approval: true, createdById: true, text: true, brandCheck: true } });
   if (!post) return { ok: false, message: "Post not found." };
   if (post.approval !== "pending") return { ok: false, message: "That post isn't waiting for approval." };
   const r = await db.socialPost.updateMany({
     where: { id: post.id, workspaceId, approval: "pending" },
-    data: { approval: "changes", reviewNote: note || null, status: "draft" },
+    data: { approval: "changes", reviewNote: note || null, status: "draft", brandCheck: takenOver(post.brandCheck) },
   });
   if (!r.count) return { ok: false, message: "That post isn't waiting for approval." };
   if (note) await db.socialPostComment.create({ data: { postId: post.id, authorId: userId, body: note, kind: "changes" } });
