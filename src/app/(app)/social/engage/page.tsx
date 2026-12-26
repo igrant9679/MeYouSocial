@@ -18,7 +18,7 @@ import {
   type InboxConversation,
   type InboxCommentablePost,
 } from "@/lib/zernio/inbox";
-import { cachedInboxList } from "@/lib/zernio/inbox-cache";
+import { cachedInboxList, notAsked } from "@/lib/zernio/inbox-cache";
 import { SocialHeader } from "@/components/SocialPostCard";
 import { SubmitButton } from "@/components/SubmitButton";
 import { SoftGetForm } from "@/components/SoftGetForm";
@@ -42,7 +42,7 @@ import {
 import { assignableMembers, savedRepliesFor, windowClosesAt } from "@/lib/inbox-team";
 import {
   ENGAGE_PATH, SHOWS, CHIP_LABEL, KIND_LABEL, STATE_KIND, readState, engageHref, freshHref, buildRows, visibleRows, chipCounts,
-  isOpen, openRef, netOptions, coverage, listNotes, readLine, waitingLine, unseenLine, eventVerb, reviewLine, shortWhen,
+  isOpen, openRef, netOptions, coverage, listsToRead, listNotes, readLine, waitingLine, unseenLine, eventVerb, reviewLine, shortWhen,
   replyMode, canAssign, stateButtons, deleteMode, commentState, type EngageRow, type NetInfo,
 } from "@/lib/social/engage-view";
 
@@ -127,14 +127,17 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     return { slug: p, label: networkFor(p)?.label ?? p, dms: s.dms, comments: s.comments, note: s.note };
   });
 
+  // A network is asked only for what it has: YouTube and LinkedIn have comments and no direct messages.
+  const read = listsToRead(net ? inboxSupportFor(net) : null);
+
   // One thread at a time: a message list needs its conversation's accountId, and comments need their post's — Zernio
   // 400s without them, it won't guess.
   const [convoList, postList, thread, comments, unseen, unseenTotal, reviewList, reviewDrafts, dismissals, tz] = await Promise.all([
-    cachedInboxList<InboxConversation>({
+    !read.conversations ? notAsked<InboxConversation>() : cachedInboxList<InboxConversation>({
       workspaceId: workspace.id, list: "conversations", net, fresh: readNow,
       load: () => listInboxConversations({ workspaceId: workspace.id, platform: net, limit: 50 }),
     }),
-    cachedInboxList<InboxCommentablePost>({
+    !read.posts ? notAsked<InboxCommentablePost>() : cachedInboxList<InboxCommentablePost>({
       workspaceId: workspace.id, list: "posts", net, fresh: readNow,
       load: () => listCommentablePosts({ workspaceId: workspace.id, platform: net, limit: 100 }),
     }),

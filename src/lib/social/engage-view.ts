@@ -240,6 +240,15 @@ function lacks(n: NetInfo): string {
   return "";
 }
 
+/**
+ * Which lists to read from Zernio for the network picked (null: every network, asked once for all of them). A network is
+ * asked only for what it has: Zernio answers 400 to "YouTube's direct messages", and that read as a failure on a list
+ * that was fine. What it lacks is said by `listNotes`, never as an error.
+ */
+export function listsToRead(picked: { dms: boolean; comments: boolean } | null): { conversations: boolean; posts: boolean } {
+  return { conversations: picked?.dms ?? true, posts: picked?.comments ?? true };
+}
+
 /** "What each network exposes": the networks shown that have a limit, each named — an unattributed limit is unactionable. */
 export function coverage(nets: NetInfo[], net: string | null): Array<{ label: string; note: string }> {
   const shown = net ? nets.filter((n) => n.slug === net) : nets;

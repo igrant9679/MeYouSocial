@@ -66,6 +66,11 @@ async function storedCopy<T>(key: string): Promise<Stored<T> | null> {
   }
 }
 
+/** A list the picked network doesn't have: nothing was asked, so nothing was read and nothing failed. */
+export function notAsked<T>(): CachedList<T> {
+  return { rows: [], readAt: null, refreshing: false, error: null, failed: [] };
+}
+
 export async function cachedInboxList<T>(opts: {
   workspaceId: string;
   list: InboxListName;

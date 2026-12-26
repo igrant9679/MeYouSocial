@@ -12,7 +12,7 @@
 const V: typeof import("../src/lib/social/engage-view") = await import(process.env.ENGAGE_VIEW_MODULE ?? "../src/lib/social/engage-view");
 const {
   ENGAGE_PATH, NO_STATE, readState, engageHref, freshHref, engageReturn, STATE_KIND, buildRows, visibleRows, chipCounts,
-  CHIP_LABEL, KIND_LABEL, isOpen, openRef, netOptions, coverage, listNotes, readLine, waitingLine, unseenLine, eventVerb,
+  CHIP_LABEL, KIND_LABEL, isOpen, openRef, netOptions, coverage, listsToRead, listNotes, readLine, waitingLine, unseenLine, eventVerb,
   reviewLine, shortWhen, replyMode, canAssign, stateButtons, deleteMode, commentState,
 } = V;
 type EngageState = import("../src/lib/social/engage-view").EngageState;
@@ -209,6 +209,16 @@ check("yesterday, then the weekday", shortWhen("2026-12-07T10:00:00Z", now, "UTC
 check("this year without it, another year with it", shortWhen("2026-01-05T10:00:00Z", now, "UTC") === "05 Jan" && shortWhen("2025-12-30T10:00:00Z", now, "UTC") === "30 Dec 25");
 check("the posting time zone decides the day", shortWhen("2026-12-08T03:00:00Z", now, NY) === "Yesterday" && shortWhen("2026-12-08T03:00:00Z", now, "UTC") === "03:00");
 check("no date or a bad one is a dash", shortWhen(null, now, "UTC") === "—" && shortWhen("soon", now, "UTC") === "—");
+
+// ── What each network is asked for ─────────────────────────────────────────────────────────────────────────────
+check("every network at once: both lists are read", same(listsToRead(null), { conversations: true, posts: true }));
+for (const dms of [false, true]) for (const comments of [false, true]) {
+  const read = listsToRead({ dms, comments });
+  check(`a network with ${dms ? "" : "no "}messages and ${comments ? "" : "no "}comments is asked only for what it has`, read.conversations === dms && read.posts === comments, read);
+  const said = listNotes({ show: "all", net: "n", mine: false, nets: [{ slug: "n", label: "N", dms, comments }], conversations: 0, withComments: 0, quiet: 0, shown: 0, aside: 0 }).notes.map((n) => n.text);
+  check("…and what it isn't asked for is said to be unavailable, never empty",
+    said.some((t) => t.includes("no direct messages through Zernio")) === !read.conversations && said.some((t) => t.includes("no comments through Zernio")) === !read.posts, said);
+}
 
 // ── The open item's controls, against the old page ─────────────────────────────────────────────────────────────
 // The old page's conditions, as its JSX read: a DM's box always sent; a review showed its reply, else (commentsLocked)

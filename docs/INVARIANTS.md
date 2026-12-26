@@ -6222,5 +6222,8 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
   other link carries; the box says whether it posts under that comment or on the post. An editor's waiting answer keeps whose
   comment it is for (`InboxReplyDraft.commentId`, `commentAuthor`). YouTube's comments come through Zernio, with no new
   Google permission. Accounts Zernio couldn't read (`meta.failedAccounts`, beside a 200) are named, never an empty list.
+- **A network is asked only for what it has** (`listsToRead`, 2026-12-25): with YouTube or LinkedIn picked, Engage doesn't ask
+  Zernio for their direct messages (HTTP 400, shown as "Couldn't read conversations"); `notAsked` is an empty list with no
+  error and no read time, and `listNotes` says what the network lacks.
 - **A script's promotion posts** open Compose (`?script=&promo=`, `lib/script-promo.ts`): their network's accounts ticked, the
   X thread on, one post per paragraph (`threadText`). The blog version becomes ONE article in drafting (`publish.blog_article`).
