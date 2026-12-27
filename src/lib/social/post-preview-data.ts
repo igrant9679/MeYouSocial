@@ -62,7 +62,8 @@ export async function previewPostsFor(post: PostForPreview): Promise<PreviewPost
       text,
       comment,
       media: media(ownKeys.length ? ownKeys : baseKeys),
-      subFormat: t.subFormat === "story" || t.subFormat === "reel" ? t.subFormat : null,
+      subFormat: t.subFormat === "story" || t.subFormat === "reel" ? t.subFormat : options.instagram ? "reel" : null,
+      trial: !!options.instagram,
       title: options.youtube?.title || options.pinterest?.title || null,
       thread: threadFor(t.provider, text, options.thread),
     });

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-26-trial-reel",
+    date: "2026-12-26",
+    title: "Trial reels on Instagram",
+    body: "Try a video on people who don't follow you before your followers see it. Attach one video, tick Trial reel on the Instagram card in Compose, and pick who shares it with your followers: you, or Instagram if it does well.",
+    href: "/social/compose",
+    cta: "Open Compose",
+  },
+  {
     id: "2026-12-26-other-tools",
     date: "2026-12-26",
     title: "Tell Zapier, Make or your own system what went out",

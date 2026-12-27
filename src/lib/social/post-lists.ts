@@ -23,7 +23,7 @@ export type { ListFilter, ListTab };
 export type { SourceValue } from "@/lib/social/post-list-view";
 
 export const listInclude = {
-  targets: { select: { id: true, provider: true, accountId: true, accountName: true, status: true, error: true, platformPostUrl: true, postedAt: true } },
+  targets: { select: { id: true, provider: true, accountId: true, accountName: true, status: true, error: true, platformPostUrl: true, postedAt: true, subFormat: true, options: true } },
   campaign: { select: { id: true, name: true, color: true } },
   topic: { select: { name: true } },
 } satisfies Prisma.SocialPostInclude;

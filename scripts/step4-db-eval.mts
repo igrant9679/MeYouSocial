@@ -59,6 +59,7 @@ const check = (name: string, ok: boolean, got?: unknown) => {
 const ws = await db.workspace.create({ data: { name: "Step 4 eval" } });
 const other = await db.workspace.create({ data: { name: "Step 4 other" } });
 let key = "";
+const extra: string[] = [];
 try {
   await setWorkspaceSetting(ws.id, "zernio:api_key", `sk_${"0".repeat(64)}`);
   const png = await (await import("sharp")).default({ create: { width: 8, height: 8, channels: 3, background: { r: 200, g: 80, b: 60 } } }).png().toBuffer();
@@ -121,6 +122,24 @@ try {
   const d3 = p3.legs.pinterest?.platformSpecificData;
   check("pin: its own board, title and link win", d3?.boardId === "111" && d3.title === "Pin title" && String(d3.link).startsWith("https://example.org/b"), d3);
 
+  // ── A Trial reel, from a video kept as Drive keeps one: no extension in its name ──
+  const clip = (await storage.put(`trial${Date.now()}`, Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(64)]), "video/mp4", ws.id)).key;
+  extra.push(clip);
+  await db.mediaItem.create({ data: { workspaceId: ws.id, key: clip, name: "clip", contentType: "video/mp4", durationSec: 9 } });
+  const trialPost = async (keys: string[]) => {
+    const p = await make("Watch this.", [{ provider: "instagram", accountId: "ig", options: { instagram: { trial: "MANUAL" } } }, { provider: "facebook", accountId: "fb" }]);
+    await db.socialPost.update({ where: { id: p.id }, data: { mediaKeys: JSON.stringify(keys), source: "engine" } });
+    return p.id;
+  };
+  const ig = await send(await trialPost([clip]));
+  check("trial: Zernio is told, and who ends it", (ig.legs.instagram?.platformSpecificData?.trialParams as Body | undefined)?.graduationStrategy === "MANUAL", ig.legs.instagram);
+  check("trial: Facebook isn't, and knows a Drive video is one", !("trialParams" in (ig.legs.facebook?.platformSpecificData ?? {})) && ig.legs.facebook?.platformSpecificData?.isAiGenerated === true, ig.legs.facebook);
+  const two = await send(await trialPost([clip, key]));
+  const igTwo = two.targets.find((t) => t.provider === "instagram");
+  check("trial: with a second file it is never sent, to followers or anyone", !two.legs.instagram && igTwo?.status === "failed" && /one video on its own/.test(igTwo.error ?? "") && !!two.legs.facebook, two);
+  const drawn = (await previewPostsFor(await db.socialPost.findUniqueOrThrow({ where: { id: igTwo!.postId }, include: { targets: true, campaign: true } }))).find((p) => p.provider === "instagram");
+  check("trial: the preview names it", drawn?.trial === true && drawn.subFormat === "reel", drawn);
+
   // ── YouTube's comments ──
   const list = await listCommentablePosts({ workspaceId: ws.id });
   check("comments: a YouTube video is listed", list.rows[0]?.platform === "youtube" && list.rows[0].commentCount === 2, list.rows);
@@ -135,7 +154,7 @@ try {
   check("a waiting answer keeps whose comment it is for", (await db.inboxReplyDraft.findFirst({ where: { workspaceId: ws.id } }))?.commentAuthor === "Sam");
 } finally {
   await db.workspace.deleteMany({ where: { id: { in: [ws.id, other.id] } } });
-  if (key) await storage.remove(key).catch(() => false);
+  for (const k of [key, ...extra]) if (k) await storage.remove(k).catch(() => false);
 }
 console.log(`step 4 on a database: ${pass} passed, ${fail} failed`);
 await db.$disconnect();

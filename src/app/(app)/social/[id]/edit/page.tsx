@@ -22,6 +22,7 @@ import { PostThread } from "@/components/SocialPostCard";
 import { composerExtras } from "@/lib/social/composer-extras";
 import { listBackLabel, safeListBack } from "@/lib/social/list-back";
 import { storage } from "@/lib/storage";
+import { videosAmong } from "@/lib/social/validate";
 
 // Editing an unsent post. Reuses the composer wholesale so per-network rules
 // (char limits, variants, per-network images) behave identically to composing.
@@ -77,7 +78,9 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   }));
   // "Add link" and "Preview as posted" (2026-11-21).
   const extras = await composerExtras(workspace);
-  const previewOf = (keys: string[]) => keys.slice(0, 4).map((k) => ({ url: storage.url(k), video: /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(k) }));
+  // Media's record says which files are videos: a Drive key has no extension.
+  const videos = await videosAmong(workspace.id, [post.mediaKeys, ...post.targets.map((t) => t.mediaKeys)].flatMap((raw) => readJson<string[]>(raw, [])));
+  const previewOf = (keys: string[]) => keys.slice(0, 4).map((k) => ({ url: storage.url(k), video: k in videos }));
 
   const variants: Record<string, string> = {};
   for (const t of post.targets) if (t.text) variants[t.provider.toUpperCase()] = t.text;

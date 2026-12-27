@@ -15,7 +15,7 @@
  *   Pictures already stored (Media, AI) come back.
  * - Kept for 7 days.
  */
-import type { PinterestBoard, TargetOptions, TikTokOptions } from "@/lib/social/platform-options";
+import type { PinterestBoard, TargetOptions, TikTokOptions, TrialEnd } from "@/lib/social/platform-options";
 import type { ThreadOptions } from "@/lib/social/thread";
 
 export const KEEP_PREFIX = "mys:keep:";
@@ -36,6 +36,8 @@ export type ComposerFields = {
   pinterestLink: string;
   boards: Record<string, PinterestBoard | null>;
   threads: Record<string, ThreadOptions>;
+  /** Instagram: the video goes out as a Trial reel. Absent = a normal Reel. */
+  instagramTrial?: TrialEnd;
 };
 export const NO_FIELDS: ComposerFields = { youtubeTitle: "", facebookTitle: "", pinterestTitle: "", pinterestLink: "", boards: {}, threads: {} };
 
@@ -44,6 +46,7 @@ export function fieldsFromLegs(legs: Array<{ provider: string; accountRow: strin
   const f: ComposerFields = { ...NO_FIELDS, boards: {}, threads: {} };
   for (const { provider, accountRow, options: o } of legs) {
     if (o.youtube) f.youtubeTitle = o.youtube.title;
+    if (o.instagram) f.instagramTrial = o.instagram.trial;
     if (o.facebook) f.facebookTitle = o.facebook.title;
     if (o.pinterest) {
       f.pinterestTitle = o.pinterest.title;

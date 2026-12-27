@@ -1,5 +1,5 @@
 import { readJson } from "@/lib/db/json";
-import { normaliseSubFormat } from "@/lib/social/sub-formats";
+import { normaliseSubFormat, subFormatLabel } from "@/lib/social/sub-formats";
 import { readThreadOptions, takesThread, type ThreadOptions } from "@/lib/social/thread";
 
 /**
@@ -27,6 +27,9 @@ import { readThreadOptions, takesThread, type ThreadOptions } from "@/lib/social
  *                  `boardId`, `title` (≤ 100) and `link`, facebook `title` (Reels only). Reddit has a subreddit and a
  *                  title too, but Reddit shut third-party apps out on 2026-10-19 and Zernio answers PLATFORM_DISABLED,
  *                  so nothing is offered for it.
+ *   trialParams    instagram (2026-12-26): { graduationStrategy: MANUAL | SS_PERFORMANCE } makes a lone video a Trial
+ *                  reel, shown to people who don't follow the account. ⚠ Where it can't apply Instagram posts a normal
+ *                  Reel to followers and says nothing, so `trialProblem` refuses first (validate.ts).
  *   threadItems    twitter, threads, bluesky — cut in social/thread.ts; publish.ts adds the first post's pictures.
  */
 
@@ -128,8 +131,26 @@ export const TIKTOK_DEFAULTS: TikTokOptions = {
 export type PinterestBoard = { id: string; name: string };
 export type PinterestOptions = { board: PinterestBoard | null; title: string; link: string };
 
+/** Who turns a Trial reel into a normal Reel, as Zernio's `graduationStrategy` names it. */
+export const TRIAL_ENDS = [
+  { value: "MANUAL", label: "you, in the Instagram app", then: "Someone with the account shares it with followers in the Instagram app, or leaves it a trial." },
+  { value: "SS_PERFORMANCE", label: "Instagram, if it does well", then: "Instagram shares it with followers by itself if it does well." },
+] as const;
+export type TrialEnd = (typeof TRIAL_ENDS)[number]["value"];
+export const readTrial = (v: unknown): TrialEnd | null => TRIAL_ENDS.find((t) => t.value === v)?.value ?? null;
+
+/** Why a post marked as a Trial reel can't be one, or null. Sent anyway it would reach followers as a normal post. */
+export function trialProblem(i: { story: boolean; files: number; video: boolean }): string | null {
+  if (i.story) return "A Trial reel can't also be a Story. Publish it as Feed or Reel, or turn Trial reel off.";
+  if (i.files === 1 && i.video) return null;
+  const has = i.files === 0 ? "no video" : i.files === 1 ? "a picture" : `${i.files} files`;
+  return `A Trial reel is one video on its own, and this post has ${has}. Attach just the video, or turn Trial reel off.`;
+}
+
 export type TargetOptions = {
   tiktok?: TikTokOptions;
+  /** The video goes out as a Trial reel, and who ends the trial. */
+  instagram?: { trial: TrialEnd };
   /** The video's title. */
   youtube?: { title: string };
   /** The Reel's title; sent only when the post goes out as a Reel. */
@@ -171,6 +192,10 @@ export function networkOptionsFromForm(formData: FormData, provider: string, acc
     const title = oneLine(formData.get("youtube_title"), TITLE_MAX);
     if (title) out.youtube = { title }; else delete out.youtube;
   }
+  if (p === "instagram") {
+    const trial = readTrial(formData.get("instagram_trial"));
+    if (trial) out.instagram = { trial }; else delete out.instagram;
+  }
   if (p === "facebook") {
     const title = oneLine(formData.get("facebook_title"), TITLE_MAX);
     if (title) out.facebook = { title }; else delete out.facebook;
@@ -207,6 +232,12 @@ export function readTargetOptions(raw: string | null | undefined): TargetOptions
   const thread = readThreadOptions(o.thread);
   const { thread: _was, ...rest } = o;
   return thread ? { ...rest, thread } : rest;
+}
+
+/** What a leg goes out as where that isn't the network's usual post: Story, Reel, Trial reel. */
+export function formatLabel(provider: string, subFormat: string | null, options: string | null | undefined): string | null {
+  if (provider.trim().toLowerCase() === "instagram" && readTargetOptions(options).instagram) return "Trial reel";
+  return subFormatLabel(provider, subFormat);
 }
 
 /** The composer's tiktok_* fields for one provider (UPPERCASED slug), or null when absent. */
@@ -287,6 +318,7 @@ export function buildPlatformData(input: {
   const fc = (input.firstComment ?? "").trim();
   if (fc && supportsFirstComment(p, sf)) out.firstComment = fc.slice(0, 2000);
   if (p === "tiktok" && input.options.tiktok) out.tiktokSettings = tiktokSettings(input.options.tiktok, input.isVideo, input.aiLabel === true);
+  if (p === "instagram" && input.options.instagram) out.trialParams = { graduationStrategy: input.options.instagram.trial };
   if (p === "youtube" && input.options.youtube?.title) out.title = input.options.youtube.title;
   if (p === "facebook" && sf === "reel" && input.options.facebook?.title) out.title = input.options.facebook.title;
   if (p === "pinterest") {

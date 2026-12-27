@@ -337,7 +337,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
         continue;
       }
       const effectiveKeys = ownKeys?.length ? ownKeys : baseKeys;
-      const isVideo = effectiveKeys.length > 0 && effectiveKeys.every((k) => (contentTypeFor(k) ?? "").startsWith("video/"));
+      const isVideo = effectiveKeys.length > 0 && effectiveKeys.every((k) => k in videos || (contentTypeFor(k) ?? "").startsWith("video/"));
       // Story/Reel, first comment, TikTok settings — one documented builder.
       // Null when the network's defaults are wanted (a plain feed post).
       const options = readTargetOptions(t.options);

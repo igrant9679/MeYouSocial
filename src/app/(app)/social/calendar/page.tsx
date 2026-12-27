@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { storage } from "@/lib/storage";
 import { networkFor } from "@/lib/social/networks";
-import { subFormatLabel } from "@/lib/social/sub-formats";
+import { formatLabel } from "@/lib/social/platform-options";
 import { SocialCalendar, type CalendarPost } from "@/components/SocialCalendar";
 import { CalendarToolbar } from "@/components/CalendarToolbar";
 import { formatInZone, getQueue } from "@/lib/social/slots";
@@ -148,7 +148,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
       pictures: pics.length,
       networks: p.targets.map((t) => {
         const net = networkFor(t.provider);
-        return { key: t.id, label: `${net?.label ?? t.provider}${t.accountName ? ` (${t.accountName})` : ""}`, color: net?.color ?? null, sub: subFormatLabel(t.provider, t.subFormat), custom: !!(t.text || t.mediaKeys) };
+        return { key: t.id, label: `${net?.label ?? t.provider}${t.accountName ? ` (${t.accountName})` : ""}`, color: net?.color ?? null, sub: formatLabel(t.provider, t.subFormat, t.options), custom: !!(t.text || t.mediaKeys) };
       }),
       ownText: p.targets.filter((t) => t.text).map((t) => ({ key: t.id, label: networkFor(t.provider)?.label ?? t.provider, text: t.text! })),
       meta: panelMeta({

@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { networkFor } from "@/lib/social/networks";
 import { subFormatsFor } from "@/lib/social/sub-formats";
-import { readTargetOptions, tiktokRefusal } from "@/lib/social/platform-options";
+import { readTargetOptions, tiktokRefusal, trialProblem } from "@/lib/social/platform-options";
 import { lengthNote, postLength } from "@/lib/social/text-length";
 import { takesThread, threadFor, threadProblem } from "@/lib/social/thread";
 import { formatSeconds } from "@/lib/media-probe";
@@ -19,7 +19,8 @@ import { formatSeconds } from "@/lib/media-probe";
  * Story/Reel without the media it requires, TikTok with no audience chosen
  * (TikTok forbids a default), text past the network's own limit, and X's
  * video rules (E-SOC-08): one video on its own, at most 2 minutes 20 seconds —
- * the length checked only when it was measured (`videosAmong`), never guessed.
+ * the length checked only when it was measured (`videosAmong`), never guessed;
+ * and a Trial reel that isn't one video, which Instagram would post to followers.
  */
 
 export type LegInput = {
@@ -63,6 +64,10 @@ export function legProblem(leg: LegInput, post: { text: string; mediaKeys: strin
   const hasVideo = media.some((k) => VIDEO_EXT.test(k) || (post.videos != null && k in post.videos));
   const sub = leg.subFormat ? subFormatsFor(leg.provider).find((o) => o.value === leg.subFormat) : undefined;
 
+  if (leg.provider.toLowerCase() === "instagram" && readTargetOptions(leg.options).instagram) {
+    const problem = trialProblem({ story: leg.subFormat === "story", files: media.length, video: hasVideo });
+    if (problem) return problem;
+  }
   if (net?.requiresVideo && !hasVideo) {
     return `${label} takes a video, and this post has none — attach one (MP4, MOV or WebM), or deselect ${label}.`;
   }

@@ -6276,3 +6276,16 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
   - One job per notice and address (`hook.deliver`, 6 tries), and the queue runs it while paused (`RUNS_WHILE_PAUSED`: nothing
     that generates may join that list). A success is said once per set of accounts; the same failure once a day.
   - No account ids, and never "failed" for an article that is already live. 410 turns an address off.
+
+## ⚠ Trial reels on Instagram (2026-12-26, the owner's "Build it")
+
+`npm run eval:full-post` (the rules), `eval:step4-db` (the send, throwaway DB only).
+- `SocialPostTarget.options.instagram.trial` is `MANUAL` or `SS_PERFORMANCE`, set by a person on the Instagram card and sent
+  by `buildPlatformData` as `trialParams.graduationStrategy` (Zernio's v1 field; without the strategy it posts a normal Reel).
+- **A trial that can't be one is refused, never sent** (`trialProblem`, read by the card and by `legProblem`): anything but
+  one video, or a Story, would reach followers with no error. The tick stays on the card with the reason until it's undone.
+- Instagram reports neither the trial's state nor its end: say "sent as a trial", never "in trial" or "graduated".
+- Name a leg's format with `formatLabel` (with its `options`), not `subFormatLabel`, or a trial reads as an ordinary post.
+- ⚠ **Whether a file is a video comes from `videosAmong`**, never from the key's extension alone: a Drive key has none. The
+  editor's previews and the send's `isVideo` judged by the name until this change, so a Drive video went to TikTok without
+  its video settings and to Facebook without the Made with AI label.

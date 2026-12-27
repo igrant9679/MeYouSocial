@@ -3,6 +3,7 @@ import { CalendarDays, ExternalLink, ListOrdered, ListPlus, Lock, LockOpen, Plus
 import { db } from "@/lib/db";
 import { isFullyAutonomous } from "@/lib/autonomy";
 import { networkFor } from "@/lib/social/networks";
+import { formatLabel } from "@/lib/social/platform-options";
 import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
 import { listCategories } from "@/lib/social/categories";
 import { loadPostList, listCounts, listIds, SOURCES } from "@/lib/social/post-lists";
@@ -299,10 +300,11 @@ export async function PostList({
                     {p.targets.map((t) => {
                       const net = networkFor(t.provider);
                       const failed = tab === "sent" && t.status === "failed";
+                      const format = formatLabel(t.provider, t.subFormat, t.options);
                       const name = (
                         <span className="inline-flex items-center gap-1 whitespace-nowrap" title={`${net?.label ?? t.provider}${t.accountName ? ` · ${t.accountName}` : ""}${tab === "sent" ? ` · ${t.status}` : ""}`} style={failed ? { color: "var(--rose-on)" } : undefined}>
                           <span className="w-1.5 h-1.5 rounded-full" style={{ background: net?.color ?? "var(--mute)" }} />
-                          {net?.label ?? t.provider}
+                          {net?.label ?? t.provider}{format ? ` · ${format}` : ""}
                           {tab === "sent" && t.platformPostUrl && <ExternalLink className="w-2.5 h-2.5" aria-label="opens the live post" />}
                         </span>
                       );

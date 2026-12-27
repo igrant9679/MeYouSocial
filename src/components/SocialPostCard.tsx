@@ -10,7 +10,7 @@ import { DeleteButton } from "@/components/DeleteButton";
 import { DELETABLE_POST_STATUSES } from "@/lib/social/post-lists";
 import { storage } from "@/lib/storage";
 import { networkFor } from "@/lib/social/networks";
-import { subFormatLabel } from "@/lib/social/sub-formats";
+import { formatLabel } from "@/lib/social/platform-options";
 import { mayHavePosted } from "@/lib/social/unknown-outcome";
 import {
   addSocialPostCommentAction,
@@ -65,7 +65,7 @@ export type PostRow = {
   reviewNote: string | null;
   targets: {
     id: string; provider: string; accountName: string | null; text: string | null;
-    mediaKeys: string | null; status: string; error: string | null; subFormat: string | null;
+    mediaKeys: string | null; status: string; error: string | null; subFormat: string | null; options?: string | null;
   }[];
 };
 
@@ -309,8 +309,8 @@ export function PostCard({
               title={t.error ?? undefined}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: net?.color ?? "var(--mute)" }} />
               {net?.label ?? t.provider}
-              {subFormatLabel(t.provider, t.subFormat) && (
-                <span style={{ color: net?.color ?? "var(--mute)" }}>· {subFormatLabel(t.provider, t.subFormat)}</span>
+              {formatLabel(t.provider, t.subFormat, t.options) && (
+                <span style={{ color: net?.color ?? "var(--mute)" }}>· {formatLabel(t.provider, t.subFormat, t.options)}</span>
               )}
               {(t.text || t.mediaKeys) && <Pencil className="w-2.5 h-2.5" style={{ color: "var(--mute)" }} />}
               {posted && <Check className="w-3 h-3" style={{ color: "var(--green-on)" }} />}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { pinterestBoardsAction } from "@/app/actions/social-boards";
-import { TITLE_MAX, firstLinkIn, type PinterestBoard } from "@/lib/social/platform-options";
+import { TITLE_MAX, TRIAL_ENDS, firstLinkIn, readTrial, trialProblem, type PinterestBoard } from "@/lib/social/platform-options";
 import { splitThread, takesThread, type ThreadOptions } from "@/lib/social/thread";
 import { postLength } from "@/lib/social/text-length";
 import { networkFor } from "@/lib/social/networks";
@@ -10,7 +10,7 @@ import type { ComposerFields } from "@/lib/social/composer-keep";
 
 /**
  * What one network takes beyond the text (roadmap step 4, 2026-12-25), on its card in Compose and the post editor:
- * YouTube's title, a Facebook Reel's title, Pinterest's board, title and link, and a thread on X, Threads and Bluesky.
+ * YouTube's title, a Facebook Reel's title, Instagram's Trial reel, Pinterest's board, title and link, and a thread on X, Threads and Bluesky.
  * Every value is the composer's state (kept in the browser with the rest). `fields_<NETWORK>` tells the save that this
  * card was on the form, so an emptied box clears the field and a card that wasn't drawn leaves it alone.
  */
@@ -20,7 +20,7 @@ type BoardList = { state: "loading" } | { state: "failed"; error: string } | { s
 const BOX = "w-full border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs";
 const LABEL = "block text-micro text-[var(--mute)] mb-0.5";
 
-export function ComposerNetworkFields({ provider, accounts, fields, onChange, text, thread, reel, canKeepBoard }: {
+export function ComposerNetworkFields({ provider, accounts, fields, onChange, text, thread, reel, story, media, canKeepBoard }: {
   /** UPPERCASED slug. */
   provider: string;
   /** This network's ticked profiles. */
@@ -33,6 +33,9 @@ export function ComposerNetworkFields({ provider, accounts, fields, onChange, te
   thread: string[] | null;
   /** Facebook: it goes out as a Reel. */
   reel: boolean;
+  story: boolean;
+  /** The files this network will be sent. */
+  media: Array<{ video: boolean }>;
   canKeepBoard: boolean;
 }) {
   const p = provider.toLowerCase();
@@ -48,6 +51,38 @@ export function ComposerNetworkFields({ provider, accounts, fields, onChange, te
           <input name="youtube_title" value={fields.youtubeTitle} maxLength={TITLE_MAX} onChange={(e) => set({ youtubeTitle: e.target.value })}
             placeholder={firstLine ? `Blank = the first line: ${firstLine}` : "Blank = the text's first line"} className={BOX} />
         </label>
+      </div>
+    );
+  }
+
+  if (p === "instagram") {
+    const problem = trialProblem({ story, files: media.length, video: media.some((m) => m.video) });
+    const on = fields.instagramTrial;
+    return (
+      <div className={problem && !on ? "hidden" : "mt-2 text-xs"} data-network-fields="instagram">
+        <input type="hidden" name={`fields_${provider}`} value="1" />
+        {on && <input type="hidden" name="instagram_trial" value={on} />}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={Boolean(on)} onChange={(e) => set({ instagramTrial: e.target.checked ? "MANUAL" : undefined })} data-trial-on="" />
+            Trial reel
+          </label>
+          {on && (
+            <label className="inline-flex flex-wrap items-center gap-1 text-2xs text-[var(--mute)]">
+              Shared with followers by
+              <select value={on} onChange={(e) => set({ instagramTrial: readTrial(e.target.value) ?? "MANUAL" })} className="border border-[var(--line-2)] rounded px-1 py-0.5 text-2xs">
+                {TRIAL_ENDS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        {on && problem ? (
+          <p className="text-2xs m-0 mt-1" style={{ color: "var(--amber-on)" }} data-trial-problem="">{problem}</p>
+        ) : (
+          <p className="text-2xs text-[var(--mute)] m-0 mt-1">
+            {on ? "Your followers don't see it while it's a trial. The account needs at least 200 followers, or Instagram refuses it." : "Shows the Reel only to people who don't follow you."}
+          </p>
+        )}
       </div>
     );
   }

@@ -4,7 +4,7 @@
 //   npm run eval:full-post
 
 import { splitThread, takesThread, threadFor, threadProblem, threadText, tooLong, THREAD_MAX } from "../src/lib/social/thread";
-import { buildPlatformData, firstLinkIn, networkOptionsFromForm, readBoard, readTargetOptions, titledOptions } from "../src/lib/social/platform-options";
+import { TRIAL_ENDS, buildPlatformData, firstLinkIn, formatLabel, networkOptionsFromForm, readBoard, readTargetOptions, titledOptions } from "../src/lib/social/platform-options";
 import { legProblem } from "../src/lib/social/validate";
 import { legFailure, mayHavePosted } from "../src/lib/social/unknown-outcome";
 import { postLength } from "../src/lib/social/text-length";
@@ -104,6 +104,18 @@ const half = legFailure("Threads would not accept this item.", true);
 check("a failed thread may be half out", mayHavePosted(half) && half.startsWith("Threads would not accept this item. "), half);
 check("any other failure is as it was", legFailure("Refused.", false) === "Refused.");
 check("the reason is never too long to keep", legFailure("z".repeat(900), true).length <= 500 && legFailure("z".repeat(900), false).length === 500);
+
+// ── Trial reels on Instagram (2026-12-26) ──
+const tr = networkOptionsFromForm(form({ fields_INSTAGRAM: "1", instagram_trial: "SS_PERFORMANCE" }), "instagram", "r1");
+check("trial: picked, cleared, left alone, never a value Instagram doesn't know", tr.instagram?.trial === "SS_PERFORMANCE" && networkOptionsFromForm(form({ fields_INSTAGRAM: "1" }), "instagram", "r1", tr).instagram === undefined && networkOptionsFromForm(form({}), "instagram", "r1", tr).instagram?.trial === "SS_PERFORMANCE" && networkOptionsFromForm(form({ fields_INSTAGRAM: "1", instagram_trial: "yes" }), "instagram", "r1").instagram === undefined);
+check("trial: sent as Zernio documents it, both ways it can end", TRIAL_ENDS.every((t) => JSON.stringify(sent("instagram", { instagram: { trial: t.value } })) === `{"trialParams":{"graduationStrategy":"${t.value}"}}`));
+check("trial: a normal Reel says nothing of it, and no other network does", sent("instagram", {}) === null && !("trialParams" in (sent("facebook", tr, { subFormat: "reel" }) ?? {})) && !("trialParams" in (sent("tiktok", tr) ?? {})));
+const trialLeg = (subFormat: string | null = null) => ({ ...leg("instagram", tr), subFormat });
+const said = (keys: string[], subFormat: string | null = null) => legProblem(trialLeg(subFormat), { text: "Hi", mediaKeys: JSON.stringify(keys), videos: { drive1: 12 } });
+check("trial: one video goes, also one whose name doesn't say it is", said(["a.mp4"]) === null && said(["drive1"]) === null);
+check("trial: refused where Instagram would post it to followers", /a picture/.test(said(["a.png"]) ?? "") && /2 files/.test(said(["a.mp4", "b.png"]) ?? "") && /no video/.test(said([]) ?? "") && /Story/.test(said(["a.mp4"], "story") ?? ""));
+check("trial: the same files without it are fine", legProblem(leg("instagram", null), { text: "Hi", mediaKeys: '["a.mp4","b.png"]' }) === null);
+check("trial: the editor reads it back, and it is named", fieldsFromLegs([{ provider: "instagram", accountRow: "r1", options: tr }]).instagramTrial === "SS_PERFORMANCE" && NO_FIELDS.instagramTrial === undefined && formatLabel("Instagram", null, JSON.stringify(tr)) === "Trial reel" && formatLabel("instagram", "story", null) === "Story" && formatLabel("instagram", null, null) === null);
 
 // ── A script's promotion posts ──
 const accounts = [{ id: "a", provider: "twitter" }, { id: "b", provider: "linkedin" }, { id: "c", provider: "twitter" }];

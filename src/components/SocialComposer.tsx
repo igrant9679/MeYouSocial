@@ -630,7 +630,8 @@ function ComposerForm({
         text: sent.text,
         comment: sent.comment,
         media: previewMediaFor(p),
-        subFormat: fmt === "story" || fmt === "reel" ? fmt : null,
+        subFormat: fmt === "story" || fmt === "reel" ? fmt : p === "INSTAGRAM" && fields.instagramTrial ? "reel" : null,
+        trial: p === "INSTAGRAM" && !!fields.instagramTrial && fmt !== "story",
         title: p === "YOUTUBE" ? fields.youtubeTitle.trim() || null : p === "PINTEREST" ? fields.pinterestTitle.trim() || null : null,
         thread: threadFor(p, sent.text, fields.threads[p]),
         unselected: accounts.length > 0 && !selectedProviders.includes(p),
@@ -1538,7 +1539,9 @@ function ComposerForm({
             const how = lengthNote(p);
             const mediaCount = effectiveMediaCount(p);
             const media = previewImagesFor(p);
-            const hasVideo = media.some((m) => m.video);
+            // What will go out, the files already on the post included.
+            const going = previewMediaFor(p);
+            const hasVideo = going.some((m) => m.video);
             const vFiles = variantFiles[p] ?? [];
             return (
               <div key={p} className="rounded-lg border border-[var(--line)] p-2">
@@ -1559,13 +1562,13 @@ function ComposerForm({
                       leg fail at send (SOC-13); the save refuses it too. */}
                   {net?.requiresVideo ? (
                     !hasVideo && <span className="text-2xs text-[var(--amber-on)]" title={`${net.label} takes a video — attach an MP4, MOV or WebM.`} data-needs-video={p}>needs a video</span>
-                  ) : net?.requiresMedia && mediaCount === 0 && (
+                  ) : net?.requiresMedia && going.length === 0 && (
                     <WithTip text={SOCIAL_TIPS.needsImage} side="bottom" wide>
                       <span className="text-2xs text-[var(--amber-on)]">needs an image</span>
                     </WithTip>
                   )}
                   {/* X sends a video on its own (E-SOC-08); its length is checked on save. */}
-                  {net?.provider === "twitter" && hasVideo && media.length > 1 && (
+                  {net?.provider === "twitter" && hasVideo && going.length > 1 && (
                     <span className="text-2xs text-[var(--rose-on)]" data-x-video-alone="">takes one video on its own</span>
                   )}
                   {/* Story / Reel, but only where the network takes a choice.
@@ -1624,6 +1627,8 @@ function ComposerForm({
                   text={sent.text}
                   thread={thread}
                   reel={subFormats[p] === "reel"}
+                  story={subFormats[p] === "story"}
+                  media={going}
                   canKeepBoard={canKeepBoard}
                 />
                 {/* A proposed AI variant for this network — accept or discard;

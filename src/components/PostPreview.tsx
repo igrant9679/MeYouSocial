@@ -36,6 +36,8 @@ export type PreviewPost = {
   media: PreviewMedia[];
   /** "story" | "reel" | null. */
   subFormat: string | null;
+  /** Instagram: a Trial reel, shown to people who don't follow the account. */
+  trial?: boolean;
   /** The network's own title, when the post gives one (YouTube, Pinterest). */
   title?: string | null;
   /** The posts this goes out as, when it is sent as a thread. */
@@ -171,7 +173,7 @@ export function PostPreviewPane({
               className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold"
               style={on ? { borderColor: net?.color ?? "var(--accent)", background: "var(--accent-soft)", color: "var(--accent-on)" } : { borderColor: "var(--line-2)" }}>
               <span className="w-2 h-2 rounded-full" style={{ background: net?.color ?? "var(--mute)" }} />
-              {skinForFormat(p.provider, p.subFormat).label}{p.subFormat ? ` ${p.subFormat === "story" ? "Story" : "Reel"}` : ""}
+              {skinForFormat(p.provider, p.subFormat).label}{p.subFormat ? ` ${p.subFormat === "story" ? "Story" : p.trial ? "Trial reel" : "Reel"}` : ""}
               {p.unselected && <span className="font-normal text-[var(--mute)]">· not ticked</span>}
             </button>
           );

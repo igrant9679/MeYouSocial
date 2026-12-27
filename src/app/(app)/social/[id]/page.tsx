@@ -5,7 +5,7 @@ import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { networkFor } from "@/lib/social/networks";
-import { subFormatLabel } from "@/lib/social/sub-formats";
+import { TRIAL_ENDS, formatLabel, readTargetOptions } from "@/lib/social/platform-options";
 import { mayHavePosted } from "@/lib/social/unknown-outcome";
 import { isUnanswered } from "@/lib/social/unanswered";
 import { needsReconnect, retryCutoff, RETRY_WINDOW_HOURS } from "@/lib/social/reconnect-retry";
@@ -185,7 +185,8 @@ export default async function SocialPostPage({ params, searchParams }: { params:
           {post.targets.map((t) => {
             const net = networkFor(t.provider);
             const ts = STATUS_STYLE[t.status] ?? { bg: "var(--panel)", fg: "var(--mute)", label: t.status };
-            const sub = subFormatLabel(t.provider, t.subFormat);
+            const sub = formatLabel(t.provider, t.subFormat, t.options);
+            const trial = TRIAL_ENDS.find((x) => x.value === readTargetOptions(t.options).instagram?.trial);
             const media = readJson<string[]>(t.mediaKeys, []);
             return (
               <div key={t.id} className="card text-xs border-l-4" style={{ borderLeftColor: net?.color ?? "var(--line-2)" }}>
@@ -204,6 +205,13 @@ export default async function SocialPostPage({ params, searchParams }: { params:
                   <p className="m-0 mt-1.5" style={{ color: t.status === "failed" ? "var(--rose-on)" : "var(--mute)" }}>
                     {t.error}
                     {t.status === "failed" && mayHavePosted(t.error) && " — this one may have posted anyway; check the network before retrying."}
+                  </p>
+                )}
+                {trial && (
+                  <p className="m-0 mt-1.5 text-[var(--mute)]" data-trial={trial.value}>
+                    {t.status === "failed"
+                      ? "It was meant to go out as a Trial reel, and Retry sends it as one again. For a normal Reel, duplicate this post and turn Trial reel off."
+                      : `${t.status === "posted" ? "Sent as a trial: it" : "It"} is shown to people who don't follow the account. ${trial.then} Instagram doesn't tell Publisher when a trial ends.`}
                   </p>
                 )}
                 {waitingOn(t) ? (
