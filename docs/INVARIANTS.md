@@ -5524,8 +5524,8 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   connection), on connecting, and on the landing Save; kept in `wordpress:seo_detected` (`lastSeoDetection`). A failing
   connection never overwrites it with "can't see".
 - **Told, not guessed** (`seoPluginAdvice`): a chosen plugin the site doesn't run is a warning naming what it runs and
-  which to choose; Squirrly without the helper is a warning with **Download the helper plugin**; a plugin Publisher can't
-  write to (AIOSEO, SEOPress) is named as such; an unreadable index is a note, never a warning. How articles land's tag
+  which to choose; Squirrly without the helper is a warning with **Download the helper plugin** (AIOSEO and SEOPress
+  are written to since 2026-12-26, "More websites and tools"); an unreadable index is a note, never a warning. How articles land's tag
   reads **Check the SEO plugin**, the advice sits above its form with when the site was checked, the landing Save says
   "Saved, but the SEO plugin needs a look", and The last publish's SEO line points at How articles land.
 - **The helper plugin** `wordpress/publisher-seo-fields/publisher-seo-fields.php` (GPL, no settings): registers seven
@@ -5548,7 +5548,7 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   Publisher's title, description, canonical, og and twitter tags.
 - What each plugin opens to REST (their source, 2026-12-10) is in `seo-plugins.ts`'s header: Yoast ≤27 nothing, 28 title
   / description / focus keyword, 29 all (social ones need Yoast's advanced-settings permission); Rank Math nothing
-  through core REST — its own `rankmath/v1/updateMeta` is not called yet.
+  through core REST — its own `rankmath/v1/updateMeta` is called since 2026-12-26 ("More websites and tools").
 
 ## ⚠ Social posts' Overview, Captions, Evergreen and RSS are one screen each with ONE filled button (2026-12-11, the "Social posts' last four" mock-ups; the owner's "Social posts' last four")
 
@@ -6251,3 +6251,28 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
   figures in the passage; a page that says something different can't be used; forums, social networks and the company's own
   site are left out. A search or a model that didn't answer is said, never "none backs it". Use this page is
   `verifyCitationAction`, the same step as pasting an address. Not offered over MCP (the app has its own search).
+
+## ⚠ More websites and tools: SEO fields for three more plugins, articles in the API, signed notices (2026-12-26, roadmap step 5, the owner's "Start step 5")
+
+`npm run eval:seo-write`, `eval:api` (pure; the second is in prebuild), `eval:step5-db` (throwaway DB only).
+- **Rank Math, SEOPress and All in One SEO take their fields at their own addresses** (`OWN_ADDRESS`, `lib/wp-seo-write.ts`),
+  after the post exists: `publishCore` and the re-send both go through it. Run against real plugins, old and new, as an
+  administrator and an editor (Rank Math 1.0.235 / 1.0.285, SEOPress 9.0 / 10.5.2, AIOSEO 4.9.7.1 / 5.0.7).
+  - Rank Math answers without saying what it kept: `took`, never "arrived"; the live page is the check. ⚠ It prints the share
+    picture only from `rank_math_facebook_image_id`, so the number is looked up in the media library. ⚠ Never send it
+    `permalink`: that moves the article. No route at all = its setup isn't finished.
+  - ⚠ All in One SEO before 5.0.6 clears what a save leaves out: the post's settings are read first and sent back whole with
+    ours changed; unreadable = nothing is sent.
+  - AIOSEO's and SEOPress's names can't be overridden (`FIXED_NAMES`): they are their addresses' own, not post meta.
+- **Articles over the API** (`/api/v1/articles`, `/[id]`; shapes in `lib/articles-api.ts`: add fields, never rename one). POST
+  starts a draft (`blog.draftidea`, one live job per idea) and answers 202; it never approves or publishes, and is refused
+  under full autonomy, a pause, a rejected idea and a site change. The same title is the same article. `ready` needs text.
+- **The list at `/api/v1`** is `lib/api-catalog.ts`: `eval:api` fails the build when a route, method or scope and the list differ.
+- **Notices to other tools** (`lib/outgoing/`, Settings → Other tools): the address and secret are `hook.<id>:webhook_url` /
+  `:webhook_secret` (sealed by name, out of the change log). Signed as the website's calls to us are (`signBody`), stamped anew
+  each try, the event `id` the same. https only, public addresses only, redirects not followed.
+  - They fire from the event itself, not the bell: `tellArticlePublished` / `tellArticleFailed` / `tellPostSettled`. ⚠ A new way
+    to publish an article, or to settle a post's status, calls it too.
+  - One job per notice and address (`hook.deliver`, 6 tries), and the queue runs it while paused (`RUNS_WHILE_PAUSED`: nothing
+    that generates may join that list). A success is said once per set of accounts; the same failure once a day.
+  - No account ids, and never "failed" for an article that is already live. 410 turns an address off.
