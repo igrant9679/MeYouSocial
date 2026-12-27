@@ -101,7 +101,7 @@ export async function probeAllWordPress(): Promise<{ probed: number; failing: nu
 
 export type PublishReportView = {
   postId: string; title: string; at: string | null; link: string | null;
-  seoAccepted: number; seoSent: number; seoUnverified: boolean;
+  seoAccepted: number; seoSent: number; seoUnverified: boolean; seoTook: boolean; seoError: string | null;
   featured: "applied" | "not applied" | "upload failed" | "none";
   featuredError: string | null;
   inline: { uploaded: number; failed: number } | null;
@@ -132,6 +132,8 @@ export async function latestPublishReport(workspaceId: string): Promise<PublishR
     seoAccepted: seo.filter((o) => o.accepted).length,
     seoSent: seo.length,
     seoUnverified: r.seoUnverified === true,
+    seoTook: r.seoTook === true,
+    seoError: typeof r.seoError === "string" ? r.seoError : null,
     featured: r.featuredUploadFailed ? "upload failed" : fm ? (fm.applied === false ? "not applied" : "applied") : "none",
     featuredError: typeof r.featuredUploadError === "string" ? r.featuredUploadError : null,
     // ⚠ The publish stores `failed` as the LIST of failed pictures (blog-autopilot

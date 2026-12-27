@@ -94,10 +94,9 @@ check("…proposes the first", both?.choose === "yoast");
 const three = seoPluginAdvice("squirrly", det(["yoast", "rankmath", "aioseo"]));
 check("three named with commas and 'and'", /Yoast SEO, Rank Math and All in One SEO/.test(three?.text ?? ""), three?.text);
 const onlyOther = seoPluginAdvice("yoast", det(["aioseo"]));
-check("a plugin Publisher can't write to: warn", onlyOther?.tone === "warn" && onlyOther.choose === null, onlyOther);
-check("…says Publisher can't write to it", /can't write to All in One SEO yet/.test(onlyOther?.text ?? ""), onlyOther?.text);
-const writableAndNot = seoPluginAdvice("yoast", det(["rankmath", "seopress"]));
-check("a writable one beside one that isn't: propose the writable one", writableAndNot?.choose === "rankmath", writableAndNot);
+check("All in One SEO on the site: choose it (written to since 2026-12-26)", onlyOther?.tone === "warn" && onlyOther.choose === "aioseo" && /Choose All in One SEO\./.test(onlyOther.text), onlyOther);
+check("All in One SEO and SEOPress chosen where they run: fine", (["aioseo", "seopress"] as const).every((p) => seoPluginAdvice(p, det([p]))?.tone === "ok"));
+check("two on the site: propose the first", seoPluginAdvice("yoast", det(["rankmath", "seopress"]))?.choose === "rankmath");
 const gone = seoPluginAdvice("yoast", det([]));
 check("chosen but nothing on the site: warn", gone?.tone === "warn" && /can't find Yoast SEO/.test(gone.text), gone);
 check("…proposes nothing", gone?.choose === null && gone?.needsHelper === false);
@@ -107,7 +106,7 @@ const noneButSq = seoPluginAdvice("none", det(["squirrly"]));
 check("none chosen on a Squirrly site: warn and propose Squirrly", noneButSq?.tone === "warn" && noneButSq.choose === "squirrly", noneButSq);
 check("…says what is lost", /go without their SEO title and description/.test(noneButSq?.text ?? ""));
 const noneButOther = seoPluginAdvice("none", det(["seopress"]));
-check("none chosen, a plugin Publisher can't write to: a note", noneButOther?.tone === "none" && noneButOther.choose === null, noneButOther);
+check("none chosen on a SEOPress site: warn and propose it", noneButOther?.tone === "warn" && noneButOther.choose === "seopress", noneButOther);
 check("every advice text ends in a full stop", [lsi, sqNoHelper, sqHelper, both, onlyOther, gone, noneButSq, noneButOther, unread].every((a) => !a || /[.)]$/.test(a.text) || /HTTP \d+$/.test(a.text)), [lsi, sqNoHelper].map((a) => a?.text));
 
 // ── The field names a save keeps ────────────────────────────────────────────
@@ -136,6 +135,8 @@ const report = { seoAccepted: 0, seoSent: 6, seoUnverified: false, featured: "ap
 const seoRow = (opts?: { seoPluginNeedsLook?: boolean }) => reportRows(report, opts)[0];
 check("0 of 6 with the plugin needing a look points at How articles land", /How articles land says why/.test(seoRow({ seoPluginNeedsLook: true }).detail), seoRow({ seoPluginNeedsLook: true }));
 check("0 of 6 otherwise says what it said", /Check the SEO plugin lets Publisher write its fields/.test(seoRow().detail), seoRow());
+check("Rank Math took them: sent, with the live page as the check", /^SEO fields: 6 sent$/.test(reportRows({ ...report, seoTook: true })[0].what) && /live page is the check/.test(reportRows({ ...report, seoTook: true })[0].detail));
+check("a refusal is said in the site's words", reportRows({ ...report, seoError: "the site has no SEOPress address" })[0].detail === "The site has no SEOPress address.");
 check("all arrived ignores the flag", reportRows({ ...report, seoAccepted: 6 }, { seoPluginNeedsLook: true })[0].detail === "Every field sent is on the post.");
 
 // ── The files that must agree ───────────────────────────────────────────────

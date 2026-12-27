@@ -128,7 +128,8 @@ for (const role of ROLES) for (const hasConn of [false, true]) {
 const land = { seoPlugin: "yoast", publishAsDraft: false, categories: [], tags: [], slugMaxWords: 6, stripStopWords: true, prefix: null, template: null };
 check("landing summary", landingSummary(land) === "Yoast SEO · published live, not as drafts · addresses up to 6 words · no categories or tags", landingSummary(land));
 check("landing summary: drafts, terms, prefix, template", landingSummary({ ...land, seoPlugin: "none", publishAsDraft: true, categories: ["News"], tags: ["a", "b"], slugMaxWords: 1, prefix: "blog", template: "full.php" }) === "no SEO plugin · handed over as WordPress drafts · addresses up to 1 word after “blog” · 1 category and 2 tags · template full.php", landingSummary({ ...land, seoPlugin: "none", publishAsDraft: true, categories: ["News"], tags: ["a", "b"], slugMaxWords: 1, prefix: "blog", template: "full.php" }));
-check("landing summary: an unknown plugin is named as stored", landingSummary({ ...land, seoPlugin: "aioseo" }).startsWith("aioseo · "));
+check("landing summary: an unknown plugin is named as stored", landingSummary({ ...land, seoPlugin: "wix" }).startsWith("wix · "));
+check("landing summary: All in One SEO and SEOPress by name", landingSummary({ ...land, seoPlugin: "aioseo" }).startsWith("All in One SEO · ") && landingSummary({ ...land, seoPlugin: "seopress" }).startsWith("SEOPress · "));
 const rep = { seoUnverified: false, seoAccepted: 0, seoSent: 6, featured: "applied", featuredError: null, inline: { uploaded: 0, failed: 0 }, missedTerms: [], live: { right: 2, of: 3, off: ["og:image"], error: null } };
 const rr = reportRows(rep);
 check("report: 0 of 6 is a warning", rr[0].tone === "warn" && rr[0].what === "SEO fields: 0 of 6 arrived", rr[0]);

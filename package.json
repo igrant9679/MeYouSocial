@@ -60,6 +60,7 @@
     "eval:measure-tabs": "tsx scripts/measure-tabs-eval.mts",
     "eval:production-tabs": "tsx scripts/production-tabs-eval.mts",
     "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
+    "eval:seo-write": "tsx scripts/seo-write-eval.mts",
     "eval:get-found": "tsx scripts/get-found-eval.mts",
     "eval:what-to-write": "tsx scripts/what-to-write-eval.mts",
     "eval:full-post": "tsx scripts/full-post-eval.mts",

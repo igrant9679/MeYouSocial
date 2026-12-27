@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-26-more-seo-plugins",
+    date: "2026-12-26",
+    title: "Search fields reach Rank Math, SEOPress and All in One SEO",
+    body: "Articles now carry their SEO title, description, keyword and share card into these three WordPress plugins, as they already do for Yoast SEO and Squirrly. Choose yours on Articles → Website, under How articles land.",
+    href: "/website?open=landing",
+    cta: "Choose the plugin",
+    admin: true,
+  },
+  {
     id: "2026-12-26-find-source",
     date: "2026-12-26",
     title: "Find a source for a claim",

@@ -12,8 +12,9 @@
  * - Yoast SEO: none up to 27.x; 28.x the title, description and focus keyword;
  *   29.0 all of them, the social ones only for a user allowed Yoast's advanced
  *   settings.
- * - Rank Math: none through core REST (it has its own `rankmath/v1/updateMeta`
- *   route, which Publisher doesn't call yet).
+ * - Rank Math, SEOPress and All in One SEO: none through core REST. Each has an
+ *   address of its own, which Publisher writes to (`OWN_ADDRESS`,
+ *   `lib/wp-seo-write.ts`, 2026-12-26). Rank Math's gives nothing to read back.
  * - Squirrly SEO: none — it keeps its fields in its own table. Its map points at
  *   Publisher's helper plugin (`wordpress/publisher-seo-fields`, downloaded from
  *   the Website page), which registers these seven keys and has Squirrly print
@@ -23,7 +24,7 @@
  * says which plugin the site really runs.
  */
 
-export const SEO_PLUGINS = ["none", "yoast", "rankmath", "squirrly"] as const;
+export const SEO_PLUGINS = ["none", "yoast", "rankmath", "squirrly", "aioseo", "seopress"] as const;
 export type SeoPlugin = (typeof SEO_PLUGINS)[number];
 
 export function isSeoPlugin(p: string): p is SeoPlugin {
@@ -35,7 +36,14 @@ export const SEO_PLUGIN_LABELS: Record<SeoPlugin, string> = {
   yoast: "Yoast SEO",
   rankmath: "Rank Math",
   squirrly: "Squirrly SEO",
+  aioseo: "All in One SEO",
+  seopress: "SEOPress",
 };
+
+/** Plugins that take their fields at an address of their own, not with the post (`lib/wp-seo-write.ts`). */
+export const OWN_ADDRESS: ReadonlySet<SeoPlugin> = new Set(["rankmath", "aioseo", "seopress"]);
+/** Plugins whose address takes fixed names, so the Website page has no names to change. */
+export const FIXED_NAMES: ReadonlySet<SeoPlugin> = new Set(["aioseo", "seopress"]);
 
 /** Our canonical field names — the left-hand side of every map. */
 export const SEO_FIELDS = [
@@ -59,7 +67,7 @@ export const SEO_FIELD_LABELS: Record<SeoField, string> = {
   ogImage: "OG image URL",
 };
 
-type FieldMap = Partial<Record<SeoField, string>>;
+export type FieldMap = Partial<Record<SeoField, string>>;
 
 const DEFAULT_MAPS: Record<SeoPlugin, FieldMap> = {
   none: {},
@@ -91,6 +99,24 @@ const DEFAULT_MAPS: Record<SeoPlugin, FieldMap> = {
     ogDescription: "_publisher_seo_og_description",
     ogImage: "_publisher_seo_og_image",
   },
+  aioseo: {
+    title: "title",
+    description: "description",
+    focusKeyword: "focus_keyword",
+    canonical: "canonicalUrl",
+    ogTitle: "og_title",
+    ogDescription: "og_description",
+    ogImage: "og_image_custom_url",
+  },
+  seopress: {
+    title: "_seopress_titles_title",
+    description: "_seopress_titles_desc",
+    focusKeyword: "_seopress_analysis_target_kw",
+    canonical: "_seopress_robots_canonical",
+    ogTitle: "_seopress_social_fb_title",
+    ogDescription: "_seopress_social_fb_desc",
+    ogImage: "_seopress_social_fb_img",
+  },
 };
 
 /** Parse the per-install override JSON, keeping only known fields. */
@@ -113,7 +139,7 @@ export function parseFieldMap(json: string | null | undefined): FieldMap {
 
 /** Built-in keys for the plugin, with the install's overrides applied on top. */
 export function effectiveFieldMap(plugin: SeoPlugin, overrides: string | null | undefined): FieldMap {
-  return { ...DEFAULT_MAPS[plugin], ...parseFieldMap(overrides) };
+  return FIXED_NAMES.has(plugin) ? { ...DEFAULT_MAPS[plugin] } : { ...DEFAULT_MAPS[plugin], ...parseFieldMap(overrides) };
 }
 
 export function defaultFieldMap(plugin: SeoPlugin): FieldMap {
@@ -133,6 +159,7 @@ export function overridesFromForm(
   before: { plugin: SeoPlugin; overrides: string | null | undefined },
   posted: Partial<Record<SeoField, string>>,
 ): FieldMap {
+  if (FIXED_NAMES.has(chosen)) return {};
   const builtIn = DEFAULT_MAPS[chosen];
   const shown = chosen === before.plugin ? null : effectiveFieldMap(before.plugin, before.overrides);
   const out: FieldMap = {};

@@ -17,8 +17,8 @@
 
 import { SEO_PLUGIN_LABELS, type SeoPlugin } from "@/lib/seo-plugins";
 
-/** Plugins a site can run; the first three are the ones Publisher can write to. */
-export type DetectedPlugin = "yoast" | "rankmath" | "squirrly" | "aioseo" | "seopress";
+/** The plugins Publisher can see on a site. It writes to every one of them since 2026-12-26 (`lib/wp-seo-write.ts`). */
+export type DetectedPlugin = Exclude<SeoPlugin, "none">;
 
 /** A namespace each plugin registers in the REST index while it is active. */
 const NAMESPACES: { ns: string; plugin: DetectedPlugin }[] = [
@@ -53,8 +53,6 @@ export type SeoDetection = {
   error: string | null;
 };
 
-const writable = (p: DetectedPlugin): p is Exclude<SeoPlugin, "none"> => p === "yoast" || p === "rankmath" || p === "squirrly";
-
 /** The plugins and the helper an index's `namespaces` list shows. Anything that isn't a list of strings shows nothing. */
 export function detectFromNamespaces(namespaces: unknown): { plugins: DetectedPlugin[]; helper: boolean } {
   const list = Array.isArray(namespaces) ? namespaces.filter((n): n is string => typeof n === "string") : [];
@@ -84,7 +82,7 @@ export type SeoAdvice = {
   tone: "ok" | "warn" | "none";
   /** One or two sentences, said to the person. */
   text: string;
-  /** The plugin to choose instead, when there is one Publisher can write to. */
+  /** The plugin to choose instead, when the site runs another. */
   choose: Exclude<SeoPlugin, "none"> | null;
   /** True when the fix is installing the helper plugin on the site. */
   needsHelper: boolean;
@@ -104,17 +102,13 @@ export function seoPluginAdvice(chosen: SeoPlugin, d: SeoDetection | null): SeoA
   if (!d) return null;
   if (d.error) return { tone: "none", text: `Publisher couldn't see which SEO plugin the site runs: ${d.error}`, choose: null, needsHelper: false };
   const found = d.plugins;
-  const canWrite = found.filter(writable);
   if (chosen === "none") {
-    if (canWrite.length) {
-      return {
-        tone: "warn",
-        text: `The site runs ${names(found)}, but no SEO plugin is chosen here, so articles go without their SEO title and description. Choose ${DETECTED_LABELS[canWrite[0]]}.`,
-        choose: canWrite[0], needsHelper: false,
-      };
-    }
-    if (found.length) return { tone: "none", text: `The site runs ${names(found)}, which Publisher can't write to yet, so articles go without their SEO fields.`, choose: null, needsHelper: false };
-    return null;
+    if (!found.length) return null;
+    return {
+      tone: "warn",
+      text: `The site runs ${names(found)}, but no SEO plugin is chosen here, so articles go without their SEO title and description. Choose ${DETECTED_LABELS[found[0]]}.`,
+      choose: found[0], needsHelper: false,
+    };
   }
   const label = SEO_PLUGIN_LABELS[chosen];
   if (found.includes(chosen)) {
@@ -127,15 +121,12 @@ export function seoPluginAdvice(chosen: SeoPlugin, d: SeoDetection | null): SeoA
         choose: null, needsHelper: true,
       };
   }
-  if (canWrite.length) {
+  if (found.length) {
     return {
       tone: "warn",
-      text: `The site runs ${names(found)}, not ${label}, so WordPress drops the fields Publisher sends. Choose ${DETECTED_LABELS[canWrite[0]]}.`,
-      choose: canWrite[0], needsHelper: false,
+      text: `The site runs ${names(found)}, not ${label}, so WordPress drops the fields Publisher sends. Choose ${DETECTED_LABELS[found[0]]}.`,
+      choose: found[0], needsHelper: false,
     };
-  }
-  if (found.length) {
-    return { tone: "warn", text: `The site runs ${names(found)}, not ${label}, and Publisher can't write to ${names(found)} yet, so WordPress drops the fields Publisher sends.`, choose: null, needsHelper: false };
   }
   return { tone: "warn", text: `Publisher can't find ${label} on the site, so WordPress drops the fields Publisher sends unless it is active there.`, choose: null, needsHelper: false };
 }

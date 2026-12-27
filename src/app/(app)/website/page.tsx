@@ -10,6 +10,7 @@ import { HELPER_DOWNLOAD, seoPluginAdvice } from "@/lib/wp-seo-detect";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { formatZonedMoment } from "@/lib/zoned-dates";
 import {
+  FIXED_NAMES,
   SEO_FIELDS,
   SEO_FIELD_LABELS,
   SEO_PLUGINS,
@@ -249,6 +250,9 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
                               <input name="template" defaultValue={conn.template ?? ""} placeholder="Blank: the theme's usual post template" className="w-full font-code text-xs" disabled={!can.editLanding} />
                               <span className="text-xs text-[var(--mute)]">WordPress quietly uses its usual template when the file isn&apos;t in the active theme, so check the first article published with it.</span>
                             </label>
+                            {FIXED_NAMES.has(plugin) ? (
+                              <p className="text-xs text-[var(--mute)] m-0">{SEO_PLUGIN_LABELS[plugin]} takes its fields at an address of its own, under fixed names, so there are none to change here.</p>
+                            ) : (<>
                             <p className="text-xs text-[var(--mute)] m-0">
                               WordPress keeps a field only when the plugin lets other apps write it. Every publish reads the post back and says which fields arrived (The last publish, beside this): trust that, not these names.
                             </p>
@@ -260,6 +264,7 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
                                 </label>
                               ))}
                             </div>
+                            </>)}
                           </div>
                         </details>
                         {can.editLanding ? <div><SubmitButton className="btn primary">Save</SubmitButton></div> : <p className="text-xs text-[var(--mute)] m-0">An admin changes how articles land.</p>}

@@ -156,7 +156,7 @@ export async function pushSeoFields(workspaceId: string, postId: string, actorId
     } catch {
       return fail("The stored WordPress password can't be read — enter it again on Articles → Website.");
     }
-    const { effectiveFieldMap, buildSeoMeta, verifySeoMeta } = await import("@/lib/seo-plugins");
+    const { effectiveFieldMap, buildSeoMeta } = await import("@/lib/seo-plugins");
     const plugin = isSeoPlugin(conn.seoPlugin) ? conn.seoPlugin : "none";
     if (plugin === "none") return fail("Pick your site's SEO plugin on Articles → Website first — with None selected there is nowhere to put the metadata.");
     const fieldMap = effectiveFieldMap(plugin, conn.seoFieldMap);
@@ -174,40 +174,19 @@ export async function pushSeoFields(workspaceId: string, postId: string, actorId
       ogDescription: post.ogDescription ?? post.metaDescription ?? undefined,
       ogImage,
     };
-    const meta = buildSeoMeta(fieldMap, seoValues);
-    if (!Object.keys(meta).length) return fail("Nothing to push — the post has no SEO metadata yet.");
-    const { wpUpdatePostMeta, wpReadPost } = await import("@/lib/wordpress");
-    const sent = await wpUpdatePostMeta(creds, post.wpPostId, meta);
-    if (!sent.ok) {
-      // `rest_invalid_param` on meta keys = no plugin registered them = the plugin isn't installed (or is outdated).
-      const looksUnregistered = /rest_invalid_param|not one of/i.test(sent.detail ?? "");
-      return fail(
-        looksUnregistered
-          ? `The site refused the ${plugin} meta fields — that usually means ${plugin} isn't installed (or is outdated) on the site. Site said: ${sent.detail}`
-          : `The site rejected the meta update. Site said: ${sent.detail ?? "no detail"}`,
-      );
-    }
-    const readBack = await wpReadPost(creds, post.wpPostId);
-    const outcomes = verifySeoMeta(fieldMap, seoValues, readBack?.meta ?? null);
-    const landed = outcomes.filter((o) => o.accepted).length;
+    if (!Object.keys(buildSeoMeta(fieldMap, seoValues)).length) return fail("Nothing to push — the post has no SEO metadata yet.");
+    const { sendSeoFields, seoWriteSentence } = await import("@/lib/wp-seo-write");
+    const r = await sendSeoFields(creds, post.wpPostId, plugin, fieldMap, seoValues);
+    const said = seoWriteSentence(plugin, r);
     await writeAudit({
       workspaceId,
       actorId,
       action: "blog.seo_meta_pushed",
       entityType: "blog_post",
       entityId: post.id,
-      meta: { plugin, sent: outcomes.length, landed, dropped: outcomes.filter((o) => !o.accepted).map((o) => o.field) },
+      meta: { plugin, sent: r.outcomes.length, landed: said.landed, ...(r.took ? { readBack: false } : { dropped: r.outcomes.filter((o) => !o.accepted).map((o) => o.field) }), ...(r.error ? { error: r.error } : {}) },
     });
-    if (landed === outcomes.length) return { ok: true, message: `SEO meta pushed — the site stored all ${landed} field(s).`, sent: outcomes.length, landed };
-    return {
-      ok: false,
-      sent: outcomes.length,
-      landed,
-      message:
-        landed === 0
-          ? `The site stored NONE of the ${outcomes.length} fields — is ${plugin} actually installed and up to date on the site?`
-          : `Partial: ${landed} of ${outcomes.length} fields stored. Dropped: ${outcomes.filter((o) => !o.accepted).map((o) => o.field).join(", ")}.`,
-    };
+    return { ok: said.ok, message: said.message, sent: r.outcomes.length, landed: said.landed };
   } catch (e) {
     return fail(`Couldn't send them: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));
   }

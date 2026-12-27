@@ -292,6 +292,8 @@ export default async function BlogPostPage({
     draftLink?: string;
     seo: Array<{ key: string; accepted: boolean; stored: string | null }>;
     seoUnverified: boolean;
+    seoTook?: boolean;
+    seoError?: string | null;
     featuredUploadFailed: boolean;
     featuredUploadError?: string | null;
     categories: { missed: string[] };
@@ -1519,18 +1521,19 @@ export default async function BlogPostPage({
               <details className="text-xs border-t border-[var(--line)] pt-2" data-publish-report>
                 <summary className="cursor-pointer font-semibold">
                   Last publish report{" "}
-                  <span className="font-mono text-micro font-normal text-[var(--mute)]">{publishReport.status} · {publishReport.seo.filter((s) => s.accepted).length}/{publishReport.seo.length} SEO fields stored</span>
+                  <span className="font-mono text-micro font-normal text-[var(--mute)]">{publishReport.status} · {publishReport.seoTook ? `${publishReport.seo.length} SEO fields sent` : `${publishReport.seo.filter((s) => s.accepted).length}/${publishReport.seo.length} SEO fields stored`}</span>
                 </summary>
                 <ul className="mt-1 flex flex-col gap-1 p-0 list-none">
                   {publishReport.seo.map((s) => (
                     <li key={s.key} className="flex items-start gap-2">
-                      {s.accepted ? <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--green-on)" }} /> : <X className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--rose-on)" }} />}
+                      {s.accepted || publishReport.seoTook ? <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--green-on)" }} /> : <X className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--rose-on)" }} />}
                       <span>
                         <span className="font-code">{s.key}</span>
-                        <span className="text-[var(--mute)]"> · {s.accepted ? "stored" : s.stored === null ? "not stored (key may not be REST-registered)" : `stored a different value`}</span>
+                        <span className="text-[var(--mute)]"> · {publishReport.seoTook ? "sent (Rank Math doesn't say what it kept)" : s.accepted ? "stored" : s.stored === null ? "not stored (key may not be REST-registered)" : `stored a different value`}</span>
                       </span>
                     </li>
                   ))}
+                  {publishReport.seoError && <li style={{ color: "var(--rose-on)" }}>SEO fields: {publishReport.seoError}.</li>}
                   {publishReport.seo.length === 0 && <li className="text-[var(--mute)]">No SEO plugin mapped — only the post content was sent.</li>}
                   {publishReport.ogImageUrl ? (
                     <li className="flex items-start gap-2">

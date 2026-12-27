@@ -177,7 +177,7 @@ export type LandingInput = {
   template: string | null;
 };
 
-const PLUGIN: Record<string, string> = { yoast: "Yoast SEO", rankmath: "Rank Math", squirrly: "Squirrly SEO", none: "no SEO plugin" };
+const PLUGIN: Record<string, string> = { yoast: "Yoast SEO", rankmath: "Rank Math", squirrly: "Squirrly SEO", aioseo: "All in One SEO", seopress: "SEOPress", none: "no SEO plugin" };
 
 /** One line saying how an article lands — what the open group would show, read back. */
 export function landingSummary(l: LandingInput): string {
@@ -197,6 +197,10 @@ export type ReportInput = {
   seoUnverified: boolean;
   seoAccepted: number;
   seoSent: number;
+  /** Rank Math took the fields; it has no way to say what it kept. */
+  seoTook?: boolean;
+  /** The plugin's refusal, in words. */
+  seoError?: string | null;
   featured: string;
   featuredError: string | null;
   inline: { uploaded: number; failed: number } | null;
@@ -210,6 +214,8 @@ export type ReportRow = { tone: "ok" | "warn" | "none"; what: string; detail: st
 export function reportRows(r: ReportInput, opts: { seoPluginNeedsLook?: boolean } = {}): ReportRow[] {
   const rows: ReportRow[] = [];
   if (r.seoSent === 0) rows.push({ tone: "none", what: "SEO fields: none sent", detail: "No SEO plugin is chosen, so only the text went." });
+  else if (r.seoTook) rows.push({ tone: "ok", what: `SEO fields: ${r.seoSent} sent`, detail: "The plugin took them. It can't say what it kept, so the live page is the check." });
+  else if (r.seoError && r.seoAccepted === 0) rows.push({ tone: "warn", what: "SEO fields: not sent", detail: `${r.seoError.charAt(0).toUpperCase()}${r.seoError.slice(1, 260)}.` });
   else if (r.seoUnverified) rows.push({ tone: "warn", what: `SEO fields: ${r.seoSent} sent, not read back`, detail: "WordPress didn't let Publisher read the post back, so nobody knows which arrived." });
   else rows.push({
     tone: r.seoAccepted === r.seoSent ? "ok" : "warn",

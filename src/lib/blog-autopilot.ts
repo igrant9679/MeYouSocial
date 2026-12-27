@@ -20,7 +20,8 @@ import {
   wpUploadMedia,
   type WpCredentials,
 } from "@/lib/wordpress";
-import { buildSeoMeta, effectiveFieldMap, isSeoPlugin, verifySeoMeta } from "@/lib/seo-plugins";
+import { buildSeoMeta, effectiveFieldMap, isSeoPlugin, OWN_ADDRESS, verifySeoMeta } from "@/lib/seo-plugins";
+import { writeAtOwnAddress } from "@/lib/wp-seo-write";
 import { renderForPublish, stripLeadingH1 } from "@/lib/blog-render";
 import { isRenderProfile, parseRenderRules } from "@/lib/design-render";
 import { selectSmeProfile, smeBlock, smePromptFor } from "@/lib/sme";
@@ -830,7 +831,9 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
       // Public or nothing — with nothing, the plugin uses the featured image.
       ogImage: ogPublicUrl ?? undefined,
     };
-    const meta = buildSeoMeta(fieldMap, seoValues);
+    // Rank Math, SEOPress and All in One SEO take theirs at their own address, once the post is there (below).
+    const ownAddress = OWN_ADDRESS.has(plugin);
+    const meta = ownAddress ? {} : buildSeoMeta(fieldMap, seoValues);
 
     // Structured data rides inside the content (works on any WP theme/plugin).
     // E-ART-14: the public OG image, the expert the article speaks as, the site's home.
@@ -886,8 +889,9 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
 
     // "Sent" is not "stored": WordPress drops meta keys that aren't registered
     // for REST. Read the post back and report what actually landed.
+    const seoWrite = ownAddress ? await writeAtOwnAddress(creds, created.id, plugin, fieldMap, seoValues) : null;
     const readBack = await wpReadPost(creds, created.id);
-    const seoOutcomes = verifySeoMeta(fieldMap, seoValues, readBack?.meta ?? null);
+    const seoOutcomes = seoWrite?.outcomes ?? verifySeoMeta(fieldMap, seoValues, readBack?.meta ?? null);
     // And "stored" is not "shown": read the live page's social tags (E-ART-05).
     // A draft hand-off has no public page to read.
     const { checkLiveHead } = await import("@/lib/live-head");
@@ -904,7 +908,10 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
       renderProfile: brand.renderProfile,
       rendered: rendered.report,
       seo: seoOutcomes,
-      seoUnverified: readBack ? false : true,
+      seoUnverified: seoWrite ? !seoWrite.error && !seoWrite.took && !seoWrite.read : readBack ? false : true,
+      // Rank Math takes the fields and never says what it kept; a refusal is kept in the site's words.
+      seoTook: seoWrite?.took ?? false,
+      seoError: seoWrite?.error ?? null,
       featuredMedia: media ? { id: media.id, applied: readBack ? readBack.featuredMedia === media.id : null } : null,
       featuredUploadFailed: !!featured && featuredChanged && !media,
       refreshed: isRefresh,
