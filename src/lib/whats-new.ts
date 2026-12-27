@@ -44,7 +44,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "2026-12-26-other-tools",
     date: "2026-12-26",
     title: "Tell Zapier, Make or your own system what went out",
-    body: "Settings → Other tools sends a signed notice to an address of yours when an article or a social post goes out or fails.",
+    body: "Settings → Other tools sends a signed notice to an address of yours when an article or a social post goes out or fails. Programs with an API token can now also list articles, read one, and start a draft that waits for a person.",
     href: "/admin/other-tools",
     cta: "Open Other tools",
     admin: true,

@@ -224,11 +224,11 @@ Made with AI: a dial per workspace (Settings → Automation, the Social posts ca
   },
   {
     id: "other-tools",
-    title: "Zapier, Make and other programs: notices from Publisher",
+    title: "Zapier, Make and other programs: notices from Publisher, and the articles API",
     keywords: ["zapier", "make", "webhook", "webhooks", "other tools", "api", "integration", "signed", "signature", "signing secret", "crm", "notify", "api token", "program"],
-    body: `Since 2026-12-26 (roadmap step 5). Admins only.
+    body: `Since 2026-12-26 (roadmap step 5). Two directions, admins only.
 Publisher tells another tool: Settings → Other tools (/admin/other-tools). An admin gives a name and an https address (Zapier: Webhooks by Zapier → Catch Hook; Make: Webhooks → Custom webhook; or their own system), ticks what it is told — an article went live or was updated, an article couldn't be published, a social post went out, a social post didn't go out on one or more accounts — and presses Add and send a test. Up to 5 addresses. Each shows its latest notices (Sent, Not through yet with the reason and the next try, Gave up) with Send a test, Turn off, Show the signing secret (Make a new secret there), Remove. A notice that isn't answered is tried six times over about two hours, then the admins get a notice and Settings → Jobs can retry it. A tool that answers 410 is turned off. They are sent while the workspace is paused, since a person can still publish by hand. The same failure is told once a day. A WordPress draft hand-off is not "live", so nothing is said until it is.
-You can't add an address or read a signing secret yourself: send the admin to the page.`,
+A program asks Publisher: with a token from Settings → API tokens it can list articles, read one with its text and what holds it back, and start a draft from a title or an article idea (a read-and-write token). The answer comes at once and the writing takes a minute or more; the program asks again until it is ready. The draft waits at review; no program can approve or publish. Refused while the workspace is paused, while full autonomy is on (nobody would see it first), for an idea a person rejected, and for a Retire or Merge title. The same title again gives the same article. Every address is listed at /api/v1. For ChatGPT or Claude use the AI apps connection instead. You can't add an address or read a signing secret yourself: send the admin to the page.`,
   },
   {
     id: "wordpress-seo-plugins",

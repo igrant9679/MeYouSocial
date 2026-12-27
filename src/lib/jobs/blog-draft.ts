@@ -15,6 +15,9 @@ import { jobs } from "@/lib/jobs";
  * sweep with no request to keep alive, and its CycleReport wants the counts.
  */
 
+/** Write an article from an idea in the background: how /api/v1/articles starts one (2026-12-26). */
+export const DRAFT_IDEA_JOB = "blog.draftidea";
+
 let registered = false;
 
 export function registerBlogDraftJobs() {
@@ -27,5 +30,15 @@ export function registerBlogDraftJobs() {
     const out = await completeFreshDraftCore(workspaceId, postId, { once: ctx.once });
     ctx.log(`advanced=${out.advanced} images=${out.imagesGenerated} seo=${out.seoOptimized}`);
     await ctx.progress(1);
+  });
+
+  jobs.register<{ workspaceId: string; ideaId: string; actorId: string }>(DRAFT_IDEA_JOB, async ({ workspaceId, ideaId, actorId }, ctx) => {
+    await ctx.progress(0.1);
+    const { draftIdeaCore } = await import("@/lib/idea-drafting");
+    const r = await draftIdeaCore(workspaceId, ideaId, { from: ["discovered", "approved"], actorId, finish: "job" });
+    if (r.ok) { ctx.log(`drafted ${r.postId}`); return; }
+    // Trying again helps only when the writer didn't answer; the rest is a decision or somebody else's draft.
+    if (r.reason === "refused" || r.reason === "error") throw new Error(r.message);
+    ctx.log(r.message);
   });
 }

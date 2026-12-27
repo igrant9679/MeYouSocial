@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 /** People's names for the queue's jobs; an unknown one shows its raw name. */
 export const JOB_LABELS: Record<string, string> = {
   "agent.run": "Script agent run",
+  "blog.draftidea": "Write an article draft",
   "hook.deliver": "Tell another tool",
   "blog.finishdraft": "Finish an article draft",
   "analytics.backfill": "Pull 16 months of analytics history",
