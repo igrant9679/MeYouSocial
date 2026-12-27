@@ -2,15 +2,21 @@ import PDFDocument from "pdfkit";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { getReport } from "@/lib/report-defs";
-import { homeStats, postPerformance, weeklySeries, hasSeriesData } from "@/lib/dashboard-data";
+import { autopilotFeed, homeStats, postPerformance, weeklySeries, hasSeriesData } from "@/lib/dashboard-data";
 import { db } from "@/lib/db";
 import { PRODUCT } from "@/lib/product";
 import { complianceFacts, overrideSentence, searchConsoleLine } from "@/lib/report-facts";
+import { auditSummary, autopilotBudget, motifMix, pipelineCounts, pipelineVelocity, positionBuckets, reviewAwaitingImages, socialByNetwork } from "@/lib/report-readings";
+import { activityWords, articleWords, auditWords, budgetWords, motifWords, pipelineWords, plural, positionWords, socialWords, topicWords, velocityWords } from "@/lib/report-words";
+import { daysAgo } from "@/lib/request-time";
+import { networkFor } from "@/lib/social/networks";
+import { getPostingTimeZone } from "@/lib/social/slots";
+import { formatZonedMoment } from "@/lib/zoned-dates";
 
 /**
- * A report as text — the client-deliverable version. Text and tables only
- * (charts stay in the app); every number is the same real row the screen
- * shows, and blocks with no data are stated as such rather than omitted.
+ * A report as text — the client-deliverable version. Text only: a block the
+ * app draws as bars or a table is written out (`lib/report-words.ts`, over the
+ * same reading, `lib/report-readings.ts`), and one with no data says so.
  *
  * One reading, two renderings: the PDF download (`renderReportPdf`) and the
  * scheduled email (`renderReportEmail`, E-MEA-03) say exactly the same
@@ -58,7 +64,7 @@ export async function reportContent(workspaceId: string, workspaceName: string, 
         line(`Published this month: ${stats.publishedThisMonth} (${stats.publishedThisMonth - stats.publishedLastMonth >= 0 ? "+" : ""}${stats.publishedThisMonth - stats.publishedLastMonth} vs the same days last month)`);
         line(`Clicks this week: ${stats.clicksThisWeek ?? "not measured"}`);
         line(`Average position, last 28 days (weighted by impressions): ${stats.avgPosition != null ? stats.avgPosition.toFixed(1) : "not measured"} (lower is better)`);
-        line(`Open blockers: ${stats.unverifiedCitations} unverified citations, ${stats.postsMissingAssets} posts awaiting images`);
+        line(`Open blockers: ${plural(stats.unverifiedCitations, "unverified citation")}, ${plural(stats.postsMissingAssets, "article")} waiting for pictures`);
         break;
       }
       case "impressions_chart":
@@ -80,7 +86,7 @@ export async function reportContent(workspaceId: string, workspaceName: string, 
           .map((p) => ({ t: p.title, d: p.prevPosition! - p.position!, pos: p.position! }))
           .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
           .slice(0, 6);
-        if (!movers.length) line("Needs two snapshots per post to compute movement.", true);
+        if (!movers.length) line("No article has a search position in both periods yet, so there is no movement to show.", true);
         for (const m of movers) line(`${m.d >= 0 ? "▲" : "▼"} ${Math.abs(m.d).toFixed(1)}  ${m.t} (now ${m.pos.toFixed(1)})`);
         break;
       }
@@ -88,21 +94,22 @@ export async function reportContent(workspaceId: string, workspaceName: string, 
         const line = section(`Published content — clicks and position over the last ${weeks} weeks`);
         if (!perf.length) line("Nothing published yet.", true);
         for (const p of perf.slice(0, 12)) {
-          line(`${p.title} — ${p.focusKeyword ?? "no keyword"} — pos ${p.position?.toFixed(1) ?? "—"} — ${p.clicks ?? "—"} clicks`);
+          line(articleWords(p));
         }
         break;
       }
       case "compliance": {
-        const facts = await complianceFacts(workspaceId);
+        const [facts, awaiting] = await Promise.all([complianceFacts(workspaceId), reviewAwaitingImages(workspaceId)]);
         const line = section("Editorial compliance");
         line(overrideSentence(facts));
         line(`Citations verified: ${facts.citationsVerified}/${facts.citationsTotal}.`);
+        line(`Articles in review waiting for pictures: ${awaiting}.`);
         break;
       }
       case "video_table": {
-        const renders = await db.videoRender.findMany({ where: { workspaceId }, take: 12, orderBy: { createdAt: "desc" } });
-        const line = section("Video renders");
-        if (!renders.length) line("No renders yet.", true);
+        const renders = await db.videoRender.findMany({ where: { workspaceId, createdAt: { gte: daysAgo(weeks * 7) } }, take: 12, orderBy: { createdAt: "desc" } });
+        const line = section(`Video renders — last ${weeks} weeks`);
+        if (!renders.length) line(`No video was rendered in the last ${weeks} weeks.`, true);
         const done = renders.filter((r) => r.status === "done");
         const priced = done.filter((r) => r.costEstimate != null);
         const spend = priced.reduce((a, r) => a + (r.costEstimate ?? 0), 0);
@@ -112,9 +119,41 @@ export async function reportContent(workspaceId: string, workspaceName: string, 
         for (const r of renders) line(`[${r.status}] ${r.title} — ${r.seconds}s`);
         break;
       }
+      case "position_buckets":
+        sections.push(positionWords(await positionBuckets(workspaceId, weeks), weeks));
+        break;
+      case "pipeline_bars":
+        sections.push(pipelineWords(await pipelineCounts(workspaceId)));
+        break;
+      case "velocity":
+        sections.push(velocityWords(await pipelineVelocity(workspaceId, weeks), weeks));
+        break;
+      case "autopilot_budget":
+        sections.push(budgetWords(await autopilotBudget(workspaceId)));
+        break;
+      case "autopilot_feed": {
+        const [events, tz] = await Promise.all([autopilotFeed(workspaceId, 10), getPostingTimeZone(workspaceId).catch(() => "UTC")]);
+        sections.push(activityWords(events.map((e) => ({ when: formatZonedMoment(e.at, tz), label: e.label }))));
+        break;
+      }
+      case "motif_mix":
+        sections.push(motifWords(await motifMix(workspaceId, weeks), weeks));
+        break;
+      case "social_table":
+        sections.push(socialWords(await socialByNetwork(workspaceId, weeks), weeks, (p) => networkFor(p)?.label ?? p));
+        break;
+      case "topics": {
+        const { topicMeasure } = await import("@/lib/topic-measure");
+        sections.push(topicWords((await topicMeasure(workspaceId, Math.max(7, weeks * 7), { storedVideo: true })).rows, weeks));
+        break;
+      }
+      case "audit_summary":
+        sections.push(auditWords(await auditSummary(workspaceId)));
+        break;
       default: {
-        // Chart-heavy / interactive blocks summarize to a pointer.
-        section(block.replace(/_/g, " "))("See this block in the app — it renders live data views that don't reduce to print.", true);
+        // A new block doesn't compile until its words are written: a client can't "see it in the app".
+        const missing: never = block;
+        throw new Error(`No words for the report block ${String(missing)}`);
       }
     }
   }

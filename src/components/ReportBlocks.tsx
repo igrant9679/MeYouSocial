@@ -5,8 +5,8 @@ import { autopilotFeed, hasSeriesData, homeStats, postPerformance, unmeasuredWee
 import { AreaChart, HBars } from "@/components/charts";
 import { marksFor } from "@/lib/chart-annotations";
 import { ChartMarkList } from "@/components/ChartMarks";
-import { MOTIF_SEED_BY_KEY, parseMotifs } from "@/lib/motifs";
 import type { BlockKey } from "@/lib/report-defs";
+import { auditSummary, autopilotBudget, motifMix, pipelineCounts, pipelineVelocity, positionBuckets, reviewAwaitingImages, socialByNetwork } from "@/lib/report-readings";
 import { EmptyState } from "@/components/EmptyState";
 import { daysAgo } from "@/lib/request-time";
 import { formatZonedMoment } from "@/lib/zoned-dates";
@@ -188,71 +188,37 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
     }
 
     case "position_buckets": {
-      const perf = await postPerformance(workspaceId, 60, { status: "published", days });
-      const positions = perf.filter((p) => p.status === "published" && p.position != null).map((p) => p.position!);
-      const rows = [
-        { label: "Top 3", value: positions.filter((x) => x <= 3).length, color: "var(--blue-on)" },
-        { label: "4 – 10", value: positions.filter((x) => x > 3 && x <= 10).length, color: "color-mix(in srgb, var(--blue) 70%, var(--bg))" },
-        { label: "11 – 20", value: positions.filter((x) => x > 10 && x <= 20).length, color: "color-mix(in srgb, var(--blue) 42%, var(--bg))" },
-        { label: "21 +", value: positions.filter((x) => x > 20).length, color: "color-mix(in srgb, var(--blue) 18%, var(--bg))" },
-      ];
+      const { measured, rows } = await positionBuckets(workspaceId, weeks);
+      const shade = ["var(--blue-on)", "color-mix(in srgb, var(--blue) 70%, var(--bg))", "color-mix(in srgb, var(--blue) 42%, var(--bg))", "color-mix(in srgb, var(--blue) 18%, var(--bg))"];
       return (
         <Card title={`Keyword positions — last ${weeks} weeks`}>
-          {positions.length === 0 ? <Empty canAct={canAct} to="/blog/analytics" cta="Add this week's numbers">No post has a recorded search position yet.</Empty> : <HBars rows={rows} />}
+          {measured === 0 ? <Empty canAct={canAct} to="/blog/analytics" cta="Add this week's numbers">No post has a recorded search position yet.</Empty> : <HBars rows={rows.map((r, i) => ({ ...r, color: shade[i] }))} />}
         </Card>
       );
     }
 
     case "pipeline_bars": {
-      const [byStatus, ideas] = await Promise.all([
-        db.blogPost.groupBy({ by: ["status"], where: { workspaceId }, _count: { _all: true } }),
-        db.blogIdea.count({ where: { workspaceId, status: { in: ["discovered", "approved"] } } }),
-      ]);
-      const c = (s: string) => byStatus.find((b) => b.status === s)?._count._all ?? 0;
+      const rows = await pipelineCounts(workspaceId);
+      const shade = ["var(--cyan-on)", "var(--amber-on)", "var(--blue-on)", "var(--violet-on)", "var(--green-on)"];
       return (
         <Card title="Pipeline — right now">
-          <HBars rows={[
-            { label: "Ideas open", value: ideas, color: "var(--cyan-on)" },
-            { label: "Drafting", value: c("drafting"), color: "var(--amber-on)" },
-            { label: "In review", value: c("draft_review"), color: "var(--blue-on)" },
-            { label: "Approval", value: c("final_approval"), color: "var(--violet-on)" },
-            { label: "Published", value: c("published"), color: "var(--green-on)" },
-          ]} />
+          <HBars rows={rows.map((r, i) => ({ ...r, color: shade[i] }))} />
         </Card>
       );
     }
 
     case "velocity": {
-      const since = new Date();
-      since.setDate(since.getDate() - weeks * 7);
-      // MEA-15: ideas whose post published IN this window (it averaged 100
-      // arbitrary ideas of any age), refresh ideas left out, as a median with n.
-      const posts = await db.blogPost.findMany({
-        where: { workspaceId, publishedAt: { gte: since } },
-        select: { id: true, publishedAt: true },
-      });
-      const done = await db.blogIdea.findMany({
-        where: { workspaceId, postId: { in: posts.map((p) => p.id) }, source: { not: "refresh" } },
-        select: { createdAt: true, postId: true },
-      });
-      const byId = new Map(posts.map((p) => [p.id, p.publishedAt!]));
-      const cycles = done
-        .filter((d) => d.postId && byId.has(d.postId))
-        .map((d) => (byId.get(d.postId!)!.getTime() - d.createdAt.getTime()) / 86400000)
-        .filter((days) => days >= 0);
-      const published = await db.blogPost.count({ where: { workspaceId, status: "published", publishedAt: { gte: since } } });
-      const sorted = [...cycles].sort((a, b) => a - b);
-      const avg = sorted.length ? (sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2) : null;
+      const v = await pipelineVelocity(workspaceId, weeks);
       return (
         <Card title={`Pipeline velocity — last ${weeks} weeks`}>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <div className={`${num} font-bold text-2xl`}>{avg != null ? avg.toFixed(1) : "—"}</div>
+              <div className={`${num} font-bold text-2xl`}>{v.medianDays != null ? v.medianDays.toFixed(1) : "—"}</div>
               <div className="text-micro font-mono uppercase tracking-wider text-[var(--mute)] font-bold">median days idea → published</div>
-              <div className="text-2xs text-[var(--mute)] mt-1">{avg == null ? `no idea published in the last ${weeks}w` : `n = ${sorted.length}, published in the last ${weeks}w`}</div>
+              <div className="text-2xs text-[var(--mute)] mt-1">{v.medianDays == null ? `no idea published in the last ${weeks}w` : `n = ${v.n}, published in the last ${weeks}w`}</div>
             </div>
             <div>
-              <div className={`${num} font-bold text-2xl`}>{(published / Math.max(1, weeks)).toFixed(1)}</div>
+              <div className={`${num} font-bold text-2xl`}>{v.perWeek.toFixed(1)}</div>
               <div className="text-micro font-mono uppercase tracking-wider text-[var(--mute)] font-bold">published / week (last {weeks}w)</div>
             </div>
           </div>
@@ -261,21 +227,14 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
     }
 
     case "autopilot_budget": {
-      // The autopilot's own count and limit (MEA-15: three actions against a
-      // budget of five; MEA-20: the posting timezone's day, not the server's).
-      const weekAgo = daysAgo(7);
-      const { generationsToday, DAILY_AI_BUDGET } = await import("@/lib/blog-autopilot");
-      const [today, failures] = await Promise.all([
-        generationsToday(workspaceId),
-        db.auditLog.count({ where: { workspaceId, action: { in: ["video.render_failed"] }, createdAt: { gte: weekAgo } } }),
-      ]);
+      const { today, limit, renderFailures: failures } = await autopilotBudget(workspaceId);
       return (
         <Card title="Autopilot budget — today">
           <div className="flex items-center gap-3 mb-2">
             <div className="flex-1 h-2.5 rounded-full bg-[var(--panel)] overflow-hidden">
-              <div className="h-full rounded-full anim-grow" style={{ width: `${Math.min(100, (today / DAILY_AI_BUDGET) * 100)}%`, background: today >= DAILY_AI_BUDGET * 0.8 ? "var(--amber)" : "var(--green)" }} />
+              <div className="h-full rounded-full anim-grow" style={{ width: `${Math.min(100, (today / limit) * 100)}%`, background: today >= limit * 0.8 ? "var(--amber)" : "var(--green)" }} />
             </div>
-            <span className={`${num} text-sm font-bold`}>{today}/{DAILY_AI_BUDGET}</span>
+            <span className={`${num} text-sm font-bold`}>{today}/{limit}</span>
           </div>
           <p className="text-2xs text-[var(--mute)]">
             Unattended generations today (posting timezone) against the daily budget · {failures} render failure{failures === 1 ? "" : "s"} in 7 days
@@ -309,19 +268,8 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
     }
 
     case "compliance": {
-      const [citTotal, citVerified, reviewPosts] = await Promise.all([
-        db.blogCitation.count({ where: { post: { workspaceId } } }),
-        db.blogCitation.count({ where: { verified: true, post: { workspaceId } } }),
-        db.blogPost.findMany({
-          where: { workspaceId, status: { in: ["draft_review", "final_approval"] } },
-          select: { images: { select: { role: true, status: true } } },
-        }),
-      ]);
-      const awaitingAssets = reviewPosts.filter((p) => {
-        const ok = (role: string) => p.images.some((i) => i.role === role && i.status === "approved");
-        return !ok("featured") || !ok("og");
-      }).length;
-      const facts = await complianceFacts(workspaceId);
+      const [facts, awaitingAssets] = await Promise.all([complianceFacts(workspaceId), reviewAwaitingImages(workspaceId)]);
+      const { citationsTotal: citTotal, citationsVerified: citVerified } = facts;
       return (
         <Card title="Editorial compliance — right now">
           <ul className="m-0 p-0 text-xs flex flex-col gap-2">
@@ -343,19 +291,7 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
     }
 
     case "motif_mix": {
-      const posts = await db.blogPost.findMany({ where: { workspaceId, status: "published", publishedAt: { gte: since } }, select: { motifs: true } });
-      const counts = new Map<string, number>();
-      let unset = 0;
-      for (const p of posts) {
-        const dom = parseMotifs(p.motifs)[0]?.key;
-        if (dom) counts.set(dom, (counts.get(dom) ?? 0) + 1);
-        else unset++;
-      }
-      const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({
-        label: MOTIF_SEED_BY_KEY.get(k as never)?.label ?? k,
-        value: v,
-        color: "var(--violet-on)",
-      }));
+      const { rows, unset } = await motifMix(workspaceId, weeks);
       return (
         <Card title={`Voice mix — dominant motif of posts published in the last ${weeks} weeks`}>
           {rows.length === 0 ? (
@@ -366,7 +302,7 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
             </Empty>
           ) : (
             <div className="max-w-lg">
-              <HBars rows={rows} />
+              <HBars rows={rows.map((r) => ({ ...r, color: "var(--violet-on)" }))} />
               {unset > 0 && <p className="text-2xs text-[var(--mute)] mt-2">{unset} published without an explicit blend.</p>}
             </div>
           )}
@@ -375,16 +311,10 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
     }
 
     case "social_table": {
-      // MEA-08: social goes out as SocialPost legs (SocialPostTarget) since
-      // 21 Sep; the retired SocialVariant table only ever grew stale.
-      const legs = await db.socialPostTarget.findMany({
-        where: { post: { workspaceId, createdAt: { gte: since } } },
-        select: { provider: true, status: true },
-      });
-      const platforms = [...new Set(legs.map((l) => l.provider))].sort();
+      const rows = await socialByNetwork(workspaceId, weeks);
       return (
         <Card title={`Social posts by network — made in the last ${weeks} weeks`}>
-          {legs.length === 0 ? (
+          {rows.length === 0 ? (
             <Empty canAct={canAct} to="/social/compose" cta="Compose a post">{`No social post was made in the last ${weeks} weeks.`}</Empty>
           ) : (
             <div className="overflow-x-auto">
@@ -396,17 +326,14 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
                   ))}
                 </tr></thead>
                 <tbody>
-                  {platforms.map((p) => {
-                    const of = (s: string) => legs.filter((v) => v.provider === p && v.status === s).length;
-                    return (
-                      <tr key={p} className="odd:bg-[var(--zebra)]">
-                        <td className="py-1.5 px-2 border-b border-[var(--line)] font-semibold capitalize">{p}</td>
-                        <td className={`py-1.5 px-2 border-b border-[var(--line)] text-right ${num}`}>{of("pending")}</td>
-                        <td className={`py-1.5 px-2 border-b border-[var(--line)] text-right ${num}`}>{of("posted")}</td>
-                        <td className={`py-1.5 px-2 border-b border-[var(--line)] text-right ${num}`}>{of("failed")}</td>
-                      </tr>
-                    );
-                  })}
+                  {rows.map((r) => (
+                    <tr key={r.provider} className="odd:bg-[var(--zebra)]">
+                      <td className="py-1.5 px-2 border-b border-[var(--line)] font-semibold capitalize">{r.provider}</td>
+                      <td className={`py-1.5 px-2 border-b border-[var(--line)] text-right ${num}`}>{r.waiting}</td>
+                      <td className={`py-1.5 px-2 border-b border-[var(--line)] text-right ${num}`}>{r.posted}</td>
+                      <td className={`py-1.5 px-2 border-b border-[var(--line)] text-right ${num}`}>{r.failed}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -496,24 +423,18 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
       );
     }
     case "audit_summary": {
-      const items = await db.contentAuditItem.findMany({ where: { workspaceId }, orderBy: { slopScore: "desc" } });
-      const open = items.filter((i) => i.status === "open");
-      const byRec = (r: string) => open.filter((i) => i.recommendation === r).length;
+      const { audited, rows, worst } = await auditSummary(workspaceId);
+      const shade = ["var(--amber-on)", "var(--blue-on)", "var(--rose-on)", "var(--green-on)"];
       return (
         <Card title="Content-audit summary — the latest audit">
-          {items.length === 0 ? (
+          {audited === 0 ? (
             <Empty canAct={canAct} to="/blog/audit" cta="Open Content audit">Nothing has been audited yet — a run scores your live posts with the pre-publish checks.</Empty>
           ) : (
             <>
-              <HBars rows={[
-                { label: "Rewrite", value: byRec("rewrite"), color: "var(--amber-on)" },
-                { label: "Merge", value: byRec("merge"), color: "var(--blue-on)" },
-                { label: "Retire", value: byRec("retire"), color: "var(--rose-on)" },
-                { label: "Keep", value: byRec("keep"), color: "var(--green-on)" },
-              ]} />
-              {open.length > 0 && open[0].slopScore != null && (
+              <HBars rows={rows.map((r, i) => ({ ...r, color: shade[i] }))} />
+              {worst && (
                 <p className="text-2xs text-[var(--mute)] mt-2">
-                  Worst offender: <b>{open[0].title}</b> (score {open[0].slopScore})
+                  Worst offender: <b>{worst.title}</b> (score {worst.score})
                 </p>
               )}
             </>

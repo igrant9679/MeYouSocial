@@ -2142,6 +2142,10 @@ before changing code in that area.
 - **One reading, two renderings** (E-MEA-03): `lib/report-pdf.ts` `reportContent()` reads a report's blocks into
   sections of lines (the PDF route's old logic, moved); `renderReportPdf()` is the download, `renderReportEmail()` the
   email (inline styles, the same lines, links to the report and its PDF). Change what a report says in ONE place.
+- ⚠ **Every block has words** (2026-12-27; nine said "See this block in the app" to clients with no account): a block the app
+  draws is counted once in `lib/report-readings.ts`, drawn by `ReportBlocks.tsx` and written out by `lib/report-words.ts`. A new
+  block doesn't compile without them (`reportContent`'s `never`). ⚠ A shared link is opened by anyone, so nothing here asks an
+  outside service: Topics reads YouTube's stored figures (`storedVideo`). `npm run eval:report-words`, `eval:report-db`.
 - **ReportSchedule** rows (ADMIN sets them up on the report page; everyone sees them): weekly (weekday) or monthly
   (day 1–28, so every month has it) at an hour on the workspace's POSTING-ZONE wall clock (`nextRunAt`, via
   `zonedTimeToUtc`). Recipients are **user ids of active members** — saved only if every pick is a member, re-checked

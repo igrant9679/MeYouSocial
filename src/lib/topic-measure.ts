@@ -67,14 +67,15 @@ export type TopicMeasure = {
   notes: { articles: string | null; video: string | null; social: string | null };
 };
 
-export async function topicMeasure(workspaceId: string, days: number | MetricsRange = 90): Promise<TopicMeasure> {
+/** `storedVideo`: read YouTube's figures from the last stored audit only, never from YouTube (a report anyone with its link can open). */
+export async function topicMeasure(workspaceId: string, days: number | MetricsRange = 90, opts: { storedVideo?: boolean } = {}): Promise<TopicMeasure> {
   const range = typeof days === "number" ? rangeForDays(days) : days;
   const ledgers = await topicLedgers(workspaceId);
   const notes: TopicMeasure["notes"] = { articles: null, video: null, social: null };
   if (ledgers.length === 0) return { range, rows: [], notes };
   const ids = ledgers.map((t) => t.id);
 
-  const [{ readingsForWorkspace }, { youtubeAuditFor }] = await Promise.all([import("@/lib/social/performance"), import("@/lib/youtube/analytics")]);
+  const [{ readingsForWorkspace }, { cachedYoutubeAudit, youtubeAuditFor }] = await Promise.all([import("@/lib/social/performance"), import("@/lib/youtube/analytics")]);
 
   const [posts, snapshots, socialPosts, readings, audit] = await Promise.all([
     db.blogPost.findMany({ where: { workspaceId, topicId: { in: ids }, status: "published" }, select: { id: true, topicId: true } }),
@@ -85,7 +86,7 @@ export async function topicMeasure(workspaceId: string, days: number | MetricsRa
     }),
     db.socialPost.findMany({ where: { workspaceId, topicId: { in: ids } }, select: { id: true, topicId: true } }),
     readingsForWorkspace(workspaceId, range.since, range.until),
-    youtubeAuditFor(workspaceId, 90).catch((e: unknown) => ({ state: "error" as const, message: e instanceof Error ? e.message : String(e) })),
+    (opts.storedVideo ? cachedYoutubeAudit(workspaceId, 90) : youtubeAuditFor(workspaceId, 90)).catch((e: unknown) => ({ state: "error" as const, message: e instanceof Error ? e.message : String(e) })),
   ]);
 
   // Articles: latest position per published post; clicks summed in range.
@@ -128,6 +129,8 @@ export async function topicMeasure(workspaceId: string, days: number | MetricsRa
     if (audit.audit.videos.length > 0 && videoByTopic.size === 0) notes.video = "YouTube is connected, but no video is linked to a project on a Topic and none of their titles matches a Topic's name or phrases — link each project to its upload, or add phrases on Topics.";
   } else if (audit.state === "not_connected") {
     notes.video = "YouTube isn't connected, so no video views or retention can be shown — connect it under Settings → Analytics.";
+  } else if (audit.state === "none") {
+    notes.video = "YouTube is connected, but its videos haven't been read yet — open Measure → YouTube audit.";
   } else {
     notes.video = `The YouTube audit could not be read: ${audit.message}`;
   }

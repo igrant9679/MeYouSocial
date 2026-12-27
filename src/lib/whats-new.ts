@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-27-reports-in-words",
+    date: "2026-12-27",
+    title: "Shared reports show every section",
+    body: "A report opened from a link, its PDF and its scheduled email now give every section in words and numbers. Nine kinds, such as social posts by network and Topics, used to say to look in the app. Links already shared show them too.",
+    href: "/reports",
+    cta: "Open Reports",
+    admin: true,
+  },
+  {
     id: "2026-12-27-client-versions",
     date: "2026-12-27",
     title: "Clients see what each network will get",
