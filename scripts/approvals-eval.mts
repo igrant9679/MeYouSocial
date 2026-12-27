@@ -11,6 +11,7 @@
 // APPROVALS_VIEW_MODULE points the checks at another copy (a mutation test); nothing else sets it.
 const V: typeof import("../src/lib/social/approvals-view") = await import(process.env.APPROVALS_VIEW_MODULE ?? "../src/lib/social/approvals-view");
 const { APPROVALS_PATH, orderHeld, heldTitle, byWho, askedFor, rowLine, metaLine, countLine, GROUP_HEAD, pickOpen, nextAfter, approvalsHref, approvalsReturn, openActions, HELD_MENU_TEXT, canTick, linkLine } = V;
+import { clientMedia } from "../src/lib/social/client-media";
 import { DELETABLE_POST_STATUSES } from "../src/lib/social/post-list-view";
 import { safeListBack, listBackLabel } from "../src/lib/social/list-back";
 
@@ -161,6 +162,15 @@ const answered = linkLine({ label: "Sam", expiresAt: at("2026-12-15T17:00:00Z"),
 check("answered or turned off", !answered.live && answered.line === "For Sam · answered or turned off · opened 3 times", answered);
 const expired = linkLine({ label: "Sam", expiresAt: at("2026-12-08T16:59:00Z"), revokedAt: null, views: 2 }, now, fmt);
 check("expired", !expired.live && expired.line === "For Sam · expired · opened 2 times", expired);
+const vid = (k: string) => k.startsWith("v");
+const legs = (...own: string[][]) => own.map((o, i) => ({ name: `n${i}`, own: o }));
+const files = (post: string[], l: { name: string; own: string[] }[]) => JSON.stringify(clientMedia(post, l, vid));
+check("a client is shown the post's video, and its pictures", files(["p1", "v1"], legs([], [])) === JSON.stringify({ pictures: ["p1"], videos: [{ key: "v1", only: null }] }), files(["p1", "v1"], legs([], [])));
+check("a network's own video says whose it is", files(["p1"], legs([], ["v2"])) === JSON.stringify({ pictures: ["p1"], videos: [{ key: "v2", only: ["n1"] }] }), files(["p1"], legs([], ["v2"])));
+check("the post's video one network replaced says who still gets it", files(["v1"], legs([], ["p2"])) === JSON.stringify({ pictures: [], videos: [{ key: "v1", only: ["n0"] }] }), files(["v1"], legs([], ["p2"])));
+check("a video no account sends isn't shown; one on two networks is shown once", files(["v1"], legs(["v2"], ["v2"])) === JSON.stringify({ pictures: [], videos: [{ key: "v2", only: null }] }), files(["v1"], legs(["v2"], ["v2"])));
+check("no account chosen yet: the video is still shown", files(["v1"], []) === JSON.stringify({ pictures: [], videos: [{ key: "v1", only: null }] }), files(["v1"], []));
+check("a video never takes a picture's place", clientMedia(["v1", "p1", "p2", "p3", "p4", "p5"], legs([]), vid).pictures.join() === "p1,p2,p3,p4");
 check("a link ending exactly now has expired", !linkLine({ label: null, expiresAt: now, revokedAt: null, views: 0 }, now, fmt).live);
 
 console.log(`${pass} passed, ${fail} failed`);

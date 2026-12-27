@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { storage } from "@/lib/storage";
 import { openShare, brandingFor } from "@/lib/share-links";
-import { networkFor } from "@/lib/social/networks";
+import { clientPost } from "@/lib/social/client-post";
+import { ClientVideo } from "@/components/ClientVideo";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
 import { SubmitButton } from "@/components/SubmitButton";
 import { clientApproveAction, clientApproveArticleAction, clientRequestChangesAction, clientSendBackArticleAction } from "@/app/actions/client-approval";
@@ -38,27 +39,21 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
   const share = await openShare(token);
   if (share?.kind === "article-approval") return <ArticleApproval token={token} share={share} err={err ?? null} />;
   if (!share || share.kind !== "post-approval") return <Note title="This link doesn't open" text="It may have expired, been turned off, or already been answered. Ask whoever sent it for a new one." marker="closed" />;
-  const post = await db.socialPost.findFirst({ where: { id: share.targetKey, workspaceId: share.workspaceId }, include: { targets: { select: { provider: true, accountName: true } } } });
-  if (!post || post.approval !== "pending") return <Note title="Nothing to approve" text="This post isn't waiting for approval any more." marker="decided" />;
+  const post = await clientPost(share);
+  if (!post) return <Note title="Nothing to approve" text="This post isn't waiting for approval any more." marker="decided" />;
   const [brand, tz] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId)]);
   await db.shareLink.update({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } }).catch(() => {});
 
-  // The post's pictures, embedded — our stored files are session-gated.
-  let keys: string[] = [];
-  try {
-    keys = (JSON.parse(post.mediaKeys) as unknown[]).filter((k): k is string => typeof k === "string").slice(0, 4);
-  } catch {
-    keys = [];
-  }
+  // The post's pictures, embedded — our stored files are session-gated. Its videos play from /api/client-media, which
+  // this link opens.
   const pictures: string[] = [];
-  for (const k of keys) {
+  for (const k of post.pictures) {
     const bytes = await storage.get(k).catch(() => null);
     const b = bytes ? Buffer.from(bytes) : null;
     const mime = !b ? null : b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b.length > 12 && b.toString("ascii", 8, 12) === "WEBP" ? "image/webp" : b[0] === 0x47 && b[1] === 0x49 ? "image/gif" : null;
     if (b && mime && b.byteLength < 6 * 1024 * 1024) pictures.push(`data:${mime};base64,${b.toString("base64")}`);
   }
   const logo = brand.logo ? `data:image/png;base64,${brand.logo.toString("base64")}` : null;
-  const networks = [...new Set(post.targets.map((t) => `${networkFor(t.provider)?.label ?? t.provider}${t.accountName ? ` (${t.accountName})` : ""}`))];
 
   return (
     <main className="min-h-screen p-4 sm:p-8 bg-[var(--bg)]" data-approval-page="">
@@ -81,8 +76,13 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
               {pictures.map((src, i) => <img key={i} src={src} alt="" className="w-full rounded-lg" data-approval-picture="" />)}
             </div>
           )}
+          {post.videos.length > 0 && (
+            <div className="flex flex-col gap-2 mt-3">
+              {post.videos.map((v, i) => <ClientVideo key={v.key} src={`/api/client-media/${encodeURIComponent(token)}/${i}`} note={v.only ? `This video goes to ${v.only.join(", ")} only.` : null} />)}
+            </div>
+          )}
           <p className="text-2xs text-[var(--mute)] mt-3 mb-0">
-            {networks.length ? `Goes to ${networks.join(", ")}` : "No account chosen yet"}
+            {post.networks.length ? `Goes to ${post.networks.join(", ")}` : "No account chosen yet"}
             {post.scheduledAt ? ` · planned for ${formatInZone(post.scheduledAt, tz)}` : ""}
           </p>
         </article>

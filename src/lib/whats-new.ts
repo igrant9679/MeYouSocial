@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-27-client-video",
+    date: "2026-12-27",
+    title: "Clients see a post's video before they approve it",
+    body: "The page a client opens from Ask a client now plays the post's video, and says when a video goes to one network only.",
+    href: "/social/approvals",
+    cta: "Open Approvals",
+    admin: true,
+  },
+  {
     id: "2026-12-26-trial-reel",
     date: "2026-12-26",
     title: "Trial reels on Instagram",

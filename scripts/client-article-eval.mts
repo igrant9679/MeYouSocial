@@ -81,6 +81,7 @@ const config = readFileSync("next.config.ts", "utf8");
 check("next.config still builds its general rule from OWN_CSP_PATHS", config.includes('`/:path((?!${OWN_CSP_PATHS.join("|")}).*)`'));
 const general = new RegExp(`^(?!${OWN_CSP_PATHS.join("|")}).*$`);
 check("the client preview keeps its own policy", !general.test("api/client-preview/abc.def"));
+check("a client's video keeps its own policy", !general.test("api/client-media/abc.def/0"));
 check("the members' preview too", !general.test("api/blog-preview/abc"));
 check("a page still gets the general one", general.test("a/abc.def"));
 check("the client preview route sends the sandboxed policy", /"content-security-policy": PREVIEW_CSP/.test(readFileSync("src/app/api/client-preview/[token]/route.ts", "utf8")));

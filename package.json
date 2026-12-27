@@ -51,6 +51,7 @@
     "eval:calendar": "tsx scripts/calendar-eval.mts",
     "eval:engage": "tsx scripts/engage-eval.mts",
     "eval:media": "tsx scripts/media-eval.mts",
+    "eval:post-video-db": "tsx scripts/post-video-db-eval.mts",
     "eval:articles": "tsx scripts/articles-eval.mts",
     "eval:video": "tsx scripts/video-eval.mts",
     "eval:video-tabs": "tsx scripts/video-tabs-eval.mts",

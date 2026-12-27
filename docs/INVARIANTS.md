@@ -2251,6 +2251,10 @@ before changing code in that area.
   3/7/14 days) for a post whose `approval` is `pending`; a new link for the same post turns older ones off.
 - **The page** `/a/<token>` (no session, noindex) shows that one post — text, its pictures embedded (storage is
   session-gated), the accounts and the time — in the workspace's colour and logo, with Approve and Ask for changes.
+- **Its videos play there** (2026-12-27; they were left out without a word): `lib/social/client-post.ts` reads the post
+  once for the page and for `/api/client-media/<token>/<n>`, the nth video of `clientMedia` (a network's own included,
+  named). ⚠ The address carries a number, never a storage key; it opens only while the link is open and the post waits;
+  it is `no-store` and on `OWN_CSP_PATHS`. One that won't play is said (`ClientVideo`). `npm run eval:post-video-db`.
 - **The answer** (`actions/client-approval.ts`): the TOKEN is the permission, re-checked on every call; it acts only
   if the link's sender is still an active ADMIN of that workspace, and goes through the SAME `approvePost` /
   `requestChanges` as the in-app buttons — moved to `lib/social/review.ts` and NOT exported from a "use server" file
@@ -6293,12 +6297,12 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
   picture on a post's page, the lists, the Calendar, Caption Studio and Elsie's confirm card (2026-12-27). Hand it what
   `videosAmong` says. Deleting from Media drops the record and keeps the file, so it tries a failed picture as a video.
   Pressing a video plays it over the page (`opens`): its own address is sandboxed and never plays.
-
-## ⚠ Zernio's API version 2, behind four switches (2026-12-26, the owner's "Build all four")
-
 - **A video deleted from Media is still the post's** (2026-12-27): the delete writes its type and length on the file's own
   row first (`keepVideoFacts` → `StoredObject.contentType` / `durationSec`), and `videosAmong` reads both. Without it a
   waiting post on Drive was refused as having no video. ⚠ Anything else that removes a `MediaItem` calls it too.
+
+## ⚠ Zernio's API version 2, behind four switches (2026-12-26, the owner's "Build all four")
+
 `npm run eval:zernio-v2` (pure), `eval:zernio-v2-db` (throwaway DB only). Version 1 gets fixes until 7 March 2027; new
 features are version 2 only. **Every switch starts on version 1**, and version 1's paths stay until the owner retires them.
 - **One platform setting**, `zernio:v2` (`lib/zernio/version.ts`): `reads` · `engage` · `notices` · `sending`, each for all
