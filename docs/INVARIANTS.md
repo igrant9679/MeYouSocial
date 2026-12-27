@@ -2249,12 +2249,14 @@ before changing code in that area.
 - **The link** (E-SOC-03): a `ShareLink` of kind `post-approval` (targetKey = the post) — the same signed `<id>.<HMAC>`
   token as report links (`lib/share-links.ts`). An ADMIN makes it on Distribute → Approvals ("Ask a client to approve",
   3/7/14 days) for a post whose `approval` is `pending`; a new link for the same post turns older ones off.
-- **The page** `/a/<token>` (no session, noindex) shows that one post — text, its pictures embedded (storage is
-  session-gated), the accounts and the time — in the workspace's colour and logo, with Approve and Ask for changes.
-- **Its videos play there** (2026-12-27; they were left out without a word): `lib/social/client-post.ts` reads the post
-  once for the page and for `/api/client-media/<token>/<n>`, the nth video of `clientMedia` (a network's own included,
-  named). ⚠ The address carries a number, never a storage key; it opens only while the link is open and the post waits;
-  it is `no-store` and on `OWN_CSP_PATHS`. One that won't play is said (`ClientVideo`). `npm run eval:post-video-db`.
+- **The page** `/a/<token>` (no session, noindex) shows that one post — text, files, the accounts and the time — in the workspace's colour and logo, with Approve and Ask for changes.
+- **It shows the post as each account will get it** (2026-12-27; it showed the main text and pictures only, so a client
+  approved a network's own text, or a video, unseen): `clientVersions` (`lib/social/client-media.ts`) puts the accounts with
+  the same text and files in one version; a title, pin link or first comment only some take says whose. ⚠ A new field people
+  will read is added to `lib/social/client-post.ts` too; `npm run eval:post-video-db` compares the page with the send's preview.
+- **Its files come from `/api/client-media/<token>/<n>`**, the nth of the same list. ⚠ The address carries a number, never a
+  storage key; it opens only while the link is open and the post waits; it is `no-store` and on `OWN_CSP_PATHS`. One that
+  can't be shown is said (`ClientFile`), never left out. The heading is `.client-heading`: the brand colour in light mode only.
 - **The answer** (`actions/client-approval.ts`): the TOKEN is the permission, re-checked on every call; it acts only
   if the link's sender is still an active ADMIN of that workspace, and goes through the SAME `approvePost` /
   `requestChanges` as the in-app buttons — moved to `lib/social/review.ts` and NOT exported from a "use server" file

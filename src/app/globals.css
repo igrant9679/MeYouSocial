@@ -413,6 +413,14 @@ html[data-nav-pending] { cursor: progress; }
   pointer-events: none;
 }
 
+/* The heading on a client's approval page: the workspace's own colour in light mode. A dark brand colour (or none: near
+ * black) can't be read on a dark page, so there it is the page's ink. */
+.client-heading { color: var(--client-color, var(--ink)); }
+html[data-theme="dark"] .client-heading { color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] .client-heading { color: var(--ink); }
+}
+
 /* A sticky box that sits just under the stage strip (2026-12-10). The strip is `sticky -top-6` inside <main>'s 24 px of
    padding, and StageStrip writes its own height into --strip-h; 44 px is one row: the value before it is measured. */
 @utility under-strip {

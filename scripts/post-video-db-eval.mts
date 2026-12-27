@@ -65,18 +65,36 @@ try {
   await DELETABLE.mediaItem.remove(ids.own, other.id, "someone");
   check("another workspace can't delete it, nor write on its file", (await db.mediaItem.count({ where: { id: ids.own } })) === 1 && (await db.storedObject.findUnique({ where: { key: own } })) === null);
 
+  // ── What the client is shown, against what is sent ──
+  const { clientPost } = await import("../src/lib/social/client-post");
+  const words = await db.socialPost.create({ data: { workspaceId: ws.id, text: "Main words", mediaKeys: "[]", status: "draft", approval: "pending", firstComment: "Post comment", targets: { create: [
+    { provider: "twitter", accountId: "1", accountName: "X acct" },
+    { provider: "linkedin", accountId: "2", accountName: "Page", text: "LinkedIn words", firstComment: "Its own comment" },
+    { provider: "youtube", accountId: "3", accountName: "Chan", options: JSON.stringify({ youtube: { title: "The title" } }) },
+    { provider: "instagram", accountId: "4", accountName: "Story acct", subFormat: "story" },
+  ] } }, include: { targets: true, campaign: { select: { utmCampaign: true } } } });
+  const asShare = (id: string) => ({ id: "l", workspaceId: ws.id, workspaceName: "", kind: "post-approval", targetKey: id, label: null, expiresAt: new Date() });
+  const seen = await clientPost(asShare(words.id));
+  const said = JSON.stringify(seen?.versions);
+  const sent = await previewPostsFor(words);
+  check("every text, title and first comment that will be sent is on the client's page", sent.length === 4 && sent.every((p) => said.includes(p.text) && (!p.comment || said.includes(p.comment)) && (!p.title || said.includes(p.title))), { said, sent: sent.map((p) => [p.provider, p.text, p.comment, p.title]) });
+  check("a comment goes only to who takes one", JSON.stringify(seen?.versions.flatMap((v) => v.extras.filter((e) => e.label === "First comment").map((e) => [e.value, e.only]))) === JSON.stringify([["Post comment", ["YouTube (Chan)"]], ["Its own comment", null]]), said);
+  check("a story is named as one", /Instagram \(Story acct\) · Story/.test(said), said);
+  check("another workspace's post is never read", (await clientPost({ ...asShare(words.id), workspaceId: other.id })) === null);
+
   // ── The client's link ──
   const held = await post([pic, clip], [{ provider: "facebook", accountName: "Page" }, { provider: "instagram", accountName: "Insta", mediaKeys: JSON.stringify([own]) }], "pending");
   const link = (kind: string, targetKey: string, over: object = {}) => db.shareLink.create({ data: { workspaceId: ws.id, kind, targetKey, expiresAt: new Date(Date.now() + 86_400_000), ...over } });
   const open = await link("post-approval", held.id);
   const ask = (token: string, n: string, range?: string) => GET(new NextRequest(`https://publisher.test/api/client-media/${token}/${n}`, { headers: range ? { range } : {} }), { params: Promise.resolve({ token, n }) });
   const token = shareToken(open.id);
-  const first = await ask(token, "0");
+  check("the post's picture opens", (await (await ask(token, "0")).text()) === `0123456789 ${pic}`);
+  const first = await ask(token, "1");
   check("the post's video plays", first.status === 200 && (await first.text()) === `0123456789 ${clip}`, first.status);
   check("sandboxed, and not kept by the browser", /sandbox/.test(first.headers.get("content-security-policy") ?? "") && /no-store/.test(first.headers.get("cache-control") ?? "") && first.headers.get("x-content-type-options") === "nosniff");
-  const part = await ask(token, "1", "bytes=0-3");
+  const part = await ask(token, "2", "bytes=0-3");
   check("a network's own video too, in parts", part.status === 206 && (await part.text()) === "0123" && !!part.headers.get("content-range"), part.status);
-  for (const n of ["2", "-1", "x", "0x0", pic, clip]) check(`nothing else opens: ${n.slice(0, 4)}`, (await ask(token, n)).status === 404);
+  for (const n of ["3", "-1", "x", "0x0", pic, clip]) check(`nothing else opens: ${n.slice(0, 4)}`, (await ask(token, n)).status === 404);
   check("a wrong signature doesn't open it", (await ask(`${open.id}.${"a".repeat(32)}`, "0")).status === 404);
   check("a report's link doesn't open it", (await ask(shareToken((await link("report", held.id)).id), "0")).status === 404);
   check("an expired link doesn't", (await ask(shareToken((await link("post-approval", held.id, { expiresAt: new Date(Date.now() - 1000) })).id), "0")).status === 404);

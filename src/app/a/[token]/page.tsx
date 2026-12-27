@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
-import { storage } from "@/lib/storage";
 import { openShare, brandingFor } from "@/lib/share-links";
 import { clientPost } from "@/lib/social/client-post";
-import { ClientVideo } from "@/components/ClientVideo";
+import { ClientFile } from "@/components/ClientFile";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
 import { SubmitButton } from "@/components/SubmitButton";
 import { clientApproveAction, clientApproveArticleAction, clientRequestChangesAction, clientSendBackArticleAction } from "@/app/actions/client-approval";
@@ -44,16 +43,9 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
   const [brand, tz] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId)]);
   await db.shareLink.update({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } }).catch(() => {});
 
-  // The post's pictures, embedded — our stored files are session-gated. Its videos play from /api/client-media, which
-  // this link opens.
-  const pictures: string[] = [];
-  for (const k of post.pictures) {
-    const bytes = await storage.get(k).catch(() => null);
-    const b = bytes ? Buffer.from(bytes) : null;
-    const mime = !b ? null : b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b.length > 12 && b.toString("ascii", 8, 12) === "WEBP" ? "image/webp" : b[0] === 0x47 && b[1] === 0x49 ? "image/gif" : null;
-    if (b && mime && b.byteLength < 6 * 1024 * 1024) pictures.push(`data:${mime};base64,${b.toString("base64")}`);
-  }
   const logo = brand.logo ? `data:image/png;base64,${brand.logo.toString("base64")}` : null;
+  const differs = post.versions.length > 1;
+  const planned = post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null;
 
   return (
     <main className="min-h-screen p-4 sm:p-8 bg-[var(--bg)]" data-approval-page="">
@@ -63,29 +55,31 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
           {/* eslint-disable-next-line @next/next/no-img-element -- an inline data URI */}
           {logo && <img src={logo} alt={`${brand.name} logo`} className="max-h-12 w-auto" />}
           <div>
-            <h1 className="font-mono font-bold text-xl m-0" style={{ color: brand.color }}>A post for your approval</h1>
+            <h1 className="client-heading font-mono font-bold text-xl m-0" style={{ "--client-color": brand.color } as React.CSSProperties}>A post for your approval</h1>
             <p className="text-xs text-[var(--mute)] m-0">{brand.name}{share.label ? ` · for ${share.label}` : ""}</p>
           </div>
         </header>
         {err && <p className="card text-sm" style={{ borderColor: "var(--rose)", color: "var(--rose-on)" }}>{err}</p>}
-        <article className="card mb-4" data-approval-post="">
-          <p className="text-sm whitespace-pre-wrap m-0">{post.text}</p>
-          {pictures.length > 0 && (
-            <div className="grid grid-cols-2 gap-2 mt-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- inline data URIs */}
-              {pictures.map((src, i) => <img key={i} src={src} alt="" className="w-full rounded-lg" data-approval-picture="" />)}
-            </div>
-          )}
-          {post.videos.length > 0 && (
-            <div className="flex flex-col gap-2 mt-3">
-              {post.videos.map((v, i) => <ClientVideo key={v.key} src={`/api/client-media/${encodeURIComponent(token)}/${i}`} note={v.only ? `This video goes to ${v.only.join(", ")} only.` : null} />)}
-            </div>
-          )}
-          <p className="text-2xs text-[var(--mute)] mt-3 mb-0">
-            {post.networks.length ? `Goes to ${post.networks.join(", ")}` : "No account chosen yet"}
-            {post.scheduledAt ? ` · planned for ${formatInZone(post.scheduledAt, tz)}` : ""}
-          </p>
-        </article>
+        {differs && <p className="text-sm mt-0 mb-3" data-approval-differs="">This post isn&apos;t the same everywhere. There are {post.versions.length} versions below, and your answer covers all of them.</p>}
+        {post.versions.map((v, i) => (
+          <article key={i} className="card mb-4" data-approval-post="">
+            {differs && <h2 className="text-sm font-bold mt-0 mb-2" data-approval-for="">{v.names.join(", ")}</h2>}
+            <p className="text-sm whitespace-pre-wrap break-words m-0">{v.text}</p>
+            {v.files.length > 0 && (
+              <div className="grid grid-cols-2 gap-2 mt-3">
+                {v.files.map((n) => <ClientFile key={n} src={`/api/client-media/${encodeURIComponent(token)}/${n}`} video={post.files[n].video} />)}
+              </div>
+            )}
+            {v.extras.map((e) => (
+              <div key={`${e.label} ${e.value}`} className="mt-3 border-t border-[var(--line)] pt-2" data-approval-extra="">
+                <p className="text-2xs text-[var(--mute)] m-0">{e.label}{e.only ? ` on ${e.only.join(", ")}` : ""}</p>
+                <p className="text-sm whitespace-pre-wrap break-words m-0">{e.value}</p>
+              </div>
+            ))}
+            {!differs && <p className="text-2xs text-[var(--mute)] mt-3 mb-0">{v.names.length ? `Goes to ${v.names.join(", ")}` : "No account chosen yet"}{planned && ` · planned for ${planned}`}</p>}
+          </article>
+        ))}
+        {differs && planned && <p className="text-2xs text-[var(--mute)] mt-0 mb-3">Planned for {planned}</p>}
         <div className="card flex flex-col gap-3">
           <form action={clientApproveAction} data-approval-approve="">
             <input type="hidden" name="token" value={token} />
@@ -119,7 +113,7 @@ async function ArticleApproval({ token, share, err }: { token: string; share: No
           {/* eslint-disable-next-line @next/next/no-img-element -- an inline data URI */}
           {logo && <img src={logo} alt={`${brand.name} logo`} className="max-h-12 w-auto" />}
           <div className="min-w-0">
-            <h1 className="font-mono font-bold text-xl m-0" style={{ color: brand.color }}>An article for your approval</h1>
+            <h1 className="client-heading font-mono font-bold text-xl m-0" style={{ "--client-color": brand.color } as React.CSSProperties}>An article for your approval</h1>
             <p className="text-xs text-[var(--mute)] m-0">{brand.name}{share.label ? ` · for ${share.label}` : ""}</p>
           </div>
         </header>

@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-27-client-versions",
+    date: "2026-12-27",
+    title: "Clients see what each network will get",
+    body: "When a post has its own text, files, title or first comment for a network, the page a client opens from Ask a client now shows every version, under the accounts it goes to.",
+    href: "/social/approvals",
+    cta: "Open Approvals",
+    admin: true,
+  },
+  {
     id: "2026-12-27-client-video",
     date: "2026-12-27",
     title: "Clients see a post's video before they approve it",

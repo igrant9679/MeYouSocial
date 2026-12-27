@@ -11,7 +11,7 @@
 // APPROVALS_VIEW_MODULE points the checks at another copy (a mutation test); nothing else sets it.
 const V: typeof import("../src/lib/social/approvals-view") = await import(process.env.APPROVALS_VIEW_MODULE ?? "../src/lib/social/approvals-view");
 const { APPROVALS_PATH, orderHeld, heldTitle, byWho, askedFor, rowLine, metaLine, countLine, GROUP_HEAD, pickOpen, nextAfter, approvalsHref, approvalsReturn, openActions, HELD_MENU_TEXT, canTick, linkLine } = V;
-import { clientMedia } from "../src/lib/social/client-media";
+import { clientVersions, type ClientLeg } from "../src/lib/social/client-media";
 import { DELETABLE_POST_STATUSES } from "../src/lib/social/post-list-view";
 import { safeListBack, listBackLabel } from "../src/lib/social/list-back";
 
@@ -162,15 +162,31 @@ const answered = linkLine({ label: "Sam", expiresAt: at("2026-12-15T17:00:00Z"),
 check("answered or turned off", !answered.live && answered.line === "For Sam · answered or turned off · opened 3 times", answered);
 const expired = linkLine({ label: "Sam", expiresAt: at("2026-12-08T16:59:00Z"), revokedAt: null, views: 2 }, now, fmt);
 check("expired", !expired.live && expired.line === "For Sam · expired · opened 2 times", expired);
+
+// ── What a client is shown ─────────────────────────────────────────────────────────────────────────────────────
 const vid = (k: string) => k.startsWith("v");
-const legs = (...own: string[][]) => own.map((o, i) => ({ name: `n${i}`, own: o }));
-const files = (post: string[], l: { name: string; own: string[] }[]) => JSON.stringify(clientMedia(post, l, vid));
-check("a client is shown the post's video, and its pictures", files(["p1", "v1"], legs([], [])) === JSON.stringify({ pictures: ["p1"], videos: [{ key: "v1", only: null }] }), files(["p1", "v1"], legs([], [])));
-check("a network's own video says whose it is", files(["p1"], legs([], ["v2"])) === JSON.stringify({ pictures: ["p1"], videos: [{ key: "v2", only: ["n1"] }] }), files(["p1"], legs([], ["v2"])));
-check("the post's video one network replaced says who still gets it", files(["v1"], legs([], ["p2"])) === JSON.stringify({ pictures: [], videos: [{ key: "v1", only: ["n0"] }] }), files(["v1"], legs([], ["p2"])));
-check("a video no account sends isn't shown; one on two networks is shown once", files(["v1"], legs(["v2"], ["v2"])) === JSON.stringify({ pictures: [], videos: [{ key: "v2", only: null }] }), files(["v1"], legs(["v2"], ["v2"])));
-check("no account chosen yet: the video is still shown", files(["v1"], []) === JSON.stringify({ pictures: [], videos: [{ key: "v1", only: null }] }), files(["v1"], []));
-check("a video never takes a picture's place", clientMedia(["v1", "p1", "p2", "p3", "p4", "p5"], legs([]), vid).pictures.join() === "p1,p2,p3,p4");
+const fc = (value: string) => ({ label: "First comment", value });
+const leg = (name: string, over: Partial<ClientLeg> = {}): ClientLeg => ({ name, text: null, files: [], extras: [], ...over });
+const shown = (files: string[], ...l: ClientLeg[]) => clientVersions({ text: "Main", files, extras: [fc("Post comment")] }, l, vid);
+const one = shown(["p1", "v1"], leg("X"), leg("LinkedIn"));
+check("every account sends the same: one version, its picture and its video", one.versions.length === 1 && one.versions[0].names.join() === "X,LinkedIn" && one.versions[0].text === "Main" && JSON.stringify(one.files) === JSON.stringify([{ key: "p1", video: false }, { key: "v1", video: true }]), one);
+const text2 = shown(["p1"], leg("X"), leg("Instagram", { text: "Its own words" }), leg("LinkedIn"));
+check("a network's own text is a version of its own", text2.versions.map((v) => `${v.names.join("+")}:${v.text}`).join("|") === "X+LinkedIn:Main|Instagram:Its own words", text2);
+check("the picture both send is one file", text2.files.length === 1 && text2.versions.every((v) => v.files.join() === "0"), text2);
+const allOwn = shown([], leg("X", { text: "One" }), leg("Instagram", { text: "Two" }));
+check("a main text no account sends isn't shown", !allOwn.versions.some((v) => v.text === "Main"), allOwn);
+check("own text that only repeats the post's is no version", shown([], leg("X"), leg("Instagram", { text: "Main " })).versions.length === 1);
+const file2 = shown(["v1"], leg("Facebook"), leg("Instagram", { files: ["v2", "p2"] }));
+check("a network's own files are a version too", file2.versions.length === 2 && file2.versions[1].files.join() === "1,2" && file2.files.map((f) => f.key).join() === "v1,v2,p2", file2);
+check("the post's own file that every account replaced isn't shown", shown(["v1"], leg("X", { files: ["p1"] })).files.map((f) => f.key).join() === "p1");
+const said = shown([], leg("X"), leg("Facebook", { extras: [fc("Hi")] }), leg("LinkedIn", { extras: [fc("Hi")] }));
+check("a first comment only some take says whose, in one version", said.versions.length === 1 && JSON.stringify(said.versions[0].extras) === JSON.stringify([{ ...fc("Hi"), only: ["Facebook", "LinkedIn"] }]), said);
+check("one they all take names nobody", shown([], leg("Facebook", { extras: [fc("Hi")] })).versions[0].extras[0].only === null);
+check("two different comments are both shown", shown([], leg("Facebook", { extras: [fc("A")] }), leg("LinkedIn", { extras: [fc("B")] })).versions[0].extras.map((e) => `${e.value}@${e.only}`).join() === "A@Facebook,B@LinkedIn");
+const none = shown(["v1"]);
+check("no account chosen yet: the post as written, with its first comment", none.versions.length === 1 && none.versions[0].names.length === 0 && none.versions[0].text === "Main" && none.versions[0].extras[0].value === "Post comment" && none.files.length === 1, none);
+check("no picture is left out", shown(["p1", "p2", "p3", "p4", "p5", "v1"], leg("X")).files.length === 6);
+
 check("a link ending exactly now has expired", !linkLine({ label: null, expiresAt: now, revokedAt: null, views: 0 }, now, fmt).live);
 
 console.log(`${pass} passed, ${fail} failed`);
