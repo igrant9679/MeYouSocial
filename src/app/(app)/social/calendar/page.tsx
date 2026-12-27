@@ -14,6 +14,7 @@ import { SocialCalendar, type CalendarPost } from "@/components/SocialCalendar";
 import { CalendarToolbar } from "@/components/CalendarToolbar";
 import { formatInZone, getQueue } from "@/lib/social/slots";
 import { listKeys, SocialHeader } from "@/components/SocialPostCard";
+import { videosAmong } from "@/lib/social/validate";
 import { sourceOf } from "@/lib/social/post-list-view";
 import { byWho } from "@/lib/social/approvals-view";
 import { calendarHref, chipKind, panelMeta, queueAllTakes, readState } from "@/lib/social/calendar-view";
@@ -130,6 +131,8 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
   const creators = creatorIds.length ? await db.user.findMany({ where: { id: { in: creatorIds } }, select: { id: true, name: true, email: true } }) : [];
   const nameOf = new Map(creators.map((u) => [u.id, u.name ?? u.email]));
 
+  const videos = await videosAmong(workspace.id, all.flatMap((p) => listKeys(p.mediaKeys).slice(0, 1)));
+
   const toCalendar = (p: (typeof all)[number]): CalendarPost => {
     const pics = listKeys(p.mediaKeys);
     return {
@@ -145,6 +148,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
       approval: p.approval,
       onSlot: !!p.scheduledAt && slotMinutes.has(Math.floor(p.scheduledAt.getTime() / 60_000)),
       picture: pics[0] ? storage.url(pics[0]) : null,
+      video: !!pics[0] && pics[0] in videos,
       pictures: pics.length,
       networks: p.targets.map((t) => {
         const net = networkFor(t.provider);

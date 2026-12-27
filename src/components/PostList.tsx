@@ -11,7 +11,7 @@ import {
   GROUPED, LIST_HEAD, MENU_TEXT, WHEN_HEAD, emptyList, filtersOn, isFiltered, isReversed, listHref, orderChoices, pagerWords,
   previewText, problemLine, rowMenu, rowType, splitTitle, typeChips, weekGroup, type ListFilter, type ListTab, type MenuKey,
 } from "@/lib/social/post-list-view";
-import { problemsForPosts } from "@/lib/social/validate";
+import { problemsForPosts, videosAmong } from "@/lib/social/validate";
 import { bulkPostsAction, swapQueuedPostsAction } from "@/app/actions/social-lists";
 import { duplicateSocialPostAction, publishNowAction, setEvergreenAction, unscheduleSocialPostAction } from "@/app/actions/social";
 import { compact, resultsForPosts, type PostResult } from "@/lib/social/post-results";
@@ -116,9 +116,10 @@ export async function PostList({
       : LIST_HEAD[tab].sentence(tab === "queue" ? counts.queue : tab === "sent" ? counts.sent : counts.drafts);
   const ids = rows.map((r) => r.row.id);
   // Sent: each post's results (E-SOC-14). Drafts: why each can't go out, by the network rules.
-  const [results, problems] = await Promise.all([
+  const [results, problems, videos] = await Promise.all([
     tab === "sent" ? resultsForPosts(ids) : Promise.resolve(new Map<string, PostResult>()),
     tab === "drafts" ? problemsForPosts(workspaceId, ids) : Promise.resolve(new Map<string, Array<{ label: string; reason: string }>>()),
+    videosAmong(workspaceId, rows.flatMap((r) => listKeys(r.row.mediaKeys).slice(0, 1))),
   ]);
   const filtered = isFiltered(filter);
   const ticks = editor && tab !== "sent";
@@ -260,7 +261,7 @@ export async function PostList({
                   {/* The post: its picture, its first line as a title when it has one, two lines of the rest, where it came from. */}
                   <div className="flex gap-3 min-w-0 max-md:flex-1 max-md:basis-[calc(100%-2rem)]">
                     {keys.length ? (
-                      <div className="flex-shrink-0"><MediaThumbs keys={keys.slice(0, 1)} size="h-12 w-12" /></div>
+                      <div className="flex-shrink-0"><MediaThumbs keys={keys.slice(0, 1)} videos={videos} size="h-12 w-12" /></div>
                     ) : (
                       <span className="flex-shrink-0 h-12 w-12 rounded-lg border border-dashed border-[var(--line-2)] grid place-items-center text-micro text-[var(--mute)]">none</span>
                     )}

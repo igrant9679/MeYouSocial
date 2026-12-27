@@ -6289,6 +6289,10 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
 - ⚠ **Whether a file is a video comes from `videosAmong`**, never from the key's extension alone: a Drive key has none. The
   editor's previews and the send's `isVideo` judged by the name until this change, so a Drive video went to TikTok without
   its video settings and to Facebook without the Made with AI label.
+- **A stored file is drawn small by `components/MediaThumb.tsx`**, never a bare `<img>`: a video in an `<img>` was a broken
+  picture on a post's page, the lists, the Calendar, Caption Studio and Elsie's confirm card (2026-12-27). Hand it what
+  `videosAmong` says. Deleting from Media drops the record and keeps the file, so it tries a failed picture as a video.
+  Pressing a video plays it over the page (`opens`): its own address is sandboxed and never plays.
 
 ## ⚠ Zernio's API version 2, behind four switches (2026-12-26, the owner's "Build all four")
 

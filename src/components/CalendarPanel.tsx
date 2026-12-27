@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MoreHorizontal, Pencil, X } from "lucide-react";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DeleteButton } from "@/components/DeleteButton";
+import { MediaThumb } from "@/components/MediaThumb";
 import { publishNowAction, duplicateSocialPostAction, unscheduleSocialPostAction } from "@/app/actions/social";
 import { queueSocialPostAction } from "@/app/actions/social-slots";
 import { submitForApprovalAction } from "@/app/actions/social-workflow";
@@ -17,8 +18,9 @@ export type PanelFacts = {
   approval: string | null;
   /** The post sits on one of the posting schedule's slots: "Queued" rather than "Scheduled". */
   onSlot: boolean;
-  /** The first picture's address, and how many there are. */
+  /** The first picture's or video's address, which of the two it is, and how many there are. */
   picture: string | null;
+  video: boolean;
   pictures: number;
   /** Each account it goes to: the network, its post type, and whether it carries its own text or pictures. */
   networks: Array<{ key: string; label: string; color: string | null; sub: string | null; custom: boolean }>;
@@ -170,11 +172,10 @@ export function CalendarPanel({ post, when, ctx, back, closedBack, tickedCount, 
       </div>
 
       {post.picture && (
-        <a href={post.picture} target="_blank" rel="noreferrer" title="Open full size" className="block">
-          {/* eslint-disable-next-line @next/next/no-img-element -- stored files are session-gated; next/image's optimiser fetches without the session */}
-          <img src={post.picture} alt="The post’s picture" className="w-full max-h-48 object-cover rounded-lg border border-[var(--line)]" loading="lazy" />
+        <div className="flex flex-col">
+          <MediaThumb key={post.picture} opens src={post.picture} video={post.video} alt={post.video ? "The post’s video" : "The post’s picture"} className="w-full max-h-48 object-cover rounded-lg border border-[var(--line)]" />
           {post.pictures > 1 && <span className="text-2xs text-[var(--mute)]">and {post.pictures - 1} more</span>}
-        </a>
+        </div>
       )}
 
       <div className="flex flex-col gap-1">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShieldQuestion } from "lucide-react";
+import { MediaThumb } from "@/components/MediaThumb";
 import type { ConfirmPreview } from "@/lib/assistant/preview";
 
 /**
@@ -21,11 +22,7 @@ export function ConfirmCard({ tool, summary, preview, expires }: { tool: string;
       <p className="m-0">{summary}</p>
       {preview && (
         <div className="flex gap-2 items-start">
-          {preview.image && (
-            // Stored files are session-gated; next/image's optimiser fetches without the session.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview.image} alt="" className="w-16 h-16 rounded object-cover border border-[var(--line)] shrink-0" />
-          )}
+          {preview.image && <MediaThumb key={preview.image} src={preview.image} video={!!preview.video} alt="" className="w-16 h-16 rounded object-cover border border-[var(--line)] shrink-0" />}
           <div className="flex-1 min-w-0 flex flex-col gap-1">
             {preview.body && <p className="m-0 whitespace-pre-wrap rounded px-2 py-1 bg-[var(--zebra)] max-h-40 overflow-auto">{preview.body}</p>}
             {preview.fields.length > 0 && (

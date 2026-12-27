@@ -7,6 +7,7 @@ import { readJson } from "@/lib/db/json";
 import { networkFor } from "@/lib/social/networks";
 import { listCategories } from "@/lib/social/categories";
 import { getPostingTimeZone, formatMinute } from "@/lib/social/slots";
+import { videosAmong } from "@/lib/social/validate";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DeleteButton } from "@/components/DeleteButton";
 import { Banner, MediaThumbs } from "@/components/SocialPostCard";
@@ -30,10 +31,11 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
   const batch = await db.captionBatch.findFirst({ where: { id, workspaceId: workspace.id }, include: { campaign: { select: { name: true } } } });
   if (!batch) return elsewhereOr404(`/social/captions/${id}`);
   const items = readJson<BatchItem[]>(batch.items, []);
-  const [tz, accounts, used] = await Promise.all([
+  const [tz, accounts, used, videos] = await Promise.all([
     getPostingTimeZone(workspace.id),
     db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected" }, orderBy: { createdAt: "asc" }, select: { id: true, platform: true, displayName: true, username: true } }),
     db.socialPost.findMany({ where: { workspaceId: workspace.id, category: { not: null } }, distinct: ["category"], select: { category: true } }),
+    videosAmong(workspace.id, items.flatMap((it) => (it.mediaKey ? [it.mediaKey] : []))),
   ]);
   const categories = await listCategories(workspace.id, used.map((u) => u.category));
   const scenario = batch.scenario as Scenario;
@@ -113,7 +115,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
                       ) : null}
                       {it.mediaKey ? (
                         <div className="flex items-start gap-2">
-                          <MediaThumbs keys={[it.mediaKey]} size="h-16 w-16" />
+                          <MediaThumbs keys={[it.mediaKey]} videos={videos} size="h-16 w-16" />
                           <label className="text-micro inline-flex items-center gap-1"><input type="checkbox" name={`rm_${i}`} /> remove</label>
                         </div>
                       ) : (

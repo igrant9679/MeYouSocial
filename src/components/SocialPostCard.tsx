@@ -7,6 +7,7 @@ import { toZonedInput } from "@/lib/social/slots";
 import { formatZonedMoment, zoneLabel } from "@/lib/zoned-dates";
 import type { ThreadNote } from "@/lib/social/post-comments";
 import { DeleteButton } from "@/components/DeleteButton";
+import { MediaThumb } from "@/components/MediaThumb";
 import { DELETABLE_POST_STATUSES } from "@/lib/social/post-lists";
 import { storage } from "@/lib/storage";
 import { networkFor } from "@/lib/social/networks";
@@ -80,28 +81,20 @@ export function listKeys(raw: string | null): string[] {
   }
 }
 
-/** Thumbnail strip for stored media keys; each opens full-size in a new tab. */
-export function MediaThumbs({ keys, size = "h-20 w-20" }: { keys: string[]; size?: string }) {
+/** Thumbnail strip for stored media keys; a picture opens full size in a new tab, a video plays over the page. `videos` is `videosAmong`'s answer. */
+export function MediaThumbs({ keys, videos, size = "h-20 w-20" }: { keys: string[]; videos: Record<string, number | null>; size?: string }) {
   if (!keys.length) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
       {keys.map((k) => (
-        <a key={k} href={storage.url(k)} target="_blank" rel="noreferrer" title="Open full size">
-          {/* eslint-disable-next-line @next/next/no-img-element -- stored files are session-gated; next/image's optimiser fetches without the session */}
-          <img
-            src={storage.url(k)}
-            alt="Post image"
-            loading="lazy"
-            className={`${size} rounded-lg object-cover border border-[var(--line)]`}
-          />
-        </a>
+        <MediaThumb key={k} opens src={storage.url(k)} video={k in videos} alt={k in videos ? "Post video" : "Post image"} className={`${size} rounded-lg object-cover border border-[var(--line)]`} />
       ))}
     </div>
   );
 }
 
 export function PostCard({
-  post, canQueue = false, timeZone, isAdmin = false, approvalOn = false, returnTo, readOnly = false, selectForm, thread,
+  post, videos, canQueue = false, timeZone, isAdmin = false, approvalOn = false, returnTo, readOnly = false, selectForm, thread,
 }: {
   /** The bulk review form a pending post's box belongs to (Approvals, E-SOC-02). Admins only. */
   selectForm?: string;
@@ -109,7 +102,10 @@ export function PostCard({
   thread?: ThreadNote[];
   /** A viewer's card: the result link only, no actions (MEA-10). */
   readOnly?: boolean;
-  post: PostRow; canQueue?: boolean; timeZone: string; isAdmin?: boolean; approvalOn?: boolean;
+  post: PostRow;
+  /** Which of its files are videos (`videosAmong`). */
+  videos: Record<string, number | null>;
+  canQueue?: boolean; timeZone: string; isAdmin?: boolean; approvalOn?: boolean;
   /** Where a delete lands (the page showing the card). */
   returnTo?: string;
 }) {
@@ -275,7 +271,7 @@ export function PostCard({
       {thread && <PostThread postId={post.id} thread={thread} timeZone={timeZone} back={returnTo ?? "/social/approvals"} />}
       {listKeys(post.mediaKeys).length > 0 && (
         <div className="mb-2">
-          <MediaThumbs keys={listKeys(post.mediaKeys)} />
+          <MediaThumbs keys={listKeys(post.mediaKeys)} videos={videos} />
         </div>
       )}
       {/* Per-network overrides — customized text and/or images. */}
@@ -290,7 +286,7 @@ export function PostCard({
                 {t.text ? <span className="whitespace-pre-wrap">{t.text}</span> : <span className="text-[var(--mute)] italic">base text</span>}
                 {imgs.length > 0 && (
                   <div className="mt-1">
-                    <MediaThumbs keys={imgs} size="h-10 w-10" />
+                    <MediaThumbs keys={imgs} videos={videos} size="h-10 w-10" />
                   </div>
                 )}
               </div>

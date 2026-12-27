@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { storage } from "@/lib/storage";
 import { networkFor } from "@/lib/social/networks";
+import { videosAmong } from "@/lib/social/validate";
 import { getPostingTimeZone, parseZonedInput } from "@/lib/social/slots";
 import { formatZonedMoment } from "@/lib/zoned-dates";
 
@@ -17,6 +18,8 @@ export type ConfirmPreview = {
   body?: string | null;
   fields: Array<{ label: string; value: string }>;
   image?: string | null;
+  /** `image` is a video's address. */
+  video?: boolean;
   /** Where it lives in the app. */
   href?: string | null;
   problem?: string | null;
@@ -33,7 +36,7 @@ const SHOWN_ELSEWHERE = new Set(["postId", "articleId", "at", "text"]);
 function firstMedia(raw: string | null | undefined): string | null {
   try {
     const keys = JSON.parse(raw ?? "[]");
-    return Array.isArray(keys) && typeof keys[0] === "string" ? storage.url(keys[0]) : null;
+    return Array.isArray(keys) && typeof keys[0] === "string" ? keys[0] : null;
   } catch {
     return null;
   }
@@ -52,7 +55,11 @@ export async function buildPreview(tool: string, args: Record<string, unknown>, 
     if (!post) return { ...out, problem: "That post no longer exists." };
     out.body = post.text.slice(0, 600) || "(image only)";
     out.href = post.status === "draft" || post.status === "scheduled" ? `/social/${post.id}/edit` : `/social/${post.id}`;
-    out.image = firstMedia(post.mediaKeys);
+    const media = firstMedia(post.mediaKeys);
+    if (media) {
+      out.image = storage.url(media);
+      out.video = media in (await videosAmong(ctx.workspaceId, [media]));
+    }
     out.fields.push({ label: "Networks", value: post.targets.length ? post.targets.map((t) => `${networkFor(t.provider)?.label ?? t.provider}${t.accountName ? ` (${t.accountName})` : ""}`).join(", ") : "none chosen yet" });
     out.fields.push({ label: "Now", value: post.status === "scheduled" && post.scheduledAt ? `scheduled for ${formatZonedMoment(post.scheduledAt, tz)}` : post.status });
     if (post.approval === "pending" || post.approval === "changes") out.fields.push({ label: "Review", value: post.approval === "pending" ? "awaiting approval" : "changes requested" });
@@ -70,7 +77,10 @@ export async function buildPreview(tool: string, args: Record<string, unknown>, 
     if (!art) return { ...out, problem: "That article no longer exists." };
     out.body = art.title;
     out.href = `/blog/${art.id}`;
-    out.image = art.images[0]?.url ?? out.image ?? null;
+    if (art.images[0]) {
+      out.image = art.images[0].url;
+      out.video = false;
+    }
     out.fields.push({ label: "Article now", value: art.status.replace(/_/g, " ") });
     if (art.publishedUrl) out.fields.push({ label: "Live at", value: art.publishedUrl });
     if (art.scheduledAt) out.fields.push({ label: "Scheduled", value: formatZonedMoment(art.scheduledAt, tz) });

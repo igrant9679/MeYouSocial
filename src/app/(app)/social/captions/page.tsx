@@ -5,10 +5,12 @@ import { requireMembership, canEdit } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { storage } from "@/lib/storage";
+import { kindOf } from "@/lib/social/media-view";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DeleteButton } from "@/components/DeleteButton";
 import { EmptyState } from "@/components/EmptyState";
+import { MediaThumb } from "@/components/MediaThumb";
 import { RowMenu, RowMenuDone } from "@/components/RowMenu";
 import { Banner } from "@/components/SocialPostCard";
 import { SCENARIOS, type Scenario } from "@/lib/caption-studio/prompts";
@@ -61,7 +63,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
     db.specialDay.findMany({ where: { workspaceId: workspace.id, day: { gte: range.from, lte: range.to } }, orderBy: [{ day: "asc" }, { name: "asc" }] }),
     db.campaign.findMany({ where: { workspaceId: workspace.id, status: "active" }, orderBy: { name: "asc" }, select: { id: true, name: true, _count: { select: { posts: true } } } }),
     db.captionBatch.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: "desc" }, take: 12, select: { id: true, title: true, scenario: true, status: true, createdAt: true, items: true } }),
-    db.mediaItem.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: "desc" }, take: 24, select: { id: true, key: true, name: true, description: true } }),
+    db.mediaItem.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: "desc" }, take: 24, select: { id: true, key: true, name: true, description: true, contentType: true } }),
   ]);
   const selectedCount = days.filter((d) => d.selected).length;
   const unverified = days.filter((d) => !d.verified).length;
@@ -282,8 +284,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
                     {library.map((m) => (
                       <label key={m.id} className={`inline-flex items-center gap-1.5 border border-[var(--line-2)] rounded-lg p-1 pr-2 ${m.description ? "cursor-pointer" : "opacity-50"}`} title={m.description ?? "No description yet"}>
                         <input type="checkbox" name="lib" value={m.id} disabled={!m.description} />
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={storage.url(m.key)} alt="" className="w-10 h-10 object-cover rounded" />
+                        <MediaThumb src={storage.url(m.key)} video={kindOf(m.contentType) === "video"} alt="" className="w-10 h-10 object-cover rounded" />
                         <span className="max-w-40 truncate">{m.description ?? m.name}</span>
                       </label>
                     ))}

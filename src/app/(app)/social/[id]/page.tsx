@@ -23,6 +23,7 @@ import { BrandReason } from "@/components/BrandReason";
 import { MediaThumbs, STATUS_STYLE } from "@/components/SocialPostCard";
 import { PostPreviewButton } from "@/components/PostPreview";
 import { previewPostsFor } from "@/lib/social/post-preview-data";
+import { videosAmong } from "@/lib/social/validate";
 import { brandAvatarUrl } from "@/lib/brand-avatar";
 
 // One post, read-only: what went out, where, and what each network said.
@@ -70,6 +71,7 @@ export default async function SocialPostPage({ params, searchParams }: { params:
   const waitingOn = (t: { status: string; retryOnReconnectAt: Date | null }) => t.status === "failed" && !!t.retryOnReconnectAt && t.retryOnReconnectAt >= cutoff;
   const waitingNets = [...new Set(post.targets.filter(waitingOn).map((t) => networkFor(t.provider)?.label ?? t.provider))];
 
+  const videos = await videosAmong(workspace.id, [post.mediaKeys, ...post.targets.map((t) => t.mediaKeys)].flatMap((raw) => readJson<string[]>(raw, [])));
   const st = STATUS_STYLE[post.status] ?? STATUS_STYLE.draft;
   const unsent = post.status === "draft" || post.status === "scheduled";
   const brand = unsent && (post.approval === "pending" || post.approval === "changes") ? brandReason(post) : null;
@@ -177,7 +179,7 @@ export default async function SocialPostPage({ params, searchParams }: { params:
 
       <div className="card mb-3">
         <p className="text-sm text-[var(--slate)] whitespace-pre-wrap m-0">{post.text || <span className="text-[var(--mute)] italic">(image only)</span>}</p>
-        {readJson<string[]>(post.mediaKeys, []).length > 0 && <div className="mt-2"><MediaThumbs keys={readJson<string[]>(post.mediaKeys, [])} /></div>}
+        {readJson<string[]>(post.mediaKeys, []).length > 0 && <div className="mt-2"><MediaThumbs keys={readJson<string[]>(post.mediaKeys, [])} videos={videos} /></div>}
         {post.firstComment && <p className="text-xs text-[var(--mute)] mt-2 mb-0">First comment: <span className="text-[var(--slate)] whitespace-pre-wrap">{post.firstComment}</span></p>}
       </div>
 
@@ -253,7 +255,7 @@ export default async function SocialPostPage({ params, searchParams }: { params:
                 ) : null}
                 {t.text && <p className="m-0 mt-1.5 text-[var(--slate)] whitespace-pre-wrap"><span className="text-[var(--mute)]">Own text: </span>{t.text}</p>}
                 {t.firstComment && <p className="m-0 mt-1.5 text-[var(--slate)] whitespace-pre-wrap"><span className="text-[var(--mute)]">First comment: </span>{t.firstComment}</p>}
-                {media.length > 0 && <div className="mt-1.5"><MediaThumbs keys={media} size="h-12 w-12" /></div>}
+                {media.length > 0 && <div className="mt-1.5"><MediaThumbs keys={media} videos={videos} size="h-12 w-12" /></div>}
               </div>
             );
           })}

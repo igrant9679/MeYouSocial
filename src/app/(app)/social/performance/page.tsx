@@ -10,7 +10,8 @@ import { measureRange, type RangeInput } from "@/lib/measure-range";
 import { readingsForWorkspace, byNetwork } from "@/lib/social/performance";
 import { networkFor } from "@/lib/social/networks";
 import { syncSocialPerformanceAction } from "@/app/actions/social-slots";
-import { Banner, Empty, PostCard } from "@/components/SocialPostCard";
+import { Banner, Empty, PostCard, listKeys } from "@/components/SocialPostCard";
+import { videosAmong } from "@/lib/social/validate";
 import { EmptyState } from "@/components/EmptyState";
 import { formatZonedMoment } from "@/lib/zoned-dates";
 import { PERF_CHIPS, PERF_STATUSES, perfHref, perfPull, perfStatuses, pickOpen, readPerfState, type PerfChip } from "@/lib/measure-tabs-view";
@@ -74,6 +75,7 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
         include: { targets: true, topic: { select: { name: true } }, campaign: { select: { name: true, color: true } }, recycledFrom: { select: { id: true } } },
       })
     : null);
+  const videos = opened ? await videosAmong(workspace.id, [opened.mediaKeys, ...opened.targets.map((t) => t.mediaKeys)].flatMap(listKeys)) : {};
   const here = perfHref({ only: view.only, page: view.page, open: opened?.id ?? null });
 
   const networks = byNetwork(readings);
@@ -181,7 +183,7 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
 
             <div className="flex-[1_1_28rem] min-w-0 md:sticky md:under-strip" data-perf-open={opened?.id ?? ""}>
               {opened ? (
-                <PostCard post={opened} returnTo={here} timeZone={queue.timeZone} isAdmin={isAdmin} approvalOn={requireApproval} readOnly={!editor} />
+                <PostCard post={opened} videos={videos} returnTo={here} timeZone={queue.timeZone} isAdmin={isAdmin} approvalOn={requireApproval} readOnly={!editor} />
               ) : (
                 <p className="card text-xs text-[var(--mute)] m-0">
                   Press a post to see it as sent, each network&apos;s status and what it reported back{editor ? ", with the post's own buttons" : ""}.
