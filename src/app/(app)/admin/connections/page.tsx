@@ -8,6 +8,11 @@ import { unipileConfigured } from "@/lib/unipile";
 import { zernioConfigured, ZERNIO_PLATFORMS } from "@/lib/zernio";
 import { getWorkspaceSettingRaw } from "@/lib/settings";
 import { getPublicUrl } from "@/lib/public-url";
+import { displayTimeZone } from "@/lib/display-zone";
+import { formatZonedMoment } from "@/lib/zoned-dates";
+import { connectError } from "@/lib/zernio/connect-return";
+import { NOTICE_SECRET_KEY } from "@/lib/zernio/notices";
+import { ZernioV2Card, type NoticeState } from "@/components/ZernioV2Card";
 import { HelpTip } from "@/components/HelpTip";
 import { ADMIN_TIPS } from "@/lib/help-tips";
 import {
@@ -41,7 +46,13 @@ import {
  *     real mail leaves this host.
  */
 
-type SearchParams = { ok?: string; err?: string; connected?: string; failed?: string };
+type SearchParams = {
+  ok?: string; err?: string; failed?: string;
+  /** What came of a press on the version 2 card. */
+  v2ok?: string; v2err?: string;
+  /** Twice when Zernio adds its own to the address it sends the person back to. */
+  connected?: string | string[]; error?: string | string[]; error_message?: string | string[];
+};
 
 function mask(s: string): string {
   if (!s) return "";
@@ -51,7 +62,10 @@ function mask(s: string): string {
 
 export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { workspace, user } = await requireRole("ADMIN");
-  const { ok, err, connected, failed } = await searchParams;
+  const params = await searchParams;
+  const { ok, failed } = params;
+  const err = params.err ?? connectError(params) ?? undefined;
+  const connected = !err && !!params.connected;
 
   const isPlatformOperator = isOperator(user.email);
   const [emailReady, socialReady, emailAccounts, socialAccounts, origin, ownZernioKey, ownWebhookSecret] = await Promise.all([
@@ -72,9 +86,21 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
 
   const cfgRows = isPlatformOperator
     ? await db.setting.findMany({
-        where: { key: { in: ["unipile:dsn", "unipile:api_key", "zernio:api_key", "zernio:webhook_secret"] } },
+        where: { key: { in: ["unipile:dsn", "unipile:api_key", "zernio:api_key", "zernio:webhook_secret", NOTICE_SECRET_KEY] } },
       })
     : [];
+  const v2 = isPlatformOperator
+    ? await (async () => {
+        const [{ lastNotice }, { ZERNIO_V2_KEY, readStages }, { noticeSender }] = await Promise.all([import("@/lib/zernio/notices-apply"), import("@/lib/zernio/version"), import("@/lib/zernio/v2-card")]);
+        const own = await noticeSender(workspace.id);
+        const [stages, tz, ...last] = await Promise.all([db.setting.findUnique({ where: { key: ZERNIO_V2_KEY }, select: { value: true } }), displayTimeZone(workspace.id), lastNotice(null), ...(own ? [lastNotice(own)] : [])]);
+        const notices: NoticeState[] = [
+          { tier: "platform", set: cfgRows.some((r) => r.key === NOTICE_SECRET_KEY && !!r.value), last: last[0] },
+          ...(own ? [{ tier: "workspace" as const, set: !!(await getWorkspaceSettingRaw(workspace.id, NOTICE_SECRET_KEY)), last: last[1] }] : []),
+        ];
+        return { scopes: readStages(stages?.value), notices, when: (iso: string) => formatZonedMoment(new Date(iso), tz) };
+      })()
+    : null;
   const cfg = new Map(cfgRows.map((r) => [r.key, r.value] as const));
   // Imported dynamically: the lock reaches node:net/node:tls via the Redis
   // client, and keeping it out of this module's static graph keeps those out
@@ -413,6 +439,8 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               </SubmitButton>
             </form>
           </div>
+
+          {v2 && <ZernioV2Card workspace={{ id: workspace.id, name: workspace.name }} scopes={v2.scopes} notices={v2.notices} ready={socialReady} when={v2.when} said={params.v2err ? { ok: false, text: params.v2err } : params.v2ok ? { ok: true, text: params.v2ok } : null} />}
 
           <div className="flex items-center gap-2 mb-2 mt-6 pt-4 border-t border-[var(--line)]">
             <Mail className="w-4 h-4" style={{ color: "var(--blue-on)" }} />

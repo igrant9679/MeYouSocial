@@ -2,6 +2,8 @@ import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { getSetting, setWorkspaceSetting } from "@/lib/settings";
 import { zernioJson } from "@/lib/zernio";
+import { v2ListBoards } from "@/lib/zernio/v2";
+import { zernioV2 } from "@/lib/zernio/version";
 import { readBoard, type PinterestBoard } from "@/lib/social/platform-options";
 
 /**
@@ -33,6 +35,9 @@ export async function setUsualBoard(workspaceId: string, accountId: string, boar
 export async function listPinterestBoards(workspaceId: string, accountRow: string): Promise<PinterestBoard[]> {
   const account = await db.zernioAccount.findFirst({ where: { id: accountRow, workspaceId, platform: "pinterest", status: "connected" }, select: { accountId: true } });
   if (!account) throw new Error("That Pinterest account isn't connected here.");
+  if (await zernioV2("reads", workspaceId)) {
+    return (await v2ListBoards(account.accountId, workspaceId)).map((b) => readBoard(b.id, b.name)).filter((b): b is PinterestBoard => b !== null);
+  }
   const body = await zernioJson(`/accounts/${encodeURIComponent(account.accountId)}/pinterest-boards`, workspaceId);
   if (!body) throw new Error("Zernio didn't return this account's boards.");
   const rows = Array.isArray(body.boards) ? (body.boards as Array<Record<string, unknown>>) : [];

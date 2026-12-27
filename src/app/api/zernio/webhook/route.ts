@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse, after } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
-import { verifyZernioSignature, listZernioAccounts } from "@/lib/zernio";
-import { saveZernioAccount } from "@/lib/zernio/accounts";
+import { verifyZernioSignature } from "@/lib/zernio";
+import { isV2Notice, reviewPreview } from "@/lib/zernio/notices";
+import { accountCameBack, handleV2Notice, heardOnV2, oncePerEvent, recordInbox, rollUpAfterNotice } from "@/lib/zernio/notices-apply";
 
 /**
  * Zernio webhook.
@@ -23,6 +24,10 @@ import { saveZernioAccount } from "@/lib/zernio/accounts";
  * the profile and stored it on the workspace). That's a genuine improvement on
  * Unipile, where the mapping rode in a free-text `name` field with no way to
  * recover from a missed delivery.
+ *
+ * Version 2 of Zernio's API delivers here too, signed another way
+ * (`webhook-signature`), from a webhook of its own (2026-12-26). Those are read
+ * in lib/zernio/notices-apply.ts, and a workspace listens to one version.
  */
 
 export const dynamic = "force-dynamic";
@@ -55,6 +60,10 @@ export async function POST(req: NextRequest) {
   const { hit, ipFrom, tooMany } = await import("@/lib/rate-limit");
   const limited = await hit("webhookPerIp", ipFrom(req.headers));
   if (!limited.ok) return tooMany(limited.retryAfter);
+  if (isV2Notice(req.headers)) {
+    const r = await handleV2Notice(await req.text(), req.headers);
+    return NextResponse.json(r.body, { status: r.status });
+  }
   // The platform's secret, plus each workspace's own (SOC-15): a tenant on its
   // own Zernio key points a webhook in ITS Zernio account here, and those
   // deliveries used to fail the platform signature check and go nowhere. A
@@ -79,6 +88,7 @@ export async function POST(req: NextRequest) {
   }
   /** False when a tenant-signed delivery reaches for another workspace. */
   const allowed = (workspaceId: string) => !bound || bound === workspaceId;
+  const viaV2 = () => NextResponse.json({ ok: true, ignored: "version 2 brings this" });
 
   let event: ZernioEvent;
   try {
@@ -98,6 +108,7 @@ export async function POST(req: NextRequest) {
     const workspace = await db.workspace.findFirst({ where: { zernioProfileId: profileId }, select: { id: true } });
     if (!workspace) return NextResponse.json({ ok: true, ignored: "unknown profile" });
     if (!allowed(workspace.id)) return NextResponse.json({ ok: true, ignored: "signed for another workspace" });
+    if (await heardOnV2(workspace.id, bound)) return viaV2();
 
     if (type === "account.disconnected") {
       await db.zernioAccount.updateMany({
@@ -107,23 +118,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    // Re-read from Zernio rather than trusting the payload's own fields: the
-    // signature proves the sender, but listing gives us the canonical record
-    // (username, display name, active flag) in one shape. Use the workspace's
-    // own key — the platform key may belong to another Zernio user now.
-    const remote = await listZernioAccounts({ profileId, workspaceId: workspace.id });
-    const found = remote.find((a) => a.id === accountId);
-    if (!found) return NextResponse.json({ ok: true, ignored: "account not visible" });
-    await saveZernioAccount(workspace.id, found);
-    // A connect is the evidence "Reconnect and retry" waits for: the legs
-    // waiting on this account go now — after the answer, so Zernio isn't kept
-    // waiting on a send (E-SOC-07).
-    const workspaceId = workspace.id;
-    after(async () => {
-      const { retryAfterReconnect } = await import("@/lib/social/reconnect-retry");
-      await retryAfterReconnect(workspaceId, { accountIds: [found.id] }).catch((e) => console.warn("[zernio] retry after reconnect failed:", e));
-    });
-    return NextResponse.json({ ok: true });
+    const r = await accountCameBack(workspace.id, profileId, accountId);
+    return NextResponse.json(r.body, { status: r.status });
   }
 
   // ── Inbox: a comment, a DM, or a brand-new conversation ───────────────────
@@ -166,6 +162,7 @@ export async function POST(req: NextRequest) {
         : null);
     if (!workspace) return NextResponse.json({ ok: true, ignored: "unknown account/profile" });
     if (!allowed(workspace.id)) return NextResponse.json({ ok: true, ignored: "signed for another workspace" });
+    if (await heardOnV2(workspace.id, bound)) return viaV2();
 
     const message = (event.message ?? data.message ?? {}) as Record<string, unknown>;
     const comment = (event.comment ?? data.comment ?? {}) as Record<string, unknown>;
@@ -181,14 +178,10 @@ export async function POST(req: NextRequest) {
       : type === "review.new" ? "review"
       : "conversation";
 
-    // A review's headline IS its rating — a 1-star with no words still needs
-    // answering, so the stars lead and the text follows if there is any.
     const rating = typeof review.rating === "number" ? review.rating : null;
-    const reviewText = String(review.text ?? "").trim();
     const text =
       kind === "review"
-        ? [rating !== null ? `${"★".repeat(Math.max(0, Math.min(5, Math.round(rating))))}${"☆".repeat(Math.max(0, 5 - Math.round(rating)))} ${rating}/5` : null,
-           reviewText || "(no written review)"].filter(Boolean).join(" — ")
+        ? reviewPreview(rating, String(review.text ?? ""))
         : String(
             comment.text ?? comment.message ?? message.text ?? message.message ?? conversation.lastMessage ?? "",
           ).trim();
@@ -197,30 +190,21 @@ export async function POST(req: NextRequest) {
     const eventId = String(event.id ?? data.id ?? `${type}:${message.id ?? comment.id ?? conversation.id ?? review.id ?? ""}`);
     if (!eventId) return NextResponse.json({ ok: true, ignored: "no event id" });
 
-    await db.socialInboxEvent.upsert({
-      where: { workspaceId_eventId: { workspaceId: workspace.id, eventId } },
-      update: {},   // a redelivery is the SAME event; never resurrect it as unread
-      create: {
-        workspaceId: workspace.id,
-        eventId,
-        kind,
-        platform: String(account.platform ?? review.platform ?? data.platform ?? message.platform ?? "").toLowerCase(),
-        accountId,
-        threadId: String(
-          kind === "comment" ? (post.id ?? post.platformPostId ?? "")
-          : kind === "review" ? (review.id ?? "")
-          : (conversation.id ?? message.conversationId ?? ""),
-        ) || null,
-        authorName: String(
-          reviewer.name ?? author.name ?? author.username ?? comment.from ?? message.senderName ?? conversation.participantName ?? "",
-        ).slice(0, 120) || null,
-        preview: text ? text.slice(0, 300) : null,
-      },
-    });
-    // Engage's kept lists are behind now (SOC-26).
-    const { markInboxStale } = await import("@/lib/zernio/inbox-cache");
-    await markInboxStale(workspace.id);
-    return NextResponse.json({ ok: true, recorded: kind });
+    const r = await recordInbox(workspace.id, eventId, {
+      kind,
+      platform: String(account.platform ?? review.platform ?? data.platform ?? message.platform ?? ""),
+      accountId,
+      threadId: String(
+        kind === "comment" ? (post.id ?? post.platformPostId ?? "")
+        : kind === "review" ? (review.id ?? "")
+        : (conversation.id ?? message.conversationId ?? ""),
+      ) || null,
+      authorName: String(
+        reviewer.name ?? author.name ?? author.username ?? comment.from ?? message.senderName ?? conversation.participantName ?? "",
+      ) || null,
+      preview: text || null,
+    }, false);
+    return NextResponse.json(r.body, { status: r.status });
   }
 
   // post.published / post.failed / post.partial — reconcile our own record so a
@@ -252,23 +236,9 @@ export async function POST(req: NextRequest) {
     });
     if (!target) return NextResponse.json({ ok: true, ignored: "unknown post" });
     if (!allowed(target.post.workspaceId)) return NextResponse.json({ ok: true, ignored: "signed for another workspace" });
+    if (await heardOnV2(target.post.workspaceId, bound)) return viaV2();
 
-    // ⚠ ONCE PER EVENT (SOC-15). Zernio redelivers after a timeout or a 5xx; a
-    // second post.published moved the leg's posted time to the redelivery, and a
-    // second post.failed told people about the same failure again. Recorded
-    // before the work, and taken back if the work fails, so a redelivery after
-    // our own error is handled rather than skipped.
     const eventId = String(event.id ?? data.eventId ?? "").slice(0, 200);
-    if (eventId) {
-      const fresh = await db.webhookReceipt.create({ data: { source: "zernio", eventId } }).then(() => true, (e: { code?: string }) => {
-        if (e?.code === "P2002") return false;
-        throw e;
-      });
-      if (!fresh) return NextResponse.json({ ok: true, ignored: "already handled" });
-      if (Math.random() < 0.02) {
-        void db.webhookReceipt.deleteMany({ where: { receivedAt: { lt: new Date(Date.now() - 30 * 86_400_000) } } }).catch(() => {});
-      }
-    }
     // ⚠ IN ORDER, per leg (SOC-15): an event older than the last one applied to
     // a leg is about an earlier state of it, and is skipped for that leg. No
     // timestamp in the payload = arrival order, as before.
@@ -277,7 +247,7 @@ export async function POST(req: NextRequest) {
     const inOrder = at ? { OR: [{ providerEventAt: null }, { providerEventAt: { lte: at } }] } : {};
     const stamp = at ? { providerEventAt: at } : {};
 
-    try {
+    const r = await oncePerEvent("zernio", eventId, async () => {
       let count = 0;
       if (type === "post.partial") {
         const { settleLegsFromZernio } = await import("@/lib/social/publish");
@@ -317,35 +287,10 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Re-roll the parent post from its targets, so a per-leg event moves the
-      // post between posted / partial / failed instead of leaving whatever the
-      // send-time roll-up wrote.
-      // ⚠ One rule, shared with the send and the reconcile pass
-      // (`rollUpPostStatus`): while a leg is still in flight the post is
-      // "publishing", not "partial" — nothing has failed yet.
-      const all = await db.socialPostTarget.findMany({ where: { postId: target.postId } });
-      const posted = all.filter((t) => t.status === "posted").length;
-      const { rollUpPostStatus } = await import("@/lib/social/leg-outcome");
-      const rolled = rollUpPostStatus(all);
-      await db.socialPost.update({
-        where: { id: target.postId },
-        data: {
-          status: rolled,
-          ...(posted > 0 ? {} : { publishedAt: null }),
-        },
-      });
-      // A leg Zernio reports failed is told at once (E-SOC-22; once a day per post).
-      if (rolled === "failed" || rolled === "partial") {
-        const { alertSendFailure } = await import("@/lib/social/send-alerts");
-        await alertSendFailure(target.postId);
-      }
-      const { tellPostSettled } = await import("@/lib/outgoing/send");
-      await tellPostSettled(target.postId);
-      return NextResponse.json({ ok: true, updated: count });
-    } catch (e) {
-      if (eventId) await db.webhookReceipt.deleteMany({ where: { source: "zernio", eventId } }).catch(() => {});
-      throw e;
-    }
+      await rollUpAfterNotice(target.postId);
+      return { status: 200, body: { ok: true, updated: count } };
+    });
+    return NextResponse.json(r.body, { status: r.status });
   }
 
   // Everything else (inbox, ads, calls) is acknowledged and ignored.

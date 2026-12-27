@@ -211,6 +211,13 @@ A second writer: an admin can name one under Settings → Workspace, the card "A
 Made with AI: a dial per workspace (Settings → Automation, the Social posts card; or the Settings list): Off, Posts the engine wrote (suggested, and the default), or Every post. "The engine wrote" = the engine's posts, Elsie's, Caption Studio's and an AI app's; not a person's, a CSV import, RSS or Producer Studio; an evergreen repost follows its original. It sets each network's own label through Zernio: YouTube (altered or synthetic content), Instagram, Pinterest, Facebook (videos only), TikTok (videos only), X (with a picture or video); LinkedIn and Threads have none. The labels are about pictures and video, so an engine post carrying the team's own photo is labelled too under the default. The TikTok card's own AI-generated tick still labels that post whatever the dial says. You cannot change any of these yourself — tell the person where each is.`,
   },
   {
+    id: "zernio-version-2",
+    title: "Zernio version 1 and version 2",
+    keywords: ["zernio", "version 2", "v2", "version 1", "zernio api", "webhook", "notices", "which version", "compare both versions"],
+    body: `Since 2026-12-26. Publisher talks to Zernio on version 1 of its service until the platform operator turns on version 2, on Settings → Connections, the card "Zernio version 2" (/admin/connections#zernio-v2; only the operator sees it). Four switches, each for one workspace or all, each reversible: Reading (accounts, boards, posts, results), Engage and connecting, Notices from Zernio (needs the version 2 webhook the same card sets up and tests), Sending posts. "Compare both versions" reads both and says what differs, changing nothing. Zernio adds new features only to version 2 and fixes version 1 until 7 March 2027.
+You can't read or change which version is on; send the person to that card. Pages look and work the same on either. A post whose send got no answer is finished on the version it was sent on, and Zernio is asked about it before it is sent again.`,
+  },
+  {
     id: "model-tiers",
     title: "A model for each kind of job (Light, Standard, Best) and DeepSeek",
     keywords: ["model", "models", "tier", "tiers", "light", "standard", "best", "cheaper", "cost", "haiku", "sonnet", "opus", "flash", "deepseek", "which model"],

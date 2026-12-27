@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { getZernioAnalytics, getZernioConfig } from "@/lib/zernio";
+import { getZernioConfig, listZernioAnalytics, type ZernioAnalyticsRow } from "@/lib/zernio";
 import { writeAudit } from "@/lib/governance";
 import { engagementOf, fromZernioMetrics, hasAnyStat, EMPTY_STATS, type SocialStats } from "@/lib/social/stats";
 
@@ -36,7 +36,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How far back to keep re-polling. Engagement is mostly earned early. */
 const DEFAULT_LOOKBACK_DAYS = 30;
-const MAX_PAGES = 5; // 100 rows/page — 500 posts per workspace per run
+const MAX_ROWS = 500; // per workspace per run
 
 /** UTC midnight of `d` — the day key a snapshot is filed under. */
 export function dayStart(d: Date): Date {
@@ -101,50 +101,50 @@ export async function syncWorkspaceSocialPerformance(
   let failures = 0;
   let lastError = "";
 
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    let rows;
-    try {
-      rows = await getZernioAnalytics({ profileId: ws.zernioProfileId, fromDate: since, limit: 100, page, workspaceId });
-    } catch (e) {
+  let rows: ZernioAnalyticsRow[] = [];
+  try {
+    const read = await listZernioAnalytics({ profileId: ws.zernioProfileId, fromDate: since, max: MAX_ROWS, workspaceId });
+    rows = read.rows;
+    if (read.error) {
       failures++;
-      lastError = e instanceof Error ? e.message : String(e);
-      break;
+      lastError = read.error;
     }
-    if (rows.length === 0) break;
+  } catch (e) {
+    failures++;
+    lastError = e instanceof Error ? e.message : String(e);
+  }
 
-    for (const row of rows) {
-      for (const leg of row.perPlatform) {
-        const target =
-          byKey.get(`${row.postId}|${leg.accountId ?? ""}`) ??
-          // Single target on that post → unambiguous even without accountId.
-          (byPost.get(row.postId)?.length === 1 ? byPost.get(row.postId)![0] : undefined);
-        if (!target) continue;
-        matched++;
+  for (const row of rows) {
+    for (const leg of row.perPlatform) {
+      const target =
+        byKey.get(`${row.postId}|${leg.accountId ?? ""}`) ??
+        // Single target on that post → unambiguous even without accountId.
+        (byPost.get(row.postId)?.length === 1 ? byPost.get(row.postId)![0] : undefined);
+      if (!target) continue;
+      matched++;
 
-        const stats: SocialStats = fromZernioMetrics(leg.metrics);
-        // Nothing reported → write nothing. A row of nulls is indistinguishable
-        // from a post that genuinely earned zero, and they are different facts.
-        if (!hasAnyStat(stats)) continue;
+      const stats: SocialStats = fromZernioMetrics(leg.metrics);
+      // Nothing reported → write nothing. A row of nulls is indistinguishable
+      // from a post that genuinely earned zero, and they are different facts.
+      if (!hasAnyStat(stats)) continue;
 
-        await db.socialSnapshot.upsert({
-          where: { targetId_capturedAt: { targetId: target.id, capturedAt } },
-          // Same-day re-run refreshes; it never appends a second reading, which
-          // is what keeps latest-per-target unambiguous.
-          update: { ...stats, source: "zernio" },
-          create: { targetId: target.id, capturedAt, ...stats, source: "zernio" },
+      await db.socialSnapshot.upsert({
+        where: { targetId_capturedAt: { targetId: target.id, capturedAt } },
+        // Same-day re-run refreshes; it never appends a second reading, which
+        // is what keeps latest-per-target unambiguous.
+        update: { ...stats, source: "zernio" },
+        create: { targetId: target.id, capturedAt, ...stats, source: "zernio" },
+      });
+      rowsWritten++;
+
+      // Backfill the public URL if we didn't capture it at publish time.
+      if (leg.platformPostUrl) {
+        await db.socialPostTarget.updateMany({
+          where: { id: target.id, platformPostUrl: null },
+          data: { platformPostUrl: leg.platformPostUrl },
         });
-        rowsWritten++;
-
-        // Backfill the public URL if we didn't capture it at publish time.
-        if (leg.platformPostUrl) {
-          await db.socialPostTarget.updateMany({
-            where: { id: target.id, platformPostUrl: null },
-            data: { platformPostUrl: leg.platformPostUrl },
-          });
-        }
       }
     }
-    if (rows.length < 100) break;
   }
 
   if (rowsWritten) {

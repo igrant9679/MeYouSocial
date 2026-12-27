@@ -6289,3 +6289,37 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
 - ⚠ **Whether a file is a video comes from `videosAmong`**, never from the key's extension alone: a Drive key has none. The
   editor's previews and the send's `isVideo` judged by the name until this change, so a Drive video went to TikTok without
   its video settings and to Facebook without the Made with AI label.
+
+## ⚠ Zernio's API version 2, behind four switches (2026-12-26, the owner's "Build all four")
+
+`npm run eval:zernio-v2` (pure), `eval:zernio-v2-db` (throwaway DB only). Version 1 gets fixes until 7 March 2027; new
+features are version 2 only. **Every switch starts on version 1**, and version 1's paths stay until the owner retires them.
+- **One platform setting**, `zernio:v2` (`lib/zernio/version.ts`): `reads` · `engage` · `notices` · `sending`, each for all
+  workspaces or a list of them, set by the operator on Settings → Connections. A caller never picks a version: it calls
+  `lib/zernio/{index,inbox}.ts`, which ask the switch. `lib/zernio/v2.ts` is the client, `v2-shapes.ts` the translations.
+- ⚠ **Version 2 refuses a whole post for one unknown field.** An option added to `buildPlatformData` goes into `V2_OPTIONS`
+  under the name version 2 takes (from its OpenAPI file); `eval:zernio-v2` fails until it does.
+- **Ids stay what is stored.** A conversation is its `platformConversationId`, a review its `name`; compare comments with
+  `sameComment`, since a stored one may be from either version.
+- **A list that decides something is read whole** (`whole` in `v2List`): an unfinished one throws. A short or empty page is
+  not the last one: only `hasMore` says so.
+- **Sending** (`lib/social/send-attempt.ts` the rules, `send-v2.ts` the send). `SocialPostTarget.sendAttempt` holds the
+  version, key, time, digest and uploaded files, written BEFORE the request; the leg is `pending` with no Zernio id from then.
+  - ⚠ A send with no answer is finished on the version it went out on, whatever the switch says now: the two versions keep
+    their keys apart, so the other can't tell a repeat.
+  - The key is reused only for the same send, all its legs still unanswered, within 23 hours, with the same uploaded files
+    (new addresses are another body, and a refusal). A failure Zernio told takes a new key.
+  - `externalId` is our post id. A retry of an unanswered version 2 leg asks Zernio for it first (`settleBeforeResend`):
+    found, its outcome is taken; can't be asked, nothing is sent.
+  - Version 2 answers before it publishes. The post is read back for 20 s (6 s in the minute pass), and what is still open
+    stays "still being sent" for the notice or `reconcileStuckSocialPosts` (from 45 s on). Never "posted" for a 202.
+  - `duplicate_content` is about ONE account and turns the whole send down: the others are told nothing was sent.
+- **Notices** come to the same address, told by their `webhook-signature` header (`lib/zernio/notices.ts` checks and reads,
+  `notices-apply.ts` changes things). The secret is `zernio_v2:webhook_secret`, the platform's or a workspace's own.
+  - ⚠ Each thing counts once while both versions deliver: a workspace listens to one. Version 1 is put aside only once
+    version 2 has been heard from the same sender (`zernio_v2:last_notice`), and the switch can't be turned on before that.
+  - **Set it up in Zernio** makes the webhook, or takes over the one already at this address WITHOUT changing its secret.
+    A new Zernio key forgets the old account's secret and last notice.
+- A sign-in on version 2 can come back with `error` on an address that already says `connected=1`: read `connectError` first.
+- Not proven on Zernio itself until a switch is turned on: turn them on from the top, for one workspace, after **Compare
+  both versions** says the same.

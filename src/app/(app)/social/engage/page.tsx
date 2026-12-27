@@ -19,6 +19,7 @@ import {
   type InboxCommentablePost,
 } from "@/lib/zernio/inbox";
 import { cachedInboxList, notAsked } from "@/lib/zernio/inbox-cache";
+import { sameComment } from "@/lib/zernio/v2-shapes";
 import { SocialHeader } from "@/components/SocialPostCard";
 import { SubmitButton } from "@/components/SubmitButton";
 import { SoftGetForm } from "@/components/SoftGetForm";
@@ -170,7 +171,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
 
   // The one comment being answered (`to` in the address, left behind by every other link): only one the network lets us answer.
   const toId = first(sp.to);
-  const replyTo = toId ? comments.find((c) => c.id === toId && c.canReply && !c.authorIsOwner) ?? null : null;
+  const replyTo = toId ? comments.find((c) => sameComment(c.id, toId) && c.canReply && !c.authorIsOwner) ?? null : null;
   const conversations = convoList.rows;
   const posts = postList.rows;
   const reviews = reviewList.rows;

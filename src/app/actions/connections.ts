@@ -203,6 +203,9 @@ export async function saveZernioConfigAction(formData: FormData) {
   if (!probe.ok && !force) {
     redirect("/admin/connections?err=" + encodeURIComponent(`Not saved — ${probe.message}`));
   }
+  const { getZernioConfig } = await import("@/lib/zernio/config");
+  const { forgetNotices } = await import("@/lib/zernio/notice-setup");
+  if ((await getZernioConfig(null))?.apiKey !== apiKey) await forgetNotices(null);
   await setPlatformSetting("zernio:api_key", apiKey);
 
   const secret = String(formData.get("webhookSecret") ?? "").trim();
@@ -248,6 +251,9 @@ export async function saveWorkspaceZernioKeyAction(formData: FormData) {
   if (!probe.ok && !force) {
     redirect("/admin/connections?err=" + encodeURIComponent(`Not saved — ${probe.message}`));
   }
+  const { getWorkspaceSettingRaw } = await import("@/lib/settings");
+  const { forgetNotices } = await import("@/lib/zernio/notice-setup");
+  if ((await getWorkspaceSettingRaw(workspace.id, "zernio:api_key")) !== apiKey) await forgetNotices(workspace.id);
   await setWorkspaceSetting(workspace.id, "zernio:api_key", apiKey);
   if (webhookSecret) await setWorkspaceSetting(workspace.id, "zernio:webhook_secret", webhookSecret);
   revalidatePath("/admin/connections");
@@ -265,6 +271,7 @@ export async function clearWorkspaceZernioKeyAction() {
   const { setWorkspaceSetting } = await import("@/lib/settings");
   await setWorkspaceSetting(workspace.id, "zernio:api_key", "");
   await setWorkspaceSetting(workspace.id, "zernio:webhook_secret", "");
+  await (await import("@/lib/zernio/notice-setup")).forgetNotices(workspace.id);
   revalidatePath("/admin/connections");
   redirect("/admin/connections?ok=" + encodeURIComponent(`${workspace.name} falls back to the platform Zernio key.`));
 }
@@ -285,8 +292,73 @@ export async function clearZernioConfigAction() {
   const { setPlatformSetting } = await import("@/lib/settings");
   await setPlatformSetting("zernio:api_key", "");
   await setPlatformSetting("zernio:webhook_secret", "");
+  await (await import("@/lib/zernio/notice-setup")).forgetNotices(null);
   revalidatePath("/admin/connections");
   redirect("/admin/connections?ok=" + encodeURIComponent("Zernio credentials cleared."));
+}
+
+// ── Version 2 of Zernio's API (2026-12-26) ───────────────────────────────────
+
+const V2_BACK = "/admin/connections#zernio-v2";
+/** The card is far down the page, so what came of a press is said on it, not at the top. */
+function v2Back(kind: "ok" | "err", text: string): never {
+  redirect(`/admin/connections?v2${kind}=${encodeURIComponent(text)}#zernio-v2`);
+}
+
+/** Move one stage to version 1, to version 2 for the workspace in use, or to version 2 for all. */
+export async function setZernioStageAction(formData: FormData) {
+  const { user, workspace } = await requirePlatformOperator();
+  const { ZERNIO_STAGES, ZERNIO_V2_KEY, readStages, stageOn, withStage } = await import("@/lib/zernio/version");
+  const { STAGE_COPY, noticeSender } = await import("@/lib/zernio/v2-card");
+  const { setPlatformSetting } = await import("@/lib/settings");
+  const stage = ZERNIO_STAGES.find((s) => s === String(formData.get("stage")));
+  const choice = (["v1", "here", "all"] as const).find((c) => c === String(formData.get("choice")));
+  if (!stage || !choice) redirect(V2_BACK);
+
+  if (stage === "notices" && choice !== "v1") {
+    // Listened to only once it has been heard: before that, turning it on would be asking for silence.
+    const { lastNotice } = await import("@/lib/zernio/notices-apply");
+    const from = choice === "all" ? null : await noticeSender(workspace.id);
+    if (!(await lastNotice(from))) v2Back("err", "Not changed: no version 2 notice has arrived from Zernio yet. Set up the webhook first — the button below does it, and tests it.");
+  }
+  // Read past the cache: another replica's change must not be undone by this one's copy.
+  const row = await db.setting.findUnique({ where: { key: ZERNIO_V2_KEY }, select: { value: true } });
+  const was = readStages(row?.value);
+  const next = withStage(was, stage, choice, workspace.id);
+  await setPlatformSetting(ZERNIO_V2_KEY, JSON.stringify(next));
+  const { writeAudit } = await import("@/lib/governance");
+  await writeAudit({
+    workspaceId: workspace.id, actorId: user.id, action: "zernio.version_changed", entityType: "setting", entityId: ZERNIO_V2_KEY,
+    meta: { stage, choice, was: stageOn(was, stage, workspace.id) ? "v2" : "v1", everywhere: next[stage] === "all" },
+  });
+  revalidatePath("/admin/connections");
+  v2Back("ok", `${STAGE_COPY[stage].name}: ${choice === "v1" ? "version 1 for every workspace" : choice === "all" ? "version 2 for every workspace" : `version 2 for ${workspace.name}`}.`);
+}
+
+/** Make (or take over) the version 2 webhook in Zernio, and have Zernio test it. `tier`: the platform's, or this workspace's own. */
+export async function setUpZernioNoticesAction(formData: FormData) {
+  const { user, workspace } = await requirePlatformOperator();
+  const own = String(formData.get("tier")) === "workspace";
+  if (own) {
+    const { getWorkspaceSettingRaw } = await import("@/lib/settings");
+    if (!(await getWorkspaceSettingRaw(workspace.id, "zernio:api_key"))) v2Back("err", `${workspace.name} uses the platform's Zernio key, so the platform's webhook covers it.`);
+  }
+  const { setUpNotices } = await import("@/lib/zernio/notice-setup");
+  const r = await setUpNotices(await getPublicUrl(), own ? workspace.id : null);
+  const { writeAudit } = await import("@/lib/governance");
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "zernio.webhook_set_up", entityType: "setting", entityId: "zernio_v2:webhook_secret", meta: { tier: own ? "workspace" : "platform", ok: r.ok } });
+  revalidatePath("/admin/connections");
+  v2Back(r.ok ? "ok" : "err", r.message);
+}
+
+/** Ask both versions for this workspace's accounts, posts and results, and say what differs. Changes nothing. */
+export async function compareZernioVersionsAction() {
+  const { workspace } = await requirePlatformOperator();
+  const ws = await db.workspace.findUnique({ where: { id: workspace.id }, select: { zernioProfileId: true } });
+  if (!ws?.zernioProfileId) v2Back("err", `${workspace.name} has no Zernio profile yet, so there is nothing to compare.`);
+  const { compareVersions } = await import("@/lib/zernio/compare");
+  const r = await compareVersions(ws.zernioProfileId, workspace.id).catch((e: unknown) => ({ same: false, text: `The two versions couldn't be compared. ${e instanceof Error ? e.message : String(e)}` }));
+  v2Back(r.same ? "ok" : "err", `${workspace.name}, last 30 days. ${r.text}`);
 }
 
 /**

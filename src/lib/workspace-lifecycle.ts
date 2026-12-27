@@ -118,8 +118,8 @@ export async function purgeWorkspace(id: string, by: string): Promise<PurgeRecor
       // A workspace on its own Zernio key keeps its profile in ITS account —
       // that account is the company's, not ours to clear out.
       if (await getWorkspaceSettingRaw(id, "zernio:api_key")) return { ok: true, detail: "left in the company's own Zernio account" };
-      const { zernioDelete } = await import("@/lib/zernio");
-      await zernioDelete(`/profiles/${encodeURIComponent(profile)}`, null);
+      const { deleteZernioProfile } = await import("@/lib/zernio");
+      await deleteZernioProfile(profile, null);
       return { ok: true, detail: "deleted in the platform's Zernio account" };
     });
   }

@@ -2815,6 +2815,10 @@ model SocialPostTarget {
   // timestamp, audit SOC-15): an older event arriving late is about an earlier
   // state and is ignored for this leg.
   providerEventAt DateTime?
+  // How it was last sent, as JSON (lib/social/send-attempt.ts): Zernio API version,
+  // key and time. Written before the request, so a repeat of a send that got no
+  // answer goes out under the same key, on the same version.
+  sendAttempt     String?
 
   post      SocialPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
   snapshots SocialSnapshot[]

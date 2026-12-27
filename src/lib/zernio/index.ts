@@ -1,5 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { getSetting } from "@/lib/settings";
+import { getZernioConfig, looksLikeApiKey, NOT_CONFIGURED, TIMEOUT_MS, v1Base, ZernioError, type ZernioConfig } from "@/lib/zernio/config";
+import { zernioV2 } from "@/lib/zernio/version";
+import { v2ConnectLink, v2CreateProfile, v2DeleteProfile, v2GetPost, v2ListAccounts, v2ListMetrics, v2ListPosts, v2ListProfiles } from "@/lib/zernio/v2";
+
+export { getZernioConfig, looksLikeApiKey, ZernioError, type ZernioConfig } from "@/lib/zernio/config";
 
 /**
  * Zernio client — social publishing, account connection and analytics.
@@ -22,39 +26,15 @@ import { getSetting } from "@/lib/settings";
  * real improvement on the Unipile arrangement, where the workspace mapping was
  * smuggled through the hosted-auth `name` field and had no reconcile path —
  * here `account.connected` delivers `profileId` directly.
+ *
+ * ── Two versions ────────────────────────────────────────────────────────────
+ * This file is version 1 of Zernio's API. Each function that has a version 2
+ * twin (v2.ts) asks its stage's switch first (version.ts) and answers in the
+ * same shape either way, so nothing that calls them knows which one replied.
  */
-
-const DEFAULT_BASE = "https://zernio.com/api/v1";
-const TIMEOUT_MS = 30_000;
-
-export type ZernioConfig = { baseUrl: string; apiKey: string };
-
-/** `sk_` + 64 hex. Checked so an obviously-wrong paste fails with a clear reason. */
-export function looksLikeApiKey(key: string): boolean {
-  return /^sk_[0-9a-f]{64}$/i.test(key.trim());
-}
-
-export async function getZernioConfig(workspaceId?: string | null): Promise<ZernioConfig | null> {
-  // ⚠ Was platform-level only ("one team key, many workspace profiles") —
-  // Zernio broke that model on 2026-08-05: a key serves exactly ONE Zernio
-  // user's accounts, and whichever tenant (re)connected last owned the key's
-  // view while the other tenant's sends 403'd ("accounts do not belong to
-  // this user"). Keys are per tenant now, like every other credential:
-  // WorkspaceSetting → platform Setting → env, via getSetting's normal chain.
-  const apiKey = (await getSetting("zernio:api_key", workspaceId)) || process.env.ZERNIO_API_KEY || "";
-  if (!apiKey.trim()) return null;
-  const baseUrl = (process.env.ZERNIO_BASE_URL || DEFAULT_BASE).replace(/\/+$/, "");
-  return { baseUrl, apiKey: apiKey.trim() };
-}
 
 export async function zernioConfigured(workspaceId?: string | null): Promise<boolean> {
   return (await getZernioConfig(workspaceId)) !== null;
-}
-
-export class ZernioError extends Error {
-  constructor(message: string, readonly status: number, readonly body?: unknown) {
-    super(message);
-  }
 }
 
 type FetchInit = RequestInit & { cfg?: ZernioConfig; requestId?: string; workspaceId?: string | null };
@@ -62,10 +42,7 @@ type FetchInit = RequestInit & { cfg?: ZernioConfig; requestId?: string; workspa
 async function zernioFetch(path: string, init: FetchInit = {}): Promise<Response> {
   const cfg = init.cfg ?? (await getZernioConfig(init.workspaceId));
   if (!cfg) {
-    throw new ZernioError(
-      "Zernio isn't configured — the platform operator must add the API key under Settings → Connections.",
-      0,
-    );
+    throw new ZernioError(NOT_CONFIGURED, 0);
   }
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${cfg.apiKey}`);
@@ -98,6 +75,10 @@ async function readJsonOrThrow(res: Response, what: string): Promise<unknown> {
 
 export { ZERNIO_PLATFORMS, platformFor, type ZernioPlatform } from "./platforms";
 
+/** Ask one version whatever the switch says: comparing the two (compare.ts), and a post read back on the version it was sent on. */
+type AskOf = { api?: "v1" | "v2" };
+const onV2 = async (o: AskOf & { workspaceId?: string | null }) => (o.api ? o.api === "v2" : zernioV2("reads", o.workspaceId));
+
 // ── Profiles (one per workspace) ─────────────────────────────────────────────
 
 export type ZernioProfile = { id: string; name: string };
@@ -107,6 +88,7 @@ function profileOf(raw: Record<string, unknown>): ZernioProfile {
 }
 
 export async function createZernioProfile(name: string, description?: string, workspaceId?: string | null): Promise<ZernioProfile> {
+  if (await zernioV2("engage", workspaceId)) return v2CreateProfile(name, description, workspaceId);
   const res = await zernioFetch("/profiles", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -121,10 +103,17 @@ export async function createZernioProfile(name: string, description?: string, wo
 }
 
 export async function listZernioProfiles(workspaceId?: string | null): Promise<ZernioProfile[]> {
+  if (await zernioV2("reads", workspaceId)) return v2ListProfiles(workspaceId);
   const res = await zernioFetch("/profiles", { workspaceId });
   const body = (await readJsonOrThrow(res, "Listing Zernio profiles")) as Record<string, unknown>;
   const items = (body.profiles ?? body.items ?? body.data ?? []) as Record<string, unknown>[];
   return Array.isArray(items) ? items.map(profileOf) : [];
+}
+
+/** Remove a profile. Zernio refuses while accounts are connected under it, on both versions, and that reason is thrown. */
+export async function deleteZernioProfile(profileId: string, workspaceId: string | null): Promise<void> {
+  if (await zernioV2("engage", workspaceId)) return v2DeleteProfile(profileId, workspaceId);
+  await zernioDelete(`/profiles/${encodeURIComponent(profileId)}`, workspaceId);
 }
 
 /**
@@ -211,8 +200,8 @@ export type ZernioAccountInfo = {
   needsReconnection: boolean;
   /** "active", or whatever the network last reported. */
   platformStatus: string | null;
-  /** The network's own words for why, when it gives any. */
-  platformStatusReason: string | null;
+  /** The network's own words for why, when it gives any. `undefined`: version 2 doesn't say, so what is stored stays. */
+  platformStatusReason: string | null | undefined;
   /**
    * ⚠ Informational ONLY — never alert on this alone. X and YouTube hand out
    * short-lived access tokens that Zernio refreshes; probed 2026-08-08, four
@@ -220,8 +209,8 @@ export type ZernioAccountInfo = {
    * imminent expiry means alerting hourly about nothing.
    */
   tokenExpiresAt: Date | null;
-  /** Set when a human disconnected it deliberately — news, not a fault. */
-  intentionalDisconnectAt: Date | null;
+  /** Set when a human disconnected it deliberately — news, not a fault. `undefined` as above. */
+  intentionalDisconnectAt: Date | null | undefined;
 };
 
 /** Parse an ISO date that may be absent, null, or unparseable. */
@@ -251,7 +240,8 @@ function accountOf(raw: Record<string, unknown>): ZernioAccountInfo {
   };
 }
 
-export async function listZernioAccounts(opts: { profileId?: string; cfg?: ZernioConfig; workspaceId?: string | null } = {}): Promise<ZernioAccountInfo[]> {
+export async function listZernioAccounts(opts: { profileId?: string; cfg?: ZernioConfig; workspaceId?: string | null } & AskOf = {}): Promise<ZernioAccountInfo[]> {
+  if (await onV2(opts)) return v2ListAccounts(opts);
   // ⚠ Zernio's API rejects `limit` without `page` ("page and limit must be
   // provided together", HTTP 400 — surfaced 2026-08-04; the old limit-only
   // call worked before). That 400 also silently broke REPLACING the API key:
@@ -282,6 +272,7 @@ export async function zernioConnectLink(opts: {
   redirectUrl: string;
   workspaceId?: string | null;
 }): Promise<string> {
+  if (await zernioV2("engage", opts.workspaceId)) return v2ConnectLink(opts);
   const qs = new URLSearchParams({ profileId: opts.profileId, redirect_url: opts.redirectUrl });
   const res = await zernioFetch(`/connect/${encodeURIComponent(opts.platform)}?${qs}`, { workspaceId: opts.workspaceId });
   const body = (await readJsonOrThrow(res, "Starting the connection")) as Record<string, unknown>;
@@ -481,7 +472,8 @@ export async function createZernioPost(opts: {
  * platformPostUrl, … }] } }`, the same shape POST /posts answers with.
  * Null when Zernio has no such route (its website answers instead).
  */
-export async function getZernioPost(postId: string, workspaceId?: string | null): Promise<ZernioPostResult | null> {
+export async function getZernioPost(postId: string, workspaceId?: string | null, api?: "v1" | "v2"): Promise<ZernioPostResult | null> {
+  if (await onV2({ workspaceId, api })) return v2GetPost(postId, workspaceId);
   const body = await zernioJson(`/posts/${encodeURIComponent(postId)}`, workspaceId);
   return body ? resultOf(body, false) : null;
 }
@@ -524,8 +516,9 @@ export async function listZernioPosts(opts: {
   /** Stop after this many rows (default 300). */
   max?: number;
   workspaceId?: string | null;
-}): Promise<ZernioListedPost[]> {
+} & AskOf): Promise<ZernioListedPost[]> {
   const max = Math.max(1, opts.max ?? 300);
+  if (await onV2(opts)) return v2ListPosts({ ...opts, max });
   const shapes: Array<{ view?: string; limit?: number }> = [{ view: "summary", limit: 50 }, { limit: 50 }, { limit: 20 }, {}];
   const read = async (shape: { view?: string; limit?: number }, offset: number) => {
     const qs = new URLSearchParams({ profileId: opts.profileId });
@@ -680,6 +673,27 @@ export async function getZernioAnalytics(opts: {
   });
 }
 
+/**
+ * Every row of results for a profile since a day, up to `max`. Version 1 is read by numbered pages and a short one is the
+ * last; version 2 follows its cursor, because a short page there is not the end. When a later page can't be read, the
+ * rows before it come back with the error beside them.
+ */
+export async function listZernioAnalytics(opts: { profileId: string; fromDate: Date; max: number; workspaceId?: string | null } & AskOf): Promise<{ rows: ZernioAnalyticsRow[]; error: string | null }> {
+  if (await onV2(opts)) return v2ListMetrics(opts);
+  const out: ZernioAnalyticsRow[] = [];
+  for (let page = 1; out.length < opts.max; page++) {
+    try {
+      const rows = await getZernioAnalytics({ profileId: opts.profileId, fromDate: opts.fromDate, limit: 100, page, workspaceId: opts.workspaceId });
+      out.push(...rows);
+      if (rows.length < 100) break;
+    } catch (e) {
+      if (page === 1) throw e;
+      return { rows: out, error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  return { rows: out, error: null };
+}
+
 /** Zernio's analytics window wants a calendar date, not an instant. */
 function ymd(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -706,7 +720,7 @@ export async function probeZernioCredentials(
       message: `That doesn't look like a Zernio key — they start with “sk_” followed by 64 hex characters (got ${key.length} characters).`,
     };
   }
-  const baseUrl = (process.env.ZERNIO_BASE_URL || DEFAULT_BASE).replace(/\/+$/, "");
+  const baseUrl = v1Base();
   try {
     const accounts = await listZernioAccounts({ cfg: { baseUrl, apiKey: key } });
     return {

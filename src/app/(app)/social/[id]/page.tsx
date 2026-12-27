@@ -8,6 +8,7 @@ import { networkFor } from "@/lib/social/networks";
 import { TRIAL_ENDS, formatLabel, readTargetOptions } from "@/lib/social/platform-options";
 import { mayHavePosted } from "@/lib/social/unknown-outcome";
 import { isUnanswered } from "@/lib/social/unanswered";
+import { connectError } from "@/lib/zernio/connect-return";
 import { needsReconnect, retryCutoff, RETRY_WINDOW_HOURS } from "@/lib/social/reconnect-retry";
 import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
 import { DELETABLE_POST_STATUSES } from "@/lib/social/post-lists";
@@ -29,11 +30,14 @@ import { brandAvatarUrl } from "@/lib/brand-avatar";
 // editor, which refuses them (SOC-20). The record is never edited here; a
 // failed or partly-posted post can be retried, and any post duplicated.
 
-type SP = { ok?: string; err?: string; reconnected?: string };
+type SP = { ok?: string; err?: string; reconnected?: string; error?: string | string[]; error_message?: string | string[] };
 
 export default async function SocialPostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const { id } = await params;
-  const { ok, err, reconnected } = await searchParams;
+  const sp = await searchParams;
+  const { ok } = sp;
+  const err = sp.err ?? connectError(sp) ?? undefined;
+  const reconnected = !err && !!sp.reconnected;
   const { workspace, membership, user } = await requireMembership();
   const editor = canEdit(membership.role);
   // Other workspaces this person edits — where a copy can go (E-SOC-23).

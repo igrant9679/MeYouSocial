@@ -19,3 +19,8 @@ export function legFailure(error: string, thread: boolean): string {
 export function mayHavePosted(error: string | null | undefined): boolean {
   return !!error && (error.includes(MAY_HAVE_POSTED) || /timed? ?out|aborted/i.test(error));
 }
+
+/** A leg whose send was never answered: failed, no Zernio id, and a reason that says it may be out. */
+export function isUnanswered(leg: { status: string; providerPostId: string | null; error: string | null }): boolean {
+  return leg.status === "failed" && !leg.providerPostId && mayHavePosted(leg.error);
+}

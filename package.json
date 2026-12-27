@@ -65,6 +65,8 @@
     "eval:what-to-write": "tsx scripts/what-to-write-eval.mts",
     "eval:full-post": "tsx scripts/full-post-eval.mts",
     "eval:step4-db": "tsx scripts/step4-db-eval.mts",
+    "eval:zernio-v2": "tsx scripts/zernio-v2-eval.mts",
+    "eval:zernio-v2-db": "tsx scripts/zernio-v2-db-eval.mts",
     "eval:step5-db": "tsx scripts/step5-db-eval.mts",
     "eval:api": "tsx scripts/api-eval.mts",
     "eval:brand-check": "tsx scripts/brand-check-eval.mts",

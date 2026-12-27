@@ -1,4 +1,7 @@
 import { zernioJson, zernioSend, zernioDelete } from "@/lib/zernio";
+import { v2DeleteComment, v2EngageList, v2EngageSend } from "@/lib/zernio/v2";
+import { commentIdForV1, commentIdForV2, commentOfV2, commentablePostOfV2, conversationOfV2, failedAccountOf, messageOfV2, reviewOfV2 } from "@/lib/zernio/v2-shapes";
+import { zernioV2 } from "@/lib/zernio/version";
 
 /**
  * Zernio's inbox: direct messages, and comments on posts we published.
@@ -22,6 +25,9 @@ import { zernioJson, zernioSend, zernioDelete } from "@/lib/zernio";
  * ⚠ Zernio answers HTTP 200 with the marketing site's HTML for any path it
  * doesn't route. Status codes prove nothing here; `zernioJson` checks the
  * content-type, which is the only reliable signal that a route exists.
+ *
+ * Every call here has a version 2 twin behind the "engage" switch (lib/zernio/version.ts, 2026-12-26) and answers in the
+ * same shape, under the same ids — see v2-shapes.ts for the two ids version 2 renamed.
  */
 
 /**
@@ -134,6 +140,10 @@ export async function listInboxConversations(opts: {
   platform?: string;
   limit?: number;
 }): Promise<InboxConversation[]> {
+  if (await zernioV2("engage", opts.workspaceId)) {
+    const { rows } = await v2EngageList("/conversations", { platform: opts.platform, include: "unreadCount" }, Math.min(100, opts.limit ?? 50), opts.workspaceId);
+    return rows.map(conversationOfV2);
+  }
   const qs = new URLSearchParams({ page: "1", limit: String(Math.min(100, opts.limit ?? 50)) });
   if (opts.platform) qs.set("platform", opts.platform);
   const body = await zernioJson(`/inbox/conversations?${qs}`, opts.workspaceId);
@@ -160,6 +170,11 @@ export async function listInboxMessages(opts: {
   accountId: string;
   limit?: number;
 }): Promise<InboxMessage[]> {
+  if (await zernioV2("engage", opts.workspaceId)) {
+    // Newest first from Zernio, so a long thread gives its last messages; turned round here, to read as a chat does.
+    const { rows } = await v2EngageList(`/conversations/${encodeURIComponent(opts.conversationId)}/messages`, { accountId: opts.accountId, sort: "sent-desc" }, Math.min(100, opts.limit ?? 30), opts.workspaceId);
+    return rows.map(messageOfV2).reverse();
+  }
   const qs = new URLSearchParams({ accountId: opts.accountId, limit: String(Math.min(100, opts.limit ?? 30)) });
   const body = await zernioJson(`/inbox/conversations/${encodeURIComponent(opts.conversationId)}/messages?${qs}`, opts.workspaceId);
   const rows = (body?.messages ?? []) as Record<string, unknown>[];
@@ -190,6 +205,11 @@ export async function listCommentablePosts(opts: {
   platform?: string;
   limit?: number;
 }): Promise<{ rows: InboxCommentablePost[]; failed: FailedAccount[] }> {
+  if (await zernioV2("engage", opts.workspaceId)) {
+    const { rows, meta } = await v2EngageList("/comments/posts", { platform: opts.platform }, Math.min(100, opts.limit ?? 100), opts.workspaceId);
+    const missed = Array.isArray(meta.failedAccounts) ? (meta.failedAccounts as Record<string, unknown>[]) : [];
+    return { rows: rows.map(commentablePostOfV2), failed: missed.map(failedAccountOf).filter((f) => inboxSupportFor(f.platform).comments) };
+  }
   const qs = new URLSearchParams({ page: "1", limit: String(Math.min(100, opts.limit ?? 100)) });
   if (opts.platform) qs.set("platform", opts.platform);
   const body = await zernioJson(`/inbox/comments?${qs}`, opts.workspaceId);
@@ -289,6 +309,9 @@ export async function sendInboxMessage(opts: {
   accountId: string;
   message: string;
 }): Promise<void> {
+  if (await zernioV2("engage", opts.workspaceId)) {
+    return v2EngageSend("/messages", { conversationId: opts.conversationId, accountId: opts.accountId, message: opts.message }, opts.workspaceId);
+  }
   await zernioSend(
     `/inbox/conversations/${encodeURIComponent(opts.conversationId)}/messages`,
     { accountId: opts.accountId, message: opts.message },
@@ -311,9 +334,14 @@ export async function replyOnPost(opts: {
   message: string;
   commentId?: string | null;
 }): Promise<void> {
+  if (await zernioV2("engage", opts.workspaceId)) {
+    return opts.commentId
+      ? v2EngageSend(`/comments/${encodeURIComponent(commentIdForV2(opts.commentId, opts))}/replies`, { text: opts.message }, opts.workspaceId)
+      : v2EngageSend("/comments", { accountId: opts.accountId, postId: opts.postId, text: opts.message }, opts.workspaceId);
+  }
   await zernioSend(
     `/inbox/comments/${encodeURIComponent(opts.postId)}`,
-    { accountId: opts.accountId, message: opts.message, ...(opts.commentId ? { commentId: opts.commentId } : {}) },
+    { accountId: opts.accountId, message: opts.message, ...(opts.commentId ? { commentId: commentIdForV1(opts.commentId) } : {}) },
     opts.workspaceId,
   );
 }
@@ -349,6 +377,7 @@ export async function listInboxReviews(opts: {
   profileId?: string | null;
   limit?: number;
 }): Promise<InboxReview[]> {
+  if (await zernioV2("engage", opts.workspaceId)) return reviewsV2(opts.workspaceId, opts.profileId, Math.min(50, opts.limit ?? 25));
   const qs = new URLSearchParams({ limit: String(Math.min(50, opts.limit ?? 25)) });
   if (opts.profileId) qs.set("profileId", opts.profileId);
   const body = await zernioJson(`/inbox/reviews?${qs}`, opts.workspaceId);
@@ -374,8 +403,16 @@ export async function listInboxReviews(opts: {
   });
 }
 
+async function reviewsV2(workspaceId: string, profileId: string | null | undefined, max: number, accountId?: string) {
+  const { rows } = await v2EngageList("/reviews", accountId ? { accountId } : { profileId: profileId ?? undefined }, max, workspaceId);
+  return rows.map(reviewOfV2);
+}
+
 /**
  * Reply to a review. Public and immediate, like a comment.
+ *
+ * Version 2 answers a review by an id it makes itself, so the review is looked up on its account first; one it doesn't
+ * list is addressed the way its documentation says, by the account and the network's own name for the review.
  *
  * ⚠ The id must be URL-ENCODED — Google Business review ids are path-shaped
  * (`accounts/…/locations/…/reviews/…`) and would otherwise break the route.
@@ -387,6 +424,11 @@ export async function replyToInboxReview(opts: {
   accountId: string;
   message: string;
 }): Promise<void> {
+  if (await zernioV2("engage", opts.workspaceId)) {
+    const listed = (await reviewsV2(opts.workspaceId, null, 300, opts.accountId)).find((r) => r.id === opts.reviewId || r.v2Id === opts.reviewId);
+    const id = listed?.v2Id ?? `${opts.accountId}:${encodeURIComponent(opts.reviewId)}`;
+    return v2EngageSend(`/reviews/${encodeURIComponent(id)}/replies`, { text: opts.message }, opts.workspaceId);
+  }
   await zernioSend(
     `/inbox/reviews/${encodeURIComponent(opts.reviewId)}/reply`,
     { accountId: opts.accountId, message: opts.message },
@@ -400,6 +442,10 @@ export async function listInboxComments(opts: {
   postId: string;
   accountId: string;
 }): Promise<InboxComment[]> {
+  if (await zernioV2("engage", opts.workspaceId)) {
+    const { rows } = await v2EngageList("/comments", { accountId: opts.accountId, postId: opts.postId }, 100, opts.workspaceId);
+    return rows.map(commentOfV2);
+  }
   const qs = new URLSearchParams({ accountId: opts.accountId });
   const body = await zernioJson(`/inbox/comments/${encodeURIComponent(opts.postId)}?${qs}`, opts.workspaceId);
   const rows = (body?.comments ?? []) as Record<string, unknown>[];
@@ -446,6 +492,7 @@ export async function deleteInboxComment(opts: {
   commentId: string;
   accountId: string;
 }): Promise<void> {
-  const qs = new URLSearchParams({ accountId: opts.accountId, commentId: opts.commentId });
+  if (await zernioV2("engage", opts.workspaceId)) return v2DeleteComment(commentIdForV2(opts.commentId, opts), opts.workspaceId);
+  const qs = new URLSearchParams({ accountId: opts.accountId, commentId: commentIdForV1(opts.commentId) });
   await zernioDelete(`/inbox/comments/${encodeURIComponent(opts.postId)}?${qs}`, opts.workspaceId);
 }

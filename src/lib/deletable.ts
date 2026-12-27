@@ -477,7 +477,8 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
 
       const { listInboxComments } = await import("@/lib/zernio/inbox");
       const comments = await listInboxComments({ workspaceId, postId, accountId }).catch(() => []);
-      const c = comments.find((x) => x.id === commentId);
+      const { sameComment } = await import("@/lib/zernio/v2-shapes");
+      const c = comments.find((x) => sameComment(x.id, commentId));
       // The NETWORK decides what may be removed; we don't second-guess it.
       if (!c || !c.canDelete) return null;
       const text = c.message.trim().replace(/\s+/g, " ");

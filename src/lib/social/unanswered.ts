@@ -22,15 +22,23 @@
  * exists to prevent. With no control the answer is "couldn't tell", and the
  * warning stays. Finding the post needs no such proof: presence is evidence.
  *
+ * A leg sent on version 2 of Zernio's API carries this app's post id with it, so it is looked up by that and not by its
+ * words (`settleByOurId`, 2026-12-26). The rule stands there too: the control is another post sent on version 2, which
+ * that same question must find.
+ *
  * Nothing here sends.
  */
 import { tellPostSettled } from "@/lib/outgoing/send";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { ZERNIO_FAILED, ZERNIO_POSTED, inFlightNote, rollUpPostStatus } from "@/lib/social/leg-outcome";
-import { legFailure, mayHavePosted } from "@/lib/social/unknown-outcome";
+import { MAY_HAVE_POSTED, isUnanswered, legFailure } from "@/lib/social/unknown-outcome";
+import { readAttempt, rowsForAttempt, type SendAttempt } from "@/lib/social/send-attempt";
 import { threadLeg } from "@/lib/social/publish";
 import { listZernioPosts, zernioConfigured, type ZernioListedPost } from "@/lib/zernio";
+import { v2PostsByExternalId } from "@/lib/zernio/v2";
+
+export { isUnanswered } from "@/lib/social/unknown-outcome";
 
 const DAY = 86_400_000;
 /** A send older than this is left to a person: the window to list grows too wide to trust. */
@@ -60,12 +68,7 @@ export type UnansweredOutcome = {
   detail?: string;
 };
 
-type Leg = { id: string; accountId: string; provider: string; text: string | null; options: string | null; status: string; providerPostId: string | null; error: string | null };
-
-/** A leg whose send was never answered: failed, no Zernio id, and a reason that says it may be out. */
-export function isUnanswered(leg: { status: string; providerPostId: string | null; error: string | null }): boolean {
-  return leg.status === "failed" && !leg.providerPostId && mayHavePosted(leg.error);
-}
+type Leg = { id: string; accountId: string; provider: string; text: string | null; options: string | null; status: string; providerPostId: string | null; error: string | null; sendAttempt: string | null };
 
 const norm = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim();
 
@@ -136,6 +139,102 @@ export function outcomeForLeg(
   return { kind: "failed", postId: dead.m.postId, url: null, at: null, reason: dead.p.error, zernioStatus: dead.p.status };
 }
 
+type Outcome = ReturnType<typeof outcomeForLeg>;
+type Counts = { posted: number; failed: number; pending: number };
+
+/** Write what Zernio recorded for one waiting leg, unless something else settled it meanwhile. */
+async function record(t: Leg, o: Outcome, postText: string, first: Date, n: Counts): Promise<void> {
+  const guard = { id: t.id, status: "failed", providerPostId: null };
+  if (o.kind === "posted") {
+    n.posted += (await db.socialPostTarget.updateMany({
+      where: guard,
+      data: { status: "posted", providerPostId: o.postId, postedAt: o.at ?? first, error: null, ...(o.url ? { platformPostUrl: o.url } : {}) },
+    })).count;
+  } else if (o.kind === "in_flight") {
+    n.pending += (await db.socialPostTarget.updateMany({ where: guard, data: { status: "pending", providerPostId: o.postId, error: inFlightNote(o.zernioStatus) } })).count;
+  } else if (o.kind === "failed") {
+    n.failed += (await db.socialPostTarget.updateMany({
+      where: guard,
+      data: { providerPostId: o.postId, error: legFailure(o.reason ?? `Zernio reports this ${o.zernioStatus}.`, threadLeg(t, postText)) },
+    })).count;
+  } else {
+    n.failed += (await db.socialPostTarget.updateMany({ where: guard, data: { error: NO_ENTRY } })).count;
+  }
+}
+
+const sentOnV2 = (t: Leg): SendAttempt | null => {
+  const a = readAttempt(t.sendAttempt);
+  return a?.api === "v2" ? a : null;
+};
+/** What Zernio holds for the send `a` was, under this app's post id. */
+const forAttempt = (t: Leg, a: SendAttempt, rows: ZernioListedPost[]): Outcome => {
+  const accountId = a.account || t.accountId;
+  return outcomeForLeg({ accountId, provider: t.provider }, rowsForAttempt(rows, a.at, accountId));
+};
+
+/** A key's first request may still be on its way for this long, so "Zernio has nothing" isn't an answer yet. */
+const STILL_ARRIVING_MS = 10 * 60_000;
+
+/**
+ * The legs sent on version 2, looked up by this app's own post id. "Not there" is recorded only when the same question
+ * finds a post this app knows it sent that way, and the send is old enough to have arrived.
+ */
+async function settleByOurId(post: { id: string; workspaceId: string; text: string }, legs: { t: Leg; a: SendAttempt }[], first: Date, n: Counts): Promise<{ left: number; why?: string; error?: string; postIds: string[] }> {
+  const left: { t: Leg; a: SendAttempt }[] = [];
+  const postIds = new Set<string>();
+  try {
+    const rows = await v2PostsByExternalId(post.id, post.workspaceId);
+    for (const { t, a } of legs) {
+      const o = forAttempt(t, a, rows);
+      if (o.kind === "no_entry") { left.push({ t, a }); continue; }
+      await record(t, o, post.text, first, n);
+      postIds.add(o.postId);
+    }
+    if (!left.length) return { left: 0, postIds: [...postIds] };
+    const known = await db.socialPostTarget.findFirst({
+      where: { status: "posted", providerPostId: { not: null }, sendAttempt: { contains: '"api":"v2"' }, postId: { not: post.id }, post: { workspaceId: post.workspaceId } },
+      orderBy: { postedAt: "desc" },
+      select: { postId: true, providerPostId: true },
+    });
+    const proven = known ? (await v2PostsByExternalId(known.postId, post.workspaceId)).some((r) => r.postId === known.providerPostId) : false;
+    const young = left.some(({ a }) => Date.now() - Date.parse(a.at) < STILL_ARRIVING_MS);
+    if (!proven || young) {
+      return { left: left.length, postIds: [...postIds], why: young ? "It was sent only minutes ago, so it may still be on its way." : "This app has no other post sent this way to check Zernio's answer against." };
+    }
+  } catch (e) {
+    return { left: legs.length, postIds: [...postIds], error: e instanceof Error ? e.message : String(e) };
+  }
+  for (const { t } of left) n.failed += (await db.socialPostTarget.updateMany({ where: { id: t.id, status: "failed", providerPostId: null }, data: { error: NO_RECORD } })).count;
+  return { left: 0, postIds: [...postIds] };
+}
+
+/**
+ * Before a retry: ask Zernio about the legs whose version 2 send got no answer. Those it has are settled from its record
+ * and are NOT sent; a leg it says failed is an ordinary retry; one it doesn't have goes again under the same key. When
+ * Zernio can't be asked, those legs aren't sent. Returns what may be sent, and which of it is still without an answer.
+ */
+export async function settleBeforeResend<T extends Leg>(post: { id: string; workspaceId: string; text: string }, legs: T[]): Promise<{ send: T[]; unanswered: Set<string> }> {
+  const waiting = legs.filter(isUnanswered);
+  const asked = waiting.flatMap((t) => { const a = sentOnV2(t); return a ? [{ t, a }] : []; });
+  const unanswered = new Set(waiting.map((t) => t.id));
+  if (!asked.length) return { send: legs, unanswered };
+  const drop = new Set<string>();
+  const rows = await v2PostsByExternalId(post.id, post.workspaceId).catch(() => null);
+  for (const { t, a } of asked) {
+    if (!rows) {
+      drop.add(t.id);
+      await db.socialPostTarget.updateMany({ where: { id: t.id, status: "failed", providerPostId: null }, data: { error: `Nothing was sent again: Zernio couldn't be asked whether the last send arrived, and it ${MAY_HAVE_POSTED}. Try again in a few minutes.` } });
+      continue;
+    }
+    const o = forAttempt(t, a, rows);
+    if (o.kind === "failed") unanswered.delete(t.id);
+    if (o.kind !== "posted" && o.kind !== "in_flight") continue;
+    drop.add(t.id);
+    await record(t, o, post.text, new Date(a.at), { posted: 0, failed: 0, pending: 0 });
+  }
+  return { send: legs.filter((t) => !drop.has(t.id)), unanswered };
+}
+
 /**
  * Look one post up. Reads Zernio, then writes only this post's waiting legs —
  * each under a guard, so a Retry that got there first is left alone.
@@ -144,8 +243,8 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
   const none = (verdict: UnansweredVerdict, detail?: string): UnansweredOutcome => ({ postId, verdict, posted: 0, failed: 0, pending: 0, detail });
   const post = await db.socialPost.findUnique({ where: { id: postId }, include: { targets: true } });
   if (!post) return none("nothing");
-  const open: Leg[] = post.targets.filter(isUnanswered);
-  if (!open.length) return none("nothing");
+  const waiting: Leg[] = post.targets.filter(isUnanswered);
+  if (!waiting.length) return none("nothing");
 
   const ws = await db.workspace.findUnique({ where: { id: post.workspaceId }, select: { zernioProfileId: true } });
   if (!ws?.zernioProfileId || !(await zernioConfigured(post.workspaceId))) return none("error", "Zernio isn't connected for this workspace.");
@@ -153,6 +252,19 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
   // The days the send could have reached Zernio in: from the first attempt
   // (its slot, or when a Post-now post was made) to the last write on the post.
   const first = post.scheduledAt ?? post.createdAt;
+  const n: Counts = { posted: 0, failed: 0, pending: 0 };
+
+  // Sent on version 2: asked for by this app's post id. What is left below is what version 1 sent.
+  const byId = waiting.flatMap((t) => { const a = sentOnV2(t); return a ? [{ t, a }] : []; });
+  if (byId.length) {
+    const r = await settleByOurId(post, byId, first, n);
+    if (n.posted + n.failed + n.pending > 0) await finish(post, first, n, r.postIds, actorId);
+    if (byId.length === waiting.length) {
+      if (r.postIds.length) return { postId, verdict: "settled", ...n };
+      return r.error ? none("error", r.error) : r.left ? none("unproven", r.why) : { postId, verdict: "no_record", ...n };
+    }
+  }
+  const open = waiting.filter((t) => !sentOnV2(t));
   const last = post.updatedAt > first ? post.updatedAt : first;
   if (last.getTime() - first.getTime() > MAX_SPAN_DAYS * DAY) return none("unproven", `It was tried over more than ${MAX_SPAN_DAYS} days.`);
   const attempts = [first, last];
@@ -180,8 +292,8 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
     // hide the control (and the send with it): walk back from the newest post instead.
     if (control && !readsControl(rows, control).row) {
       const all = await listZernioPosts({ profileId: ws.zernioProfileId, workspaceId: post.workspaceId, max: 600 });
-      const byId = new Map([...rows, ...all].map((r) => [r.postId, r]));
-      rows = [...byId.values()];
+      const merged = new Map([...rows, ...all].map((r) => [r.postId, r]));
+      rows = [...merged.values()];
     }
   } catch (e) {
     return none("error", e instanceof Error ? e.message : String(e));
@@ -221,29 +333,16 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
     return { postId, verdict: "no_record", posted: 0, failed: count, pending: 0 };
   }
 
-  let posted = 0, failed = 0, pending = 0;
-  for (const t of open) {
-    const o = outcomeForLeg(t, matches);
-    const guard = { id: t.id, status: "failed", providerPostId: null };
-    if (o.kind === "posted") {
-      posted += (await db.socialPostTarget.updateMany({
-        where: guard,
-        data: { status: "posted", providerPostId: o.postId, postedAt: o.at ?? first, error: null, ...(o.url ? { platformPostUrl: o.url } : {}) },
-      })).count;
-    } else if (o.kind === "in_flight") {
-      pending += (await db.socialPostTarget.updateMany({ where: guard, data: { status: "pending", providerPostId: o.postId, error: inFlightNote(o.zernioStatus) } })).count;
-    } else if (o.kind === "failed") {
-      failed += (await db.socialPostTarget.updateMany({
-        where: guard,
-        data: { providerPostId: o.postId, error: legFailure(o.reason ?? `Zernio reports this ${o.zernioStatus}.`, threadLeg(t, post.text)) },
-      })).count;
-    } else {
-      failed += (await db.socialPostTarget.updateMany({ where: guard, data: { error: NO_ENTRY } })).count;
-    }
-  }
+  for (const t of open) await record(t, outcomeForLeg(t, matches), post.text, first, n);
+  await finish(post, first, n, matches.map((m) => m.postId), actorId);
+  return { postId, verdict: "settled", ...n };
+}
 
-  // Roll the post up from its legs, as a send does — but only from the states
-  // a settled send rests in, so a Retry that has claimed it isn't overwritten.
+/**
+ * Roll the post up from its legs, as a send does — but only from the states a settled send rests in, so a Retry that has
+ * claimed it isn't overwritten — then say it, and keep who asked.
+ */
+async function finish(post: { id: string; workspaceId: string; publishedAt: Date | null }, first: Date, n: Counts, zernioPostIds: string[], actorId?: string | null): Promise<void> {
   const fresh = await db.socialPostTarget.findMany({ where: { postId: post.id }, select: { status: true, postedAt: true } });
   const status = rollUpPostStatus(fresh);
   const anyOut = fresh.some((t) => t.status === "posted");
@@ -255,9 +354,8 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
   await tellPostSettled(post.id);
   await writeAudit({
     workspaceId: post.workspaceId, actorId: actorId ?? null, action: "social.unanswered_settled", entityType: "social_post", entityId: post.id,
-    meta: { zernioPostIds: matches.map((m) => m.postId), posted, failed, pending, status },
+    meta: { zernioPostIds, ...n, status },
   });
-  return { postId, verdict: "settled", posted, failed, pending };
 }
 
 let lastSweepAt = 0;
