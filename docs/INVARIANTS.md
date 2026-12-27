@@ -2239,6 +2239,8 @@ before changing code in that area.
   workspace's primary colour (hex-checked) and logo (`brandingFor`: read through storage — our URLs are session-gated
   — or fetched with `safeFetch`, converted to PNG by sharp, embedded as a data URI), plus `/r/<token>/pdf`. A wrong,
   expired, turned-off or deleted-workspace link says only "This link doesn't open".
+- ⚠ **Its headings are `.client-heading`** (2026-12-27), as on the approval page: the brand colour in light mode, the page's ink in
+  dark, where a dark brand colour, or none, couldn't be read. Never `style={{ color: brand.color }}` on text there.
 - **PDFs** (shared or in-app) are white-labelled by `renderReportPdf(content, brand)`: a cover (logo, report name,
   workspace, period), the brand colour on headings, "page n of N" on every page (bufferPages), and Geist — the
   Unicode TTF inside Next — instead of Latin-1 Helvetica. ⚠ sharp is imported ON USE (`await import("sharp")`) like
