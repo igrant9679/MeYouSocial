@@ -41,6 +41,12 @@ export type JobContext = {
   once: <T>(step: string, fn: () => Promise<T>) => Promise<T>;
 };
 
+/**
+ * Jobs that run while the workspace is paused. The pause is the brake on generation; these only report what already
+ * happened (a manual publish works while paused, and the tool that follows it must hear). lib/outgoing/send.ts.
+ */
+const RUNS_WHILE_PAUSED = ["hook.deliver"];
+
 /** Live = still to run. At most one live job per (name, refId) — ENG-22. */
 const LIVE_STATES = ["queued", "running"];
 
@@ -246,9 +252,9 @@ class DbQueue implements JobQueue {
     const { db } = await import("@/lib/db");
     // A paused workspace's jobs wait, unclaimed and with their attempts intact,
     // and run when it resumes (the sweep skips them meanwhile). Every job here
-    // is AI generation; the pause is the brake on all of it (audit ENG-03).
-    const owner = await db.job.findUnique({ where: { id }, select: { workspaceId: true } });
-    if (owner?.workspaceId) {
+    // but RUNS_WHILE_PAUSED is AI generation; the pause is the brake on all of it (audit ENG-03).
+    const owner = await db.job.findUnique({ where: { id }, select: { workspaceId: true, name: true } });
+    if (owner?.workspaceId && !RUNS_WHILE_PAUSED.includes(owner.name)) {
       const { isGloballyPaused } = await import("@/lib/governance");
       if (await isGloballyPaused(owner.workspaceId)) return false;
     }
@@ -385,7 +391,7 @@ class DbQueue implements JobQueue {
         state: "queued",
         AND: [
           { OR: [{ runAfter: null }, { runAfter: { lte: new Date() } }] },
-          ...(paused.length ? [{ OR: [{ workspaceId: null }, { workspaceId: { notIn: paused } }] }] : []),
+          ...(paused.length ? [{ OR: [{ workspaceId: null }, { workspaceId: { notIn: paused } }, { name: { in: RUNS_WHILE_PAUSED } }] }] : []),
         ],
       },
       orderBy: { createdAt: "asc" },
@@ -461,6 +467,7 @@ export async function registerAllJobs(): Promise<void> {
     { registerYoutubeUploadJobs },
     { registerArticleShareJobs },
     { registerSiteAuditJobs },
+    { registerOutgoingJobs },
   ] = await Promise.all([
     import("@/lib/jobs/onboarding"),
     import("@/lib/jobs/agent"),
@@ -473,6 +480,7 @@ export async function registerAllJobs(): Promise<void> {
     import("@/lib/jobs/youtube-upload"),
     import("@/lib/social/article-share"),
     import("@/lib/jobs/site-audit"),
+    import("@/lib/outgoing/send"),
   ]);
   registerOnboardingJobs();
   registerAgentJobs();
@@ -485,4 +493,5 @@ export async function registerAllJobs(): Promise<void> {
   registerYoutubeUploadJobs();
   registerArticleShareJobs();
   registerSiteAuditJobs();
+  registerOutgoingJobs();
 }

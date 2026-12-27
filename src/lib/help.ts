@@ -838,6 +838,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["claude", "ai app", "mcp", "connector", "connect", "claude code", "chatgpt", "agent", "assistant", "token", "api", "integration"],
       },
       {
+        q: "Can Zapier, Make or our own system follow what Publisher does?",
+        a: "Yes. In **Settings → Other tools**, an admin adds an https address and picks what it is told: an article went live, an article couldn't be published, a social post went out, a social post didn't go out on some account. In Zapier the address comes from **Webhooks by Zapier → Catch Hook**; in Make, from **Webhooks → Custom webhook**. **Add and send a test** checks it. If the other tool doesn't answer, Publisher tries again, six times over about two hours, and then tells the admins. Each address shows its latest notices, and up to 5 can be added. Every notice is signed: **Show the signing secret** gives the secret your own system checks it with.",
+        links: [{ label: "Other tools →", href: "/admin/other-tools" }],
+        tags: ["zapier", "make", "webhook", "webhooks", "api", "integration", "notice", "other tools", "signed", "signature", "secret", "automation", "crm", "follow"],
+      },
+      {
         q: "Whose API keys does my workspace use?",
         a: "Your own, when you've pasted them: everything under Settings → **Keys** (LLMs, search, ElevenLabs, image/video/TTS switches) is saved **per workspace**. If your workspace hasn't set a key, it uses one another of your workspaces shares with it, then the platform's shared key — the card shows which one is in effect. OpenRouter works the same way: your own key first, then the platform's shared OpenRouter key. The one deliberate exception is the **YouTube Data API key**: it only reads public data, so a single platform-provided key serves every workspace and its card says so (there's nothing for you to set up). Same for **SMTP**: your notification and invitation emails go out through the server you configure under Settings → Email, visible only to your workspace.",
         links: [{ label: "Settings → Keys →", href: "/admin/api-keys" }, { label: "Settings → Email →", href: "/admin/email" }],

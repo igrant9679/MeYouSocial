@@ -332,6 +332,8 @@ export async function advanceBlogStatusAction(formData: FormData) {
       excludeUserId: user.id,
     });
   } else if (next === "published") {
+    const { tellArticlePublished } = await import("@/lib/outgoing/send");
+    await tellArticlePublished(workspace.id, post.id, false);
     await notify({
       workspaceId: workspace.id,
       kind: "published",

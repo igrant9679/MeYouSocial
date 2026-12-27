@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-26-other-tools",
+    date: "2026-12-26",
+    title: "Tell Zapier, Make or your own system what went out",
+    body: "Settings → Other tools sends a signed notice to an address of yours when an article or a social post goes out or fails.",
+    href: "/admin/other-tools",
+    cta: "Open Other tools",
+    admin: true,
+  },
+  {
     id: "2026-12-26-more-seo-plugins",
     date: "2026-12-26",
     title: "Search fields reach Rank Math, SEOPress and All in One SEO",

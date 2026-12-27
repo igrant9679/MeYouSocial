@@ -339,6 +339,8 @@ export async function POST(req: NextRequest) {
         const { alertSendFailure } = await import("@/lib/social/send-alerts");
         await alertSendFailure(target.postId);
       }
+      const { tellPostSettled } = await import("@/lib/outgoing/send");
+      await tellPostSettled(target.postId);
       return NextResponse.json({ ok: true, updated: count });
     } catch (e) {
       if (eventId) await db.webhookReceipt.deleteMany({ where: { source: "zernio", eventId } }).catch(() => {});

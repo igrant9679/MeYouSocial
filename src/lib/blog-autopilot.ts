@@ -1,3 +1,4 @@
+import { tellArticleFailed, tellArticlePublished } from "@/lib/outgoing/send";
 import { db } from "@/lib/db";
 import { rejectedLine } from "@/lib/reject-reasons";
 import { env } from "@/lib/env";
@@ -963,8 +964,16 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
       const { queueArticleShare } = await import("@/lib/social/article-share");
       await queueArticleShare(workspaceId, post.id);
     }
+    // Other tools that follow this workspace (lib/outgoing). A draft hand-off isn't live yet: nothing to say.
+    if (status === "publish") await tellArticlePublished(workspaceId, post.id, isRefresh);
     settled = true;
     return true;
+  } catch (e) {
+    // Still claimed = it never went live. Past that, only what follows a publish failed, and "it failed" would be untrue.
+    if (await db.blogPost.count({ where: { id: post.id, status: "publishing" } })) {
+      await tellArticleFailed(workspaceId, post.id, e instanceof Error ? e.message : "WordPress rejected the request.");
+    }
+    throw e;
   } finally {
     if (!settled) {
       await db.blogPost.updateMany({ where: { id: post.id, status: "publishing" }, data: { status: fromStatus } }).catch(() => {});
@@ -1087,10 +1096,14 @@ export async function publishWordPressDraftCore(workspaceId: string, postId: str
       const { queueArticleShare } = await import("@/lib/social/article-share");
       await queueArticleShare(workspaceId, post.id);
     }
+    await tellArticlePublished(workspaceId, post.id, false);
     return { ok: true, link: after.link };
   } catch (e) {
-    await db.blogPost.updateMany({ where: { id: post.id, status: "publishing" }, data: { status: "final_approval" } });
-    return { ok: false, reason: e instanceof Error ? e.message.slice(0, 300) : "WordPress didn't answer." };
+    const reason = e instanceof Error ? e.message.slice(0, 300) : "WordPress didn't answer.";
+    const released = await db.blogPost.updateMany({ where: { id: post.id, status: "publishing" }, data: { status: "final_approval" } });
+    // Nothing released: it had gone live already, and only what follows a publish failed.
+    if (released.count) await tellArticleFailed(workspaceId, post.id, reason);
+    return { ok: false, reason };
   }
 }
 
@@ -2061,6 +2074,7 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
         if (!hold) continue;
         if (hold.stops.length === 0) { ready.push(p); continue; }
         const failing = hold.stops.map((c) => c.label);
+        const why = hold.overridden ? cantOverrideLine(hold.stops) : `It no longer passes: ${failing.join("; ")}. Fix it, or send it back to review.`;
         const since = new Date(Date.now() - 24 * 3_600_000);
         const told = await db.auditLog.findFirst({ where: { workspaceId, action: "blog.publish_held", entityId: p.id, createdAt: { gte: since } }, select: { id: true } });
         if (told) continue;
@@ -2069,11 +2083,12 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
           workspaceId,
           kind: "publish_failed",
           title: `"${p.title}" is at final approval but won't publish`,
-          body: (hold.overridden ? cantOverrideLine(hold.stops) : `It no longer passes: ${failing.join("; ")}. Fix it, or send it back to review.`).slice(0, 400),
+          body: why.slice(0, 400),
           path: `/blog/${p.id}?open=review`,
           entityType: "blog_post",
           entityId: p.id,
         });
+        await tellArticleFailed(workspaceId, p.id, why);
       }
       for (const p of ready) {
         try {

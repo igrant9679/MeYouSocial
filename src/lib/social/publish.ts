@@ -1,3 +1,4 @@
+import { tellPostSettled } from "@/lib/outgoing/send";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { pausedWorkspaceIds } from "@/lib/governance";
@@ -500,6 +501,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
     const { alertSendFailure } = await import("@/lib/social/send-alerts");
     await alertSendFailure(post.id);
   }
+  await tellPostSettled(post.id);
 }
 
 /**
@@ -639,6 +641,7 @@ export async function reconcileStuckSocialPosts(): Promise<number> {
       const { alertSendFailure } = await import("@/lib/social/send-alerts");
       await alertSendFailure(post.id);
     }
+    if (moved.count) await tellPostSettled(post.id);
   }
   return settled;
 }

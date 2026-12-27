@@ -53,6 +53,8 @@ export async function markPublishedManuallyAction(formData: FormData) {
     const { queueArticleShare } = await import("@/lib/social/article-share");
     await queueArticleShare(workspace.id, post.id);
   }
+  const { tellArticlePublished } = await import("@/lib/outgoing/send");
+  await tellArticlePublished(workspace.id, post.id, refresh);
   revalidatePath("/publish");
   revalidatePath("/blog");
   revalidatePath(`/blog/${post.id}`);

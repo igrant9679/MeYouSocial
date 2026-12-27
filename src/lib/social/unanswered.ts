@@ -24,6 +24,7 @@
  *
  * Nothing here sends.
  */
+import { tellPostSettled } from "@/lib/outgoing/send";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { ZERNIO_FAILED, ZERNIO_POSTED, inFlightNote, rollUpPostStatus } from "@/lib/social/leg-outcome";
@@ -251,6 +252,7 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
     where: { id: post.id, status: { in: ["failed", "partial"] } },
     data: { status, publishedAt: anyOut ? post.publishedAt ?? (firstOut ? new Date(firstOut) : first) : null },
   });
+  await tellPostSettled(post.id);
   await writeAudit({
     workspaceId: post.workspaceId, actorId: actorId ?? null, action: "social.unanswered_settled", entityType: "social_post", entityId: post.id,
     meta: { zernioPostIds: matches.map((m) => m.postId), posted, failed, pending, status },

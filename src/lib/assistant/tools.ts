@@ -1022,6 +1022,8 @@ export const TOOLS: Tool[] = [
         const { queueArticleShare } = await import("@/lib/social/article-share");
         await queueArticleShare(ctx.workspaceId, post.id);
       }
+      const { tellArticlePublished } = await import("@/lib/outgoing/send");
+      await tellArticlePublished(ctx.workspaceId, post.id, false);
       return `recorded "${post.title}" as published${url ? ` at ${url}` : ""}`;
     },
   },
