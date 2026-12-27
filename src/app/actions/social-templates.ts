@@ -54,7 +54,7 @@ export async function copyPostToWorkspaceAction(formData: FormData) {
     if (!bytes) { lost++; continue; }
     const item = await db.mediaItem.findFirst({ where: { workspaceId: workspace.id, key }, select: { name: true, contentType: true, description: true, durationSec: true, width: true, height: true } });
     const name = item?.name ?? key.split("/").pop() ?? "image";
-    const type = item?.contentType ?? TYPES[path.extname(name).toLowerCase()] ?? "application/octet-stream";
+    const type = item?.contentType ?? (await db.storedObject.findFirst({ where: { key, workspaceId: workspace.id }, select: { contentType: true } }))?.contentType ?? TYPES[path.extname(name).toLowerCase()] ?? "application/octet-stream";
     const stored = await storage.put(name, bytes, type, target!.workspace.id);
     copied.push(stored.key);
     await db.mediaItem.create({ data: { workspaceId: target!.workspace.id, key: stored.key, name: name.slice(0, 200), description: item?.description ?? null, contentType: type, durationSec: item?.durationSec ?? null, width: item?.width ?? null, height: item?.height ?? null, createdById: user.id } }).catch(() => undefined);

@@ -6296,6 +6296,9 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
 
 ## ⚠ Zernio's API version 2, behind four switches (2026-12-26, the owner's "Build all four")
 
+- **A video deleted from Media is still the post's** (2026-12-27): the delete writes its type and length on the file's own
+  row first (`keepVideoFacts` → `StoredObject.contentType` / `durationSec`), and `videosAmong` reads both. Without it a
+  waiting post on Drive was refused as having no video. ⚠ Anything else that removes a `MediaItem` calls it too.
 `npm run eval:zernio-v2` (pure), `eval:zernio-v2-db` (throwaway DB only). Version 1 gets fixes until 7 March 2027; new
 features are version 2 only. **Every switch starts on version 1**, and version 1's paths stay until the owner retires them.
 - **One platform setting**, `zernio:v2` (`lib/zernio/version.ts`): `reads` · `engage` · `notices` · `sending`, each for all

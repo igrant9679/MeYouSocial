@@ -2648,6 +2648,10 @@ model StoredObject {
   // Null = its workspace was purged and the file couldn't be removed: only the
   // platform operator may open it (lib/storage/owners.ts) — never "anyone".
   workspaceId String?
+  // Set for a video when its Media record is deleted: a post keeps the file, and a Drive
+  // key alone doesn't say it is a video (`videosAmong`).
+  contentType String?
+  durationSec Float?
   createdAt   DateTime @default(now())
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
 

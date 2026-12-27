@@ -42,17 +42,31 @@ const X_VIDEO_MAX_SEC = 140;
  * The videos among `keys`, each with its measured length (null when it wasn't
  * measured). Drive keys carry no extension, so Media's record of the file — its
  * type, its length — is what says a key is a video; a local key's extension
- * says it too.
+ * says it too. A video deleted from Media is still the post's: what was known of
+ * it stays with the stored file (`keepVideoFacts`).
  */
 export async function videosAmong(workspaceId: string, keys: string[]): Promise<Record<string, number | null>> {
   const out: Record<string, number | null> = {};
   for (const k of keys) if (VIDEO_EXT.test(k)) out[k] = null;
   if (!keys.length) return out;
-  const rows = await db.mediaItem.findMany({ where: { workspaceId, key: { in: [...new Set(keys)] } }, select: { key: true, contentType: true, durationSec: true } });
-  for (const r of rows) {
-    if (r.durationSec != null || r.contentType?.startsWith("video/") || VIDEO_EXT.test(r.key)) out[r.key] = r.durationSec;
-  }
+  const read = { where: { workspaceId, key: { in: [...new Set(keys)] } }, select: { key: true, contentType: true, durationSec: true } };
+  const [deleted, rows] = await Promise.all([db.storedObject.findMany({ ...read, where: { ...read.where, contentType: { startsWith: "video/" } } }), db.mediaItem.findMany(read)]);
+  // Media's own record last: it wins where both speak.
+  for (const r of [...deleted, ...rows]) if (isVideoRecord(r)) out[r.key] = r.durationSec;
   return out;
+}
+
+type FileRecord = { key: string; contentType: string | null; durationSec: number | null };
+const isVideoRecord = (r: FileRecord) => r.durationSec != null || !!r.contentType?.startsWith("video/") || VIDEO_EXT.test(r.key);
+
+/**
+ * Before Media's record of a video is deleted: its type and length go on the stored file's own row, where
+ * `videosAmong` finds them. A picture needs nothing — a post's file is a picture unless something says video.
+ */
+export async function keepVideoFacts(workspaceId: string, item: FileRecord): Promise<void> {
+  if (!isVideoRecord(item)) return;
+  const facts = { contentType: item.contentType?.startsWith("video/") ? item.contentType : "video/mp4", durationSec: item.durationSec };
+  await db.storedObject.upsert({ where: { key: item.key }, update: facts, create: { key: item.key, workspaceId, ...facts } });
 }
 
 /** Why this leg can't go out, or null. `text` is what will be sent (tagged links included at send). */

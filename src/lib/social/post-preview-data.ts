@@ -4,6 +4,7 @@ import { storage } from "@/lib/storage";
 import { tagLinksForNetwork } from "@/lib/social/utm";
 import { readTargetOptions, splitLinks, supportsFirstComment } from "@/lib/social/platform-options";
 import { threadFor } from "@/lib/social/thread";
+import { videosAmong } from "@/lib/social/validate";
 import type { PreviewPost } from "@/components/PostPreview";
 
 type PostForPreview = {
@@ -26,17 +27,15 @@ type PostForPreview = {
 export async function previewPostsFor(post: PostForPreview): Promise<PreviewPost[]> {
   const baseKeys = readJson<string[]>(post.mediaKeys, []);
   const allKeys = [...new Set([...baseKeys, ...post.targets.flatMap((t) => (t.mediaKeys ? readJson<string[]>(t.mediaKeys, []) : []))])];
-  const [accounts, items] = await Promise.all([
+  const [accounts, videos] = await Promise.all([
     db.zernioAccount.findMany({
       where: { workspaceId: post.workspaceId, accountId: { in: post.targets.map((t) => t.accountId) } },
       select: { accountId: true, displayName: true, username: true },
     }),
-    allKeys.length ? db.mediaItem.findMany({ where: { workspaceId: post.workspaceId, key: { in: allKeys } }, select: { key: true, contentType: true } }) : Promise.resolve([]),
+    videosAmong(post.workspaceId, allKeys),
   ]);
   const byAccount = new Map(accounts.map((a) => [a.accountId, a]));
-  const videoKey = new Map(items.map((m) => [m.key, (m.contentType ?? "").startsWith("video/")]));
-  const isVideo = (k: string) => videoKey.get(k) ?? /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(k);
-  const media = (keys: string[]) => keys.slice(0, 4).map((k) => ({ url: storage.url(k), video: isVideo(k) }));
+  const media = (keys: string[]) => keys.slice(0, 4).map((k) => ({ url: storage.url(k), video: k in videos }));
   const utm = post.campaign?.utmCampaign;
 
   const out: PreviewPost[] = [];

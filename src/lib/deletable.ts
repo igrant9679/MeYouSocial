@@ -3,6 +3,7 @@ import type { Role } from "@prisma/client";
 import { withdrawInvitationsFor } from "@/lib/invitations";
 import { DELETABLE_POST_STATUSES } from "@/lib/social/post-lists";
 import { nameFor } from "@/lib/social/media-view";
+import { keepVideoFacts } from "@/lib/social/validate";
 
 /**
  * The registry of things a user is allowed to delete, and the ONLY place that
@@ -205,14 +206,16 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
   },
 
   // Media library: the row only. The stored file stays, because posts that
-  // used it must keep their image.
+  // used it must keep their image. A video's type and length stay with the file
+  // (`keepVideoFacts`), or a post still waiting to go out would be refused as having no video.
   mediaItem: {
     label: "library image",
     role: "EDITOR",
     find: (id, workspaceId) => db.mediaItem.findFirst({ where: { id, workspaceId }, select: { id: true, name: true } }),
     // Said by its name, never its storage address (a picture Compose uploaded is named `gdrive:…`: `nameFor`).
     async remove(id, workspaceId) {
-      const row = await db.mediaItem.findFirst({ where: { id, workspaceId }, select: { key: true, name: true } });
+      const row = await db.mediaItem.findFirst({ where: { id, workspaceId }, select: { key: true, name: true, contentType: true, durationSec: true } });
+      if (row) await keepVideoFacts(workspaceId, row);
       await db.mediaItem.deleteMany({ where: { id, workspaceId } });
       const name = row ? nameFor(row) : null;
       return name ? `Deleted “${name}” from the library.` : "Deleted the picture from the library.";
