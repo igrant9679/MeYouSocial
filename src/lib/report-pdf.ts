@@ -252,8 +252,10 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
  * PDF in the app (recipients are members, so they can open both). Inline
  * styles only — mail clients drop <style>.
  */
-export function renderReportEmail(c: ReportContent, opts: { origin: string; cadence: string }): { subject: string; html: string; text: string } {
-  const reportUrl = `${opts.origin}/reports/${encodeURIComponent(c.key)}`;
+/** `client`: for someone without an account (2026-12-27) the links open on their own page, `page`, with no sign-in. */
+export function renderReportEmail(c: ReportContent, opts: { origin: string; cadence: string; client?: { page: string } }): { subject: string; html: string; text: string } {
+  const reportUrl = `${opts.client?.page ?? opts.origin}/reports/${encodeURIComponent(c.key)}`;
+  const stop = opts.client ? `Sent to you by ${c.workspaceName}. Ask them if you'd rather not get it.` : "";
   const pdfUrl = `${reportUrl}/pdf`;
   const subject = `${c.name} — ${c.workspaceName}, ${c.generated}`;
   const sections = c.sections
@@ -266,18 +268,21 @@ export function renderReportEmail(c: ReportContent, opts: { origin: string; cade
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:640px;margin:0 auto;color:#15181D">
 <h1 style="font-size:20px;margin:0 0 4px">${esc(c.name)}</h1>
 <p style="margin:0 0 12px;font-size:12px;color:#6B7280">${esc(c.workspaceName)} · last ${c.weeks} weeks · ${esc(c.generated)} · your ${esc(opts.cadence)} report</p>
-<p style="margin:0 0 4px;font-size:13px"><a href="${esc(reportUrl)}" style="color:#E5482F">Open the report</a> · <a href="${esc(pdfUrl)}" style="color:#E5482F">Download the PDF</a> (sign in to open)</p>
+<p style="margin:0 0 4px;font-size:13px"><a href="${esc(reportUrl)}" style="color:#E5482F">Open the report</a> · <a href="${esc(pdfUrl)}" style="color:#E5482F">Download the PDF</a>${opts.client ? ` · <a href="${esc(opts.client.page)}" style="color:#E5482F">Your page</a>` : " (sign in to open)"}</p>
 ${sections}
-<p style="margin:24px 0 0;font-size:11px;color:#6B7280">${esc(c.dataNote)}</p>
+<p style="margin:24px 0 0;font-size:11px;color:#6B7280">${esc(c.dataNote)}</p>${stop ? `
+<p style="margin:6px 0 0;font-size:11px;color:#6B7280">${esc(stop)}</p>` : ""}
 </div>`;
   const text = [
     c.name,
     `${c.workspaceName} · last ${c.weeks} weeks · ${c.generated} · your ${opts.cadence} report`,
     `Open the report: ${reportUrl}`,
     `Download the PDF: ${pdfUrl}`,
+    ...(opts.client ? [`Your page: ${opts.client.page}`] : []),
     ...c.sections.flatMap((s) => ["", s.title, ...s.lines.map((l) => `  ${l.text}`)]),
     "",
     c.dataNote,
+    ...(stop ? [stop] : []),
   ].join("\n");
   return { subject, html, text };
 }

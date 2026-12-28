@@ -240,6 +240,8 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
     // Publishing; a group with one page left is shown as that page.
     tabs: ({ admin, operator }) => [
       ...(admin ? [{ href: "/setup/people", label: "People", group: "People & access" }] : []),
+      // People without an account: one page each, for approvals and reports (2026-12-27).
+      ...(admin ? [{ href: "/setup/clients", label: "Clients", group: "People & access" }] : []),
       // What each role can do (E-SEC-17) — for everyone.
       { href: "/setup/roles", label: "Roles", group: "People & access" },
       ...(admin

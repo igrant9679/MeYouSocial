@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
-import { openShare, brandingFor } from "@/lib/share-links";
+import { openShare, brandingFor, clientToken } from "@/lib/share-links";
+import { ClientNote } from "@/components/ClientNote";
 import { clientPost } from "@/lib/social/client-post";
 import { ClientFile } from "@/components/ClientFile";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
@@ -20,26 +21,21 @@ import { clientApproveAction, clientApproveArticleAction, clientRequestChangesAc
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "For your approval", robots: { index: false, follow: false } };
 
-function Note({ title, text, marker }: { title: string; text: string; marker: string }) {
-  return (
-    <main className="min-h-screen grid place-items-center p-6" data-approval-state={marker}>
-      <div className="card max-w-md text-center">
-        <h1 className="font-mono font-bold text-lg mb-1">{title}</h1>
-        <p className="text-sm text-[var(--mute)] m-0">{text}</p>
-      </div>
-    </main>
-  );
+/** For something sent to a client's page (lib/client-pages.ts): the way back to the rest of it. */
+function BackToPage({ client }: { client: { id: string; linkNo: number } | null | undefined }) {
+  if (!client) return null;
+  return <p className="text-sm mt-0 mb-3"><a href={`/c/${encodeURIComponent(clientToken(client.id, client.linkNo))}`} className="underline" data-client-back="">← Back to your page</a></p>;
 }
 
 export default async function ClientApprovalPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ done?: string; err?: string }> }) {
   const { token } = await params;
   const { done, err } = await searchParams;
-  if (done) return <Note title="Thank you" text={done} marker="done" />;
+  if (done) return <ClientNote title="Thank you" text={done} marker="done" />;
   const share = await openShare(token);
   if (share?.kind === "article-approval") return <ArticleApproval token={token} share={share} err={err ?? null} />;
-  if (!share || share.kind !== "post-approval") return <Note title="This link doesn't open" text="It may have expired, been turned off, or already been answered. Ask whoever sent it for a new one." marker="closed" />;
+  if (!share || share.kind !== "post-approval") return <ClientNote title="This link doesn't open" text="It may have expired, been turned off, or already been answered. Ask whoever sent it for a new one." marker="closed" />;
   const post = await clientPost(share);
-  if (!post) return <Note title="Nothing to approve" text="This post isn't waiting for approval any more." marker="decided" />;
+  if (!post) return <ClientNote title="Nothing to approve" text="This post isn't waiting for approval any more." marker="decided" />;
   const [brand, tz] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId)]);
   await db.shareLink.update({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } }).catch(() => {});
 
@@ -51,6 +47,7 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
     <main className="min-h-screen p-4 sm:p-8 bg-[var(--bg)]" data-approval-page="">
       <div className="w-full max-w-xl mx-auto">
         <div className="h-1.5 rounded-full mb-5" style={{ background: brand.color }} />
+        <BackToPage client={share.client} />
         <header className="flex items-center gap-3 mb-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- an inline data URI */}
           {logo && <img src={logo} alt={`${brand.name} logo`} className="max-h-12 w-auto" />}
@@ -99,7 +96,7 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
 
 async function ArticleApproval({ token, share, err }: { token: string; share: NonNullable<Awaited<ReturnType<typeof openShare>>>; err: string | null }) {
   const post = await db.blogPost.findFirst({ where: { id: share.targetKey, workspaceId: share.workspaceId }, select: { id: true, title: true, status: true, scheduledAt: true } });
-  if (!post || post.status !== "final_approval") return <Note title="Nothing to approve" text="This article isn't waiting for approval any more." marker="decided" />;
+  if (!post || post.status !== "final_approval") return <ClientNote title="Nothing to approve" text="This article isn't waiting for approval any more." marker="decided" />;
   const [brand, tz] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId)]);
   await db.shareLink.update({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } }).catch(() => {});
   const logo = brand.logo ? `data:image/png;base64,${brand.logo.toString("base64")}` : null;
@@ -109,6 +106,7 @@ async function ArticleApproval({ token, share, err }: { token: string; share: No
     <main className="min-h-screen p-4 sm:p-8 bg-[var(--bg)]" data-approval-page="" data-approval-kind="article">
       <div className="w-full max-w-5xl mx-auto">
         <div className="h-1.5 rounded-full mb-5" style={{ background: brand.color }} />
+        <BackToPage client={share.client} />
         <header className="flex items-center gap-3 mb-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- an inline data URI */}
           {logo && <img src={logo} alt={`${brand.name} logo`} className="max-h-12 w-auto" />}

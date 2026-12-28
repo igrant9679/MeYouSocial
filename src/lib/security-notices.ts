@@ -56,6 +56,8 @@ export function securityTitle(action: string, entityId: string | null | undefine
     case "notices.slack_connected": return "This workspace's notices now also go to a Slack channel";
     case "notices.telegram_connected": return `This workspace's notices now also go to a Telegram chat${str(meta.chat) ? ` (${str(meta.chat)})` : ""}`;
     case "hooks.added": return `“${str(meta.name) ?? "Another tool"}” at ${str(meta.address) ?? "an outside address"} is now told what this workspace publishes`;
+    // An outside address that a scheduled report can go to (Settings → Clients).
+    case "client.email_set": return `Reports can now be emailed to ${str(meta.address) ?? "an outside address"}, the client “${str(meta.name) ?? "unnamed"}”`;
     case "integration.adopted":
       return meta.kind === "mailbox" ? `A mailbox (${str(meta.address) ?? "unnamed"}) was attached to this workspace` : "A Zernio profile was attached to this workspace";
     default: return null;
@@ -66,12 +68,14 @@ export async function sendSecurityNotice(p: { workspaceId: string; actorId?: str
   const title = securityTitle(p.action, p.entityId, p.meta ?? {});
   if (!title) return;
   const aiApp = p.action.startsWith("ai_app.");
+  const client = p.action === "client.email_set";
   await notify({
     workspaceId: p.workspaceId,
     kind: "security",
     title,
-    body: aiApp ? "The AI apps connected here are under Settings → API tokens, where you can sign one out." : "If you didn't expect this, look at Settings → People and Keys, and the audit log.",
-    path: aiApp ? "/admin/api-tokens" : "/admin/audit-log",
+    body: aiApp ? "The AI apps connected here are under Settings → API tokens, where you can sign one out."
+      : client ? "If you didn't expect this, open the client on Settings → Clients: change the address, or remove the client." : "If you didn't expect this, look at Settings → People and Keys, and the audit log.",
+    path: aiApp ? "/admin/api-tokens" : client ? "/setup/clients" : "/admin/audit-log",
     entityType: "security",
     entityId: p.entityId ?? null,
     excludeUserId: p.actorId ?? null,

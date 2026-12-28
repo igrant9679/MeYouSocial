@@ -1,3 +1,4 @@
+import { ANSWER_TEAM, isAnswer } from "@/lib/client-pages";
 import { DELETABLE_POST_STATUSES, previewText, splitTitle, type SourceValue } from "@/lib/social/post-list-view";
 
 /**
@@ -180,7 +181,7 @@ export function canTick(p: { approval: string | null }, admin: boolean, pendingC
 
 /** One client link, in a line: who it is for and where it stands. */
 export function linkLine(
-  l: { label: string | null; expiresAt: Date; revokedAt: Date | null; views: number },
+  l: { label: string | null; expiresAt: Date; revokedAt: Date | null; views: number; answer?: string | null },
   now: Date,
   fmt: (d: Date) => string,
 ): { live: boolean; line: string } {
@@ -188,5 +189,5 @@ export function linkLine(
   const live = !l.revokedAt && l.expiresAt.getTime() > now.getTime();
   const opened = `opened ${l.views} ${l.views === 1 ? "time" : "times"}`;
   if (live) return { live, line: `${who} · open until ${fmt(l.expiresAt)} · ${opened}` };
-  return { live, line: `${who} · ${l.revokedAt ? "answered or turned off" : "expired"} · ${opened}` };
+  return { live, line: `${who} · ${isAnswer(l.answer) ? ANSWER_TEAM[l.answer] : l.revokedAt ? "answered or turned off" : "expired"} · ${opened}` };
 }

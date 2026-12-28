@@ -2150,7 +2150,7 @@ before changing code in that area.
   (day 1–28, so every month has it) at an hour on the workspace's POSTING-ZONE wall clock (`nextRunAt`, via
   `zonedTimeToUtc`). Recipients are **user ids of active members** — saved only if every pick is a member, re-checked
   at every send (a removed member is left out and the result says so). No free-typed addresses: a client is invited
-  as a Viewer. At most `MAX_SCHEDULES` (20) per workspace. Remove goes through the shared DeleteButton
+  as a Viewer, or since 2026-12-27 is a ClientPage with an email ("One page for each client"). At most `MAX_SCHEDULES` (20) per workspace. Remove goes through the shared DeleteButton
   (`reportSchedule` kind).
 - **The sweep** (`sweepScheduledReports`, instrumentation, every 15 min beside the digest): CLAIMS a due row by moving
   `nextAt` on with a compare-and-set on its old value — two ticks or replicas can't both send it — then sends. A slot
@@ -2232,6 +2232,25 @@ before changing code in that area.
   the refresh path (same send, same read-back, images re-uploaded only if changed) WITHOUT going back through review;
   status stays published, the address stays the same; audited `blog.updated_wordpress` plus `blog.update_pushed` with
   what changed. A rewrite that needs review is still a refresh.
+
+## ⚠ One page for each client: approvals and reports at one standing address (2026-12-27, the owner's "Start the one page for each client")
+- **A `ClientPage`** (Settings → Clients, ADMIN) has one address, `/c/<token>`: `<id>.<HMAC of id:linkNo>` under its OWN key
+  ("client:"+AUTH_SECRET), so a link's token never opens a page nor the reverse. No last day: it ends with Make a new link
+  (`linkNo` + 1; `renewClientLink` also gives each open item a new id, because the old page linked to it) or removal.
+- ⚠ **It shows only what an admin gave this client**: ShareLinks with their `clientId`, still open and still waiting
+  (`clientItems`), and report keys ticked in `reports`. Nothing is added by itself. Every read takes the workspace from the
+  row the token opened. `/c/<token>/reports/<key>` and its PDF check the tick on each request.
+- **Items are the same approval links** (`makeApprovalLink`, one open link per post or article), answered at `/a/<token>`; one with
+  a client goes back to `/c/<token>?did=approved|changes`. ⚠ The address carries a key, never a sentence. So the engine's hold
+  on an article (`waitingForClient`) and `approvePost` / `requestChanges` are unchanged. `ShareLink.answer` / `answeredTitle`
+  keep what was answered, and the title as the client saw it.
+- An answer acts in the sender's name: a link whose sender is no longer an active ADMIN is not shown to the client; Clients says
+  so (`stuck`). A post's title is its first account's text, never a main text no account sends (`shownText`).
+- **Reports by email**: `ReportSchedule.clients` holds ClientPage ids, never typed-in addresses; `mayReceive` (an email, and the
+  report still ticked) is re-read at every send. Their email links to their page, not to the app. Setting a client's email
+  tells every admin (`client.email_set`). Removing a client (`clientPage` in `deletable.ts`) turns off its items, takes it out of
+  schedules and pauses one left with nobody.
+- Checked by `npm run eval:client-pages` and `npm run eval:client-pages-db` (throwaway DB only).
 
 ## A report can be shared read-only with someone without an account; report PDFs are white-labelled (2026-11-03, audit Phase 5, growth part cn)
 - **Share links** (E-MEA-14, `lib/share-links.ts`): a `ShareLink` row says what is shared (kind `report`, the report

@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-27-client-pages",
+    date: "2026-12-27",
+    title: "One page for each client",
+    body: "Give a client one link that stays the same. It opens a page with every post and article you've sent for their approval, and the reports you let them read. Scheduled reports can now be emailed to a client who has no account, too.",
+    href: "/setup/clients",
+    cta: "Open Clients",
+    admin: true,
+  },
+  {
     id: "2026-12-27-reports-in-words",
     date: "2026-12-27",
     title: "Shared reports show every section",

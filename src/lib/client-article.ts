@@ -64,6 +64,6 @@ export async function openArticleLink(workspaceId: string, postId: string, now =
   return db.shareLink.findFirst({
     where: { workspaceId, kind: "article-approval", targetKey: postId, revokedAt: null, expiresAt: { gt: now } },
     orderBy: { createdAt: "desc" },
-    select: { id: true, label: true, expiresAt: true, views: true, lastViewedAt: true, createdAt: true },
+    select: { id: true, label: true, expiresAt: true, views: true, lastViewedAt: true, createdAt: true, client: { select: { id: true, linkNo: true } } },
   });
 }

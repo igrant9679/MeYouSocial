@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
-import { APPROVAL_DAYS } from "@/lib/share-links";
+import { APPROVAL_DAYS, makeApprovalLink, readRecipient } from "@/lib/share-links";
 import { CLIENT_FINAL_KEY } from "@/lib/client-article";
 import { setWorkspaceSetting } from "@/lib/settings";
 
@@ -27,13 +27,15 @@ export async function createArticleApprovalLinkAction(formData: FormData) {
   if (post.status !== "final_approval") back(post.id, "Only an article at final approval can be sent to a client.", false);
   const days = Number(formData.get("days"));
   if (!(APPROVAL_DAYS as readonly number[]).includes(days)) back(post.id, "Choose how long the link stays open.", false);
-  const label = String(formData.get("label") ?? "").trim().slice(0, 80) || null;
+  const who = await readRecipient(workspace.id, formData);
+  if (!who) return back(post.id, "That client isn't on Settings → Clients any more. Nothing was sent.", false);
+  const { label, clientId } = who;
   if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) >= 50) back(post.id, "This workspace has 50 open links — turn some off first.", false);
   // One open link per article: a new one turns the older off, so one answer counts.
-  await db.shareLink.updateMany({ where: { workspaceId: workspace.id, kind: "article-approval", targetKey: post.id, revokedAt: null }, data: { revokedAt: new Date() } });
-  const link = await db.shareLink.create({ data: { workspaceId: workspace.id, kind: "article-approval", targetKey: post.id, label, expiresAt: new Date(Date.now() + days * 86_400_000), createdById: user.id } });
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.approval_link_created", entityType: "blog_post", entityId: post.id, meta: { days, label, linkId: link.id } });
+  const link = await makeApprovalLink({ workspaceId: workspace.id, kind: "article-approval", targetKey: post.id, label, days, userId: user.id, clientId });
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.approval_link_created", entityType: "blog_post", entityId: post.id, meta: { days, label, linkId: link.id, ...(clientId ? { clientId } : {}) } });
   revalidatePath("/publish");
+  if (clientId) back(post.id, `On ${label}'s page now. They see it the next time they open their link; the engine leaves this article alone until they answer.`, true);
   back(post.id, `Link made${label ? ` for ${label}` : ""} — copy it below and send it. The engine leaves this article alone until they answer.`, true);
 }
 

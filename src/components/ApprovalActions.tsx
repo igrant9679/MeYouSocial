@@ -5,6 +5,7 @@ import { Check, Clock, UserCheck, X } from "lucide-react";
 import { approveSocialPostAction, requestChangesSocialPostAction } from "@/app/actions/social-workflow";
 import { createPostApprovalLinkAction } from "@/app/actions/share-links";
 import { SubmitButton } from "@/components/SubmitButton";
+import { ClientPicker } from "@/components/ClientPicker";
 
 type Mode = null | "time" | "back" | "client";
 
@@ -16,7 +17,7 @@ type Mode = null | "time" | "back" | "client";
  * (`openActions` in lib/social/approvals-view.ts); the page decides that and draws this only then.
  */
 export function ApprovalActions({
-  id, approveBack, changesBack, stayBack, at, zone, approveHint, days, menu,
+  id, approveBack, changesBack, stayBack, at, zone, approveHint, days, clients, menu,
 }: {
   id: string;
   /** Where Approve and Approve for then come back to: the screen with the next post open. */
@@ -30,6 +31,8 @@ export function ApprovalActions({
   zone: string;
   approveHint: string;
   days: number[];
+  /** This workspace's clients with a page of their own (Settings → Clients). */
+  clients: { id: string; name: string }[];
   menu: React.ReactNode;
 }) {
   const [mode, setMode] = useState<Mode>(null);
@@ -84,19 +87,16 @@ export function ApprovalActions({
         <form action={createPostApprovalLinkAction} className="mt-2 card !p-3 flex flex-wrap items-end gap-2 text-xs" data-decide-form="client">
           <input type="hidden" name="postId" value={id} />
           <input type="hidden" name="back" value={stayBack} />
-          <label className="flex flex-col gap-0.5 flex-1 min-w-40">
-            <span className="text-[var(--mute)]">Who</span>
-            <input name="label" maxLength={80} placeholder="e.g. Sam at Acme" autoFocus />
-          </label>
+          <ClientPicker clients={clients} placeholder="e.g. Sam at Acme" autoFocus />
           <label className="flex flex-col gap-0.5">
             <span className="text-[var(--mute)]">Open for</span>
             <select name="days" defaultValue={days.includes(7) ? "7" : String(days[0])}>
               {days.map((d) => <option key={d} value={d}>{d} days</option>)}
             </select>
           </label>
-          <SubmitButton className="btn sm primary" pendingText="Making…">Make a link</SubmitButton>
+          <SubmitButton className="btn sm primary" pendingText="Sending…">{clients.length ? "Send" : "Make a link"}</SubmitButton>
           <button type="button" className="btn sm" onClick={() => setMode(null)}>Cancel</button>
-          <p className="basis-full m-0 text-2xs text-[var(--mute)]">They see this post read-only and answer once: approve or send back. A new link turns older ones off.</p>
+          <p className="basis-full m-0 text-2xs text-[var(--mute)]">They see this post read-only and answer once: approve or send back. Sending it again replaces the older link.</p>
         </form>
       )}
     </div>

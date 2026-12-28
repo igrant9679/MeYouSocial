@@ -4,6 +4,7 @@ import { withdrawInvitationsFor } from "@/lib/invitations";
 import { DELETABLE_POST_STATUSES } from "@/lib/social/post-lists";
 import { nameFor } from "@/lib/social/media-view";
 import { keepVideoFacts } from "@/lib/social/validate";
+import { parseKeys } from "@/lib/client-pages";
 
 /**
  * The registry of things a user is allowed to delete, and the ONLY place that
@@ -29,7 +30,7 @@ export type DeletableKind =
   | "task" | "asset" | "wikiDoc" | "audienceSubmission" | "audienceAvatar"
   | "invitation" | "membership" | "zernioAccount" | "workspace" | "campaign"
   | "zernioComment" | "brandFact" | "brandDocument" | "socialIdea"
-  | "specialDay" | "captionBatch" | "rssFeed" | "mediaItem" | "socialPost" | "topic" | "socialTemplate" | "chartNote" | "reportSchedule";
+  | "specialDay" | "captionBatch" | "rssFeed" | "mediaItem" | "socialPost" | "topic" | "socialTemplate" | "chartNote" | "reportSchedule" | "clientPage";
 
 export type DeletableTarget = { id: string; name: string };
 
@@ -169,6 +170,27 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
     revalidate: ["/measure", "/blog/report"],
   },
   // E-MEA-03: a report emailed on a schedule. ADMIN, like setting one up.
+  // A client's page (2026-12-27): its address and everything open on it stop at once, and no schedule keeps their id.
+  clientPage: {
+    label: "client",
+    role: "ADMIN",
+    find: (id, workspaceId) => db.clientPage.findFirst({ where: { id, workspaceId }, select: { id: true, name: true } }),
+    async remove(id, workspaceId) {
+      const now = new Date();
+      const schedules = await db.reportSchedule.findMany({ where: { workspaceId, clients: { contains: id } }, select: { id: true, clients: true, recipients: true } });
+      await db.$transaction([
+        db.shareLink.updateMany({ where: { workspaceId, clientId: id, revokedAt: null }, data: { revokedAt: now } }),
+        ...schedules.map((s) => {
+          const left = parseKeys(s.clients).filter((c) => c !== id);
+          // Nobody left to send it to: paused and said so, rather than "not sent" every week.
+          const empty = !left.length && !parseKeys(s.recipients).length;
+          return db.reportSchedule.update({ where: { id: s.id }, data: { clients: JSON.stringify(left), ...(empty ? { enabled: false, lastResult: "Paused — the client it went to was removed." } : {}) } });
+        }),
+        db.clientPage.deleteMany({ where: { id, workspaceId } }),
+      ]);
+    },
+    revalidate: ["/setup/clients", "/social/approvals", "/publish", "/reports"],
+  },
   reportSchedule: {
     label: "report schedule",
     role: "ADMIN",

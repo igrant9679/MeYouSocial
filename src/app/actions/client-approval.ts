@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
-import { openShare } from "@/lib/share-links";
+import { clientToken, openShare } from "@/lib/share-links";
+import { titleOf } from "@/lib/client-pages-data";
+import type { Answer } from "@/lib/client-pages";
 import { approvePost, requestChanges } from "@/lib/social/review";
 import { getSetting } from "@/lib/settings";
 import { CLEAR_APPROVAL } from "@/lib/blog-gates";
@@ -18,7 +20,10 @@ import { getPostingTimeZone, zonedParts, zonedTimeToUtc, formatInZone } from "@/
  * expired, a post-approval link), and it covers exactly one post. The answer
  * goes through the same review path as the in-app buttons, in the name of the
  * admin who sent the link (they delegated it) and recorded as the client's.
- * One answer per link: deciding turns the link off.
+ * One answer per link: deciding turns the link off, and the answer is kept on it (2026-12-27).
+ *
+ * A link sent to a client's page (lib/client-pages.ts) is answered here too; the client then lands back on their page,
+ * where the next thing waits.
  */
 
 async function linkFor(token: string, kind: "post-approval" | "article-approval" = "post-approval") {
@@ -30,6 +35,12 @@ async function linkFor(token: string, kind: "post-approval" | "article-approval"
   return sender ? { share, senderId: sender.userId } : null;
 }
 
+/** After an answer: back to the client's own page when it was sent there, else the thank-you note. */
+function answered(token: string, share: { client?: { id: string; linkNo: number } | null }, answer: Answer, msg: string): never {
+  if (share.client) redirect(`/c/${encodeURIComponent(clientToken(share.client.id, share.client.linkNo))}?did=${answer}`);
+  done(token, msg);
+}
+
 function done(token: string, msg: string): never {
   redirect(`/a/${encodeURIComponent(token)}?done=${encodeURIComponent(msg)}`);
 }
@@ -39,13 +50,14 @@ export async function clientApproveAction(formData: FormData) {
   const l = await linkFor(token);
   if (!l) done(token, "This link doesn't open any more — nothing was changed.");
   const { share, senderId } = l;
+  const title = await titleOf(share.workspaceId, share.kind, share.targetKey);
   const r = await approvePost(share.workspaceId, senderId, share.targetKey, null, ["pending"]);
   if (!r.ok) done(token, "This post isn't waiting for approval any more — nothing was changed.");
-  await db.shareLink.updateMany({ where: { id: share.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  await spend(share.id, "approved", title);
   await writeAudit({ workspaceId: share.workspaceId, actorId: null, action: "social.client_approved", entityType: "social_post", entityId: share.targetKey, meta: { client: share.label, linkId: share.id, sentBy: senderId, outcome: r.outcome ?? null } });
   await notify({ workspaceId: share.workspaceId, kind: "approval_decided", title: `${share.label ?? "The client"} approved a post through its approval link`, body: r.message, path: "/social/approvals", entityType: "social_post", entityId: share.targetKey });
   revalidatePath("/social", "layout");
-  done(token, "Approved — thank you. The team has been told.");
+  answered(token, share, "approved", "Approved — thank you. The team has been told.");
 }
 
 export async function clientRequestChangesAction(formData: FormData) {
@@ -55,20 +67,23 @@ export async function clientRequestChangesAction(formData: FormData) {
   if (!l) done(token, "This link doesn't open any more — nothing was changed.");
   if (!note) redirect(`/a/${encodeURIComponent(token)}?err=${encodeURIComponent("Say what should change — the note goes to the team.")}`);
   const { share, senderId } = l;
+  const title = await titleOf(share.workspaceId, share.kind, share.targetKey);
   const r = await requestChanges(share.workspaceId, senderId, share.targetKey, `${share.label ?? "Client"}: ${note}`);
   if (!r.ok) done(token, "This post isn't waiting for approval any more — nothing was changed.");
-  await db.shareLink.updateMany({ where: { id: share.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  await spend(share.id, "changes", title);
   await writeAudit({ workspaceId: share.workspaceId, actorId: null, action: "social.client_changes_requested", entityType: "social_post", entityId: share.targetKey, meta: { client: share.label, linkId: share.id, sentBy: senderId, note } });
   await notify({ workspaceId: share.workspaceId, kind: "approval_decided", title: `${share.label ?? "The client"} asked for changes through its approval link`, body: note, path: "/social/approvals", entityType: "social_post", entityId: share.targetKey });
   revalidatePath("/social", "layout");
-  done(token, "Sent — the team has your note. Thank you.");
+  answered(token, share, "changes", "Sent — the team has your note. Thank you.");
 }
 
 // ── Articles (roadmap step 2a) ─────────────────────────────────────────────────────────────────────────────────
 
-/** Spend the link before acting, so two presses (or two tabs) give one answer. False when it was already spent. */
-async function spend(id: string): Promise<boolean> {
-  const r = await db.shareLink.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: new Date() } });
+/** Spend the link and keep the answer on it. False when it was already spent: an article's is spent BEFORE acting, so
+ *  two presses (or two tabs) give one answer; a post's review state decides that for itself. */
+async function spend(id: string, answer: Answer, title: string | null): Promise<boolean> {
+  const now = new Date();
+  const r = await db.shareLink.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: now, answer, answeredAt: now, answeredTitle: title?.slice(0, 200) ?? null } });
   return r.count === 1;
 }
 
@@ -79,7 +94,7 @@ export async function clientApproveArticleAction(formData: FormData) {
   const { share, senderId } = l;
   const post = await db.blogPost.findFirst({ where: { id: share.targetKey, workspaceId: share.workspaceId }, select: { id: true, title: true, status: true, scheduledAt: true } });
   if (!post || post.status !== "final_approval") done(token, "This article isn't waiting for approval any more — nothing was changed.");
-  if (!(await spend(share.id))) done(token, "This link was already answered — nothing more was changed.");
+  if (!(await spend(share.id, "approved", post.title))) done(token, "This link was already answered — nothing more was changed.");
   const who = share.label ?? "The client";
 
   // Only where the workspace ticked it does the client's Approve count as final approval: the article gets its
@@ -111,7 +126,7 @@ export async function clientApproveArticleAction(formData: FormData) {
   });
   revalidatePath(`/blog/${post.id}`);
   revalidatePath("/publish");
-  done(token, "Approved — thank you. The team has been told.");
+  answered(token, share, "approved", "Approved — thank you. The team has been told.");
 }
 
 export async function clientSendBackArticleAction(formData: FormData) {
@@ -123,7 +138,7 @@ export async function clientSendBackArticleAction(formData: FormData) {
   const { share, senderId } = l;
   const post = await db.blogPost.findFirst({ where: { id: share.targetKey, workspaceId: share.workspaceId }, select: { id: true, title: true, status: true } });
   if (!post || post.status !== "final_approval") done(token, "This article isn't waiting for approval any more — nothing was changed.");
-  if (!(await spend(share.id))) done(token, "This link was already answered — nothing more was changed.");
+  if (!(await spend(share.id, "changes", post.title))) done(token, "This link was already answered — nothing more was changed.");
   const who = share.label ?? "The client";
 
   // Back to review, approval cleared; the note is a comment that names the client, and the required check
@@ -142,5 +157,5 @@ export async function clientSendBackArticleAction(formData: FormData) {
   });
   revalidatePath(`/blog/${post.id}`);
   revalidatePath("/publish");
-  done(token, "Sent — the team has your note. Thank you.");
+  answered(token, share, "changes", "Sent — the team has your note. Thank you.");
 }

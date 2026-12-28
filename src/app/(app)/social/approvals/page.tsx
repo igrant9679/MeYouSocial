@@ -17,7 +17,8 @@ import { BrandReason } from "@/components/BrandReason";
 import { threadsFor } from "@/lib/social/post-comments";
 import { previewPostsFor } from "@/lib/social/post-preview-data";
 import { brandAvatarUrl } from "@/lib/brand-avatar";
-import { APPROVAL_DAYS, shareToken } from "@/lib/share-links";
+import { APPROVAL_DAYS, clientToken, shareToken } from "@/lib/share-links";
+import { clientsHref } from "@/lib/client-pages";
 import { getPublicUrl } from "@/lib/public-url";
 import { duplicateSocialPostAction } from "@/app/actions/social";
 import { revokeShareLinkAction } from "@/app/actions/share-links";
@@ -91,17 +92,18 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
   const nets = (p: (typeof held)[number]) => [...new Set(p.targets.map((t) => networkFor(t.provider)?.label ?? t.provider))].join(" · ");
 
   // The open post's own pieces: its comments, its preview per network, and its live client link.
-  const [threads, previewPosts, avatarUrl, liveLink, origin] = cur
+  const [threads, previewPosts, avatarUrl, liveLink, origin, clients] = cur
     ? await Promise.all([
         threadsFor([cur.id]),
         previewPostsFor(cur),
         brandAvatarUrl(workspace.id).catch(() => null),
         isAdmin
-          ? db.shareLink.findFirst({ where: { workspaceId: workspace.id, kind: "post-approval", targetKey: cur.id, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" } })
+          ? db.shareLink.findFirst({ where: { workspaceId: workspace.id, kind: "post-approval", targetKey: cur.id, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, include: { client: { select: { id: true, linkNo: true } } } })
           : Promise.resolve(null),
         getPublicUrl(),
+        isAdmin ? db.clientPage.findMany({ where: { workspaceId: workspace.id }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
       ])
-    : [new Map(), [], null, null, ""];
+    : [new Map(), [], null, null, "", []];
 
   const stayBack = approvalsHref(cur?.id);
   const actions = cur ? openActions(cur, isAdmin) : { buttons: [], menu: [] };
@@ -241,6 +243,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
                 zone={zoneLabel(tz)}
                 approveHint={approveHint}
                 days={[...APPROVAL_DAYS]}
+                clients={clients}
                 menu={menu}
               />
             ) : (
@@ -251,13 +254,13 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
               const { line } = linkLine(liveLink, now, fmt);
               return (
                 <div className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs flex flex-col gap-1.5" data-client-link>
-                  <span><b>Client link</b> <span className="text-[var(--mute)]">· {line}</span></span>
+                  <span><b>{liveLink.client ? "On this client's page" : "Client link"}</b> <span className="text-[var(--mute)]">· {line}</span>{liveLink.client && <> · <Link href={clientsHref(liveLink.client.id)} className="underline">Open the client</Link></>}</span>
                   <div className="flex items-center gap-1.5">
-                    <input readOnly value={`${origin.replace(/\/+$/, "")}/a/${shareToken(liveLink.id)}`} className="flex-1 min-w-0 font-code text-2xs" aria-label="The link to send" data-approval-url="" />
+                    <input readOnly value={`${origin.replace(/\/+$/, "")}${liveLink.client ? `/c/${clientToken(liveLink.client.id, liveLink.client.linkNo)}` : `/a/${shareToken(liveLink.id)}`}`} className="flex-1 min-w-0 font-code text-2xs" aria-label="The link to send" data-approval-url="" />
                     <form action={revokeShareLinkAction}>
                       <input type="hidden" name="id" value={liveLink.id} />
                       <input type="hidden" name="back" value={stayBack} />
-                      <SubmitButton className="btn sm" pendingText="Turning off…">Turn off</SubmitButton>
+                      <SubmitButton className="btn sm" pendingText="Turning off…">{liveLink.client ? "Take back" : "Turn off"}</SubmitButton>
                     </form>
                   </div>
                 </div>

@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { getReport } from "@/lib/report-defs";
-import { APPROVAL_DAYS, SHARE_DAYS } from "@/lib/share-links";
+import { APPROVAL_DAYS, SHARE_DAYS, makeApprovalLink, readRecipient } from "@/lib/share-links";
 import { approvalsReturn } from "@/lib/social/approvals-view";
 
 /**
@@ -64,10 +64,12 @@ export async function createPostApprovalLinkAction(formData: FormData) {
   if (!post || post.approval !== "pending") backTo("Only a post waiting for approval can be sent to a client.", false);
   const days = Number(formData.get("days"));
   if (!(APPROVAL_DAYS as readonly number[]).includes(days)) backTo("Choose how long the link stays open.", false);
-  const label = String(formData.get("label") ?? "").trim().slice(0, 80) || null;
-  await db.shareLink.updateMany({ where: { workspaceId: workspace.id, kind: "post-approval", targetKey: postId, revokedAt: null }, data: { revokedAt: new Date() } });
-  const link = await db.shareLink.create({ data: { workspaceId: workspace.id, kind: "post-approval", targetKey: postId, label, expiresAt: new Date(Date.now() + days * 86_400_000), createdById: user.id } });
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "social.approval_link_created", entityType: "social_post", entityId: postId, meta: { days, label, linkId: link.id } });
+  const who = await readRecipient(workspace.id, formData);
+  if (!who) return backTo("That client isn't on Settings → Clients any more. Nothing was sent.", false);
+  const { label, clientId } = who;
+  const link = await makeApprovalLink({ workspaceId: workspace.id, kind: "post-approval", targetKey: postId, label, days, userId: user.id, clientId });
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "social.approval_link_created", entityType: "social_post", entityId: postId, meta: { days, label, linkId: link.id, ...(clientId ? { clientId } : {}) } });
   revalidatePath("/social/approvals");
+  if (clientId) backTo(`On ${label}'s page now. They see it the next time they open their link.`, true);
   backTo(`Link made${label ? ` for ${label}` : ""}. Copy it from the post and send it.`, true);
 }

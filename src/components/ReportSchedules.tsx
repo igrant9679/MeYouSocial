@@ -4,6 +4,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { DeleteButton } from "@/components/DeleteButton";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
 import { describeScheduleTime, isCadence, parseRecipients, WEEKDAY_NAMES } from "@/lib/report-schedules";
+import { CLIENTS_PATH, mayReceive } from "@/lib/client-pages";
 import { saveReportScheduleAction, sendReportScheduleNowAction, toggleReportScheduleAction } from "@/app/actions/report-schedules";
 
 /**
@@ -12,11 +13,12 @@ import { saveReportScheduleAction, sendReportScheduleNowAction, toggleReportSche
  */
 
 type Member = { userId: string; role: string; name: string | null; email: string | null };
-type Defaults = { id?: string; cadence: string; weekday: number; monthDay: number; hour: number; recipients: string[] };
+type Defaults = { id?: string; cadence: string; weekday: number; monthDay: number; hour: number; recipients: string[]; clients: string[] };
+type Client = { id: string; name: string; email: string | null; reports: string };
 
 const ROLE_WORD: Record<string, string> = { ADMIN: "Admin", EDITOR: "Editor", VIEWER: "Viewer" };
 
-function ScheduleForm({ reportKey, members, d, submit }: { reportKey: string; members: Member[]; d: Defaults; submit: string }) {
+function ScheduleForm({ reportKey, members, clients, d, submit }: { reportKey: string; members: Member[]; clients: Client[]; d: Defaults; submit: string }) {
   return (
     <form action={saveReportScheduleAction} className="flex flex-col gap-2 text-xs" data-schedule-form={d.id ?? "new"}>
       <input type="hidden" name="reportKey" value={reportKey} />
@@ -59,8 +61,20 @@ function ScheduleForm({ reportKey, members, d, submit }: { reportKey: string; me
           </label>
         ))}
       </fieldset>
+      {clients.some((c) => c.email) && (
+        <fieldset className="flex flex-col gap-1" data-schedule-clients="">
+          <legend className="text-[var(--mute)] mb-0.5">Clients, without an account</legend>
+          {clients.filter((c) => c.email).map((c) => (
+            <label key={c.id} className="flex items-center gap-1.5">
+              <input type="checkbox" name="client" value={c.id} defaultChecked={d.clients.includes(c.id)} />
+              <span>{c.name}</span>
+              <span className="text-[var(--mute)]">· {c.email}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <p className="text-2xs text-[var(--mute)]">
-        Only members of this workspace can receive it — to send it to a client, invite them as a Viewer (Settings → People).
+        It goes to members of this workspace, and to clients with an email on <a href={CLIENTS_PATH} className="underline">Settings → Clients</a>. Ticking a client also puts this report on their page.
       </p>
       <div><SubmitButton className="btn primary sm">{submit}</SubmitButton></div>
     </form>
@@ -68,10 +82,11 @@ function ScheduleForm({ reportKey, members, d, submit }: { reportKey: string; me
 }
 
 export async function ReportSchedules({ workspaceId, reportKey, admin }: { workspaceId: string; reportKey: string; admin: boolean }) {
-  const [schedules, memberships, tz] = await Promise.all([
+  const [schedules, memberships, tz, clients] = await Promise.all([
     db.reportSchedule.findMany({ where: { workspaceId, reportKey }, orderBy: { createdAt: "asc" } }),
     db.membership.findMany({ where: { workspaceId, status: "active" }, select: { userId: true, role: true, user: { select: { name: true, email: true } } }, orderBy: { createdAt: "asc" } }),
     getPostingTimeZone(workspaceId),
+    db.clientPage.findMany({ where: { workspaceId }, select: { id: true, name: true, email: true, reports: true }, orderBy: { name: "asc" } }),
   ]);
   const members: Member[] = memberships.map((m) => ({ userId: m.userId, role: m.role, name: m.user.name, email: m.user.email }));
   const nameOf = new Map(members.map((m) => [m.userId, m.name ?? m.email ?? "someone"]));
@@ -97,6 +112,9 @@ export async function ReportSchedules({ workspaceId, reportKey, admin }: { works
             const time = { cadence: isCadence(s.cadence) ? s.cadence : "weekly", weekday: s.weekday, monthDay: s.monthDay, hour: s.hour } as const;
             const recipients = parseRecipients(s.recipients);
             const current = recipients.filter((r) => nameOf.has(r));
+            const toClients = parseRecipients(s.clients);
+            const getting = clients.filter((c) => toClients.includes(c.id) && mayReceive(c, reportKey));
+            const names = [...current.map((r) => nameOf.get(r)), ...getting.map((c) => `${c.name} (client)`)];
             return (
               <li key={s.id} className="border border-[var(--line)] rounded-lg p-2.5 text-xs" data-schedule={s.id}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -106,8 +124,9 @@ export async function ReportSchedules({ workspaceId, reportKey, admin }: { works
                   </span>
                 </div>
                 <p className="mt-1">
-                  To {current.length ? current.map((r) => nameOf.get(r)).join(", ") : "nobody who is still a member"}
+                  To {names.length ? names.join(", ") : toClients.length ? "nobody who can still get it" : "nobody who is still a member"}
                   {recipients.length > current.length && <span className="text-[var(--mute)]"> · {recipients.length - current.length} no longer a member</span>}
+                  {toClients.length > getting.length && <span className="text-[var(--mute)]"> · {toClients.length - getting.length} client{toClients.length - getting.length === 1 ? "" : "s"} can&apos;t get it any more</span>}
                 </p>
                 {s.lastResult && (
                   <p className="mt-1 text-[var(--mute)]" data-last-result="">
@@ -128,7 +147,7 @@ export async function ReportSchedules({ workspaceId, reportKey, admin }: { works
                     <details className="w-full mt-1">
                       <summary className="cursor-pointer text-[var(--mute)]">Change</summary>
                       <div className="mt-2">
-                        <ScheduleForm reportKey={reportKey} members={members} d={{ id: s.id, cadence: s.cadence, weekday: s.weekday, monthDay: s.monthDay, hour: s.hour, recipients }} submit="Save changes" />
+                        <ScheduleForm reportKey={reportKey} members={members} clients={clients} d={{ id: s.id, cadence: s.cadence, weekday: s.weekday, monthDay: s.monthDay, hour: s.hour, recipients, clients: toClients }} submit="Save changes" />
                       </div>
                     </details>
                   </div>
@@ -142,7 +161,7 @@ export async function ReportSchedules({ workspaceId, reportKey, admin }: { works
         <details className="mt-3" open={schedules.length === 0}>
           <summary className="cursor-pointer text-xs font-semibold">Add a schedule</summary>
           <div className="mt-2">
-            <ScheduleForm reportKey={reportKey} members={members} d={{ cadence: "weekly", weekday: 1, monthDay: 1, hour: 9, recipients: [] }} submit="Start sending" />
+            <ScheduleForm reportKey={reportKey} members={members} clients={clients} d={{ cadence: "weekly", weekday: 1, monthDay: 1, hour: 9, recipients: [], clients: [] }} submit="Start sending" />
           </div>
         </details>
       )}

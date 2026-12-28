@@ -4,17 +4,20 @@ import { getPublicUrl } from "@/lib/public-url";
 import { writeAudit } from "@/lib/governance";
 import { getPostingTimeZone, zonedParts, zonedTimeToUtc, formatInZone } from "@/lib/social/slots";
 import { reportContent, renderReportEmail } from "@/lib/report-pdf";
+import { clientToken } from "@/lib/share-links";
+import { mayReceive } from "@/lib/client-pages";
 
 /**
  * Scheduled reports (E-MEA-03): a report emailed weekly or monthly to named
  * members of the workspace — client viewers included, which is how a client
  * gets one — through the workspace's own mailbox, like the morning digest.
  *
- * ⚠ MEMBERS ONLY. Recipients are user ids, re-checked against active
- *   memberships at every send: someone removed from the workspace stops
- *   receiving its numbers the same minute, and nobody can type in an outside
- *   address and have the workspace's data mailed there. To add a client,
- *   invite them as a Viewer.
+ * ⚠ MEMBERS, AND CLIENTS AN ADMIN ADDED. Recipients are ids, never typed-in
+ *   addresses, re-checked at every send: someone removed from the workspace
+ *   stops receiving its numbers the same minute. Since 2026-12-27 (the owner's
+ *   "Start the one page for each client") a client without an account can get
+ *   one too: a ClientPage with an email, and only a report ticked for them
+ *   (`mayReceive`). Every admin is told when a client's email is set.
  * ⚠ A MOCKED SEND IS NOT A SEND. With no mailbox connected the mailer logs to
  *   the console; the schedule then says "not delivered", never "sent".
  * ⚠ ONE SEND PER SLOT. The sweep claims a due row by moving `nextAt` on with a
@@ -80,19 +83,20 @@ export function parseRecipients(raw: string | null | undefined): string[] {
   }
 }
 
-export type SendOutcome = { delivered: number; mocked: number; failed: number; dropped: number; result: string };
+export type SendOutcome = { delivered: number; mocked: number; failed: number; dropped: number; droppedClients: number; result: string };
 
 /** The sentence a send leaves on the schedule. Pure. */
-export function outcomeSentence(o: Omit<SendOutcome, "result">, opts: { manual?: boolean } = {}): string {
+export function outcomeSentence(o: Omit<SendOutcome, "result" | "droppedClients"> & { droppedClients?: number }, opts: { manual?: boolean } = {}): string {
   const total = o.delivered + o.mocked + o.failed;
   const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
   let s: string;
-  if (total === 0) s = "Not sent — none of its recipients is still a member of this workspace.";
+  if (total === 0) s = o.droppedClients ? "Not sent — nobody it goes to can get it any more." : "Not sent — none of its recipients is still a member of this workspace.";
   else if (o.delivered === 0 && o.failed === 0) s = "Not delivered — no mailbox is connected for this workspace, so it went nowhere. Connect one in Settings → Connections.";
   else if (o.delivered === total) s = `Sent to ${people(o.delivered)}.`;
   else if (o.delivered === 0) s = `Not delivered — sending failed for all ${people(o.failed)}.`;
   else s = `Sent to ${o.delivered} of ${people(total)} — ${o.failed + o.mocked} didn't go.`;
   if (o.dropped && total > 0) s += ` ${o.dropped === 1 ? "One recipient is" : `${o.dropped} recipients are`} no longer a member and ${o.dropped === 1 ? "was" : "were"} left out.`;
+  if (o.droppedClients) s += ` ${o.droppedClients === 1 ? "One client was" : `${o.droppedClients} clients were`} left out: removed, without an email, or no longer given this report.`;
   return opts.manual ? `${s} (sent by hand)` : s;
 }
 
@@ -104,26 +108,34 @@ export async function sendReportSchedule(scheduleId: string, opts: { manual?: bo
   if (!content) {
     const result = "Paused — the report it sends no longer exists.";
     await db.reportSchedule.update({ where: { id: s.id }, data: { enabled: false, lastResult: result, lastAttemptAt: new Date() } });
-    return { delivered: 0, mocked: 0, failed: 0, dropped: 0, result };
+    return { delivered: 0, mocked: 0, failed: 0, dropped: 0, droppedClients: 0, result };
   }
   const wanted = parseRecipients(s.recipients);
   const members = await db.membership.findMany({
     where: { workspaceId: s.workspaceId, status: "active", userId: { in: wanted } },
     select: { userId: true, user: { select: { email: true } } },
   });
-  const to = members.filter((m) => m.user.email);
+  const people = members.filter((m) => m.user.email);
+  const wantedClients = parseRecipients(s.clients);
+  const clients = wantedClients.length
+    ? (await db.clientPage.findMany({ where: { workspaceId: s.workspaceId, id: { in: wantedClients } }, select: { id: true, email: true, linkNo: true, reports: true } })).filter((c) => mayReceive(c, s.reportKey))
+    : [];
   const origin = (await getPublicUrl()).replace(/\/+$/, "");
   const mail = renderReportEmail(content, { origin, cadence: s.cadence });
   const mailer = emailFor(s.workspaceId);
-  const o = { delivered: 0, mocked: 0, failed: 0, dropped: wanted.length - to.length };
+  const o = { delivered: 0, mocked: 0, failed: 0, dropped: wanted.length - people.length, droppedClients: wantedClients.length - clients.length };
+  const to = [
+    ...people.map((m) => ({ email: m.user.email!, mail })),
+    ...clients.map((c) => ({ email: c.email!, mail: renderReportEmail(content, { origin, cadence: s.cadence, client: { page: `${origin}/c/${encodeURIComponent(clientToken(c.id, c.linkNo))}` } }) })),
+  ];
   for (const m of to) {
     try {
-      const res = await mailer.send({ to: m.user.email!, subject: mail.subject, html: mail.html, text: mail.text });
+      const res = await mailer.send({ to: m.email, subject: m.mail.subject, html: m.mail.html, text: m.mail.text });
       if (res.mocked) o.mocked++;
       else o.delivered++;
     } catch (e) {
       o.failed++;
-      console.error(`[reports] ${s.id} to ${m.user.email} failed:`, e instanceof Error ? e.message : e);
+      console.error(`[reports] ${s.id} to ${m.email} failed:`, e instanceof Error ? e.message : e);
     }
   }
   const result = outcomeSentence(o, { manual: opts.manual });

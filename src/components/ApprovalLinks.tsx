@@ -2,7 +2,7 @@ import { UserCheck } from "lucide-react";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getPublicUrl } from "@/lib/public-url";
-import { shareToken } from "@/lib/share-links";
+import { clientToken, shareToken } from "@/lib/share-links";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
 import { heldTitle, linkLine } from "@/lib/social/approvals-view";
 import { revokeShareLinkAction } from "@/app/actions/share-links";
@@ -19,7 +19,7 @@ import { revokeShareLinkAction } from "@/app/actions/share-links";
  */
 export async function ApprovalLinks({ workspaceId, back, alone = false }: { workspaceId: string; back: string; alone?: boolean }) {
   const [links, origin, tz] = await Promise.all([
-    db.shareLink.findMany({ where: { workspaceId, kind: "post-approval" }, orderBy: { createdAt: "desc" }, take: 20 }),
+    db.shareLink.findMany({ where: { workspaceId, kind: "post-approval" }, orderBy: { createdAt: "desc" }, take: 20, include: { client: { select: { id: true, linkNo: true } } } }),
     getPublicUrl(),
     getPostingTimeZone(workspaceId),
   ]);
@@ -38,7 +38,7 @@ export async function ApprovalLinks({ workspaceId, back, alone = false }: { work
         <span className="font-mono text-micro font-normal text-[var(--mute)]">{open.length ? `${open.length} waiting on a client` : "none out"}</span>
       </summary>
       <p className="text-2xs text-[var(--mute)] mt-1.5 mb-0">
-        Made with Ask a client on a waiting post. A link closes once its client answers, on its date, or when you turn it off.
+        Made with Ask a client on a waiting post. A link closes once its client answers, on its date, or when you turn it off. A post on a client&apos;s page shows that page&apos;s link.
       </p>
       <ul className="mt-2 flex flex-col gap-1.5 m-0 p-0 list-none">
         {links.map((l) => {
@@ -51,7 +51,7 @@ export async function ApprovalLinks({ workspaceId, back, alone = false }: { work
               <div className="text-[var(--mute)]">{line}</div>
               {live && (
                 <div className="flex items-center gap-1.5 mt-1">
-                  <input readOnly value={`${base}/a/${shareToken(l.id)}`} className="flex-1 min-w-0 font-code text-2xs" aria-label="The link to send" data-approval-url="" />
+                  <input readOnly value={l.client ? `${base}/c/${clientToken(l.client.id, l.client.linkNo)}` : `${base}/a/${shareToken(l.id)}`} className="flex-1 min-w-0 font-code text-2xs" aria-label="The link to send" data-approval-url="" />
                   <form action={revokeShareLinkAction}>
                     <input type="hidden" name="id" value={l.id} />
                     <input type="hidden" name="back" value={back} />

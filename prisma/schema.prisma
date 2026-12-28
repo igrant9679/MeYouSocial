@@ -101,6 +101,7 @@ model Workspace {
   reportSchedules ReportSchedule[]
   engageAssignments EngageAssignment[]
   shareLinks      ShareLink[]
+  clientPages     ClientPage[]
   sitePages       SitePage[]
   brandKit        BrandKit?
   motifDirectives MotifDirective[]
@@ -965,7 +966,7 @@ model KeywordWeek {
 }
 
 // E-MEA-03: a report emailed on a schedule to named MEMBERS of the workspace
-// (client viewers included). Recipients are user ids, re-checked at every send.
+// (client viewers included), and to clients added on Settings → Clients. Both are ids, re-checked at every send.
 model ReportSchedule {
   id            String    @id @default(cuid())
   workspaceId   String
@@ -975,6 +976,7 @@ model ReportSchedule {
   monthDay      Int       @default(1) // 1–28 — monthly
   hour          Int       @default(9) // wall clock in the workspace's posting zone
   recipients    String    @default("[]") // JSON array of userIds
+  clients       String    @default("[]") // JSON array of ClientPage ids (2026-12-27): clients without an account
   enabled       Boolean   @default(true)
   nextAt        DateTime
   lastAttemptAt DateTime?
@@ -995,7 +997,7 @@ model ReportSchedule {
 model ShareLink {
   id           String    @id @default(cuid())
   workspaceId  String
-  kind         String    // report
+  kind         String    // report | post-approval | article-approval
   targetKey    String    // the report's key
   label        String?   // who it's for, in the admin's words
   expiresAt    DateTime
@@ -1004,10 +1006,40 @@ model ShareLink {
   views        Int       @default(0)
   lastViewedAt DateTime?
   createdAt    DateTime  @default(now())
+  // Sent to a client's page (2026-12-27): it shows there as well as at its own address.
+  clientId      String?
+  // What the client answered: approved | changes. Null while open, and when it was turned off or ran out unanswered.
+  answer        String?
+  answeredAt    DateTime?
+  // The title the client saw when they answered; the post or article may be edited afterwards.
+  answeredTitle String?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  client    ClientPage? @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, kind, targetKey])
+  @@index([clientId])
+}
+
+// One page for each client (2026-12-27): a standing address that lists what waits for this client's answer and the
+// reports they may read. The token is <id>.<HMAC of id and linkNo>; raising linkNo turns the old address off.
+model ClientPage {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  name         String
+  email        String?   // where a scheduled report goes; never anything else
+  reports      String    @default("[]") // JSON array of report keys they may read
+  linkNo       Int       @default(1)
+  views        Int       @default(0)
+  lastViewedAt DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  shareLinks ShareLink[]
+
+  @@index([workspaceId])
 }
 
 // The three-mode autonomy dial: one row per governed function per workspace.

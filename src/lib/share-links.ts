@@ -22,9 +22,17 @@ export const SHARE_DAYS = [7, 30, 90] as const;
 /** How long a client approval link stays open (E-SOC-03). */
 export const APPROVAL_DAYS = [3, 7, 14] as const;
 
-function signature(id: string): string {
-  return createHmac("sha256", `share:${env.AUTH_SECRET}`).update(id).digest("base64url").slice(0, 32);
+function sign(purpose: "share" | "client", what: string): string {
+  return createHmac("sha256", `${purpose}:${env.AUTH_SECRET}`).update(what).digest("base64url").slice(0, 32);
 }
+const signature = (id: string) => sign("share", id);
+
+/** The two parts of a token, or null when it isn't shaped like one. */
+function split(token: string): { id: string; sig: string } | null {
+  const dot = token.lastIndexOf(".");
+  return env.AUTH_SECRET && dot >= 1 ? { id: token.slice(0, dot), sig: token.slice(dot + 1) } : null;
+}
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** The token for a link id. */
 export function shareToken(id: string): string {
@@ -33,25 +41,64 @@ export function shareToken(id: string): string {
 
 /** The link id a token names, if its signature holds. Pure apart from the key. */
 export function verifyShareToken(token: string): string | null {
-  if (!env.AUTH_SECRET) return null;
-  const dot = token.lastIndexOf(".");
-  if (dot < 1) return null;
-  const id = token.slice(0, dot);
-  const sig = token.slice(dot + 1);
-  const want = signature(id);
-  if (sig.length !== want.length) return null;
-  return timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? id : null;
+  const t = split(token);
+  return t && same(t.sig, signature(t.id)) ? t.id : null;
 }
 
-export type OpenShare = { id: string; workspaceId: string; workspaceName: string; kind: string; targetKey: string; label: string | null; expiresAt: Date };
+/**
+ * The address of a client's standing page (2026-12-27): `<id>.<signature>` like a link's, signed under its own key so
+ * neither kind can be used as the other, and over the page's `linkNo` too, so raising that number turns the old
+ * address off. Unlike a link it has no last day; it ends with a new link, or when the client is removed.
+ */
+export function clientToken(id: string, linkNo: number): string {
+  return `${id}.${sign("client", `${id}:${linkNo}`)}`;
+}
+
+/** The id a client token names; `openClientPage` then checks its signature against the page's current number. */
+export function clientTokenId(token: string): string | null {
+  return split(token)?.id ?? null;
+}
+
+export function clientTokenHolds(token: string, page: { id: string; linkNo: number }): boolean {
+  return same(token, clientToken(page.id, page.linkNo));
+}
+
+export type OpenShare = {
+  id: string; workspaceId: string; workspaceName: string; kind: string; targetKey: string; label: string | null; expiresAt: Date;
+  /** The client whose page it was sent to, if it was. */
+  client?: { id: string; linkNo: number } | null;
+};
 
 /** The live link a token opens — null when the signature is wrong, the link was turned off, or it expired. */
 export async function openShare(token: string): Promise<OpenShare | null> {
   const id = verifyShareToken(token);
   if (!id) return null;
-  const link = await db.shareLink.findUnique({ where: { id }, include: { workspace: { select: { name: true, deletedAt: true } } } });
+  const link = await db.shareLink.findUnique({ where: { id }, include: { workspace: { select: { name: true, deletedAt: true } }, client: { select: { id: true, linkNo: true } } } });
   if (!link || link.revokedAt || link.expiresAt <= new Date() || link.workspace.deletedAt) return null;
-  return { id: link.id, workspaceId: link.workspaceId, workspaceName: link.workspace.name, kind: link.kind, targetKey: link.targetKey, label: link.label, expiresAt: link.expiresAt };
+  return { id: link.id, workspaceId: link.workspaceId, workspaceName: link.workspace.name, kind: link.kind, targetKey: link.targetKey, label: link.label, expiresAt: link.expiresAt, client: link.client };
+}
+
+/**
+ * One approval link for a post or an article, for a client's page or for a single person. Any older open link for the
+ * same thing is turned off first, so one answer counts. The caller has checked that it waits and who may send it.
+ */
+export async function makeApprovalLink(i: { workspaceId: string; kind: "post-approval" | "article-approval"; targetKey: string; label: string | null; days: number; userId: string; clientId?: string | null }) {
+  const [, link] = await db.$transaction([
+    db.shareLink.updateMany({ where: { workspaceId: i.workspaceId, kind: i.kind, targetKey: i.targetKey, revokedAt: null }, data: { revokedAt: new Date() } }),
+    db.shareLink.create({ data: { workspaceId: i.workspaceId, kind: i.kind, targetKey: i.targetKey, label: i.label, expiresAt: new Date(Date.now() + i.days * 86_400_000), createdById: i.userId, clientId: i.clientId ?? null } }),
+  ]);
+  return link;
+}
+
+/**
+ * Who an approval link is for, from a form's `clientId` (one of this workspace's clients) or its `label`. Null when the
+ * client it names isn't one of this workspace's: nothing is sent.
+ */
+export async function readRecipient(workspaceId: string, formData: FormData): Promise<{ clientId: string | null; label: string | null } | null> {
+  const clientId = String(formData.get("clientId") ?? "").trim();
+  if (!clientId) return { clientId: null, label: String(formData.get("label") ?? "").trim().slice(0, 80) || null };
+  const c = await db.clientPage.findFirst({ where: { id: clientId, workspaceId }, select: { id: true, name: true } });
+  return c ? { clientId: c.id, label: c.name } : null;
 }
 
 export type Branding = { name: string; color: string; logo: Buffer | null };

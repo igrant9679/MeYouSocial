@@ -185,6 +185,18 @@ AI: the article's Results group → From AI. "In Google's AI answers" = Search C
 The content audit (Articles → Audit) now takes every page's position, clicks and impressions from Search Console's last 28 days (not only articles published from Publisher); a page Google showed in no searches says so.`,
   },
   {
+    id: "client-pages",
+    title: "One page for each client: approvals and reports at one link, reports emailed without an account",
+    keywords: ["client", "clients", "page", "portal", "one link", "approve", "approval", "report", "email", "schedule", "no account", "take back", "new link", "ask a client"],
+    body: `Since 2026-12-27.
+Settings → Clients (/setup/clients, admins). Add a client = a name and, if reports should be emailed to them, one email address. Each client has ONE link that stays the same and has no last day; it opens a page without an account, in the workspace's colours and logo: what waits for their answer (soonest planned first, each opening to Read and answer: Approve, or changes with a note, then back to their page), the reports ticked for them (read, or PDF), and their last ten answers.
+Nothing appears on a client's page by itself. An admin sends each post (waiting for approval) or article (at final approval): tick them on the client under "Waiting here, with no client yet", or pick the client's name in Ask a client on Approvals or in an article's Going out group. "Someone else, by a link of its own" there makes a single link as before. They have 3, 7 or 14 days; then it leaves their page unanswered. Take back removes it early. While an article waits for a client the engine doesn't publish it. No email goes out when something is added: the client sees it on opening their link, so the admin tells them the first time.
+Answers work as with single links: they act in the sender's name, so if the sender is no longer an admin the item isn't shown to the client and the Clients page says to take it back and send again. One post or article is with one client at a time.
+Reports by email: on the report, Email this report on a schedule lists clients that have an email. Ticking one also puts the report on their page; unticking the report on the client stops the emails. The email carries the numbers and links to their page. It goes from the workspace's notification mailbox.
+Make a new link (under "It reached the wrong person?") stops the old address at once, items included; what waits moves over. Remove this client ends the page, its open items and their emails. All admins are told when a client's email is set or changed.
+I can't add clients or send things to them myself: it hands content to people outside the workspace, so an admin does it on that page.`,
+  },
+  {
     id: "clients-and-team-chats",
     title: "Clients and teams in the loop: a client approves an article, notices in Slack and Telegram, notice emails",
     keywords: ["client", "approve", "approval link", "ask a client", "send back", "article", "slack", "telegram", "chat", "channel", "webhook", "bot", "notices", "notifications", "weekly summary", "email", "bell", "mark read"],
