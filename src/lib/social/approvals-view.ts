@@ -43,7 +43,11 @@ export function heldTitle(text: string): string {
   if (title) return title;
   const run = previewText(body);
   if (!run) return "(image only)";
-  return run.length > 90 ? `${run.slice(0, 89).trimEnd()}…` : run;
+  if (run.length <= 90) return run;
+  // Cut between words, unless that would leave little of it (a long address, a language without spaces).
+  const cut = run.slice(0, 90);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 60 ? cut.slice(0, space) : cut.slice(0, 89)).trimEnd()}…`;
 }
 
 /** Who a post is by: the person's name when one is known, else what made it. An AI app's post says so either way: the
