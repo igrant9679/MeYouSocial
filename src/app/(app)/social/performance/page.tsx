@@ -120,7 +120,8 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
                   <span className="flex-1" />
                   <span className="font-mono text-micro text-[var(--mute)]">{n.posts} post{n.posts === 1 ? "" : "s"}</span>
                 </div>
-                <div className="grid grid-cols-4 gap-2">
+                {/* As wide as their words, wrapping before they touch: four equal columns ran the labels into each other (2026-12-27). */}
+                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1" data-perf-figures>
                   <Metric label="impressions" value={n.impressions} />
                   <Metric label="engagement" value={n.engagement} />
                   <Metric label="clicks" value={n.clicks} />
@@ -211,7 +212,7 @@ function Metric({ label, value, suffix = "" }: { label: string; value: number | 
           ? <span className="text-[var(--mute)]" title="Not reported by this network">—</span>
           : `${value.toLocaleString("en-GB")}${suffix}`}
       </div>
-      <div className="font-mono text-micro uppercase tracking-wider text-[var(--mute)]">{label}</div>
+      <div className="font-mono text-micro text-[var(--mute)] whitespace-nowrap">{label}</div>
     </div>
   );
 }
