@@ -1,4 +1,5 @@
-import { listZernioAccounts, listZernioAnalytics, listZernioPosts, type ZernioAccountInfo, type ZernioAnalyticsRow, type ZernioListedPost } from "@/lib/zernio";
+import { listZernioAccounts, listZernioAnalytics, listZernioFollowers, listZernioPosts, type ZernioAccountInfo, type ZernioAnalyticsRow, type ZernioListedPost } from "@/lib/zernio";
+import type { FollowerCount } from "@/lib/zernio/counts";
 
 /**
  * The same questions asked of both versions of Zernio's API, and what differs (2026-12-26) — for the operator to press
@@ -87,6 +88,16 @@ export function compareResults(a: ZernioAnalyticsRow[], b: ZernioAnalyticsRow[])
   return { ...out, note: `In ${rows}, version 1 says 0 for a figure the network doesn't give, and version 2 leaves it blank (${which}). That is expected.` };
 }
 
+/** Each account's newest count. Version 1 may say 0 where a network gives none, so a 0 is left out on both sides. */
+export function compareFollowers(a: Map<string, FollowerCount[]>, b: Map<string, FollowerCount[]>, name: (accountId: string) => string): Compared {
+  const newest = (m: Map<string, FollowerCount[]>) => [...m].flatMap(([id, days]) => {
+    const last = days.reduce<FollowerCount | null>((x, d) => (!x || d.day > x.day ? d : x), null);
+    return last && last.followers > 0 ? [{ id, followers: last.followers }] : [];
+  });
+  return join("Follower counts", newest(a), newest(b), (x) => x.id, (x) => name(x.id), (x, y) =>
+    Math.abs(x.followers - y.followers) > Math.max(5, Math.max(x.followers, y.followers) * 0.02) ? [`${x.followers} against ${y.followers}`] : []);
+}
+
 /** One line a person can read: what was the same, and the first few things that weren't. */
 export function comparedLine(rows: Compared[]): { same: boolean; text: string } {
   const same = rows.every((r) => r.differ.length === 0);
@@ -113,5 +124,8 @@ export async function compareVersions(profileId: string, workspaceId: string): P
       return r.rows;
     }),
   ]);
-  return comparedLine([compareAccounts(...accounts), comparePosts(...posts), compareResults(...results)]);
+  const names = new Map(accounts.flat().map((a) => [a.id, `${a.platform} ${a.username ?? a.displayName ?? a.id}`]));
+  const accountIds = [...names.keys()];
+  const followers = await both((api) => listZernioFollowers({ accountIds, fromDate, toDate: new Date(), workspaceId, api }));
+  return comparedLine([compareAccounts(...accounts), comparePosts(...posts), compareResults(...results), compareFollowers(...followers, (id) => names.get(id) ?? id)]);
 }

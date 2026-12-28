@@ -488,12 +488,15 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "results_summary",
-    description: "Measure: search impressions and clicks by week, the tracked posts with positions and deltas, social engagement by network. Measured numbers only; a dash means not measured.",
+    description: "Measure: search impressions and clicks by week, the tracked posts with positions and deltas, social engagement by network, and each account's followers with the change over 30 days. Measured numbers only; a dash means not measured.",
     args: {},
     readOnly: true,
     async run(_a, ctx) {
       const [{ weeklySeries, postPerformance, hasSeriesData }, { readingsForWorkspace, byNetwork }] = await Promise.all([import("@/lib/dashboard-data"), import("@/lib/social/performance")]);
-      const [series, perf, readings] = await Promise.all([weeklySeries(ctx.workspaceId, 8), postPerformance(ctx.workspaceId, 12), readingsForWorkspace(ctx.workspaceId, new Date(Date.now() - 30 * 86_400_000)).catch(() => [])]);
+      const { followerSummary } = await import("@/lib/social/followers");
+      const { followerWords } = await import("@/lib/report-words");
+      const { networkFor } = await import("@/lib/social/networks");
+      const [followers, series, perf, readings] = await Promise.all([followerSummary(ctx.workspaceId, { since: new Date(Date.now() - 30 * 86_400_000) }), weeklySeries(ctx.workspaceId, 8), postPerformance(ctx.workspaceId, 12), readingsForWorkspace(ctx.workspaceId, new Date(Date.now() - 30 * 86_400_000)).catch(() => [])]);
       const nets = byNetwork(readings as never);
       return [
         // ⚠ A dash, not a zero, for a week nobody measured — otherwise the
@@ -503,6 +506,7 @@ export const TOOLS: Tool[] = [
           : "search analytics: not measured (connect Search Console + GA4 under /admin/analytics)",
         perf.length ? `posts: ${perf.map((p) => `"${p.title.slice(0, 40)}" pos ${p.position?.toFixed(1) ?? "—"}${p.prevPosition != null && p.position != null ? ` (${p.prevPosition - p.position >= 0 ? "▲" : "▼"}${Math.abs(p.prevPosition - p.position).toFixed(1)})` : ""} clicks ${p.clicks ?? "—"}`).join("; ")}` : "posts: none tracked yet",
         Array.isArray(nets) && nets.length ? `social by network: ${JSON.stringify(nets).slice(0, 400)}` : "social engagement: not measured yet",
+        `followers, change over 30 days: ${followerWords(followers, 4, (p) => networkFor(p)?.label ?? p).lines.map((l) => l.text).join("; ").slice(0, 900)}`,
       ].join("\n");
     },
   },
@@ -1226,12 +1230,13 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "sync_performance",
-    description: "Pull social engagement now instead of waiting for the sweep.",
+    description: "Pull social engagement and follower counts now instead of waiting for the sweep.",
     args: {},
     async run(_a, ctx) {
       const { syncWorkspaceSocialPerformance } = await import("@/lib/social/performance");
-      const r = await syncWorkspaceSocialPerformance(ctx.workspaceId);
-      return `synced: ${JSON.stringify(r).slice(0, 200)}`;
+      const { syncFollowers } = await import("@/lib/social/followers");
+      const [r, f] = await Promise.all([syncWorkspaceSocialPerformance(ctx.workspaceId), syncFollowers(ctx.workspaceId, { force: true })]);
+      return `synced: ${JSON.stringify(r).slice(0, 200)}${f.message ? ` · ${f.message}` : ""}`;
     },
   },
 

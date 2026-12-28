@@ -2524,14 +2524,31 @@ model ZernioAccount {
   intentionalDisconnectAt DateTime?
   /** When health was last read back from Zernio. Null = never reconciled. */
   healthCheckedAt      DateTime?
+  /** When its follower counts were last asked for. Null = never: the first ask reads a year back. */
+  followersReadAt      DateTime?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  followers FollowerReading[]
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, accountId])
   @@index([workspaceId, platform])
+}
+
+// How many followers an account had on a day (2026-12-28), as its network told Zernio, which counts once a day. A count
+// is a level, not a flow: growth is one reading taken from another, never a sum. A day nobody counted has no row.
+model FollowerReading {
+  id        String   @id @default(cuid())
+  accountId String // ZernioAccount.id, this app's own row
+  day       DateTime // UTC midnight of the day it is for
+  followers Int
+  createdAt DateTime @default(now())
+
+  account ZernioAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, day])
 }
 
 // ---- Social scheduler (Hootsuite/Buffer-style) ------------------------------

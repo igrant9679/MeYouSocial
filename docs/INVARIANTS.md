@@ -4620,11 +4620,11 @@ question cards and the Video studio card are gone; the tabs and every page under
   errors. `settings-list-eval` 87 of 87; 19 mutations, none survived. Not exercised: Video studio changed (not
   pressed); a token budget past 100 %; a held workspace.
 
-## ⚠ Measure is one summary: four figures, one chart, what worked and what is slipping, and the page owns no data (2026-12-06, the "Measure" mock-up; the owner's "Build Measure")
+## ⚠ Measure is one summary: six figures, one chart, what worked and what is slipping, and the page owns no data (2026-12-06, the "Measure" mock-up; the owner's "Build Measure")
 
 `/measure` (`app/(app)/measure/page.tsx`, the Summary tab of Measure's Overview group) is ONE page: the period and its
-words, four figures (search impressions, search clicks, social engagement, video views — each against the period
-before), one chart of the figure picked, a table of **what worked and what is slipping**, and beside it the goals, the
+words, six figures (search impressions, search clicks, key events, social engagement, followers, video views — each against
+the period before, followers against the period's start), one chart of the figure picked, a table of **what worked and what is slipping**, and beside it the goals, the
 channels and the notes. The channel cards, the Losing clicks list, the weekly chart and the page's own range picker are
 gone; every tab and page under Measure is unchanged.
 
@@ -6364,3 +6364,23 @@ features are version 2 only. **Every switch starts on version 1**, and version 1
   network not on the list is still a difference. Such a figure shows as a dash on version 2, which is right: nobody measured it.
 - Turn the switches on from the top, for one workspace, after the comparison says the same. **Reading** has been on for LSI
   Media since 2026-12-27 and read its accounts and results the same as version 1; the other three are not proven on Zernio.
+
+## ⚠ Followers and how they grow (2026-12-28, the owner's "Start follower growth")
+
+`FollowerReading` keeps one count per account per day, at UTC midnight of the day it is for. `lib/social/followers.ts` reads
+Zernio (`listZernioFollowers`: version 1's follower-stats, or version 2's account metrics, under the Reading switch), stores
+and loads; `lib/social/follower-growth.ts` is what the counts mean, pure (`npm run eval:followers`).
+
+- ⚠ **A count is a level.** Growth is the latest reading less the one at the period's start (up to 7 days before it).
+  Never sum readings, and never set the figure against "the period before".
+- ⚠ **An account first counted inside the period has grown only since that count.** Its existing followers were added to
+  what we know, not gained: `whole` is false and the row says from which day. On the chart its bar rises by them, and the
+  line under the chart names the account and the day (`joined`).
+- **No count is a dash with why.** An account whose every reading is 0 counts as having none (`counted`): version 1 answers
+  0 where a network gives nothing.
+- The total adds accounts up, so every surface says "across N accounts", and a person following two is counted twice.
+- Read about once a day per account (`followersReadAt`; the analytics sweep calls every six hours). The first ask goes back
+  364 days, as far as Zernio answers; later ones 30 days, or as far as the gap. A read that fails part way stores nothing
+  for the accounts it hadn't reached and leaves their `followersReadAt`, so they are asked again.
+- Only connected accounts are shown. A disconnected one keeps its readings and leaves the total, on both sides of the growth.
+- The report's `followers` block reads our own rows only: a client's page may not call an outside service.

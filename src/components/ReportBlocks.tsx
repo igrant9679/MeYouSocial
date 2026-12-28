@@ -6,12 +6,14 @@ import { AreaChart, HBars } from "@/components/charts";
 import { marksFor } from "@/lib/chart-annotations";
 import { ChartMarkList } from "@/components/ChartMarks";
 import type { BlockKey } from "@/lib/report-defs";
-import { auditSummary, autopilotBudget, motifMix, pipelineCounts, pipelineVelocity, positionBuckets, reviewAwaitingImages, socialByNetwork } from "@/lib/report-readings";
+import { auditSummary, autopilotBudget, followersFor, motifMix, pipelineCounts, pipelineVelocity, positionBuckets, reviewAwaitingImages, socialByNetwork } from "@/lib/report-readings";
 import { EmptyState } from "@/components/EmptyState";
 import { daysAgo } from "@/lib/request-time";
 import { formatZonedMoment } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { CsvButton } from "@/components/CsvButton";
+import { FollowersTable } from "@/components/FollowersTable";
+import { growthWords, totalWords } from "@/lib/social/follower-growth";
 
 /**
  * Report blocks — each one is an async server component that loads its own
@@ -337,6 +339,24 @@ export async function ReportBlock({ block, workspaceId, weeks, canAct = true }: 
                 </tbody>
               </table>
             </div>
+          )}
+        </Card>
+      );
+    }
+
+    case "followers": {
+      const { accounts, total, end } = await followersFor(workspaceId, weeks);
+      const grew = growthWords(total);
+      return (
+        <Card title={`Followers — change over the last ${weeks} weeks`}>
+          {accounts.length === 0 ? (
+            <Empty>No social account is connected, so there are no followers to count.</Empty>
+          ) : (
+            <>
+              {total.value !== null && <p className="text-xs m-0 mb-1"><b>{totalWords(total)}</b>{grew ? `, ${grew}` : ""}</p>}
+              <FollowersTable rows={accounts} end={end} csv="report-followers" />
+              <p className="text-micro text-[var(--mute)] mt-2 mb-0">Counts are for the whole account, as each network reported them. Someone who follows two accounts is counted in both.</p>
+            </>
           )}
         </Card>
       );

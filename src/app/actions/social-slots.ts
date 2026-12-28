@@ -282,10 +282,12 @@ export async function syncSocialPerformanceAction() {
   const backTo: Flash = tabFlash("/social/performance");
   const { workspace } = await requireRole("EDITOR");
   const { syncWorkspaceSocialPerformance } = await import("@/lib/social/performance");
-  const out = await syncWorkspaceSocialPerformance(workspace.id);
+  const { syncFollowers } = await import("@/lib/social/followers");
+  const [out, counts] = await Promise.all([syncWorkspaceSocialPerformance(workspace.id), syncFollowers(workspace.id, { force: true })]);
   revalidatePath("/social", "layout");
   revalidatePath("/insights");
-  backTo(out.message, out.rowsWritten > 0 || out.skipped || out.targetsPolled === 0 ? "ok" : "err");
+  revalidatePath("/measure");
+  backTo([out.message, counts.message].filter(Boolean).join(" "), counts.ok && (out.rowsWritten > 0 || out.skipped || out.targetsPolled === 0) ? "ok" : "err");
 }
 
 // ---- Using the queue -----------------------------------------------------------

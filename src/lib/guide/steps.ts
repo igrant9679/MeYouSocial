@@ -444,7 +444,7 @@ export const STEPS: GuideStep[] = [
     track: "measure",
     title: "What worked, and what is slipping",
     body:
-      "Measure opens on one period: four figures against the period before, a chart of the one you press, and a table of " +
+      "Measure opens on one period: six figures against how things were before, a chart of the one you press, and a table of " +
       "your best articles, posts and videos with every slipping article after them. More like this turns a winner into " +
       "a new idea; a slipping article gets a refresh idea.",
     anchor: "nav/measure",

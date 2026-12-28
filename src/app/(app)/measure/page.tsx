@@ -11,6 +11,7 @@ import { channelOverview, nearestAuditWindow } from "@/lib/channel-overview";
 import { goalProgress } from "@/lib/goals";
 import { cachedYoutubeAudit } from "@/lib/youtube/analytics";
 import { requestNow } from "@/lib/request-time";
+import { networkFor } from "@/lib/social/networks";
 import {
   articleResults, auditForChart, engagementSeries, keyEventTotals, networkEngagement, searchSeries, socialResults, videoResults, viewsSeries,
 } from "@/lib/measure-data";
@@ -19,6 +20,8 @@ import { keyEventsReason, marksNone, readKeyEventSetup } from "@/lib/key-events"
 import { keywordMovers, posText } from "@/lib/keyword-positions";
 import { readIndexStatus } from "@/lib/analytics/url-inspection";
 import { indexedCount, isIndexed } from "@/lib/get-found";
+import { followerSources, summarise } from "@/lib/social/followers";
+import { followerSeries, growthChip, readingDay } from "@/lib/social/follower-growth";
 import {
   METRICS, barsFor, bucketSpans, buildRows, channelRows, chartAlt, chartNote, chartPlan, chipCounts, emptyRowsLine, figuresFor, filterRows,
   goalsTitle, lettersFor, madeHref, madeNotice, measureHref, parseMade, parseView, productionLine, rangeLine, seriesEnd, shortDay, unmeasuredBars,
@@ -29,7 +32,7 @@ import {
 } from "@/components/MeasureSummary";
 
 // Measure → Summary as one screen (2026-12-06, the "Measure" mock-up, the owner's "Build Measure"):
-// four figures that pick the chart, the chart with what happened marked, one table of what worked
+// six figures that pick the chart, the chart with what happened marked, one table of what worked
 // and what is slipping with a next step per row, and the goals, the channels and the notes beside.
 // It owns no data: the numbers are the collectors the Measure tabs use (lib/measure-data.ts), the
 // words are lib/measure-summary.ts, and the view is the address (show, only, more, goals, made).
@@ -50,7 +53,7 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
   const ytDays = nearestAuditWindow(range.days);
   const back = measureHref(view, { more: null, goals: false, made: null });
 
-  const [cards, goals, decaying, articles, social, networks, ytStored, keyTotals, ga4, keySetup, movers, keywordCount] = await Promise.all([
+  const [cards, goals, decaying, articles, social, networks, ytStored, keyTotals, ga4, keySetup, movers, keywordCount, followerRows] = await Promise.all([
     // E-MEA-18: every channel over the range against the period before — the same collectors as the tabs.
     channelOverview(workspace.id, range),
     // E-MEA-05: each goal's pace, to the data for search, to now for counts.
@@ -68,7 +71,9 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
     readKeyEventSetup(workspace.id),
     keywordMovers(workspace.id).catch(() => null),
     db.keyword.count({ where: { workspaceId: workspace.id, status: "active" } }),
+    followerSources(workspace.id),
   ]);
+  const followers = summarise(followerRows, range, now).total;
   // Get found, part B (2026-12-19): how many live articles Google has indexed, as last asked (weekly).
   const [indexStatus, livePosts] = await Promise.all([
     readIndexStatus(workspace.id).catch(() => null),
@@ -93,6 +98,11 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
       ? { value: null, previous: null, note: "This site marks no key events in GA4" }
       : { value: keyTotals.value, previous: keyTotals.previous, note: keyEventsReason({ ga4: !!ga4, setup: keySetup, measured: keyTotals.value != null }) || null },
     engagement: { value: engagement.value, previous: engagement.previous, note: sentInRange > 0 ? "Sent, but nothing pulled back from the networks yet" : "Nothing sent from here in this period" },
+    followers: {
+      value: followers.value, previous: null, chip: growthChip(followers),
+      note: followerRows.length ? "No network has given a count for these days yet" : "No social account connected",
+      source: followers.uncounted ? `${followers.counted} of ${followers.counted + followers.uncounted} accounts, since the period began` : undefined,
+    },
     views: { value: yt.headline.value, previous: yt.headline.previous, note: ytReason },
   };
   const figures = figuresFor(input, view.show);
@@ -101,12 +111,20 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
   let spans: Array<{ from: Date; to: Date }>;
   let values: Array<number | null>;
   let end: Date;
+  // Accounts whose counting began inside the chart: their bar rises by everyone who already followed them.
+  let joined: ReturnType<typeof followerSeries>["joined"] = [];
   if (view.show === "impressions" || view.show === "clicks" || view.show === "keyEvents") {
     const s = await searchSeries(workspace.id, plan, now);
     spans = s.spans; values = view.show === "keyEvents" && marksNone(keySetup) ? s.spans.map(() => null) : s[view.show]; end = s.end;
   } else if (view.show === "engagement") {
     const s = await engagementSeries(workspace.id, plan, now);
     spans = s.spans; values = s.values; end = s.end;
+  } else if (view.show === "followers") {
+    const latest = followerRows.flatMap((f) => f.readings.at(-1)?.day ?? []).reduce<Date | null>((a, d) => (!a || d > a ? d : a), null);
+    end = seriesEnd(latest, now, plan);
+    spans = bucketSpans(end, plan);
+    const s = followerSeries(followerRows, spans);
+    values = s.values; joined = s.joined;
   } else {
     const audit = await auditForChart(workspace.id, plan.count * plan.bucketDays);
     const lastDay = audit?.daily.length ? new Date(`${audit.daily.map((d) => d.date).sort().at(-1)}T00:00:00Z`) : null;
@@ -131,6 +149,10 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
     ? { line: ytStored.state === "not_connected" ? "No YouTube channel is connected, so there are no video numbers to draw." : "YouTube hasn't been read for these weeks yet, so there is no curve to draw. The YouTube audit reads it, from the channel's daily allowance at Google.", action: { label: "Open the YouTube audit", href: `/youtube?days=${ytDays}` } }
     : view.show === "engagement"
       ? { line: `No engagement has been pulled back for posts sent in these ${plan.count} ${unit}.`, action: { label: "Open Social performance", href: "/social/performance" } }
+      : view.show === "followers"
+        ? followerRows.length
+          ? { line: "No network has given a follower count for these weeks yet. Counts are read once a day.", action: { label: "Open Social performance", href: "/social/performance" } }
+          : { line: "No social account is connected, so there are no followers to draw.", action: admin ? { label: "Open Connections", href: "/admin/connections" } : null }
       : view.show === "keyEvents"
         ? {
             line: !ga4
@@ -218,6 +240,12 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
                   </p>
                 )}
                 {view.show === "engagement" && <p className="m-0 text-2xs text-[var(--mute)]">Engagement keeps growing after a post is sent, so the latest bars are still filling in.</p>}
+                {view.show === "followers" && (
+                  <p className="m-0 text-2xs text-[var(--mute)]" data-follower-chart-note>
+                    {joined.length > 0 && <>{joined.map((j) => `${networkFor(j.provider)?.label ?? j.provider} is counted from ${readingDay(j.day)}`).join(", ")}: its bar rises by everyone who already followed it. </>}
+                    <Link href="/social/performance#followers" className="underline">See each account</Link>
+                  </p>
+                )}
                 <ChartMarkList marks={marks} timeZone={tz} canDelete={editor} returnTo={back} />
               </>
             ) : (

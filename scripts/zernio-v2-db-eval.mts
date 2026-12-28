@@ -72,6 +72,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       return Response.json({ post: { _id: `one-${++n}`, status: "published", platforms: p } }, { status: 201 });
     }
     if (path === "/api/v1/accounts") return Response.json({ accounts: accounts.map((a) => ({ ...a, _id: a.id })) });
+    if (path === "/api/v1/accounts/follower-stats") return Response.json({ stats: { ac1: [{ date: "2026-12-01", followers: 50 }] } });
     if (path === "/api/v1/analytics") return Response.json({ posts: [] });
     const v1One = /^\/api\/v1\/posts\/([^/]+)$/.exec(path);
     if (v1One && method === "GET") {
@@ -127,6 +128,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (r === "/media/uploads") return Response.json({ uploadUrl: "https://upload.test/1", url: `https://cdn.test/${++n}.png` });
   if (r === "/accounts") return page(accounts, u.searchParams);
   if (r === "/metrics/posts") return page([], u.searchParams);
+  if (r === "/metrics/accounts") return page([{ date: "2026-12-01", accountId: "ac1", metrics: { followers: 50 } }, { date: "2026-12-01", accountId: "ac2", metrics: { followers: null } }], u.searchParams);
   if (r === "/comments" && method === "GET") return page(comments, u.searchParams);
   if (r === "/webhooks" && method === "GET") return page(webhooks, u.searchParams);
   if (r === "/webhooks") { const w = { ...body!, id: `wh${++n}`, payloadVersion: 2 }; webhooks.push(w); return Response.json(w, { status: 201 }); }
@@ -461,7 +463,7 @@ try {
   check("comments are read on version 2", JSON.stringify(got).includes("c5") && calls.at(-1)!.path.startsWith("/v2/comments"), { got, path: calls.at(-1)!.path });
   readsToSettle = 1;
   const cmp = await compareVersions(ws.zernioProfileId!, ws.id);
-  check("both versions are read and compared, whatever the switch says", /Accounts: 3 on both, the same/.test(cmp.text), cmp);
+  check("both versions are read and compared, whatever the switch says", /Accounts: 3 on both, the same/.test(cmp.text) && /Follower counts: 1 on both, the same/.test(cmp.text), cmp);
 } catch (e) {
   fail++; console.log("FAIL it stopped:", e);
 } finally {

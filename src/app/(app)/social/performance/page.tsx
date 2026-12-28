@@ -9,6 +9,9 @@ import { RangePicker } from "@/components/RangePicker";
 import { measureRange, type RangeInput } from "@/lib/measure-range";
 import { readingsForWorkspace, byNetwork } from "@/lib/social/performance";
 import { networkFor } from "@/lib/social/networks";
+import { followerSummary } from "@/lib/social/followers";
+import { growthWords, totalWords } from "@/lib/social/follower-growth";
+import { FollowersTable } from "@/components/FollowersTable";
 import { syncSocialPerformanceAction } from "@/app/actions/social-slots";
 import { Banner, Empty, PostCard, listKeys } from "@/components/SocialPostCard";
 import { videosAmong } from "@/lib/social/validate";
@@ -44,7 +47,7 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
 
   const allWhere = { workspaceId: workspace.id, status: { in: [...PERF_STATUSES] } };
   const historyWhere = { workspaceId: workspace.id, status: { in: perfStatuses(view.only) } };
-  const [history, byStatus, queue, requireApproval, readings] = await Promise.all([
+  const [history, byStatus, queue, requireApproval, readings, followers] = await Promise.all([
     db.socialPost.findMany({
       where: historyWhere,
       orderBy: { createdAt: "desc" },
@@ -61,6 +64,7 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
     getQueue(workspace.id),
     getSetting("social:require_approval", workspace.id).catch(() => "").then((v) => v === "true"),
     readingsForWorkspace(workspace.id, range.since, range.until),
+    followerSummary(workspace.id, range),
   ]);
   const counts = Object.fromEntries(PERF_CHIPS.map(([k]) => [k, 0])) as Record<PerfChip, number>;
   for (const g of byStatus) {
@@ -89,7 +93,7 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
         </div>
         {perfPull(editor, counts.all) && (
           <form action={syncSocialPerformanceAction}>
-            <SubmitButton className="btn primary sm whitespace-nowrap" pendingText="Pulling…" title="Pull likes, comments, shares and impressions back from each network">
+            <SubmitButton className="btn primary sm whitespace-nowrap" pendingText="Pulling…" title="Pull likes, comments, shares, impressions and follower counts back from each network">
               <BarChart3 className="w-3.5 h-3.5" /> Pull engagement
             </SubmitButton>
           </form>
@@ -103,11 +107,13 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
 
       {/* Per-network rollup — over the range. */}
       {networks.length === 0 ? (
-        <EmptyState
-          line={`No engagement has been recorded for any network in the ${range.label}.`}
-          note="Blank is not zero. Figures are synced from posts that have actually gone out, and anything a network does not report stays blank rather than becoming a number."
-          action={{ label: "Open Social posts", href: "/distribute" }}
-        />
+        <div className="mb-4">
+          <EmptyState
+            line={`No engagement has been recorded for any network in the ${range.label}.`}
+            note="Blank is not zero. Figures are synced from posts that have actually gone out, and anything a network does not report stays blank rather than becoming a number."
+            action={{ label: "Open Social posts", href: "/distribute" }}
+          />
+        </div>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 mb-4" data-perf-networks>
           {networks.map((n) => {
@@ -131,6 +137,17 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
             );
           })}
         </div>
+      )}
+
+      {followers.accounts.length > 0 && (
+        <section id="followers" className="card !py-2.5 mb-4 scroll-mt-24" aria-label="Followers">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <h2 className="text-sm font-semibold m-0">Followers</h2>
+            {followers.total.value !== null && <span className="text-xs text-[var(--mute)]" data-follower-total>{totalWords(followers.total)}{growthWords(followers.total) && `, ${growthWords(followers.total)} over the ${range.label}`}</span>}
+          </div>
+          <FollowersTable rows={followers.accounts} end={followers.end} csv="followers" />
+          <p className="text-2xs text-[var(--mute)] mt-2 mb-0">Counted once a day from each network, for the whole account. Someone who follows two of your accounts is counted in both.</p>
+        </section>
       )}
 
       {counts.all === 0 ? (

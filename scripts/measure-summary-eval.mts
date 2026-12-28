@@ -52,16 +52,18 @@ const figs = figuresFor({
   clicks: { value: 1930, previous: 1770, note: null },
   keyEvents: { value: null, previous: null, note: "This site marks no key events in GA4" },
   engagement: { value: 0, previous: 12, note: null },
+  followers: { value: 5210, previous: null, note: null, chip: { text: "▲ 130 (2.6%)", tone: "up" } },
   views: { value: null, previous: null, note: "No YouTube channel connected." },
 }, "engagement");
-check("five figures: search, what it led to, social, video", figs.map((f) => f.key).join() === "impressions,clicks,keyEvents,engagement,views");
+check("six figures: search, what it led to, social, followers, video", figs.map((f) => f.key).join() === "impressions,clicks,keyEvents,engagement,followers,views");
+check("followers carry their own change, against the period's start", figs[4].chip.text === "▲ 130 (2.6%)" && figs[4].source === "the networks, since the period began");
 check("exactly one is pressed — the one shown", figs.filter((f) => f.on).map((f) => f.key).join() === "engagement");
 check("a measured figure names its source", figs[0].source === "Search Console" && figs[3].source === "the networks");
 check("a measured zero is 0, not a dash", figs[3].value === "0");
-check("an unmeasured figure is a dash whose source is its reason", figs[4].value === "—" && figs[4].source === "No YouTube channel connected." && figs[4].chip.text === "Not measured");
+check("an unmeasured figure is a dash whose source is its reason", figs[5].value === "—" && figs[5].source === "No YouTube channel connected." && figs[5].chip.text === "Not measured");
 check("a site that marks no key events: a dash with that reason, never 0", figs[2].value === "—" && figs[2].source === "This site marks no key events in GA4");
 check("figures are grouped", figs[0].value === "48,200");
-const noReason = figuresFor({ impressions: { value: null, previous: null, note: null }, clicks: { value: 1, previous: 1, note: null }, keyEvents: { value: 4, previous: 2, note: null }, engagement: { value: 1, previous: 1, note: null }, views: { value: 1, previous: 1, note: null } }, "clicks");
+const noReason = figuresFor({ impressions: { value: null, previous: null, note: null }, clicks: { value: 1, previous: 1, note: null }, keyEvents: { value: 4, previous: 2, note: null }, engagement: { value: 1, previous: 1, note: null }, followers: { value: null, previous: null, note: null, chip: { text: "x", tone: "up" } }, views: { value: 1, previous: 1, note: null } }, "clicks");
 check("a dash with no note still says why", noReason[0].source === "Nothing from Search Console in this period");
 check("measured key events name GA4 and compare", noReason[2].value === "4" && noReason[2].source.startsWith("GA4") && noReason[2].chip.tone === "up");
 

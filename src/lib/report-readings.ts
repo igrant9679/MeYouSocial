@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { postPerformance } from "@/lib/dashboard-data";
 import { MOTIF_SEED_BY_KEY, parseMotifs } from "@/lib/motifs";
 import { daysAgo } from "@/lib/request-time";
+import { followerSummary, type FollowerSummary } from "@/lib/social/followers";
 
 /**
  * What a report's blocks count (2026-12-27). The app draws these (`components/ReportBlocks.tsx`) and the client's page, the
@@ -111,6 +112,11 @@ export async function socialByNetwork(workspaceId: string, weeks: number): Promi
     const of = (s: string) => legs.filter((l) => l.provider === provider && l.status === s).length;
     return { provider, waiting: of("pending"), posted: of("posted"), failed: of("failed") };
   });
+}
+
+/** Each connected account's followers now, and what they gained over the weeks. */
+export async function followersFor(workspaceId: string, weeks: number): Promise<FollowerSummary> {
+  return followerSummary(workspaceId, { since: daysAgo(weeks * 7) });
 }
 
 export type AuditSummary = { audited: number; rows: Count[]; worst: { title: string; score: number } | null };

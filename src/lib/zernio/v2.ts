@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ZernioAccountInfo, ZernioAnalyticsRow, ZernioListedPost, ZernioMediaItem, ZernioPostResult, ZernioPostTargetSpec } from "@/lib/zernio";
 import { getZernioConfig, NOT_CONFIGURED, TIMEOUT_MS, v2Base, ZernioError, type ZernioConfig } from "@/lib/zernio/config";
+import { countOf, type FollowerCount } from "@/lib/zernio/counts";
 import { accountOfV2, listedPostOfV2, metricsRowOfV2, platformOptionsFor, postOfV2 } from "@/lib/zernio/v2-shapes";
 
 /**
@@ -171,6 +172,26 @@ export async function v2TestWebhook(cfg: ZernioConfig, id: string): Promise<{ de
 export async function v2ListMetrics(opts: { profileId: string; fromDate: Date; max: number; workspaceId?: string | null }): Promise<{ rows: ZernioAnalyticsRow[]; error: string | null }> {
   const { rows, error } = await v2List("/metrics/posts", "Fetching analytics", { profileId: opts.profileId, fromDate: day(opts.fromDate), syncStatus: "synced" }, { max: opts.max, partial: true, workspaceId: opts.workspaceId });
   return { rows: rows.map(metricsRowOfV2), error: error ?? null };
+}
+
+/**
+ * Follower counts by day. Read whole: a year cut short would be kept as if nobody had counted the rest. Five accounts at
+ * a time, since a year of days is a row each and a page holds 100.
+ */
+export async function v2ListFollowers(opts: { accountIds: string[]; fromDate: Date; toDate: Date; workspaceId?: string | null }): Promise<Map<string, FollowerCount[]>> {
+  const out = new Map<string, FollowerCount[]>();
+  for (let i = 0; i < opts.accountIds.length; i += 5) {
+    const ids = opts.accountIds.slice(i, i + 5);
+    const query = { accountId: ids.join(","), metrics: "followers", granularity: "day", fromDate: day(opts.fromDate), toDate: day(opts.toDate) };
+    const { rows } = await v2List("/metrics/accounts", "Fetching follower counts", query, { max: 100, pages: 60, whole: true, workspaceId: opts.workspaceId });
+    for (const r of rows) {
+      const count = countOf(r.date, ((r.metrics ?? {}) as Rec).followers);
+      if (typeof r.accountId !== "string" || !ids.includes(r.accountId) || !count) continue;
+      const days = out.get(r.accountId);
+      if (days) days.push(count); else out.set(r.accountId, [count]);
+    }
+  }
+  return out;
 }
 
 // ── Posts ────────────────────────────────────────────────────────────────────

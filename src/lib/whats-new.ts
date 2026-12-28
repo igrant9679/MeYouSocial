@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-28-followers",
+    date: "2026-12-28",
+    title: "See your followers grow",
+    body: "Measure now shows how many followers your accounts have and how that changed over the period, with a chart. Social performance lists each account, and the Social distribution report has the same, so clients who read it see it too.",
+    href: "/measure?show=followers",
+    cta: "Open Followers",
+  },
+  {
     id: "2026-12-27-client-pages",
     date: "2026-12-27",
     title: "One page for each client",

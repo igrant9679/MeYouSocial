@@ -1,6 +1,8 @@
 import type { ReportSection } from "@/lib/report-pdf";
 import type { AuditSummary, AutopilotBudget, Count, NetworkCount, Velocity } from "@/lib/report-readings";
 import type { TopicMeasureRow } from "@/lib/topic-measure";
+import type { FollowerSummary } from "@/lib/social/followers";
+import { accountNote, growthWords, totalWords } from "@/lib/social/follower-growth";
 
 /**
  * A report's drawn blocks, in words (2026-12-27): what the app shows as bars and tables, for a client's page, the PDF and the
@@ -57,6 +59,26 @@ export function socialWords(rows: NetworkCount[], weeks: number, name: (provider
   return {
     title: `Social posts by network — made in the last ${weeks} weeks`,
     lines: rows.length ? said(...rows.map((r) => `${name(r.provider)}: ${r.posted} posted, ${r.waiting} not sent yet, ${r.failed} failed`)) : quiet(`No social post was made in the last ${weeks} weeks.`),
+  };
+}
+
+export function followerWords(d: FollowerSummary, weeks: number, name: (provider: string) => string): ReportSection {
+  const title = `Followers — change over the last ${weeks} weeks`;
+  if (!d.accounts.length) return { title, lines: quiet("No social account is connected.") };
+  const grew = growthWords(d.total);
+  return {
+    title,
+    lines: [
+      ...(d.total.value === null ? [] : said(`Total: ${totalWords(d.total)}${grew ? `, ${grew}` : ""}`)),
+      ...said(...d.accounts.map((a) => {
+        const who = `${name(a.provider)}${a.name === name(a.provider) ? "" : ` (${a.name})`}`;
+        if (a.value === null) return `${who}: not measured`;
+        const change = growthWords(a);
+        const note = accountNote(a, d.end);
+        return `${who}: ${plural(a.value, "follower")}${change ? `, ${change}` : ""}${note ? `. ${note}` : ""}`;
+      })),
+      ...quiet("Counts are for the whole account, as each network reported them. Someone who follows two accounts is counted in both."),
+    ],
   };
 }
 

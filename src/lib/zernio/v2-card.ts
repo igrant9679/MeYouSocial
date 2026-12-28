@@ -3,7 +3,7 @@ import type { ZernioStage } from "@/lib/zernio/version";
 
 /** The words of the four switches (Settings → Connections), in the order they are meant to be turned on. */
 export const STAGE_COPY: Record<ZernioStage, { name: string; what: string }> = {
-  reads: { name: "Reading", what: "Accounts, boards, sent posts and their results. Nothing is changed in Zernio." },
+  reads: { name: "Reading", what: "Accounts, boards, sent posts and their results, and follower counts. Nothing is changed in Zernio." },
   engage: { name: "Engage and connecting", what: "Messages, comments, reviews and the replies to them, and signing an account in." },
   notices: { name: "Notices from Zernio", what: "A post went out or failed, someone wrote, an account came or went. Needs the version 2 webhook below." },
   sending: { name: "Sending posts", what: "Pictures and videos, and the posts themselves." },

@@ -105,7 +105,7 @@ export function ReportButton({ editor }: { editor: boolean }) {
 
 export function Figures({ figures, view }: { figures: Figure[]; view: MeasureView }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3" data-measure-figures>
+    <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-3" data-measure-figures>
       {figures.map((f) => (
         <Link key={f.key} href={measureHref(view, { show: f.key, more: null })} scroll={false}
           aria-current={f.on ? "true" : undefined}

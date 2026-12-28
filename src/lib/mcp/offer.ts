@@ -204,7 +204,7 @@ export const MAKES: Record<string, Offer & {
   },
   sync_performance: {
     title: "Read the latest engagement",
-    says: "Pull likes, comments and views for recent posts now, instead of waiting for the next round. results_summary then shows them.",
+    says: "Pull likes, comments and views for recent posts, and follower counts, now, instead of waiting for the next round. results_summary then shows them.",
   },
 };
 

@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getZernioConfig, looksLikeApiKey, NOT_CONFIGURED, TIMEOUT_MS, v1Base, ZernioError, type ZernioConfig } from "@/lib/zernio/config";
 import { zernioV2 } from "@/lib/zernio/version";
-import { v2ConnectLink, v2CreateProfile, v2DeleteProfile, v2GetPost, v2ListAccounts, v2ListMetrics, v2ListPosts, v2ListProfiles } from "@/lib/zernio/v2";
+import { countOf, type FollowerCount } from "@/lib/zernio/counts";
+import { v2ConnectLink, v2CreateProfile, v2DeleteProfile, v2GetPost, v2ListAccounts, v2ListFollowers, v2ListMetrics, v2ListPosts, v2ListProfiles } from "@/lib/zernio/v2";
 
 export { getZernioConfig, looksLikeApiKey, ZernioError, type ZernioConfig } from "@/lib/zernio/config";
 
@@ -692,6 +693,30 @@ export async function listZernioAnalytics(opts: { profileId: string; fromDate: D
     }
   }
   return { rows: out, error: null };
+}
+
+/** Zernio answers for at most this many accounts at once, on either version. */
+const FOLLOWER_ACCOUNTS = 25;
+/**
+ * How many followers each account had, day by day, by Zernio's account id. Only the days somebody counted: an account
+ * its network gives no count for is missing, never 0. At most a year. Throws when any of it couldn't be read.
+ */
+export async function listZernioFollowers(opts: { accountIds: string[]; fromDate: Date; toDate: Date; workspaceId?: string | null } & AskOf): Promise<Map<string, FollowerCount[]>> {
+  if (await onV2(opts)) return v2ListFollowers(opts);
+  const out = new Map<string, FollowerCount[]>();
+  for (let i = 0; i < opts.accountIds.length; i += FOLLOWER_ACCOUNTS) {
+    const ids = opts.accountIds.slice(i, i + FOLLOWER_ACCOUNTS);
+    const qs = new URLSearchParams({ accountIds: ids.join(","), fromDate: ymd(opts.fromDate), toDate: ymd(opts.toDate), granularity: "daily" });
+    const body = (await readJsonOrThrow(await zernioFetch(`/accounts/follower-stats?${qs}`, { workspaceId: opts.workspaceId }), "Fetching follower counts")) as { stats?: unknown } | null;
+    const stats = body?.stats;
+    if (!stats || typeof stats !== "object") throw new ZernioError("Fetching follower counts failed: the answer had none in it.", 502, body);
+    for (const id of ids) {
+      const rows = (stats as Record<string, unknown>)[id];
+      const days = (Array.isArray(rows) ? rows : []).flatMap((r: { date?: unknown; followers?: unknown }) => countOf(r?.date, r?.followers) ?? []);
+      if (days.length) out.set(id, days);
+    }
+  }
+  return out;
 }
 
 /** Zernio's analytics window wants a calendar date, not an instant. */

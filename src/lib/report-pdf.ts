@@ -6,8 +6,8 @@ import { autopilotFeed, homeStats, postPerformance, weeklySeries, hasSeriesData 
 import { db } from "@/lib/db";
 import { PRODUCT } from "@/lib/product";
 import { complianceFacts, overrideSentence, searchConsoleLine } from "@/lib/report-facts";
-import { auditSummary, autopilotBudget, motifMix, pipelineCounts, pipelineVelocity, positionBuckets, reviewAwaitingImages, socialByNetwork } from "@/lib/report-readings";
-import { activityWords, articleWords, auditWords, budgetWords, motifWords, pipelineWords, plural, positionWords, socialWords, topicWords, velocityWords } from "@/lib/report-words";
+import { auditSummary, autopilotBudget, followersFor, motifMix, pipelineCounts, pipelineVelocity, positionBuckets, reviewAwaitingImages, socialByNetwork } from "@/lib/report-readings";
+import { activityWords, articleWords, auditWords, budgetWords, followerWords, motifWords, pipelineWords, plural, positionWords, socialWords, topicWords, velocityWords } from "@/lib/report-words";
 import { daysAgo } from "@/lib/request-time";
 import { networkFor } from "@/lib/social/networks";
 import { getPostingTimeZone } from "@/lib/social/slots";
@@ -141,6 +141,9 @@ export async function reportContent(workspaceId: string, workspaceName: string, 
         break;
       case "social_table":
         sections.push(socialWords(await socialByNetwork(workspaceId, weeks), weeks, (p) => networkFor(p)?.label ?? p));
+        break;
+      case "followers":
+        sections.push(followerWords(await followersFor(workspaceId, weeks), weeks, (p) => networkFor(p)?.label ?? p));
         break;
       case "topics": {
         const { topicMeasure } = await import("@/lib/topic-measure");

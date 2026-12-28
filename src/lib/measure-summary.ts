@@ -1,7 +1,7 @@
 /**
  * Measure's Summary as one screen (2026-12-06, the "Measure" mock-up, the owner's "Build Measure").
  *
- * `/measure` opens on four figures that pick the chart (search impressions, search clicks, social
+ * `/measure` opens on six figures that pick the chart (search impressions, search clicks, key events, social
  * engagement, video views), a chart of the picked figure over time with letters for what happened,
  * one table of what worked and what is slipping with a next step per row, and beside them the
  * goals, each channel, and the notes on the chart.
@@ -32,8 +32,9 @@ const DAY = 86_400_000;
 // ── Figures ────────────────────────────────────────────────────────────────────
 
 // keyEvents (2026-12-17, roadmap step 1a): GA4's key events in the visits that began on an article.
-export type MetricKey = "impressions" | "clicks" | "keyEvents" | "engagement" | "views";
-export const METRIC_KEYS: MetricKey[] = ["impressions", "clicks", "keyEvents", "engagement", "views"];
+// followers (2026-12-28): a level, so it is set against the period's start, never the period before.
+export type MetricKey = "impressions" | "clicks" | "keyEvents" | "engagement" | "followers" | "views";
+export const METRIC_KEYS: MetricKey[] = ["impressions", "clicks", "keyEvents", "engagement", "followers", "views"];
 export const DEFAULT_METRIC: MetricKey = "clicks";
 
 export const METRICS: Record<MetricKey, { label: string; noun: string; one: string; source: string }> = {
@@ -41,6 +42,7 @@ export const METRICS: Record<MetricKey, { label: string; noun: string; one: stri
   clicks: { label: "Search clicks", noun: "clicks", one: "click", source: "Search Console" },
   keyEvents: { label: "Key events", noun: "key events", one: "key event", source: "GA4, visits that began on an article" },
   engagement: { label: "Social engagement", noun: "engagements", one: "engagement", source: "the networks" },
+  followers: { label: "Followers", noun: "followers", one: "follower", source: "the networks, since the period began" },
   views: { label: "Video views", noun: "views", one: "view", source: "YouTube Analytics" },
 };
 
@@ -108,10 +110,11 @@ export function median(values: Array<number | null>): number | null {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
-export type FigureInput = { value: number | null; previous: number | null; note: string | null };
+/** `chip` when the change isn't against the period before; `source` when a measured figure needs more than its usual line. */
+export type FigureInput = { value: number | null; previous: number | null; note: string | null; chip?: Chip; source?: string };
 export type Figure = { key: MetricKey; label: string; value: string; chip: Chip; source: string; on: boolean };
 
-/** The five buttons. A dash's source line is its reason; a measured figure names where it came from. */
+/** The six buttons. A dash's source line is its reason; a measured figure names where it came from. */
 export function figuresFor(input: Record<MetricKey, FigureInput>, show: MetricKey): Figure[] {
   return METRIC_KEYS.map((key) => {
     const f = input[key];
@@ -119,8 +122,8 @@ export function figuresFor(input: Record<MetricKey, FigureInput>, show: MetricKe
       key,
       label: METRICS[key].label,
       value: f.value === null ? "—" : fmt(f.value),
-      chip: changeChip(f.value, f.previous),
-      source: f.value === null ? (f.note ?? `Nothing from ${METRICS[key].source} in this period`) : METRICS[key].source,
+      chip: f.value !== null && f.chip ? f.chip : changeChip(f.value, f.previous),
+      source: f.value === null ? (f.note ?? `Nothing from ${METRICS[key].source} in this period`) : f.source ?? METRICS[key].source,
       on: key === show,
     };
   });
@@ -274,6 +277,7 @@ export function chartAlt(metric: MetricKey, bars: Bar[], plan: ChartPlan): strin
 export function chartNote(metric: MetricKey, plan: ChartPlan, end: Date, tz: string): string {
   const each = `Each bar is ${plan.bucketDays === 7 ? "a week" : "four weeks"}`;
   if (metric === "engagement") return `${each} of posts sent, with the engagement they have earned so far, from the networks.`;
+  if (metric === "followers") return `${each}, with the followers all your accounts had at its end, as each network last counted them.`;
   if (metric === "views") return `${each}, from YouTube Analytics as last read.`;
   if (metric === "keyEvents") return `${each}: the key events in visits that began on an article, from GA4, to its latest reading on ${weekdayDay(new Date(end.getTime() - 1), tz)}.`;
   return `${each}, from Search Console, to its latest reading on ${weekdayDay(new Date(end.getTime() - 1), tz)}.`;

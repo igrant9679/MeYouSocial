@@ -286,6 +286,14 @@ export async function register() {
     } catch (e) {
       console.error("[social-perf] sync failed:", e instanceof Error ? e.message : e);
     }
+    // Follower counts (2026-12-28): Zernio counts once a day, and syncFollowers asks no more often than that.
+    try {
+      const { syncAllFollowers } = await import("@/lib/social/followers");
+      const { workspaces } = await syncAllFollowers();
+      if (workspaces) console.log(`[followers] counts read for ${workspaces} workspace(s)`);
+    } catch (e) {
+      console.error("[followers] sync failed:", e instanceof Error ? e.message : e);
+    }
   });
   setTimeout(analyticsSweep, 5 * 60 * 1000);
   globals.__analyticsTimer = setInterval(analyticsSweep, syncMin * 60 * 1000);
