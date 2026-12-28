@@ -6340,5 +6340,8 @@ features are version 2 only. **Every switch starts on version 1**, and version 1
   - **Set it up in Zernio** makes the webhook, or takes over the one already at this address WITHOUT changing its secret.
     A new Zernio key forgets the old account's secret and last notice.
 - A sign-in on version 2 can come back with `error` on an address that already says `connected=1`: read `connectError` first.
-- Not proven on Zernio itself until a switch is turned on: turn them on from the top, for one workspace, after **Compare
-  both versions** says the same.
+- **Compare both versions** (`lib/zernio/compare.ts`) excuses ONE pair: 0 on version 1 and nothing on version 2, for a
+  figure Zernio's own table says that network never reports (`REPORTS`). A figure the network does report, one above 0, or a
+  network not on the list is still a difference. Such a figure shows as a dash on version 2, which is right: nobody measured it.
+- Turn the switches on from the top, for one workspace, after the comparison says the same. **Reading** has been on for LSI
+  Media since 2026-12-27 and read its accounts and results the same as version 1; the other three are not proven on Zernio.
