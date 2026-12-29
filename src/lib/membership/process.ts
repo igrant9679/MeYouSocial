@@ -5,6 +5,7 @@ import { getSetting } from "@/lib/settings";
 import { isPlatformOperator } from "@/lib/acl";
 import { writeAudit } from "@/lib/governance";
 import { forgetHold, workspaceHold } from "@/lib/workspace-hold";
+import { forgetOwnKeyRule } from "@/lib/own-key";
 import { createWorkspace, workspaceNameFor } from "@/lib/workspace-signup";
 import { trialPolicy } from "@/lib/trial-policy";
 import { eventSchema, firstIssue, type MemberCall, type MembershipCall } from "@/lib/membership/contract";
@@ -244,6 +245,7 @@ async function activate(evt: Extract<MembershipCall, { type: "membership.activat
       // Back on a free trial → the trial allowance again; back paid → none.
       await db.workspace.update({ where: { id: grant.workspaceId }, data: { trialEndsAt: memberTrialEnd(membership) } });
       forgetHold(grant.workspaceId);
+      forgetOwnKeyRule(grant.workspaceId);
     }
     if (grant.access === "join" && grant.revokedMembershipId) {
       await db.membership.updateMany({ where: { id: grant.revokedMembershipId, status: "revoked" }, data: { status: "active" } });
@@ -294,6 +296,7 @@ async function activate(evt: Extract<MembershipCall, { type: "membership.activat
     const trialEndsAt = onTrial && (keptWs?.trialEndsAt || payers === 0) ? onTrial : null;
     await db.workspace.update({ where: { id: kept }, data: { trialEndsAt, heldAt: null, holdReason: null } });
     forgetHold(kept);
+    forgetOwnKeyRule(kept);
     const name = (await liveWorkspace(kept))?.name ?? "their workspace";
     await auditGrant(claimed, "membership.granted", { plan: planLabel, kept: trial ? "trial" : "another plan's workspace", ...(trialEndsAt ? { trial: true } : {}) });
     const message = trial
@@ -344,6 +347,7 @@ async function settleTrial(workspaceId: string, m: { trial?: boolean; trialEndsA
   const end = memberTrialEnd(m);
   await db.workspace.update({ where: { id: workspaceId }, data: { trialEndsAt: end } });
   forgetHold(workspaceId);
+  forgetOwnKeyRule(workspaceId);
   return end ? { kind: "trial", until: end } : { kind: "paid", name: ws.name };
 }
 
@@ -370,6 +374,7 @@ async function deactivate(evt: Extract<MembershipCall, { type: "membership.deact
     if (keeper === 0) {
       await db.workspace.updateMany({ where: { id: grant.workspaceId, heldAt: null }, data: { heldAt: new Date(), holdReason: "membership_lapsed" } });
       forgetHold(grant.workspaceId);
+      forgetOwnKeyRule(grant.workspaceId);
       message += " Its workspace is on hold — kept whole, closed to its members, the engine and AI stopped — until a membership starts again.";
     } else {
       message += " Another active plan keeps its workspace going.";

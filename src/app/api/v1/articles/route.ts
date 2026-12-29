@@ -72,6 +72,9 @@ export async function POST(req: NextRequest) {
   const { isFullyAutonomous } = await import("@/lib/autonomy");
   if (await isFullyAutonomous(workspaceId)) return say(`Not started: full autonomy is on, so the article would be published without a person seeing it. A person can add it in Publisher: ${base}/ideas`, 409);
   if (await isPauseSwitchOn(workspaceId)) return say("Not started: this workspace is paused. Resume it in Publisher, then send this again.", 409);
+  const { ownKeyStop } = await import("@/lib/own-key");
+  const noKey = await ownKeyStop(workspaceId);
+  if (noKey) return say(`Not started: ${noKey}`, 409);
 
   const title = input.title ? cleanTitle(input.title, 200) : null;
   if (!input.ideaId && !title) return say("Send a title with words in it.", 400);

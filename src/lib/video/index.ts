@@ -150,9 +150,21 @@ export async function getVideoProvider(workspaceId?: string): Promise<VideoProvi
   // starts with a membership, and a trial runs on the platform's keys. The render says "mock".
   if (workspaceId && (await onFreeTrial(workspaceId))) return mockProvider;
   const key = await getApiKey("google", workspaceId).catch(() => "");
+  // A paying member renders on their own Google key, or is told they need one (lib/own-key.ts).
+  if (!key && workspaceId) {
+    const { refuseWithoutOwnKey } = await import("@/lib/own-key");
+    await refuseWithoutOwnKey(workspaceId, "video");
+  }
   if (setting === "google") {
     if (!key) throw new Error("Video provider is set to Google but no Google key is configured (Settings → Keys)");
     return googleProvider;
   }
   return key ? googleProvider : mockProvider;
+}
+
+/** A paying member's workspace with no Google key of its own: what a render button says, or null. */
+export async function videoKeyStop(workspaceId: string): Promise<string | null> {
+  if ((await getVideoProviderSetting(workspaceId)) === "mock") return null;
+  const { ownKeyStop } = await import("@/lib/own-key");
+  return ownKeyStop(workspaceId, "video");
 }

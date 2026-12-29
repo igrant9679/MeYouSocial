@@ -31,6 +31,11 @@ export async function draftingBlockers(workspaceId: string): Promise<DraftingBlo
     const paused = { text: "Everything is paused (Settings → Automation), so nothing is drafted until it resumes.", href: AUTOMATION };
     return { article: paused, social: paused };
   }
+  const { ownKeyMissing } = await import("@/lib/own-key");
+  if (await ownKeyMissing(workspaceId)) {
+    const key = { text: "This workspace needs its own AI key, so nothing is drafted until an admin adds one under Settings → Keys.", href: "/admin/api-keys" };
+    return { article: key, social: key };
+  }
   const { generationsToday, DAILY_AI_BUDGET } = await import("@/lib/blog-autopilot");
   const [modes, used] = await Promise.all([getModes(workspaceId), generationsToday(workspaceId)]);
   const unattended = (m: string) => m === "assisted" || m === "auto";

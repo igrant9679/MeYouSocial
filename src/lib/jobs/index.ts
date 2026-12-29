@@ -47,6 +47,15 @@ export type JobContext = {
  */
 const RUNS_WHILE_PAUSED = ["hook.deliver"];
 
+/**
+ * Jobs that write with AI. While a paying member's workspace has no AI key of its own (lib/own-key.ts) they wait as a
+ * paused workspace's do, attempts intact, and run once a key is saved. Pictures and video aren't here: they run on other
+ * keys, and their jobs say for themselves what is missing.
+ */
+const WAITS_FOR_OWN_KEY = [
+  "agent.run", "blog.draftidea", "blog.finishdraft", "onboarding.voice", "onboarding.audience", "onboarding.ideas", "social.article_share",
+];
+
 /** Live = still to run. At most one live job per (name, refId) — ENG-22. */
 const LIVE_STATES = ["queued", "running"];
 
@@ -258,6 +267,10 @@ class DbQueue implements JobQueue {
       const { isGloballyPaused } = await import("@/lib/governance");
       if (await isGloballyPaused(owner.workspaceId)) return false;
     }
+    if (owner?.workspaceId && WAITS_FOR_OWN_KEY.includes(owner.name)) {
+      const { ownKeyMissing } = await import("@/lib/own-key");
+      if (await ownKeyMissing(owner.workspaceId)) return false;
+    }
     if (!(await this.claim(id))) return false;
 
     const job = await db.job.findUnique({ where: { id } });
@@ -386,12 +399,15 @@ class DbQueue implements JobQueue {
     //    would otherwise sit at the head of the queue and starve everyone else.
     const { pausedWorkspaceIds } = await import("@/lib/governance");
     const paused = await pausedWorkspaceIds();
+    const { workspacesMissingOwnKey } = await import("@/lib/own-key");
+    const keyless = await workspacesMissingOwnKey();
     const queued = await db.job.findMany({
       where: {
         state: "queued",
         AND: [
           { OR: [{ runAfter: null }, { runAfter: { lte: new Date() } }] },
           ...(paused.length ? [{ OR: [{ workspaceId: null }, { workspaceId: { notIn: paused } }, { name: { in: RUNS_WHILE_PAUSED } }] }] : []),
+          ...(keyless.length ? [{ OR: [{ workspaceId: null }, { workspaceId: { notIn: keyless } }, { name: { notIn: WAITS_FOR_OWN_KEY } }] }] : []),
         ],
       },
       orderBy: { createdAt: "asc" },

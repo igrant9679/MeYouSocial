@@ -40,14 +40,14 @@ export async function recordCycle(workspaceId: string, r: CycleReport): Promise<
   const report = activity || failed || r.imagesAutoApproved || r.citationsAutoVerified || r.findingsAutoApplied
     ? JSON.stringify(Object.fromEntries([...COUNTS.map(([k]) => [k, r[k]]).filter(([, v]) => v), ["failedSteps", r.failedSteps ?? []]]))
     : null;
-  await db.engineCycle.create({ data: { workspaceId, skipped: r.skipped === "paused" ? "paused" : null, budgetReached: !!r.budgetReached, activity, failed, report } });
+  await db.engineCycle.create({ data: { workspaceId, skipped: r.skipped === "paused" ? "paused" : r.needsKey ? "needs_key" : null, budgetReached: !!r.budgetReached, activity, failed, report } });
   await db.engineCycle.deleteMany({ where: { workspaceId, at: { lt: new Date(Date.now() - KEEP_DAYS * 86_400_000) } } });
 }
 
 export type CycleRow = { at: Date; skipped: string | null; budgetReached: boolean; activity: number; failed: number; report: string | null };
 export type TimelineItem =
   | { kind: "cycle"; at: Date; did: string[]; failures: Array<{ step: string; message: string }>; budgetReached: boolean }
-  | { kind: "quiet" | "paused" | "budget"; from: Date; to: Date; count: number }
+  | { kind: "quiet" | "paused" | "budget" | "nokey"; from: Date; to: Date; count: number }
   | { kind: "gap"; from: Date; to: Date };
 
 /** What one cycle's report says it did, in words: "2 articles drafted", … */
@@ -79,10 +79,10 @@ export function timeline(rows: CycleRow[], intervalMin: number): TimelineItem[] 
       items.push({ kind: "cycle", at: r.at, did, failures, budgetReached: r.budgetReached });
       continue;
     }
-    const kind = r.skipped === "paused" ? "paused" : r.budgetReached ? "budget" : "quiet";
+    const kind = r.skipped === "paused" ? "paused" : r.skipped === "needs_key" ? "nokey" : r.budgetReached ? "budget" : "quiet";
     const last = items[items.length - 1];
     // Rows are newest first, so a fold grows backwards in time.
-    if (last && (last.kind === "quiet" || last.kind === "paused" || last.kind === "budget") && last.kind === kind) { last.from = r.at; last.count++; }
+    if (last && (last.kind === "quiet" || last.kind === "paused" || last.kind === "budget" || last.kind === "nokey") && last.kind === kind) { last.from = r.at; last.count++; }
     else items.push({ kind, from: r.at, to: r.at, count: 1 });
   }
   return items;

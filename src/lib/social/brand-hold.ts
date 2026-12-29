@@ -163,7 +163,9 @@ export async function checkUpcomingPosts(now = Date.now()): Promise<{ read: numb
   const written = kits.filter((k) => rulesFrom(k.toneGuardrails).length > 0);
   if (!written.length) return out;
   const { pausedWorkspaceIds } = await import("@/lib/governance");
-  const paused = new Set(await pausedWorkspaceIds());
+  const { workspacesMissingOwnKey } = await import("@/lib/own-key");
+  // Paused, or with no AI key of its own to read with: neither is asked.
+  const paused = new Set([...(await pausedWorkspaceIds()), ...(await workspacesMissingOwnKey())]);
   for (const [id, until] of waitUntil) if (until <= now) waitUntil.delete(id);
   for (const { workspaceId } of written) {
     if (paused.has(workspaceId)) continue;

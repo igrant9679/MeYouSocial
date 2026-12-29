@@ -1,7 +1,8 @@
 "use client"; // Error boundaries must be Client Components
 
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, KeyRound } from "lucide-react";
+import { OWN_KEY_SENTENCE, ownKeyKindOf } from "@/lib/own-key-words";
 
 /**
  * A page or a button that failed inside the app keeps the app around it
@@ -11,8 +12,29 @@ import { AlertTriangle } from "lucide-react";
  *
  * Says what's known and no more: production hides the message, so only the
  * digest (the id in the server's log) is shown, for support.
+ *
+ * One refusal is known by its digest: a paying member's workspace with no AI
+ * key of its own (lib/own-key.ts). Nothing broke, so it says what to do.
  */
 export default function AppError({ error, unstable_retry }: { error: Error & { digest?: string }; unstable_retry: () => void }) {
+  const needsKey = ownKeyKindOf(error.digest);
+  if (needsKey) {
+    return (
+      <div className="p-6 w-full max-w-2xl">
+        <div className="card flex flex-col gap-3" style={{ borderColor: "var(--amber)" }} role="alert" data-own-key-needed>
+          <h1 className="font-mono text-lg font-bold m-0 flex items-center gap-2">
+            <KeyRound className="w-5 h-5" style={{ color: "var(--amber-on)" }} aria-hidden />
+            Add an AI key first
+          </h1>
+          <p className="text-sm m-0">{OWN_KEY_SENTENCE[needsKey]} Nothing was made, and what you already have is untouched.</p>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/api-keys" className="btn primary">Open Keys</Link>
+            <button type="button" className="btn" onClick={() => unstable_retry()}>Back to the page</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="p-6 w-full max-w-2xl">
       <div className="card flex flex-col gap-3" style={{ borderColor: "var(--rose)" }} role="alert">

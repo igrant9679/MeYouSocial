@@ -434,6 +434,10 @@ async function runTurnLoop(
       usage.outputTokens += out.outputTokens ?? 0;
       return out;
     };
+    // A paying member with no AI key of their own (lib/own-key.ts): said before asking, since the router refuses by throwing.
+    const { ownKeyStop } = await import("@/lib/own-key");
+    const noKey = await ownKeyStop(ctx.workspaceId);
+    if (noKey) return { ok: false, answer: "", steps, error: `I can't answer yet. ${noKey}` };
     let res = await ask(model);
     if (steppingUp && res.provider !== "mock") {
       // readDirective, not parseDirective: a change written as markup is still a change.

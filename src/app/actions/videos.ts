@@ -63,6 +63,8 @@ export async function processRenderNowAction(formData: FormData) {
   if (String(formData.get("intent") ?? "") !== "confirmed") redirect(`/videos/${render.id}?confirmRender=1#render-confirm`);
   if (render.status !== "queued") go("flashErr", render.status === "rendering" ? "It's already rendering." : "Only a queued board can be rendered — Retry a stopped one first.");
   if (await isGloballyPaused(workspace.id)) go("flashErr", "Automation is paused for this workspace, so nothing renders until it's resumed.");
+  const noKey = await (await import("@/lib/video")).videoKeyStop(workspace.id);
+  if (noKey) go("flashErr", noKey);
   registerVideoRenderJobs();
   const last = await jobs.latestFor(VIDEO_RENDER_JOB, render.id);
   if (last && (last.state === "queued" || last.state === "running")) go("flashErr", "A render of this board is already on its way.");
@@ -353,6 +355,8 @@ export async function extendSceneAction(formData: FormData) {
     redirect(`/videos/${render.id}?confirmExtend=${index}&s=${seconds}${direction ? `&d=${encodeURIComponent(direction)}` : ""}#extend-confirm`);
   }
   if (await isGloballyPaused(workspace.id)) back(id, "Automation is paused for this workspace, so nothing renders until it's resumed.");
+  const noKey = await (await import("@/lib/video")).videoKeyStop(workspace.id);
+  if (noKey) back(id, noKey);
   registerVideoRenderJobs();
   const live = await jobs.latestFor(VIDEO_EXTEND_JOB, render.id);
   if (live && (live.state === "queued" || live.state === "running")) back(id, "A clip on this board is being extended already.");

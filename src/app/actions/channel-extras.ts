@@ -48,6 +48,10 @@ export async function relinkYoutubeAction(formData: FormData) {
   await jobs.enqueue("onboarding.audience", { channelId }, { refId: channelId, workspaceId: channel.workspaceId });
   revalidatePath(`/channels/${channelId}`, "layout");
   revalidatePath("/channels");
+  const { ownKeyMissing } = await import("@/lib/own-key");
+  if (await ownKeyMissing(channel.workspaceId)) {
+    aboutBack(channelId, `ok=${encodeURIComponent(`Linked to ${found!.handle ?? handle}. The voice and the audience will be retrained from its videos once this workspace has its own AI key (Settings → Keys).`)}`);
+  }
   aboutBack(channelId, `ok=${encodeURIComponent(`Linked to ${found!.handle ?? handle}. The voice and the audience are being retrained from its videos, which takes a minute or two; what they replace is kept as a version.`)}`);
 }
 // The business/brand toggle (setBusinessChannelAction) became the Style choice in "About the channel" on 2026-12-07.

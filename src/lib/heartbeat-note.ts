@@ -8,6 +8,8 @@ export type Heartbeat = {
   at: string;
   skipped?: "paused";
   budgetReached?: boolean;
+  /** No AI key of the workspace's own, and it must have one (lib/own-key.ts). */
+  needsKey?: boolean;
   /** Things made, published or queued in the cycle. */
   activity: number;
   failed: number;
@@ -25,5 +27,6 @@ export function heartbeatNote(hb: Heartbeat): string {
   if (hb.skipped === "paused") return "paused, so it did nothing";
   if (hb.failed) return `${hb.failed} step${hb.failed === 1 ? "" : "s"} failed — see Automation`;
   const did = hb.activity ? `did ${hb.activity} thing${hb.activity === 1 ? "" : "s"}` : "nothing was due";
+  if (hb.needsKey) return `${did}; this workspace needs its own AI key, so it only published and queued`;
   return hb.budgetReached ? `${did}; today's AI allowance is used, so it only published and queued` : did;
 }

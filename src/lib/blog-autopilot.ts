@@ -1595,6 +1595,9 @@ export type CycleReport = {
   /** Today's unattended AI allowance is spent: generating steps were skipped,
    *  publishing, queueing and advancing still ran (ENG-08). */
   budgetReached?: boolean;
+  /** A paying member's workspace has no AI key of its own (lib/own-key.ts): the
+   *  generating steps were skipped, publishing, queueing and advancing still ran. */
+  needsKey?: boolean;
   /** Steps that threw this cycle — the rest still ran (ENG-21). */
   failedSteps?: Array<{ step: string; message: string }>;
   ideasCreated: number;
@@ -1637,6 +1640,7 @@ export async function runAutopilotCycle(workspaceId: string): Promise<CycleRepor
     await recordHeartbeat(workspaceId, {
       ...(r.skipped === "paused" ? { skipped: "paused" as const } : {}),
       ...(r.budgetReached ? { budgetReached: true } : {}),
+      ...(r.needsKey ? { needsKey: true } : {}),
       activity: r.ideasCreated + r.drafted + r.variantPosts + r.postsGenerated + r.imagesGenerated + r.seoOptimized
         + r.autoAdvanced + r.autoQueued + r.published + r.videosPackaged + r.videosRendered,
       failed: r.failedSteps?.length ?? 0,
@@ -1732,7 +1736,10 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
   // publish day.
   const overBudget = (await generationsToday(workspaceId)) >= DAILY_AI_BUDGET;
   if (overBudget) report.budgetReached = true;
-  const generating = (fn: keyof typeof modes) => unattended(fn) && !overBudget;
+  const { ownKeyMissing } = await import("@/lib/own-key");
+  const noKey = await ownKeyMissing(workspaceId);
+  if (noKey) report.needsKey = true;
+  const generating = (fn: keyof typeof modes) => unattended(fn) && !overBudget && !noKey;
 
   // Each step on its own (ENG-21): one throw in ideation used to abort the
   // cycle, so publishing and queueing were skipped every 30 minutes and only
@@ -1973,9 +1980,9 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
         take: 3,
       });
       for (const post of atReview) {
-        // Over budget: no new search, vision or rewrites — but an article
-        // whose gates already pass still advances below.
-        if (!overBudget) {
+        // Over budget, or no AI key: no new search, vision or rewrites — but an
+        // article whose gates already pass still advances below.
+        if (!overBudget && !noKey) {
           try {
             const { autoReviewCore } = await import("@/lib/blog-autoreview");
             const reviewed = await autoReviewCore(workspaceId, post.id);
@@ -2145,7 +2152,8 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
   // And auto-tasks the pipeline has moved past are closed (VID-16).
   await import("@/lib/auto-tasks").then((m) => m.closeStaleAutoTasks(workspaceId)).catch(() => 0);
   await step("video rendering", async () => {
-    if (generating("video_rendering")) {
+    // Boards wait, queued, while a member's workspace has no Google key of its own.
+    if (generating("video_rendering") && !(await (await import("@/lib/video")).videoKeyStop(workspaceId))) {
       const queued = await db.videoRender.findFirst({
         where: { workspaceId, status: "queued" },
         orderBy: { createdAt: "asc" },

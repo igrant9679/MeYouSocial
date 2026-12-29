@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { needsOwnKey } from "@/lib/own-key";
 import { getOwnSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 
 // Resolves an API key for a given provider. Multi-tenant resolution order:
@@ -6,6 +7,7 @@ import { getOwnSetting, getSetting, invalidateSettingsCache } from "@/lib/settin
 // Setting row (platform key) → env var. This lets each company bring its own
 // keys while workspaces that haven't configured one keep working on the
 // platform's key. Caching lives in src/lib/settings.ts (30s, workspace-aware).
+// ⚠ A paying member's workspace stops at the first step (lib/own-key.ts): its own key or a shared one, never the platform's.
 
 type Provider =
   | "anthropic" | "openai" | "google" | "deepseek" | "openrouter" | "xai" | "moonshot" | "minimax"
@@ -43,6 +45,8 @@ const ENV_KEY: Record<Provider, string> = {
 };
 
 export async function getApiKey(provider: Provider, workspaceId?: string | null): Promise<string> {
+  // The YouTube Data key is the platform's for everybody (PLATFORM_MANAGED_KEYS): it reads public data and isn't an AI key.
+  if (workspaceId && provider !== "youtube" && (await needsOwnKey(workspaceId))) return getOwnApiKey(provider, workspaceId);
   const value = await getSetting(SETTING_KEY[provider], workspaceId);
   return value || (ENV_KEY[provider] ?? "");
 }

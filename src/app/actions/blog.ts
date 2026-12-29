@@ -387,6 +387,10 @@ export async function generateBlogDraftAction(formData: FormData) {
   //   · published by hand at a recorded link → a refresh too: it goes out
   //     the way it did (Download HTML, Mark as published at that link);
   //   · marked published with no link → refused: no page is known to update.
+  // Before anything moves: with no AI key of its own a member's workspace can't rewrite it (lib/own-key.ts).
+  const { ownKeyStop } = await import("@/lib/own-key");
+  const noKey = await ownKeyStop(workspace.id);
+  if (noKey) redirect(`/blog/${id}?flashErr=${encodeURIComponent(noKey)}`);
   const restore: { status: string; scheduledAt?: Date | null; refreshStartedAt?: null } | null =
     post.status === "final_approval" ? { status: "final_approval", scheduledAt: post.scheduledAt }
       : post.status === "published" ? { status: "published", refreshStartedAt: null }

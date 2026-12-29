@@ -106,6 +106,8 @@ export async function generateBlogImageAction(formData: FormData) {
   const role = String(formData.get("role"));
   if (!isImageRole(role)) return;
   const { workspace } = await requireRole("EDITOR");
+  const noKey = await (await import("@/lib/images")).imageKeyStop(workspace.id);
+  if (noKey) redirect(`/blog/${postId}?open=pictures&flashErr=${encodeURIComponent(noKey)}`);
   await generateImageCore(workspace.id, postId, role);
   revalidatePath(`/blog/${postId}`);
 }

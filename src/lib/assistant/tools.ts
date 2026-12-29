@@ -656,6 +656,9 @@ export const TOOLS: Tool[] = [
     async run(a, ctx) {
       const ch = await db.channel.findFirst({ where: { id: str(a.channelId, 40), workspaceId: ctx.workspaceId }, select: { id: true } });
       if (!ch) return "refused: no such channel";
+      const { ownKeyStop } = await import("@/lib/own-key");
+      const noKey = await ownKeyStop(ctx.workspaceId);
+      if (noKey) return `refused: ${noKey}`;
       const { jobs } = await import("@/lib/jobs");
       await jobs.enqueue("onboarding.ideas", { channelId: ch.id }, { refId: ch.id, workspaceId: ctx.workspaceId });
       return `queued — ten video ideas will appear on /ideas?channel=${ch.id} within a couple of minutes`;

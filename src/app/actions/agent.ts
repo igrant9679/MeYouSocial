@@ -21,6 +21,9 @@ export async function launchAgentAction(formData: FormData) {
   // One run at a time per script — a double click used to queue two paid runs.
   const active = await db.agentRun.findFirst({ where: { scriptId: script.id, status: { in: ["queued", "running"] } }, select: { id: true } });
   if (active) redirect(`/scripts/${script.id}?flashErr=${encodeURIComponent("Agent Mode is already running on this script — wait for it to finish, or cancel it first.")}`);
+  const { ownKeyStop } = await import("@/lib/own-key");
+  const noKey = await ownKeyStop(workspace.id);
+  if (noKey) redirect(`/scripts/${script.id}?flashErr=${encodeURIComponent(noKey)}`);
   const limit = await softLimitProblem("agentRun", workspace.id, user.id);
   if (limit) redirect(`/scripts/${script.id}?flashErr=${encodeURIComponent(limit)}`);
 

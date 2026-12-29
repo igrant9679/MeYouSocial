@@ -37,6 +37,8 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
             <div className="font-semibold mb-0.5">Draft</div>
             {!unattended(preview.modes.drafting) ? (
               <p className="m-0 text-[var(--mute)]">Nothing — drafting is {preview.modes.drafting}, so no idea drafts by itself.</p>
+            ) : preview.needsKey ? (
+              <p className="m-0" style={{ color: "var(--amber-on)" }}>Nothing — this workspace needs its own AI key (Settings → Keys).</p>
             ) : preview.overBudget || !drafting ? (
               <p className="m-0" style={{ color: "var(--amber-on)" }}>Nothing — today&apos;s AI allowance is used up.</p>
             ) : drafting.allowance === 0 ? (

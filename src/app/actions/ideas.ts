@@ -57,6 +57,9 @@ export async function regenerateIdeasAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
   if (!channel) return;
+  const { ownKeyStop } = await import("@/lib/own-key");
+  const noKey = await ownKeyStop(workspace.id);
+  if (noKey) redirect(`/ideas?err=${encodeURIComponent(noKey)}`);
   // One attempt: a refusing provider (out of credits) shouldn't be asked three times.
   await jobs.enqueue("onboarding.ideas", { channelId: channel.id, onDemand: true }, { refId: channel.id, workspaceId: workspace.id, maxAttempts: 1 });
   revalidateBoards(channelId);

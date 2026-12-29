@@ -146,7 +146,10 @@ What Publisher does for **own workspace**:
   trial allowance; the answer's `workspace.trialEndsAt` says until when. A trial never turns a
   workspace a paid membership already keeps back into a trial.
 - **First payment** (the same membership's `activated` without `trial`, while its workspace is on a
-  trial): the allowance and end date go. Answers `upgraded`.
+  trial): the allowance and end date go. Answers `upgraded`. From then on the workspace runs on the member's
+  **own AI keys**, never Publisher's (29 Dec): until they add one in Publisher (Settings → Keys) nothing new is written there,
+  while publishing carries on. The same holds from the start for a membership with no free trial. Say so where the site
+  describes the trial and the plans.
 
 ```json
 "membership": { "id": 7834, "name": "Steward", "trial": true, "trialEndsAt": "2026-12-10T15:04:05Z" }

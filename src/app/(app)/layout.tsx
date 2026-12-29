@@ -191,8 +191,11 @@ html[data-theme="dark"] .ws-brand {
     // A key another workspace shares with this one counts as having one (lib/key-shares.ts).
     import("@/lib/key-shares").then((m) => m.hasWorkingSharedKey(workspace.id, ["api_key:anthropic", "api_key:google"])).catch(() => false),
   ]);
+  // A paying member's workspace runs on its own key (lib/own-key.ts): the platform's doesn't count as having one.
+  const { needsOwnKey, ownKeyMissing } = await import("@/lib/own-key");
+  const [ownKeyOnly, ownKeyNeeded] = await Promise.all([needsOwnKey(workspace.id), ownKeyMissing(workspace.id).catch(() => false)]);
   const setupState: SetupState = {
-    hasLlmKey: llmKeyRows > 0 || wsLlmKeyRows > 0 || sharedLlmKey || Boolean(process.env.ANTHROPIC_API_KEY || process.env.GOOGLE_GENAI_API_KEY),
+    hasLlmKey: ownKeyOnly ? !ownKeyNeeded : llmKeyRows > 0 || wsLlmKeyRows > 0 || sharedLlmKey || Boolean(process.env.ANTHROPIC_API_KEY || process.env.GOOGLE_GENAI_API_KEY),
     // A model is chosen if the workspace picked one or any channel did.
     defaultModelSet: Boolean(workspace.defaultModel) || channels.some((c) => c.defaultModel),
     channelLinked: channels.some((c) => c.linkedYoutubeId),
@@ -400,6 +403,17 @@ html[data-theme="dark"] .ws-brand {
           </div>
         )}
 
+        {/* A paid membership with no AI key of its own: writing has stopped, everything else goes on (lib/own-key.ts). */}
+        {ownKeyNeeded && (
+          <div role="status" className="px-4 py-2 text-xs flex items-center gap-2 flex-wrap" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-own-key-banner>
+            <b>This workspace needs its own AI key.</b>
+            <span>Nothing new is written until one is added. Publishing and scheduled posts carry on.</span>
+            {membership.role === "ADMIN"
+              ? <Link href="/admin/api-keys" className="underline font-semibold">Add a key</Link>
+              : <span>An admin can add one under Settings → Keys.</span>}
+          </div>
+        )}
+
         {/* Read-only support view (E-SET-10): the operator's banner, and the line its members see. */}
         {supportSelf && (
           <div role="status" className="px-4 py-2 text-xs flex items-center gap-2 flex-wrap" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }} data-support-self>
@@ -422,8 +436,8 @@ html[data-theme="dark"] .ws-brand {
               <>
                 <b>Membership free trial:</b>
                 <span>
-                  {trial.usedPct}% of the trial&apos;s AI allowance used. Your first payment at meyousocial.com lifts the allowance, and
-                  video renders for real from then on.
+                  {trial.usedPct}% of the trial&apos;s AI allowance used. Your first payment at meyousocial.com lifts the allowance. From
+                  then on writing, pictures and video run on your own AI keys, which you can add now under Settings → Keys.
                 </span>
               </>
             ) : (

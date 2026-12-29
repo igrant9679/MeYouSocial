@@ -151,6 +151,11 @@ export async function draftIdeaCore(
     target = post;
   }
 
+  // Before the claim: with no AI key of its own a member's workspace has nobody to write it (lib/own-key.ts).
+  const { ownKeyStop } = await import("@/lib/own-key");
+  const noKey = await ownKeyStop(workspaceId);
+  if (noKey) return { ok: false, reason: "refused", message: `${noKey} The idea is still on the board.` };
+
   // ⚠ The claim. Exactly one caller moves the idea out of `from`.
   const previousStatus = idea.status;
   const claim = await db.blogIdea.updateMany({

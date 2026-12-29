@@ -286,6 +286,22 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     }
   }
 
+  // A paying member's workspace with no AI key of its own (lib/own-key.ts): nothing is written until one is added.
+  {
+    const { ownKeyMissing } = await import("@/lib/own-key");
+    if (await ownKeyMissing(workspaceId).catch(() => false)) {
+      decisions.push({
+        module: "Setup",
+        kind: "own-ai-key-needed",
+        severity: "warn",
+        title: "Add your own AI key to keep writing",
+        detail: "This membership is paid, so Publisher's AI runs on your own key from now on. Until an admin adds an Anthropic, Google or OpenRouter key, nothing new is written and Elsie can't answer. Publishing, scheduled posts and everything you've made carry on.",
+        href: "/admin/api-keys",
+        cta: "Add a key",
+      });
+    }
+  }
+
   // Today's AI allowance is used (E-ENG-06): the engine stops writing until
   // midnight in the posting zone; publishing and queueing carry on.
   {

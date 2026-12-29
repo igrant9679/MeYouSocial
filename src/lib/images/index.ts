@@ -398,6 +398,13 @@ export async function resolveImageProviderName(workspaceId?: string): Promise<st
   return (await getImageProvider(workspaceId)).name;
 }
 
+/** A paying member's workspace with no picture key of its own (lib/own-key.ts): what to say, or null. */
+export async function imageKeyStop(workspaceId: string): Promise<string | null> {
+  if ((await getImageProviderSetting(workspaceId)) === "mock") return null;
+  const { ownKeyStop } = await import("@/lib/own-key");
+  return ownKeyStop(workspaceId, "image");
+}
+
 /**
  * The seam every caller uses. Dispatches per workspace on each call rather than
  * being resolved once at import, so a key pasted in the admin UI takes effect
@@ -413,6 +420,11 @@ export const images: ImageProvider = {
       await refuseGenerationIfStopped(req.workspaceId);
     }
     const provider = await getImageProvider(req.workspaceId);
+    // A paying member with no picture key is told so, not handed the placeholder — unless the placeholder was chosen.
+    if (req.workspaceId && provider.name === "mock" && (await imageKeyStop(req.workspaceId))) {
+      const { OwnKeyNeededError } = await import("@/lib/own-key");
+      throw new OwnKeyNeededError("image");
+    }
     const out = await provider.generate(req);
     // Per-provider usage (audit SET-02); the result names who drew it.
     const { meterAi } = await import("@/lib/usage-meter");

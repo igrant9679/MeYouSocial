@@ -101,6 +101,9 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
     }),
   ]);
   const byKey = new Map(wsRows.map((s) => [s.key, s.value] as const));
+  // A paying member's workspace runs on its own keys (lib/own-key.ts), so the platform's are never shown as in use here.
+  const { needsOwnKey, ownKeyMissing } = await import("@/lib/own-key");
+  const [ownOnly, keyMissing] = await Promise.all([needsOwnKey(workspace.id), ownKeyMissing(workspace.id)]);
   // Each key's last change and the rotation checklist (E-SEC-03).
   const history = await keyHistory(workspace.id);
   const rotationSince = byKey.get(ROTATION_SETTING) ? new Date(byKey.get(ROTATION_SETTING)!) : null;
@@ -163,15 +166,19 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           </h1>
           <p className="text-xs text-[var(--mute)] m-0">
             Keys for <b>{workspace.name}</b>{" "}— saved per workspace, never visible to other companies on this
-            install. Without your own key, calls use one another workspace shares with this one, or else the
-            platform&apos;s key where one exists.
+            install.{" "}
+            {ownOnly
+              ? "AI and voice run on keys saved here, or on ones another workspace shares with this one."
+              : "Without your own key, calls use one another workspace shares with this one, or else the platform's key where one exists."}
           </p>
           {/* The single most confusing behaviour in the app, said plainly at the
               place that fixes it: a missing key degrades to placeholder text
               rather than erroring, so bad output looks like real output. */}
-          <p className="text-xs mt-1" style={{ color: "var(--amber-on)" }}>
-            {ADMIN_TIPS.mockWarning}
-          </p>
+          {!ownOnly && (
+            <p className="text-xs mt-1" style={{ color: "var(--amber-on)" }}>
+              {ADMIN_TIPS.mockWarning}
+            </p>
+          )}
         </div>
       </div>
 
@@ -212,8 +219,17 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
+      {ownOnly && (
+        <div className="card mb-4 text-xs leading-relaxed" style={{ borderColor: keyMissing ? "var(--amber)" : undefined }} data-own-key-card>
+          <p className="m-0">
+            <b>{keyMissing ? "Add an AI key to start writing again." : "This workspace runs on its own AI keys."}</b>{" "}
+            A paid membership uses your own keys, and the AI company bills you for what you use. One Anthropic, Google or OpenRouter
+            key is enough for writing. Pictures need an OpenAI or Google key, and video needs a Google key.
+          </p>
+        </div>
+      )}
       <div className="card mb-4 text-xs text-[var(--mute)] leading-relaxed">
-        <p className="mb-1"><strong>Where a key comes from:</strong> this workspace&apos;s own key first; then one another workspace shares with it; then the platform&apos;s; then the server&apos;s environment.</p>
+        <p className="mb-1"><strong>Where a key comes from:</strong> this workspace&apos;s own key first; then one another workspace shares with it{ownOnly ? <>. The platform&apos;s AI and voice keys aren&apos;t used here; for the other services, the platform&apos;s comes next.</> : <>; then the platform&apos;s; then the server&apos;s environment.</>}</p>
         <p>Save never clears a key — an empty field is refused. To take one away, use <b>Remove key</b> next to it; you&apos;ll be asked to confirm.</p>
       </div>
 
@@ -314,7 +330,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
 
       {ROWS.filter((row) => row.use).map((row) => {
         const dbVal = byKey.get(`api_key:${row.provider}`) ?? "";
-        const platformHas = Boolean(platformByKey.get(`api_key:${row.provider}`) || row.envValue);
+        const platformHas = !ownOnly && Boolean(platformByKey.get(`api_key:${row.provider}`) || row.envValue);
         return (
           <form key={row.provider} action={saveApiKeyAction} id={`key-${row.provider}`} className="card mb-3 scroll-mt-20">
             <input type="hidden" name="provider" value={row.provider} />
@@ -678,7 +694,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         const managed = isPlatformManagedKey(settingKey);
         const platformVal = platformByKey.get(settingKey) ?? "";
         const dbVal = managed ? platformVal : (byKey.get(settingKey) ?? "");
-        const platformHas = Boolean(platformVal || process.env[row.envVar]);
+        const platformHas = !(ownOnly && !managed) && Boolean(platformVal || process.env[row.envVar]);
         // Tenant admins get no field at all for a managed key — the action
         // refuses them anyway, but rendering an input they can't use is the
         // kind of thing that reads as broken rather than as deliberate.

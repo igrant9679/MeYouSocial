@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-29-own-ai-key",
+    date: "2026-12-29",
+    title: "Paid memberships run on their own AI key",
+    body: "If your workspace came with a meyousocial.com membership, it uses your own AI key from the first payment on. Add one under Settings → Keys to keep writing. Publishing and scheduled posts carry on either way. Other workspaces work as before.",
+    href: "/admin/api-keys",
+    cta: "Open Keys",
+    admin: true,
+  },
+  {
     id: "2026-12-28-followers",
     date: "2026-12-28",
     title: "See your followers grow",

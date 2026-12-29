@@ -11,6 +11,7 @@ import { getPublicUrl } from "@/lib/public-url";
 import { SIGNUP_KEYS, TRIAL_LIMITS, readCount, readUrl } from "@/lib/trial-policy";
 import { TEMPLATE_PARTS } from "@/lib/workspace-template";
 import { forgetHold } from "@/lib/workspace-hold";
+import { forgetOwnKeyRule } from "@/lib/own-key";
 import { PLAN_ACCESS, readPlans, savePlans, type PlanAccess, type PlanRule } from "@/lib/membership/plans";
 import { newSecret, PREVIOUS_SECRET_KEY, ROTATED_AT_KEY, SECRET_KEY, secretFingerprint } from "@/lib/membership/signature";
 
@@ -50,6 +51,7 @@ export async function saveTrialSettingsAction(formData: FormData) {
     setPlatformSetting(SIGNUP_KEYS.templateParts, parts.length === TEMPLATE_PARTS.length ? "" : parts.length ? parts.join(",") : "none"),
   ]);
   forgetHold();
+  forgetOwnKeyRule();
   revalidatePath(PAGE);
   back("Free trial settings saved. New trials use them at once; running trials get the new allowance and keep their end date.", true, "#trial");
 }
@@ -143,6 +145,7 @@ export async function trialLeverAction(formData: FormData) {
     back("Unknown action.", false, "#trials");
   }
   forgetHold(ws.id);
+  forgetOwnKeyRule(ws.id);
   await writeAudit({ workspaceId: ws.id, actorId: user.id, action: `workspace.trial_${lever}`, entityType: "workspace", entityId: ws.id, meta: { note } });
   revalidatePath(PAGE);
   back(note, true, "#trials");

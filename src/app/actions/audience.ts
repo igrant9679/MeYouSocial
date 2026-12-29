@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { jobs } from "@/lib/jobs";
@@ -18,6 +19,9 @@ export async function refreshAudienceAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
   if (!channel) return;
+  const { ownKeyStop } = await import("@/lib/own-key");
+  const noKey = await ownKeyStop(workspace.id);
+  if (noKey) redirect(`/channels/${channelId}?flashErr=${encodeURIComponent(noKey)}`);
   await jobs.enqueue("onboarding.audience", { channelId }, { refId: channelId, workspaceId: workspace.id });
   revalidatePath(`/channels/${channelId}`, "layout");
 }

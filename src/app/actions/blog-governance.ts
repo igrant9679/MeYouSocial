@@ -34,6 +34,7 @@ export async function runAutopilotNowAction() {
     : report.skipped === "paused" ? "The global pause is on, so the cycle didn't run."
     : `Cycle ran: ${report.drafted} drafted, ${report.autoAdvanced} advanced, ${report.autoQueued} queued, ${report.published} published.` +
       (report.budgetReached ? " Today's unattended AI budget is spent, so nothing new was generated." : "") +
+      (report.needsKey ? " This workspace needs its own AI key (Settings → Keys), so nothing new was written." : "") +
       (report.failedSteps?.length ? ` Failed: ${report.failedSteps.map((f) => `${f.step} (${f.message})`).join("; ")}.` : "");
   redirect(`/setup/automation?${report.skipped || report.failedSteps?.length ? "err" : "ok"}=${encodeURIComponent(said.slice(0, 600))}`);
 }

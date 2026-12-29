@@ -28,6 +28,8 @@ export type ConnRow = { key: string; label: string; state: ConnState; detail: st
 /** The loop can't run without these; everything else is a capability on top. */
 const REQUIRED: ReadonlySet<string> = new Set(["llm", "search", "images", "social"]);
 
+const AI_KEYS: ReadonlySet<string> = new Set(["anthropic", "google", "openai", "openrouter", "deepseek", "elevenlabs", "heygen"].map((p) => `api_key:${p}`));
+
 /** Which layer a key resolves from: this workspace's own, one another workspace shares, the platform's, or the server's environment. */
 async function keySource(workspaceId: string, settingKey: string, envName?: string): Promise<string | undefined> {
   const { getWorkspaceSettingRaw } = await import("@/lib/settings");
@@ -36,6 +38,8 @@ async function keySource(workspaceId: string, settingKey: string, envName?: stri
   const { sharedKeySource } = await import("@/lib/key-shares");
   const sharedBy = await sharedKeySource(workspaceId, settingKey).catch(() => null);
   if (sharedBy) return `a key shared by ${sharedBy}`;
+  // A paying member's AI never runs on the platform's keys (lib/own-key.ts).
+  if (AI_KEYS.has(settingKey) && (await (await import("@/lib/own-key")).needsOwnKey(workspaceId))) return undefined;
   const { db: d } = await import("@/lib/db");
   if ((await d.setting.findUnique({ where: { key: settingKey } }).catch(() => null))?.value) return "the platform's key";
   if (envName && process.env[envName]) return "the server's environment";

@@ -439,6 +439,6 @@ function cycleSummary(meta: string | null): string {
     videosPackaged: ["video planned", "videos planned"], videosRendered: ["video rendered", "videos rendered"],
   };
   const parts = Object.entries(LABEL).flatMap(([k, [one, many]]) => { const n = Number(m[k]); return n > 0 ? [`${n} ${n === 1 ? one : many}`] : []; });
-  const extra = [m.skipped && `skipped: ${String(m.skipped)}`, m.budgetReached && "daily AI budget reached", Array.isArray(m.failedSteps) && m.failedSteps.length && `${m.failedSteps.length} step${m.failedSteps.length === 1 ? "" : "s"} failed`].filter(Boolean);
+  const extra = [m.skipped && `skipped: ${String(m.skipped)}`, m.budgetReached && "daily AI budget reached", m.needsKey && "no AI key of its own", Array.isArray(m.failedSteps) && m.failedSteps.length && `${m.failedSteps.length} step${m.failedSteps.length === 1 ? "" : "s"} failed`].filter(Boolean);
   return [...parts, ...extra].join(", ") || "ran, nothing to do";
 }

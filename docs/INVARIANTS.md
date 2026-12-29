@@ -6384,3 +6384,29 @@ and loads; `lib/social/follower-growth.ts` is what the counts mean, pure (`npm r
   for the accounts it hadn't reached and leaves their `followersReadAt`, so they are asked again.
 - Only connected accounts are shown. A disconnected one keeps its readings and leaves the total, on both sides of the growth.
 - The report's `followers` block reads our own rows only: a client's page may not call an outside service.
+
+## ⚠ A paying member's workspace runs on its own AI keys (2026-12-29, the owner's "Build it")
+
+A membership's free trial runs on the platform's keys under a capped allowance. The first payment lifts the cap, and until this
+rule the workspace went on using the platform's keys with no limit. `lib/own-key.ts` is the rule; `lib/own-key-words.ts` its
+sentences, with no imports, since the error page reads them in the browser.
+
+- **Who:** a workspace an active `MembershipGrant` with access "workspace" gave, with no `trialEndsAt` (`payingMember`). A seat in
+  someone's workspace, a trial, an app sign-up, an invited workspace and the owner's own never are. Cached 30 s;
+  `forgetOwnKeyRule` after a membership change. A failed read keeps the last answer.
+- **Which key:** `getApiKey` returns its own key or one shared with it (`getOwnApiKey`) for every AI and voice provider, and never
+  the platform's row or the server's environment. ⚠ YouTube's Data key stays the platform's for everybody. The operator covers a
+  member by sharing a key with their workspace. Search services are not part of this rule.
+- ⚠ **No key is a refusal, never the mock.** `llm.complete` / `stream` throw `OwnKeyNeededError` when no Anthropic, Google or
+  OpenRouter key is there (`allowWhilePaused` doesn't lift it); `images.generate` when neither OpenAI nor Google is;
+  `getVideoProvider` when Google isn't. A mock an admin chose stays a mock. An OpenAI-only workspace can still make pictures.
+- ⚠ **Not a pause and not a hold.** `isGloballyPaused` stays false: pages open, articles publish, posts queue and send. The engine
+  skips its generating steps and the auto-review's rewrites (`CycleReport.needsKey`), and the check-in, the timeline
+  (`EngineCycle.skipped = "needs_key"`), "Next sweep will…" and the Ideas board's Approved column say why.
+- **Jobs that write with AI wait** (`WAITS_FOR_OWN_KEY` in `lib/jobs/index.ts`), attempts intact, and run once a key is saved. A new
+  one goes on that list. Picture and video jobs aren't on it: a waiting picture job would hold a scheduled post back.
+- **People are told** by a band on every page, the Inbox (`own-ai-key-needed`), the buttons (`ownKeyStop`, `imageKeyStop`,
+  `videoKeyStop`, asked before anything is claimed or queued), Elsie, and `/api/v1/articles` (409). A button that isn't asked first
+  throws, and `(app)/error.tsx` knows the error by its fixed `digest`: production hides messages but Next keeps a digest it is given.
+- Settings → Sign-ups marks the members with no AI key yet.
+- Checked by `npm run eval:own-key` (a throwaway schema ending in "verify").

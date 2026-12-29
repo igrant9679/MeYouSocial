@@ -142,13 +142,14 @@ export async function previewNextSweep(workspaceId: string, now = new Date()) {
   const [{ getModes, isGloballyPaused }, { isFullyAutonomous }, { generationsToday, DAILY_AI_BUDGET }] = await Promise.all([
     import("@/lib/governance"), import("@/lib/autonomy"), import("@/lib/blog-autopilot"),
   ]);
-  const [paused, modes, used, autonomous] = await Promise.all([
-    isGloballyPaused(workspaceId), getModes(workspaceId), generationsToday(workspaceId), isFullyAutonomous(workspaceId),
+  const { ownKeyMissing } = await import("@/lib/own-key");
+  const [paused, modes, used, autonomous, needsKey] = await Promise.all([
+    isGloballyPaused(workspaceId), getModes(workspaceId), generationsToday(workspaceId), isFullyAutonomous(workspaceId), ownKeyMissing(workspaceId),
   ]);
   const overBudget = used >= DAILY_AI_BUDGET;
   const draftingOn = modes.blog_drafting === "assisted" || modes.blog_drafting === "auto";
 
-  const drafting = draftingOn && !overBudget ? await ideasToDraft(workspaceId, { write: false }) : null;
+  const drafting = draftingOn && !overBudget && !needsKey ? await ideasToDraft(workspaceId, { write: false }) : null;
 
   const pub = await publishCandidates(workspaceId, modes.publishing, now);
   const { blockingChecks } = await import("@/lib/blog-gates");
@@ -188,6 +189,7 @@ export async function previewNextSweep(workspaceId: string, now = new Date()) {
   return {
     paused,
     overBudget,
+    needsKey,
     intel,
     modes: { drafting: modes.blog_drafting, publishing: modes.publishing },
     autonomous,

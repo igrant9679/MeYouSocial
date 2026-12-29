@@ -9,6 +9,7 @@ import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
 import { trialPolicy, TRIAL_DEFAULTS, TRIAL_SUGGESTED_DAYS, SIGNUP_KEYS } from "@/lib/trial-policy";
 import { TEMPLATE_PARTS, TEMPLATE_PART_LABEL } from "@/lib/workspace-template";
 import { holdSentence, trialState, workspaceHold } from "@/lib/workspace-hold";
+import { workspacesMissingOwnKey } from "@/lib/own-key";
 import { readPlans, PLAN_ACCESS, PLAN_ACCESS_LABEL } from "@/lib/membership/plans";
 import { PREVIOUS_SECRET_GRACE_MS, PREVIOUS_SECRET_KEY, ROTATED_AT_KEY, SECRET_KEY, secretFingerprint } from "@/lib/membership/signature";
 import {
@@ -79,6 +80,8 @@ export default async function SignupsPage() {
       hold: await workspaceHold(w.id),
     })),
   );
+  // Paying members whose AI has stopped for want of a key of their own (lib/own-key.ts).
+  const keyless = new Set(await workspacesMissingOwnKey());
   const mapped = new Set(plans.map((p) => p.id));
   const unmapped = [...new Map(events.filter((e) => e.externalPlanId && !mapped.has(e.externalPlanId)).map((e) => [e.externalPlanId!, e])).values()];
   const lastCall = events[0]?.receivedAt ?? null;
@@ -330,6 +333,10 @@ export default async function SignupsPage() {
       {/* ── Members from the website ── */}
       <section id="members" className="card mb-4 text-xs flex flex-col gap-2 scroll-mt-20">
         <h2 className="text-sm font-semibold m-0">Members from meyousocial.com</h2>
+        <p className="m-0 text-[var(--mute)]">
+          A paying member&apos;s own workspace runs on its own AI keys, never the platform&apos;s. Until it has one, nothing is written there and
+          publishing carries on. To cover a member yourself, share a key with their workspace from Settings → Keys.
+        </p>
         {grants.length === 0 ? (
           <p className="m-0 text-[var(--mute)]">None yet.</p>
         ) : (
@@ -343,7 +350,7 @@ export default async function SignupsPage() {
                   <td className="py-1.5 break-all">{g.email}<div className="text-[var(--mute)]">WordPress user {g.externalMemberId}</div></td>
                   <td className="py-1.5">{g.planName ?? g.externalPlanId}<div className="text-[var(--mute)]">{g.access === "join" ? `a seat (${g.role.toLowerCase()})` : "own workspace"}</div></td>
                   <td className="py-1.5">{g.workspace ? `${g.workspace.name}${g.workspace.deletedAt ? " (deleted)" : ""}` : "—"}</td>
-                  <td className="py-1.5"><Pill tone={g.status === "active" ? "green" : "amber"}>{g.status === "active" ? "active" : "ended"}</Pill></td>
+                  <td className="py-1.5"><Pill tone={g.status === "active" ? "green" : "amber"}>{g.status === "active" ? "active" : "ended"}</Pill>{g.workspaceId && keyless.has(g.workspaceId) && <>{" "}<Pill tone="amber">no AI key yet</Pill></>}</td>
                 </tr>
               ))}
             </tbody>

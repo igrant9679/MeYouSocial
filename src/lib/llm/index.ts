@@ -203,6 +203,9 @@ async function refuseIfPaused(req: LLMRequest): Promise<void> {
   if (!req.workspaceId) return;
   const { refuseGenerationIfStopped } = await import("@/lib/governance");
   await refuseGenerationIfStopped(req.workspaceId, { allowWhilePaused: req.allowWhilePaused });
+  // A paying member with no writing key of their own: refused by name, never the placeholder writer (lib/own-key.ts).
+  const { refuseWithoutOwnKey } = await import("@/lib/own-key");
+  await refuseWithoutOwnKey(req.workspaceId);
 }
 
 export const llm = {
@@ -238,7 +241,10 @@ export const llm = {
     const second = by.provider !== p.id && by.provider !== "mock";
     await meterAi({ workspaceId: req.workspaceId, action: "ai.text", provider: second ? by.provider : p.id, model: second ? (by.model ?? req.model) : req.model, purpose: req.purpose });
   },
-  invalidateKeyCache,
+  invalidateKeyCache() {
+    ownKeyCache.clear();
+    invalidateKeyCache();
+  },
 };
 
 /**

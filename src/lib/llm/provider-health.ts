@@ -137,6 +137,9 @@ export function describeRefusal(r: Pick<ProviderRefusal, "provider" | "kind" | "
  */
 export async function whyNoAiReply(workspaceId: string | undefined): Promise<string> {
   if (workspaceId) {
+    const { ownKeyStop } = await import("@/lib/own-key");
+    const stop = await ownKeyStop(workspaceId);
+    if (stop) return stop;
     const refusals = await providerRefusals(workspaceId).catch(() => []);
     if (refusals.length) return refusals.map(describeRefusal).join(" ");
   }

@@ -109,7 +109,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             ? `Nothing needs you in ${workspace.name}${stop(workspace.name)}${engineLine}${warn.length ? ` ${warn.length === 1 ? "One thing is" : `${warn.length} things are`} for an admin.` : ""}`
             : waiting === 0
               ? `Nothing in the queue needs you in ${workspace.name}; see what also needs attention.`
-            : `${waiting} thing${waiting === 1 ? "" : "s"} need${waiting === 1 ? "s" : ""} you in ${workspace.name} — everything else is running.`}
+            : `${waiting} thing${waiting === 1 ? "" : "s"} need${waiting === 1 ? "s" : ""} you in ${workspace.name}${warn.length ? `${stop(workspace.name)} Further down is what else needs attention.` : " — everything else is running."}`}
         </p>
       </div>
 

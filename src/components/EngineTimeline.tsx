@@ -52,6 +52,7 @@ export function EngineTimeline({ items, cycles, timeZone, intervalMin }: { items
                   {it.kind === "quiet" && <span className="text-[var(--mute)]">{it.count === 1 ? "a quiet run — nothing to do" : `${it.count} quiet runs — nothing to do`}</span>}
                   {it.kind === "paused" && <span className="text-[var(--mute)]">paused — {it.count === 1 ? "a run" : `${it.count} runs`} skipped by the global pause</span>}
                   {it.kind === "budget" && <span className="text-[var(--mute)]">{it.count === 1 ? "a run" : `${it.count} runs`} with today&apos;s AI allowance used up — nothing written</span>}
+                  {it.kind === "nokey" && <span className="text-[var(--mute)]">{it.count === 1 ? "a run" : `${it.count} runs`} with no AI key of this workspace&apos;s own — nothing written</span>}
                   {it.kind === "gap" && <span style={{ color: "var(--amber-on)" }}>no check-in for {span(it.from, it.to)} — the sweep didn&apos;t run (it should every {intervalMin} min)</span>}
                 </div>
               </li>
