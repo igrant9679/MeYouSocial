@@ -55,6 +55,7 @@ export async function register() {
     __digestTimer?: ReturnType<typeof setInterval>;
     __weeklyChatsTimer?: ReturnType<typeof setInterval>;
     __reportsTimer?: ReturnType<typeof setInterval>;
+    __clientNoticesTimer?: ReturnType<typeof setInterval>;
     __uploadsTimer?: ReturnType<typeof setInterval>;
     __thumbTestsTimer?: ReturnType<typeof setInterval>;
   };
@@ -337,6 +338,16 @@ export async function register() {
   setTimeout(reportsSweep, 6 * 60 * 1000);
   globals.__reportsTimer = setInterval(reportsSweep, digestMin * 60 * 1000);
   console.log(`[reports] armed — every ${digestMin} min`);
+
+  // Word to a client that something waits for them (2026-12-30): only clients an admin turned it on for. Each item is
+  // claimed before the email goes, as a due report is.
+  const clientNotices = guarded("client-notices", 4 * 60_000, async () => {
+    const { sweepClientNotices } = await import("@/lib/client-notices");
+    const { sent } = await sweepClientNotices();
+    if (sent > 0) console.log(`[client-notices] emailed ${sent} client(s)`);
+  });
+  setTimeout(clientNotices, 3 * 60 * 1000);
+  globals.__clientNoticesTimer = setInterval(clientNotices, 5 * 60 * 1000);
 }
 
 const WARM_ROUTES = [

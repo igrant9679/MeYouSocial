@@ -6,6 +6,7 @@ import { getPublicUrl } from "@/lib/public-url";
 import { listReports } from "@/lib/report-defs";
 import { APPROVAL_DAYS, clientToken } from "@/lib/share-links";
 import { ANSWER_TEAM, clientsHref, isAnswer, itemLine, parseKeys, type WaitingItem } from "@/lib/client-pages";
+import { tellsClient } from "@/lib/client-notices";
 import { clientAnswers, clientItems, notSentYet } from "@/lib/client-pages-data";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
 import { addClientAction, newClientLinkAction, saveClientAction, sendWaitingToClientAction, takeBackFromClientAction } from "@/app/actions/clients";
@@ -78,7 +79,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <input name="name" required maxLength={80} placeholder="e.g. Acme" />
           </label>
           <label className="flex flex-col gap-0.5 flex-1 min-w-48">
-            <span className="text-[var(--mute)]">Email (optional, for scheduled reports)</span>
+            <span className="text-[var(--mute)]">Email (optional)</span>
             <input name="email" type="email" maxLength={200} placeholder="sam@example.com" />
           </label>
           <SubmitButton className="btn primary sm" pendingText="Adding…">Add client</SubmitButton>
@@ -171,7 +172,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   </label>
                   <SubmitButton className="btn primary sm" pendingText="Sending…"><Send className="w-3.5 h-3.5" /> Put the ticked ones on their page</SubmitButton>
                 </div>
-                <p className="text-2xs text-[var(--mute)] mt-1 mb-0">Tick only what this client should see. No email goes out: they see it when they open their link. The engine won&apos;t publish an article while it waits for them.</p>
+                <p className="text-2xs text-[var(--mute)] mt-1 mb-0">Tick only what this client should see. {tellsClient(cur) ? "They get one email with their link a few minutes later." : "No email goes out: they see it when they open their link."} The engine won&apos;t publish an article while it waits for them.</p>
               </form>
             )}
 
@@ -180,7 +181,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               <h3 className={`${H} !mb-0`}>Details and reports</h3>
               <div className="flex flex-wrap gap-2">
                 <label className="flex flex-col gap-0.5 flex-1 min-w-48"><span className="text-[var(--mute)]">Name</span><input name="name" required maxLength={80} defaultValue={cur.name} /></label>
-                <label className="flex flex-col gap-0.5 flex-1 min-w-48"><span className="text-[var(--mute)]">Email (for scheduled reports)</span><input name="email" type="email" maxLength={200} defaultValue={cur.email ?? ""} /></label>
+                <label className="flex flex-col gap-0.5 flex-1 min-w-48"><span className="text-[var(--mute)]">Email (for reports, and for word that something waits)</span><input name="email" type="email" maxLength={200} defaultValue={cur.email ?? ""} /></label>
+              </div>
+              <div data-client-notify={cur.notifySince ? "on" : "off"}>
+                <label className="flex items-start gap-1.5"><input type="checkbox" name="notify" defaultChecked={!!cur.notifySince} className="mt-0.5 shrink-0" /><span>Email them when you send them something, and once more in the last day before it runs out</span></label>
+                <p className="text-2xs text-[var(--mute)] m-0 mt-0.5 pl-5">It goes about five minutes after you send, with their link; several things sent together make one email. Only for what you send after you tick this.</p>
+                {cur.notifyResult && cur.notifiedAt && <p className="text-2xs m-0 mt-0.5 pl-5" style={{ color: cur.notifyResult.includes("not delivered") ? "var(--amber-on)" : "var(--mute)" }} data-client-notice="">{cur.notifyResult} · {fmt(cur.notifiedAt)}</p>}
               </div>
               <fieldset>
                 <legend className="text-[var(--mute)] mb-1">Reports they may read</legend>

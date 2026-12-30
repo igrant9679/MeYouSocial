@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/governance";
 import { listReports } from "@/lib/report-defs";
 import { APPROVAL_DAYS } from "@/lib/share-links";
 import { ITEM_KINDS, MAX_CLIENTS, clientsHref, readClient, readPicks, sentLine } from "@/lib/client-pages";
+import { seenLine, tellsClient } from "@/lib/client-notices";
 import { renewClientLink, sendToClient } from "@/lib/client-pages-data";
 
 /**
@@ -49,14 +50,18 @@ export async function saveClientAction(formData: FormData) {
   const { workspace, user, client } = await mine(formData);
   const f = readClient({ name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? "") });
   if ("error" in f) return back(client.id, f.error, false);
+  // Off unless ticked, and it counts from the tick: what they already have is not emailed about.
+  const tell = formData.get("notify") === "on";
+  if (tell && !f.email) back(client.id, "Enter an email address first, to email them when something waits. Nothing was saved.", false);
+  const notifySince = tell ? client.notifySince ?? new Date() : null;
   const real = new Set((await listReports(workspace.id)).map((r) => r.key));
   const reports = [...new Set(formData.getAll("report").map(String))].filter((k) => real.has(k));
-  await db.clientPage.updateMany({ where: { id: client.id, workspaceId: workspace.id }, data: { name: f.name, email: f.email, reports: JSON.stringify(reports) } });
+  await db.clientPage.updateMany({ where: { id: client.id, workspaceId: workspace.id }, data: { name: f.name, email: f.email, reports: JSON.stringify(reports), notifySince } });
   // The open links are labelled with who they are for: a new name reaches them, and so the bell and the audit log.
   if (f.name !== client.name) await db.shareLink.updateMany({ where: { workspaceId: workspace.id, clientId: client.id, revokedAt: null }, data: { label: f.name } });
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "client.changed", entityType: "client", entityId: client.id, meta: { name: f.name, reports } });
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "client.changed", entityType: "client", entityId: client.id, meta: { name: f.name, reports, emailed: tell } });
   if (f.email && f.email !== client.email) await tellEmailSet(workspace.id, user.id, client.id, f.name, f.email);
-  back(client.id, `Saved. ${f.name} can read ${reports.length === 0 ? "no reports" : reports.length === 1 ? "1 report" : `${reports.length} reports`} on their page.`);
+  back(client.id, `Saved. ${f.name} can read ${reports.length === 0 ? "no reports" : reports.length === 1 ? "1 report" : `${reports.length} reports`} on their page.${tell && !client.notifySince ? " They get an email when you send them something from now on." : !tell && client.notifySince ? " They get no more emails about what waits for them." : ""}`);
 }
 
 export async function sendWaitingToClientAction(formData: FormData) {
@@ -72,7 +77,7 @@ export async function sendWaitingToClientAction(formData: FormData) {
   }
   revalidatePath("/social/approvals");
   revalidatePath("/publish");
-  back(client.id, sentLine(client.name, r.sent.length, r.gone, r.over), r.sent.length > 0);
+  back(client.id, `${sentLine(client.name, r.sent.length, r.gone, r.over)}${r.sent.length ? ` ${seenLine(tellsClient(client))}` : ""}`, r.sent.length > 0);
 }
 
 /** Take one thing off the page, unanswered. An article goes on as before; a post still waits for the team. */

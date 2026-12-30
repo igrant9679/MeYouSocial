@@ -54,6 +54,7 @@ const { clientToken, makeApprovalLink, openShare, readRecipient, shareToken } = 
 const D = await import("../src/lib/client-pages-data");
 const { publishCandidates } = await import("../src/lib/sweep-plan");
 const { sendReportSchedule } = await import("../src/lib/report-schedules");
+const { sweepClientNotices } = await import("../src/lib/client-notices");
 const { DELETABLE } = await import("../src/lib/deletable") as unknown as { DELETABLE: Record<string, { remove(id: string, ws: string, by: string): Promise<unknown>; find(id: string, ws: string): Promise<unknown> }> };
 const pdf = (await import("../src/app/c/[token]/reports/[key]/pdf/route")).GET;
 
@@ -162,6 +163,67 @@ try {
   await db.clientPage.update({ where: { id: acme.id }, data: { reports: "[]" } });
   const after = await sendReportSchedule(schedule.id);
   check("unticked, the report stops going to them", after?.delivered === 1 && !mails.some((m) => m.to.includes("sam@acme.example")), after);
+
+  // ── Told by email when something waits (2026-12-30) ───────────────────────
+  mails.length = 0;
+  const MIN = 60_000, DAY = 86_400_000;
+  const at = (ms: number) => new Date(Date.now() + ms);
+  const gamma = await make(ws.id, "Gamma", { email: "kim@gamma.example" });
+  const quiet = await make(ws.id, "Quiet", { email: "lee@quiet.example" });
+  const send = async (client: { id: string; name: string }, text: string, sentAgo = 6 * MIN) => {
+    const p = await post(ws.id, text);
+    const l = await makeApprovalLink({ workspaceId: ws.id, kind: "post-approval", targetKey: p.id, label: client.name, days: 7, userId: ann.id, clientId: client.id });
+    return db.shareLink.update({ where: { id: l.id }, data: { createdAt: at(-sentAgo) } });
+  };
+  const got = (who: string) => mails.filter((m) => m.to.includes(who));
+  await send(gamma, "Sent before it was on", 20 * MIN);
+  await send(quiet, "Quiet never asked for email");
+  await sweepClientNotices();
+  check("off by default: nobody is emailed", mails.length === 0);
+  await db.clientPage.update({ where: { id: gamma.id }, data: { notifySince: at(-10 * MIN) } });
+  await sweepClientNotices();
+  check("turned on: nothing about what they already had", mails.length === 0);
+  const g1 = await send(gamma, "Gamma one", 6 * MIN);
+  const g2 = await send(gamma, "Gamma two", 1 * MIN);
+  await sweepClientNotices();
+  check("still being sent to: no email yet", mails.length === 0);
+  await db.shareLink.update({ where: { id: g2.id }, data: { createdAt: at(-5.5 * MIN) } });
+  await Promise.all([sweepClientNotices(), sweepClientNotices(), sweepClientNotices()]);
+  const first = got("kim@gamma.example");
+  check("then one email about both, however many ticks see it", mails.length === 1 && first.length === 1 && /2 things wait for your answer/.test(first[0].body) && first[0].body.includes("Gamma one") && first[0].body.includes("Gamma two"), mails.map((m) => m.to));
+  check("it links to their page and names nothing they weren't sent", first[0].body.includes(`/c/${clientToken(gamma.id, 1)}`) && !/Sent before it was on|Quiet never|Never sent to anyone/.test(first[0].body));
+  const g = await db.clientPage.findUniqueOrThrow({ where: { id: gamma.id } });
+  check("the admin sees it went", g.notifyResult === "Email about 2 things sent" && !!g.notifiedAt, g.notifyResult);
+  await sweepClientNotices();
+  await sweepClientNotices(at(3 * DAY));
+  check("no second email, days later either", mails.length === 1);
+  await db.socialPost.update({ where: { id: g1.targetKey }, data: { approval: "approved" } });
+  await sweepClientNotices(new Date(g2.expiresAt.getTime() - 20 * 3_600_000));
+  await sweepClientNotices(new Date(g2.expiresAt.getTime() - 10 * 3_600_000));
+  const last = got("kim@gamma.example").slice(1);
+  check("one reminder in the last day, only about what still waits", last.length === 1 && /Reminder from/.test(last[0].body) && /1 thing waits/.test(last[0].body) && last[0].body.includes("Gamma two") && !last[0].body.includes("Gamma one"), last.length);
+  mails.length = 0;
+  const back = await send(gamma, "Taken back");
+  await db.shareLink.update({ where: { id: back.id }, data: { revokedAt: new Date() } });
+  await sweepClientNotices();
+  check("taken back in time: never mentioned", mails.length === 0);
+  await send(gamma, "While on hold");
+  const { forgetHold } = await import("../src/lib/workspace-hold");
+  await db.workspace.update({ where: { id: ws.id }, data: { trialEndsAt: at(-DAY) } });
+  forgetHold();
+  await sweepClientNotices();
+  check("a workspace on hold emails nobody", mails.length === 0);
+  await db.workspace.update({ where: { id: ws.id }, data: { trialEndsAt: null } });
+  forgetHold();
+  const port = process.env.SMTP_HOST;
+  delete process.env.SMTP_HOST;
+  await sweepClientNotices();
+  process.env.SMTP_HOST = port;
+  const undelivered = await db.clientPage.findUniqueOrThrow({ where: { id: gamma.id } });
+  check("no mailbox: said so, and the team is told", /not delivered/.test(undelivered.notifyResult ?? "") && (await db.notification.count({ where: { workspaceId: ws.id, entityId: gamma.id } })) > 0, undelivered.notifyResult);
+  await sweepClientNotices();
+  check("…and not tried again by itself", mails.filter((m) => m.to.includes("kim@gamma.example")).length === 0);
+  check("the one who never asked got nothing at all", got("lee@quiet.example").length === 0);
 
   // ── Removal ───────────────────────────────────────────────────────────────
   const only = await db.reportSchedule.create({ data: { workspaceId: ws.id, reportKey: key, cadence: "weekly", nextAt: new Date(Date.now() + 1e8), clients: JSON.stringify([acme.id]) } });

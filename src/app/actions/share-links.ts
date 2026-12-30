@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { getReport } from "@/lib/report-defs";
+import { seenLine } from "@/lib/client-notices";
 import { APPROVAL_DAYS, SHARE_DAYS, makeApprovalLink, readRecipient } from "@/lib/share-links";
 import { approvalsReturn } from "@/lib/social/approvals-view";
 
@@ -66,10 +67,10 @@ export async function createPostApprovalLinkAction(formData: FormData) {
   if (!(APPROVAL_DAYS as readonly number[]).includes(days)) backTo("Choose how long the link stays open.", false);
   const who = await readRecipient(workspace.id, formData);
   if (!who) return backTo("That client isn't on Settings → Clients any more. Nothing was sent.", false);
-  const { label, clientId } = who;
+  const { label, clientId, tells } = who;
   const link = await makeApprovalLink({ workspaceId: workspace.id, kind: "post-approval", targetKey: postId, label, days, userId: user.id, clientId });
   await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "social.approval_link_created", entityType: "social_post", entityId: postId, meta: { days, label, linkId: link.id, ...(clientId ? { clientId } : {}) } });
   revalidatePath("/social/approvals");
-  if (clientId) backTo(`On ${label}'s page now. They see it the next time they open their link.`, true);
+  if (clientId) backTo(`On ${label}'s page now. ${seenLine(tells)}`, true);
   backTo(`Link made${label ? ` for ${label}` : ""}. Copy it from the post and send it.`, true);
 }

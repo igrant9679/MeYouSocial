@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-client-notices",
+    date: "2026-12-30",
+    title: "Clients can be emailed when something waits for them",
+    body: "Open a client on Settings → Clients, tick Email them when you send them something, and press Save. They get one email with their link a few minutes after you send, and one reminder in the last day before it runs out. It is off for every client until you tick it.",
+    href: "/setup/clients",
+    cta: "Open Clients",
+    admin: true,
+  },
+  {
     id: "2026-12-30-search-limit",
     date: "2026-12-30",
     title: "Web searches have a monthly limit for signed-up workspaces",

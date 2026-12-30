@@ -1013,6 +1013,9 @@ model ShareLink {
   answeredAt    DateTime?
   // The title the client saw when they answered; the post or article may be edited afterwards.
   answeredTitle String?
+  // When its client was emailed about it, and reminded (2026-12-30): claimed before the email goes, so each goes once.
+  noticeAt      DateTime?
+  remindAt      DateTime?
 
   workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   client    ClientPage? @relation(fields: [clientId], references: [id], onDelete: SetNull)
@@ -1027,7 +1030,10 @@ model ClientPage {
   id           String    @id @default(cuid())
   workspaceId  String
   name         String
-  email        String?   // where a scheduled report goes; never anything else
+  email        String?   // where a scheduled report goes, and (while notifySince is set) word that something waits
+  notifySince  DateTime? // email them about what is sent to them from then on (2026-12-30); null = off
+  notifiedAt   DateTime? // the last such email, and what became of it
+  notifyResult String?
   reports      String    @default("[]") // JSON array of report keys they may read
   linkNo       Int       @default(1)
   views        Int       @default(0)

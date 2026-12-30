@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { APPROVAL_DAYS, makeApprovalLink, readRecipient } from "@/lib/share-links";
+import { seenLine } from "@/lib/client-notices";
 import { CLIENT_FINAL_KEY } from "@/lib/client-article";
 import { setWorkspaceSetting } from "@/lib/settings";
 
@@ -29,13 +30,13 @@ export async function createArticleApprovalLinkAction(formData: FormData) {
   if (!(APPROVAL_DAYS as readonly number[]).includes(days)) back(post.id, "Choose how long the link stays open.", false);
   const who = await readRecipient(workspace.id, formData);
   if (!who) return back(post.id, "That client isn't on Settings → Clients any more. Nothing was sent.", false);
-  const { label, clientId } = who;
+  const { label, clientId, tells } = who;
   if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) >= 50) back(post.id, "This workspace has 50 open links — turn some off first.", false);
   // One open link per article: a new one turns the older off, so one answer counts.
   const link = await makeApprovalLink({ workspaceId: workspace.id, kind: "article-approval", targetKey: post.id, label, days, userId: user.id, clientId });
   await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.approval_link_created", entityType: "blog_post", entityId: post.id, meta: { days, label, linkId: link.id, ...(clientId ? { clientId } : {}) } });
   revalidatePath("/publish");
-  if (clientId) back(post.id, `On ${label}'s page now. They see it the next time they open their link; the engine leaves this article alone until they answer.`, true);
+  if (clientId) back(post.id, `On ${label}'s page now. ${seenLine(tells)} The engine leaves this article alone until they answer.`, true);
   back(post.id, `Link made${label ? ` for ${label}` : ""} — copy it below and send it. The engine leaves this article alone until they answer.`, true);
 }
 

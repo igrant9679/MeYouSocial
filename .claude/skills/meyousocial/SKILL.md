@@ -194,6 +194,8 @@ ChatGPT, Claude (web, app, Claude Code) and other AI apps that take an MCP addre
 
 **Answer a knowledge question.** Inbox or the article's **Improve it** (under its text) → answer in your own words → it is woven into the article and banked in the Experts profile so it is asked once.
 
+**Telling a client by email.** Settings → Clients → the client → tick Email them when you send them something (off by default; needs their email). One email about five minutes after a send, one reminder in the last day. The client shows whether the last one went; a failed one is not retried.
+
 **Web searches on the platform's keys.** A signed-up workspace (trial or membership) with no search key of its own has a monthly number of them, set on Sign-ups (operator; 500 unless changed), shown on Keys → Live sources. Past it the free search answers. Each workspace's count is on Sign-ups.
 
 **Polls, PDFs, people.** On a network's own card in Compose (2026-12-30): LinkedIn takes one PDF (shown as pages to swipe, in place of the pictures) or a poll; X takes a poll, not with a thread; Instagram takes up to 3 collaborators and 20 tagged people by username. The other networks keep the post's pictures. A person adds these; the engine never does.

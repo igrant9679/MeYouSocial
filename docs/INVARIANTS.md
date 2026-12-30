@@ -2250,6 +2250,12 @@ before changing code in that area.
   report still ticked) is re-read at every send. Their email links to their page, not to the app. Setting a client's email
   tells every admin (`client.email_set`). Removing a client (`clientPage` in `deletable.ts`) turns off its items, takes it out of
   schedules and pauses one left with nobody.
+- **Told by email when something waits** (2026-12-30, the owner's five next steps, the fourth; `lib/client-notices.ts`,
+  `npm run eval:client-notices`): OFF for every client until an admin ticks it (`ClientPage.notifySince`), and only for what is sent
+  after the tick. One email five quiet minutes after the last send (30 minutes at most), one reminder in the last 24 hours of an
+  unanswered item. ⚠ Each link is claimed (`noticeAt`, `remindAt`) BEFORE the email goes, and a failed or mocked email is not tried
+  again (it may have arrived): the client's page here says so and the admins get a notice. ⚠ It lists only what `clientItems` shows them
+  at that moment. A workspace on hold emails no client. A new way to send something to a client says `seenLine`.
 - Checked by `npm run eval:client-pages` and `npm run eval:client-pages-db` (throwaway DB only).
 
 ## A report can be shared read-only with someone without an account; report PDFs are white-labelled (2026-11-03, audit Phase 5, growth part cn)

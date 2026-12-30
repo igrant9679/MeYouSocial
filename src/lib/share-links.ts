@@ -94,11 +94,11 @@ export async function makeApprovalLink(i: { workspaceId: string; kind: "post-app
  * Who an approval link is for, from a form's `clientId` (one of this workspace's clients) or its `label`. Null when the
  * client it names isn't one of this workspace's: nothing is sent.
  */
-export async function readRecipient(workspaceId: string, formData: FormData): Promise<{ clientId: string | null; label: string | null } | null> {
+export async function readRecipient(workspaceId: string, formData: FormData): Promise<{ clientId: string | null; label: string | null; tells: boolean } | null> {
   const clientId = String(formData.get("clientId") ?? "").trim();
-  if (!clientId) return { clientId: null, label: String(formData.get("label") ?? "").trim().slice(0, 80) || null };
-  const c = await db.clientPage.findFirst({ where: { id: clientId, workspaceId }, select: { id: true, name: true } });
-  return c ? { clientId: c.id, label: c.name } : null;
+  if (!clientId) return { clientId: null, label: String(formData.get("label") ?? "").trim().slice(0, 80) || null, tells: false };
+  const c = await db.clientPage.findFirst({ where: { id: clientId, workspaceId }, select: { id: true, name: true, email: true, notifySince: true } });
+  return c ? { clientId: c.id, label: c.name, tells: !!c.email && !!c.notifySince } : null;
 }
 
 export type Branding = { name: string; color: string; logo: Buffer | null };
