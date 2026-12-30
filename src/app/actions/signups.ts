@@ -12,6 +12,7 @@ import { SIGNUP_KEYS, TRIAL_LIMITS, readCount, readUrl } from "@/lib/trial-polic
 import { TEMPLATE_PARTS } from "@/lib/workspace-template";
 import { forgetHold } from "@/lib/workspace-hold";
 import { forgetOwnKeyRule } from "@/lib/own-key";
+import { turnOnMemberNotices } from "@/lib/member-notices";
 import { readSearchCap, SEARCH_CAP_KEY, SEARCH_CAP_MAX, searchCapOf } from "@/lib/search-allowance";
 import { PLAN_ACCESS, readPlans, savePlans, type PlanAccess, type PlanRule } from "@/lib/membership/plans";
 import { newSecret, PREVIOUS_SECRET_KEY, ROTATED_AT_KEY, SECRET_KEY, secretFingerprint } from "@/lib/membership/signature";
@@ -65,6 +66,16 @@ export async function saveSearchCapAction(formData: FormData) {
   await setPlatformSetting(SEARCH_CAP_KEY, cap);
   revalidatePath(PAGE);
   back(`Saved. Each signed-up workspace has ${searchCapOf(cap).toLocaleString("en-US")} searches a month on your keys, this month included.`, true, "#searches");
+}
+
+/** The emails that say a signed-up workspace is about to stop (lib/member-notices.ts), on or off. */
+export async function memberNoticesAction(formData: FormData) {
+  await requireOperator();
+  const on = formData.get("on") === "1";
+  if (on) await turnOnMemberNotices();
+  else await setPlatformSetting(SIGNUP_KEYS.noticesSince, "");
+  revalidatePath(PAGE);
+  back(on ? "On. What is due now goes out within about 15 minutes." : "Off. No more of these emails go out.", true, "#notices");
 }
 
 export type SecretState = { secret?: string; fingerprint?: string; replaced?: boolean; error?: string } | null;

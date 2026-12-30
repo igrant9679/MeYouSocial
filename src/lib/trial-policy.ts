@@ -16,6 +16,8 @@ export const SIGNUP_KEYS = {
   membershipUrl: "signup:membership_url",
   templateId: "signup:template_id",
   templateParts: "signup:template_parts",
+  /** When the emails of lib/member-notices.ts were turned on (ISO); blank = off. */
+  noticesSince: "signup:member_notices_since",
 } as const;
 
 /** The trial length the owner chose; shown as the suggestion while trials are off. */

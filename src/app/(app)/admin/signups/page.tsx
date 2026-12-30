@@ -11,11 +11,13 @@ import { TEMPLATE_PARTS, TEMPLATE_PART_LABEL } from "@/lib/workspace-template";
 import { holdSentence, trialState, workspaceHold } from "@/lib/workspace-hold";
 import { workspacesMissingOwnKey } from "@/lib/own-key";
 import { SEARCH_CAP_DEFAULT, SEARCH_CAP_KEY, searchCapOf, searchesByWorkspace } from "@/lib/search-allowance";
+import { KIND_WORDS, noticesSince, previewMemberNotices, type NoticeKind } from "@/lib/member-notices";
 import { readPlans, PLAN_ACCESS, PLAN_ACCESS_LABEL } from "@/lib/membership/plans";
 import { PREVIOUS_SECRET_GRACE_MS, PREVIOUS_SECRET_KEY, ROTATED_AT_KEY, SECRET_KEY, secretFingerprint } from "@/lib/membership/signature";
 import {
   saveTrialSettingsAction,
   saveSearchCapAction,
+  memberNoticesAction,
   dropPreviousSecretAction,
   savePlanAction,
   removePlanAction,
@@ -64,6 +66,7 @@ export default async function SignupsPage() {
       select: {
         id: true, name: true, createdAt: true, signupSource: true, trialEndsAt: true, heldAt: true, holdReason: true,
         memberships: { where: { role: "ADMIN", status: "active" }, select: { user: { select: { email: true } } }, take: 1, orderBy: { createdAt: "asc" } },
+        memberNotices: { where: { result: { not: "before" } }, orderBy: { createdAt: "desc" }, take: 1, select: { kind: true, result: true, createdAt: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 60,
@@ -86,6 +89,8 @@ export default async function SignupsPage() {
   const keyless = new Set(await workspacesMissingOwnKey());
   const [searchCapRaw, searches] = await Promise.all([getSetting(SEARCH_CAP_KEY), searchesByWorkspace(trialRows.map((w) => w.id), new Date(now))]);
   const searchCap = searchCapOf(searchCapRaw);
+  const [noticesOn, notices] = await Promise.all([noticesSince(), previewMemberNotices(new Date(now))]);
+  const dueNow = notices.filter((n) => n.due.length > 0);
   const searchTotal = [...searches.values()].reduce((a, n) => a + n, 0);
   const mapped = new Set(plans.map((p) => p.id));
   const unmapped = [...new Map(events.filter((e) => e.externalPlanId && !mapped.has(e.externalPlanId)).map((e) => [e.externalPlanId!, e])).values()];
@@ -186,6 +191,41 @@ export default async function SignupsPage() {
         <p className="m-0" data-search-total="">
           This month so far: {searchTotal.toLocaleString("en-GB")} {searchTotal === 1 ? "search" : "searches"}{" "}on your keys. Each workspace&apos;s own count is in the list below.
         </p>
+      </section>
+
+      {/* ── Word before a workspace stops ── */}
+      <section id="notices" className="card mb-4 text-xs flex flex-col gap-3 scroll-mt-20" data-member-notices={noticesOn ? "on" : "off"}>
+        <div>
+          <h2 className="text-sm font-semibold m-0">Emails before a workspace stops</h2>
+          <p className="m-0 text-[var(--mute)]">
+            {noticesOn ? <>On since {formatDay(noticesOn, zone)}.</> : <>Off: nobody is emailed.</>}{" "}
+            When on, a signed-up workspace&apos;s admins get one email a few days before the trial ends, one at 80% of its AI allowance and one
+            when it is paused. A member who hasn&apos;t joined after three days gets one reminder with their link. Each goes once.
+          </p>
+        </div>
+        {notices.length === 0 ? (
+          <p className="m-0" data-notices-none="">Nothing is due now, and nothing is in sight.</p>
+        ) : (
+          <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
+            {notices.map((n) => (
+              <li key={n.id} data-notice-for={n.id}>
+                <b>{n.name}</b> <span className="text-[var(--mute)] break-all">({n.to.join(", ")})</span>:{" "}
+                {n.due.length > 0
+                  ? <>{noticesOn ? "going out now" : "would go out now"}: {n.due.map((k) => KIND_WORDS[k]).join(", and ")}.</>
+                  : n.next && <>next on {formatDay(n.next.at, zone)}: {KIND_WORDS[n.next.kind]}.</>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <form action={memberNoticesAction} className="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="on" value={noticesOn ? "0" : "1"} />
+          <SubmitButton className="btn sm" pendingText="Saving…">{noticesOn ? "Turn the emails off" : "Turn the emails on"}</SubmitButton>
+          {!noticesOn && (
+            <span className="text-[var(--mute)]">
+              {dueNow.length === 0 ? "Nothing goes out straight away." : `${dueNow.length === 1 ? "1 email" : `${dueNow.length} emails`} would go out within about 15 minutes.`}
+            </span>
+          )}
+        </form>
       </section>
 
       {/* ── The website connection ── */}
@@ -329,6 +369,12 @@ export default async function SignupsPage() {
                     <div className="text-[var(--mute)]" data-searches={searches.get(w.id) ?? 0}>
                       {(searches.get(w.id) ?? 0).toLocaleString("en-GB")} of {searchCap.toLocaleString("en-GB")} searches on your keys this month
                     </div>
+                    {w.memberNotices[0] && (
+                      <div className="text-[var(--mute)]" data-last-notice={w.memberNotices[0].result}>
+                        Emailed {formatDay(w.memberNotices[0].createdAt, zone)}: {KIND_WORDS[w.memberNotices[0].kind as NoticeKind] ?? w.memberNotices[0].kind}
+                        {w.memberNotices[0].result === "sent" ? "" : w.memberNotices[0].result === "sending" ? " (not confirmed)" : " (not delivered to everyone: write to them yourself)"}
+                      </div>
+                    )}
                   </td>
                   <td className="py-1.5 text-right whitespace-nowrap">
                     {w.trialEndsAt && (

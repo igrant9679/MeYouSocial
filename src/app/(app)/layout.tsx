@@ -44,7 +44,7 @@ import { BRAND, PRODUCT } from "@/lib/product";
 import { currentIncident } from "@/lib/incident";
 import { holdSentence, trialState, workspaceHold } from "@/lib/workspace-hold";
 import { trialPolicy } from "@/lib/trial-policy";
-import { formatZonedMoment } from "@/lib/zoned-dates";
+import { formatDay, formatZonedMoment } from "@/lib/zoned-dates";
 import { SUPPORT_MEMBERSHIP_ID, activeSupportView } from "@/lib/support-view";
 import { endSupportViewAction } from "@/app/actions/platform-workspaces";
 
@@ -436,7 +436,8 @@ html[data-theme="dark"] .ws-brand {
               <>
                 <b>Membership free trial:</b>
                 <span>
-                  {trial.usedPct}% of the trial&apos;s AI allowance used. Your first payment at meyousocial.com lifts the allowance. From
+                  {trial.usedPct}% of the trial&apos;s AI allowance used. If your first payment at meyousocial.com hasn&apos;t arrived by{" "}
+                  {formatDay(trial.endsAt, tickerZone)}, the workspace is paused, never deleted. The payment lifts the allowance. From
                   then on writing, pictures and video run on your own AI keys, which you can add now under Settings → Keys.
                 </span>
               </>

@@ -58,6 +58,7 @@ model Workspace {
 
   memberships     Membership[]
   membershipGrants MembershipGrant[]
+  memberNotices   MemberNotice[]
   channels        Channel[]
   invitations     Invitation[]
   bookmarks       Bookmark[]
@@ -1548,6 +1549,22 @@ model MembershipGrant {
   @@unique([source, externalMemberId, externalPlanId])
   @@index([email])
   @@index([workspaceId])
+}
+
+/// An email to a signed-up workspace's admin that it is about to stop, has stopped, or waits for them to join
+/// (2026-12-30, lib/member-notices.ts). The row is made BEFORE the email goes: the unique key is what sends each once.
+model MemberNotice {
+  id          String   @id @default(cuid())
+  workspaceId String
+  kind        String   // ending | allowance | paused | invite
+  key         String   // what it is about: the end date, the allowance, the hold, the invitation
+  sentTo      String
+  result      String   // sending | sent | undelivered | before (it had stopped before the emails were turned on)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, kind, key])
 }
 
 /// Every signed call the website made, with what Publisher did — Settings → Sign-ups' log, and the replay guard:

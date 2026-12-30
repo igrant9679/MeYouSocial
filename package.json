@@ -33,6 +33,8 @@
     "eval:membership-trial": "tsx scripts/membership-trial-eval.mts",
     "eval:article-brand": "tsx scripts/article-brand-eval.mts",
     "eval:client-notices": "tsx scripts/client-notices-eval.mts",
+    "eval:member-notices": "tsx scripts/member-notices-eval.mts",
+    "eval:member-notices-db": "tsx scripts/member-notices-db-eval.mts",
     "eval:search-allowance": "tsx scripts/search-allowance-eval.mts",
     "eval:first-day": "tsx scripts/first-day-eval.mts",
     "eval:own-key": "tsx scripts/own-key-eval.mts",

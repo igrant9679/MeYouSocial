@@ -56,6 +56,7 @@ export async function register() {
     __weeklyChatsTimer?: ReturnType<typeof setInterval>;
     __reportsTimer?: ReturnType<typeof setInterval>;
     __clientNoticesTimer?: ReturnType<typeof setInterval>;
+    __memberNoticesTimer?: ReturnType<typeof setInterval>;
     __uploadsTimer?: ReturnType<typeof setInterval>;
     __thumbTestsTimer?: ReturnType<typeof setInterval>;
   };
@@ -352,6 +353,16 @@ export async function register() {
   });
   setTimeout(clientNotices, 3 * 60 * 1000);
   globals.__clientNoticesTimer = setInterval(clientNotices, 5 * 60 * 1000);
+
+  // Word to a signed-up workspace before it stops (2026-12-30): nothing until the operator turns it on (Settings →
+  // Sign-ups). Each email's row is made before it goes.
+  const memberNotices = guarded("member-notices", 10 * 60_000, async () => {
+    const { sweepMemberNotices } = await import("@/lib/member-notices");
+    const { sent } = await sweepMemberNotices();
+    if (sent > 0) console.log(`[member-notices] emailed ${sent} workspace(s)`);
+  });
+  setTimeout(memberNotices, 4 * 60 * 1000);
+  globals.__memberNoticesTimer = setInterval(memberNotices, 15 * 60 * 1000);
 }
 
 const WARM_ROUTES = [

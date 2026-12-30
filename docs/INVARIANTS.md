@@ -6472,3 +6472,25 @@ is the list, `lib/first-day-data.ts` its reads, `components/FirstDay.tsx` the ca
 - ⚠ **Past the number the free service answers** (Exa's hosted one): never the placeholder, and nothing stops. With free sources off,
   `getSearchProvider` says `real: false, vendor: "limit"` and its search refuses with the reason.
 - A new paid search service goes through `onPlatformAllowance` / `takeSearch` too.
+
+## A signed-up workspace can be emailed before it stops (2026-12-30, the owner's "proceed")
+
+A trial that ended, or used up its AI, paused the workspace with only a banner inside the app to say so, which nobody sees who isn't
+in it. `lib/member-notices.ts` (rules and wording pure: `npm run eval:member-notices`; `npm run eval:member-notices-db` on a throwaway
+database), swept every 15 minutes from `instrumentation.ts`.
+
+- ⚠ **OFF until the platform operator turns it on** (Settings → Sign-ups, `signup:member_notices_since`): it writes to people outside
+  the team. Off, nothing is written or recorded. The card lists who would be written to, on or off, from the same rules the sweep uses.
+- **Who:** the workspace's admins, never the platform operator; while nobody has joined, the address of the membership's open
+  invitation, with that invitation's link. Only workspaces on a trial, on hold or given by a membership.
+- **When:** three days before Publisher's own trial ends, five before a membership's (`memberTrialEnd` adds two days' grace after the
+  payment is due); at 80% of either allowance; when paused; three days after an invitation nobody opened. Two that are due together are
+  one email. While paused, only the pause is told.
+- ⚠ **Each once.** The `MemberNotice` row (unique per workspace, kind and key) is made BEFORE the email; one that wasn't delivered is
+  `undelivered`, shown on Sign-ups, and not tried again. The key is the end's day, the allowance, the hold or the invitation, so more
+  days or a larger allowance are warned about afresh, an end that moves within five days is not, and a pause that changes its reason
+  within 14 days is not told twice.
+- ⚠ **Turning it on writes old pauses down first** (`turnOnMemberNotices`, result `before`): nobody is emailed about a pause from before.
+- A membership's email says what happens if the first payment hasn't arrived. It never says the payment will be taken: Publisher
+  doesn't know.
+- The banner on a membership's trial names the same day.
