@@ -76,6 +76,8 @@ const p = mail({ kinds: ["paused"], hold: "trial_ended" });
 check("paused: why, what it means, how it opens again", p.subject.endsWith("is paused") && p.text.includes("free trial has ended") && p.text.includes("nothing is published") && p.text.includes("opens again as it was once you become a member"));
 const l = mail({ kinds: ["paused"], hold: "membership_lapsed", fromWebsite: true });
 check("a lapsed membership is renewed", l.text.includes("Renew the membership: https://m.example/join/") && l.text.includes("membership is renewed"));
+const pi = mail({ kinds: ["paused"], hold: "trial_ended", fromWebsite: true, invitation: { url: "https://p.example/invitations/tok", expiresAt: at(20) } });
+check("paused, and never joined: the button is the membership, not a link that opens nothing", !pi.html.includes("/invitations/tok") && !pi.text.includes("invitation works") && pi.html.includes("https://m.example/join/"), pi.text);
 const i = mail({ kinds: ["invite"], fromWebsite: true, endsAt: null, invitation: { url: "https://p.example/invitations/tok", expiresAt: at(20) } });
 check("the reminder: their own link, until when", i.subject.startsWith("Reminder:") && i.text.includes("Open your workspace: https://p.example/invitations/tok") && i.text.includes("works until 2027-01-30"));
 check("someone who hasn't joined gets their link with a warning too", mail({ invitation: { url: "https://p.example/invitations/tok", expiresAt: at(20) } }).html.includes('href="https://p.example/invitations/tok"'));

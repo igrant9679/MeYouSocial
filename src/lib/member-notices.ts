@@ -153,7 +153,8 @@ export function renderMemberNotice(o: NoticeMail): { subject: string; html: stri
     head = `${name} is ready for you`;
     lines.push(`Your workspace on ${PRODUCT} is waiting, and nobody has opened it yet.`);
   }
-  if (o.invitation) {
+  // Not while it is paused: the link would open nothing, and the button that helps is the membership.
+  if (o.invitation && !o.kinds.includes("paused")) {
     lines.push(`You haven't joined it yet. Your invitation works until ${o.fmt(o.invitation.expiresAt)}, and it is yours alone: don't pass it on.`);
     button = { label: "Open your workspace", url: o.invitation.url };
   }
@@ -266,7 +267,7 @@ async function tell(id: string, since: Date, now: Date): Promise<boolean> {
   const base = origin.replace(/\/+$/, "");
   const mail = renderMemberNotice({
     workspaceName: w.name, kinds, fromWebsite: w.state.fromWebsite, hold: w.state.hold?.reason ?? null, usedPct: w.state.usedPct, endsAt: w.state.trialEndsAt,
-    invitation: w.invitationToken && w.state.invitation ? { url: `${base}/invitations/${w.invitationToken}`, expiresAt: w.state.invitation.expiresAt } : null,
+    invitation: w.invitationToken && w.state.invitation && w.state.invitation.expiresAt > now ? { url: `${base}/invitations/${w.invitationToken}`, expiresAt: w.state.invitation.expiresAt } : null,
     origin: base, membershipUrl: w.membershipUrl, ownKey, fmt: (d) => formatDay(d, tz),
   });
   let sent = 0;
