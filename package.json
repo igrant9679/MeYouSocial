@@ -68,6 +68,7 @@
     "eval:seo-write": "tsx scripts/seo-write-eval.mts",
     "eval:get-found": "tsx scripts/get-found-eval.mts",
     "eval:what-to-write": "tsx scripts/what-to-write-eval.mts",
+    "eval:post-extras": "tsx scripts/post-extras-eval.mts",
     "eval:full-post": "tsx scripts/full-post-eval.mts",
     "eval:step4-db": "tsx scripts/step4-db-eval.mts",
     "eval:zernio-v2": "tsx scripts/zernio-v2-eval.mts",

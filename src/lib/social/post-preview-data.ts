@@ -3,6 +3,7 @@ import { readJson } from "@/lib/db/json";
 import { storage } from "@/lib/storage";
 import { tagLinksForNetwork } from "@/lib/social/utm";
 import { readTargetOptions, splitLinks, supportsFirstComment } from "@/lib/social/platform-options";
+import { extrasLines, legFiles } from "@/lib/social/post-extras";
 import { threadFor } from "@/lib/social/thread";
 import { videosAmong } from "@/lib/social/validate";
 import type { PreviewPost } from "@/components/PostPreview";
@@ -60,9 +61,10 @@ export async function previewPostsFor(post: PostForPreview): Promise<PreviewPost
       handle: account?.username ?? null,
       text,
       comment,
-      media: media(ownKeys.length ? ownKeys : baseKeys),
-      subFormat: t.subFormat === "story" || t.subFormat === "reel" ? t.subFormat : options.instagram ? "reel" : null,
-      trial: !!options.instagram,
+      media: options.document ? [] : media(legFiles(options, ownKeys.length ? ownKeys : baseKeys)),
+      extras: extrasLines(t.provider, options, text),
+      subFormat: t.subFormat === "story" || t.subFormat === "reel" ? t.subFormat : options.instagram?.trial ? "reel" : null,
+      trial: !!options.instagram?.trial,
       title: options.youtube?.title || options.pinterest?.title || null,
       thread: threadFor(t.provider, text, options.thread),
     });

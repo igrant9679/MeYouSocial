@@ -1,5 +1,6 @@
 import { readJson } from "@/lib/db/json";
 import { normaliseSubFormat, subFormatLabel } from "@/lib/social/sub-formats";
+import { documentTitle, extrasData, pollRules, readPeople, readPoll, type PollOptions, type PostDocument } from "@/lib/social/post-extras";
 import { readThreadOptions, takesThread, type ThreadOptions } from "@/lib/social/thread";
 
 /**
@@ -30,6 +31,7 @@ import { readThreadOptions, takesThread, type ThreadOptions } from "@/lib/social
  *   trialParams    instagram (2026-12-26): { graduationStrategy: MANUAL | SS_PERFORMANCE } makes a lone video a Trial
  *                  reel, shown to people who don't follow the account. ⚠ Where it can't apply Instagram posts a normal
  *                  Reel to followers and says nothing, so `trialProblem` refuses first (validate.ts).
+ *   poll, documentTitle, collaborators, userTags (2026-12-30) — social/post-extras.ts, which says what each network takes.
  *   threadItems    twitter, threads, bluesky — cut in social/thread.ts; publish.ts adds the first post's pictures.
  */
 
@@ -149,8 +151,12 @@ export function trialProblem(i: { story: boolean; files: number; video: boolean 
 
 export type TargetOptions = {
   tiktok?: TikTokOptions;
-  /** The video goes out as a Trial reel, and who ends the trial. */
-  instagram?: { trial: TrialEnd };
+  /** `trial`: the video goes out as a Trial reel, and who ends the trial. The people: usernames, as they were typed. */
+  instagram?: { trial?: TrialEnd; collaborators?: string[]; tags?: string[] };
+  /** LinkedIn or X: a poll, sent with no file. */
+  poll?: PollOptions;
+  /** LinkedIn: a PDF, sent in place of the pictures. `key` is its storage key. */
+  document?: PostDocument;
   /** The video's title. */
   youtube?: { title: string };
   /** The Reel's title; sent only when the post goes out as a Reel. */
@@ -159,6 +165,9 @@ export type TargetOptions = {
   /** X, Threads, Bluesky: send a long post as a thread. */
   thread?: ThreadOptions;
 };
+
+/** The form field the server puts a stored PDF in, as [storage key, file name]. */
+export const DOCUMENT_STORED = "linkedin_document_stored";
 
 /** What YouTube, Pinterest and a Facebook Reel each take as a title. */
 export const TITLE_MAX = 100;
@@ -194,7 +203,25 @@ export function networkOptionsFromForm(formData: FormData, provider: string, acc
   }
   if (p === "instagram") {
     const trial = readTrial(formData.get("instagram_trial"));
-    if (trial) out.instagram = { trial }; else delete out.instagram;
+    const collaborators = readPeople(String(formData.get("instagram_collaborators") ?? ""));
+    const tags = readPeople(String(formData.get("instagram_tags") ?? ""));
+    if (trial || collaborators.length || tags.length) {
+      out.instagram = { ...(trial ? { trial } : {}), ...(collaborators.length ? { collaborators } : {}), ...(tags.length ? { tags } : {}) };
+    } else delete out.instagram;
+  }
+  if (pollRules(p)) {
+    const poll = formData.get(`poll_${up}`) === "1"
+      ? readPoll(p, { question: formData.get(`poll_question_${up}`), choices: formData.getAll(`poll_choice_${up}`), days: formData.get(`poll_days_${up}`) })
+      : null;
+    if (poll) out.poll = poll; else delete out.poll;
+  }
+  if (p === "linkedin") {
+    // `linkedin_document_stored` is the server's own, set once the file is stored (actions/social.ts): never the browser's.
+    const stored = formData.get(DOCUMENT_STORED);
+    const [key, name] = typeof stored === "string" && stored ? readJson<string[]>(stored, []) : [];
+    const kept = formData.get("linkedin_document_keep") === "1" ? before.document : undefined;
+    const file = key && name ? { key, name } : kept ? { key: kept.key, name: kept.name } : null;
+    if (file) out.document = { ...file, title: documentTitle(formData.get("linkedin_document_title"), file.name) }; else delete out.document;
   }
   if (p === "facebook") {
     const title = oneLine(formData.get("facebook_title"), TITLE_MAX);
@@ -234,9 +261,12 @@ export function readTargetOptions(raw: string | null | undefined): TargetOptions
   return thread ? { ...rest, thread } : rest;
 }
 
-/** What a leg goes out as where that isn't the network's usual post: Story, Reel, Trial reel. */
+/** What a leg goes out as where that isn't the network's usual post: Story, Reel, Trial reel, Poll, PDF. */
 export function formatLabel(provider: string, subFormat: string | null, options: string | null | undefined): string | null {
-  if (provider.trim().toLowerCase() === "instagram" && readTargetOptions(options).instagram) return "Trial reel";
+  const o = readTargetOptions(options);
+  if (provider.trim().toLowerCase() === "instagram" && o.instagram?.trial) return "Trial reel";
+  if (o.poll) return "Poll";
+  if (o.document) return "PDF";
   return subFormatLabel(provider, subFormat);
 }
 
@@ -308,6 +338,8 @@ export function buildPlatformData(input: {
   /** Pinterest: where the pin leads (tagged), and the board when the post names none. */
   pinLink?: string | null;
   usualBoard?: PinterestBoard | null;
+  /** What this network is sent as text: a LinkedIn poll with no question of its own asks its first line. */
+  text?: string;
   /** The workspace's Made with AI dial says this post carries the networks' AI label (`wantsAiLabel`). */
   aiLabel?: boolean;
 }): Record<string, unknown> | null {
@@ -318,7 +350,8 @@ export function buildPlatformData(input: {
   const fc = (input.firstComment ?? "").trim();
   if (fc && supportsFirstComment(p, sf)) out.firstComment = fc.slice(0, 2000);
   if (p === "tiktok" && input.options.tiktok) out.tiktokSettings = tiktokSettings(input.options.tiktok, input.isVideo, input.aiLabel === true);
-  if (p === "instagram" && input.options.instagram) out.trialParams = { graduationStrategy: input.options.instagram.trial };
+  if (p === "instagram" && input.options.instagram?.trial) out.trialParams = { graduationStrategy: input.options.instagram.trial };
+  Object.assign(out, extrasData(p, input.options, input.text ?? "", sf === "story"));
   if (p === "youtube" && input.options.youtube?.title) out.title = input.options.youtube.title;
   if (p === "facebook" && sf === "reel" && input.options.facebook?.title) out.title = input.options.facebook.title;
   if (p === "pinterest") {

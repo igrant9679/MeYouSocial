@@ -53,7 +53,9 @@ export function partsOf(post: CheckablePost): CheckedPart[] {
     const label = networkFor(t.provider)?.label ?? t.provider;
     add(`${label} version`, t.text);
     add(`${label} first comment`, t.firstComment);
-    for (const v of Object.values(readTargetOptions(t.options ?? null)) as unknown[]) {
+    const options = readTargetOptions(t.options ?? null);
+    if (options.poll) add(`${label} poll`, [options.poll.question, ...options.poll.choices].filter(Boolean).join("\n"));
+    for (const v of Object.values(options) as unknown[]) {
       const title = v && typeof v === "object" ? (v as { title?: unknown }).title : null;
       if (typeof title === "string") add(`${label} title`, title);
     }

@@ -22,10 +22,11 @@ import { lengthNote, postLength } from "@/lib/social/text-length";
 import { WATERMARK_POSITIONS } from "@/lib/social/watermark-options";
 import { HelpTip, WithTip } from "@/components/HelpTip";
 import { SOCIAL_TIPS } from "@/lib/help-tips";
+import { extrasLines, extrasProblem } from "@/lib/social/post-extras";
 import { AiAssist } from "@/components/AiAssist";
 import {
   entryToKeep, expiredKeys, filesLine, fitKept, keepStorageKey, offerLine, parseKept, restoreCase, restoredLine,
-  stableJson, STALE_LINE, WHEN_ORDER, whenAllowed, NO_FIELDS, type ComposerFields, type KeptEntry, type KeptState, type WhenContext,
+  stableJson, STALE_LINE, WHEN_ORDER, whenAllowed, extrasFromFields, NO_FIELDS, type ComposerFields, type KeptEntry, type KeptState, type WhenContext,
 } from "@/lib/social/composer-keep";
 
 /** A composer-generated AI image, already stored server-side. */
@@ -413,7 +414,7 @@ function ComposerForm({
       ? (variantFileUrls[p] ?? []).map((url, i) => ({ url, video: isVideoFile(variantFiles[p][i]) }))
       : [...fileUrls.map((url, i) => ({ url, video: isVideoFile(files[i]) })), ...genImages.map((g) => ({ url: g.url, video: !!g.video }))];
   // Said before the upload starts: over the server's cap the whole save fails.
-  const uploadBytes = [...files, ...[...customizing].flatMap((p) => variantFiles[p] ?? [])].reduce((n, f) => n + f.size, 0);
+  const uploadBytes = [...files, ...[...customizing].flatMap((p) => variantFiles[p] ?? [])].reduce((n, f) => n + f.size, 0) + (fields.documentPicked?.bytes ?? 0);
   const tooBig = uploadBytes > UPLOAD_LIMIT;
 
   /** Accept one proposed variant: turn on that network's override and fill it. */
@@ -571,6 +572,10 @@ function ComposerForm({
   const tiktokSelected = selectedProviders.includes("TIKTOK");
   const tiktokBlocks = tiktokSelected && when !== "draft" && !tiktok.privacy;
   const brandedSelfOnly = tiktokSelected && tiktok.commercial === "brand_content" && tiktok.privacy === "SELF_ONLY";
+  // A poll with one choice, a username that isn't one: said here, since a refused save loses the files picked.
+  const extrasBlock = when === "draft" ? null : selectedProviders
+    .map((p) => extrasProblem(p, networkFor(p)?.label ?? p, { ...extrasFromFields(fields, p), thread: fields.threads[p] }, sendFor(p).text, subFormats[p] === "story"))
+    .find(Boolean) ?? null;
   const firstCommentProviders = selectedProviders.filter((p) => FIRST_COMMENT_NETWORKS.has(p.toLowerCase()));
   const topic = topics.find((t) => t.id === topicId);
 
@@ -623,13 +628,16 @@ function ComposerForm({
       const account = accounts.find((a) => a.provider.toUpperCase() === p && selected.has(a.id)) ?? accounts.find((a) => a.provider.toUpperCase() === p);
       const sent = sendFor(p);
       const fmt = subFormats[p];
+      const extras = extrasFromFields(fields, p);
+      const alone = Boolean(extras.poll || extras.document);
       return {
         provider: p,
         accountName: account?.name ?? null,
         handle: account?.handle ?? null,
         text: sent.text,
         comment: sent.comment,
-        media: previewMediaFor(p),
+        media: alone ? [] : previewMediaFor(p),
+        extras: extrasLines(p, extras, sent.text),
         subFormat: fmt === "story" || fmt === "reel" ? fmt : p === "INSTAGRAM" && fields.instagramTrial ? "reel" : null,
         trial: p === "INSTAGRAM" && !!fields.instagramTrial && fmt !== "story",
         title: p === "YOUTUBE" ? fields.youtubeTitle.trim() || null : p === "PINTEREST" ? fields.pinterestTitle.trim() || null : null,
@@ -719,7 +727,7 @@ function ComposerForm({
     .map((w) => ({ value: w, ...whenWords[w] }));
   // ── Kept in this browser (2026-12-18, lib/social/composer-keep.ts) ──
   // Everything a person changed, saved as it changes and on leaving; brought back when the screen opens again.
-  const deviceFiles = files.length + Object.values(variantFiles).reduce((n, fs) => n + fs.length, 0);
+  const deviceFiles = files.length + (fields.documentPicked ? 1 : 0) + Object.values(variantFiles).reduce((n, fs) => n + fs.length, 0);
   const snapshot: KeptState = {
     selected: [...selected], text, topicId, campaignId, evergreen, recycleEveryDays, variants,
     customizing: [...customizing], when, scheduledAt, category, categoryNew, firstComment, linkToComment, ownComments,
@@ -1381,7 +1389,7 @@ function ComposerForm({
               // and the page promises "you can still write and save drafts". The
               // button used to be disabled whenever nothing was ticked, so a
               // workspace with no accounts could never save one (found 2026-10-17).
-              disabled={(selected.size === 0 && when !== "draft") || overBlocks || tiktokBlocks || (brandedSelfOnly && when !== "draft")}
+              disabled={(selected.size === 0 && when !== "draft") || overBlocks || tiktokBlocks || Boolean(extrasBlock) || (brandedSelfOnly && when !== "draft")}
               pendingText={editing ? "Saving…" : when === "queue" ? "Queueing…" : when === "schedule" || when === "optimal" ? "Scheduling…" : when === "draft" ? "Saving…" : "Posting…"}
               data-send-main={when}
             >
@@ -1467,6 +1475,7 @@ function ComposerForm({
             Over a network&apos;s limit — shorten it, customize that network, or save as draft.
           </span>
         )}
+        {extrasBlock && <span className="text-xs" style={{ color: "var(--rose-on)" }} data-extras-block="">{extrasBlock}</span>}
         {tiktokBlocks && (
           <span className="text-2xs" style={{ color: "var(--rose-on)" }}>
             Choose who can view the TikTok video — or save as draft.

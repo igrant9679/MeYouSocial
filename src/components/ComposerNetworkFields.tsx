@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FileText, X } from "lucide-react";
 import { pinterestBoardsAction } from "@/app/actions/social-boards";
 import { TITLE_MAX, TRIAL_ENDS, firstLinkIn, readTrial, trialProblem, type PinterestBoard } from "@/lib/social/platform-options";
 import { splitThread, takesThread, type ThreadOptions } from "@/lib/social/thread";
 import { postLength } from "@/lib/social/text-length";
 import { networkFor } from "@/lib/social/networks";
-import type { ComposerFields } from "@/lib/social/composer-keep";
+import { extrasFromFields, NEW_POLL, type ComposerFields } from "@/lib/social/composer-keep";
+import { COLLABORATORS_MAX, extrasProblem, pollRules, readPeople } from "@/lib/social/post-extras";
 
 /**
  * What one network takes beyond the text (roadmap step 4, 2026-12-25), on its card in Compose and the post editor:
- * YouTube's title, a Facebook Reel's title, Instagram's Trial reel, Pinterest's board, title and link, and a thread on X, Threads and Bluesky.
+ * YouTube's title, a Facebook Reel's title, Instagram's Trial reel, collaborators and
+ * tagged people, Pinterest's board, title and link, LinkedIn's PDF, a poll on LinkedIn or X, and a thread on X, Threads and Bluesky.
  * Every value is the composer's state (kept in the browser with the rest). `fields_<NETWORK>` tells the save that this
  * card was on the form, so an emptied box clears the field and a card that wasn't drawn leaves it alone.
  */
@@ -58,9 +61,25 @@ export function ComposerNetworkFields({ provider, accounts, fields, onChange, te
   if (p === "instagram") {
     const problem = trialProblem({ story, files: media.length, video: media.some((m) => m.video) });
     const on = fields.instagramTrial;
+    const wrong = extrasProblem(p, "Instagram", extrasFromFields(fields, provider), text, story);
+    const invited = readPeople(fields.instagramCollaborators ?? "");
+    const people = (name: string, label: string, value: string, patch: (v: string) => Partial<ComposerFields>) => (
+      <label>
+        <span className={LABEL}>{label}</span>
+        <input name={name} value={value} maxLength={600} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="@name, @name" onChange={(e) => set(patch(e.target.value))} className={BOX} />
+      </label>
+    );
     return (
-      <div className={problem && !on ? "hidden" : "mt-2 text-xs"} data-network-fields="instagram">
+      <div className="mt-2 text-xs" data-network-fields="instagram">
         <input type="hidden" name={`fields_${provider}`} value="1" />
+        <div className="grid grid-cols-1 @lg:grid-cols-2 gap-2 mb-2">
+          {people("instagram_collaborators", `Collaborators to invite (up to ${COLLABORATORS_MAX})`, fields.instagramCollaborators ?? "", (v) => ({ instagramCollaborators: v }))}
+          {people("instagram_tags", "People to tag", fields.instagramTags ?? "", (v) => ({ instagramTags: v }))}
+        </div>
+        {wrong ? <Warning>{wrong}</Warning> : invited.length > 0 && (
+          <p className="text-2xs text-[var(--mute)] m-0 mb-2">Each gets an invite, and the post shows on their profile once they accept. Only public business and creator accounts can be invited; Instagram leaves out the others without saying so.</p>
+        )}
+        <div className={problem && !on ? "hidden" : undefined}>
         {on && <input type="hidden" name="instagram_trial" value={on} />}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -83,6 +102,7 @@ export function ComposerNetworkFields({ provider, accounts, fields, onChange, te
             {on ? "Your followers don't see it while it's a trial. The account needs at least 200 followers, or Instagram refuses it." : "Shows the Reel only to people who don't follow you."}
           </p>
         )}
+        </div>
       </div>
     );
   }
@@ -127,6 +147,16 @@ export function ComposerNetworkFields({ provider, accounts, fields, onChange, te
     );
   }
 
+  if (p === "linkedin") {
+    return (
+      <div className="mt-2 text-xs flex flex-col gap-2" data-network-fields="linkedin">
+        <input type="hidden" name={`fields_${provider}`} value="1" />
+        {!fields.polls?.[provider] && <DocumentPicker fields={fields} set={set} />}
+        <PollFields provider={provider} label="LinkedIn" fields={fields} onChange={onChange} text={text} blocked={Boolean(fields.document || fields.documentPicked)} media={media.length > 0} />
+      </div>
+    );
+  }
+
   if (!takesThread(p)) return null;
   const on = fields.threads[provider];
   const limit = networkFor(p)?.charLimit ?? 280;
@@ -140,9 +170,10 @@ export function ComposerNetworkFields({ provider, accounts, fields, onChange, te
   return (
     <div className="mt-2 text-xs" data-network-fields={p}>
       <input type="hidden" name={`fields_${provider}`} value="1" />
+      {p === "twitter" && <div className="mb-2"><PollFields provider={provider} label="X" fields={fields} onChange={onChange} text={text} blocked={Boolean(on)} media={media.length > 0} /></div>}
       {on && <input type="hidden" name={`thread_${provider}`} value={on.split} />}
       {on?.number && <input type="hidden" name={`threadnumber_${provider}`} value="on" />}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className={fields.polls?.[provider] && !on ? "hidden" : "flex flex-wrap items-center gap-x-3 gap-y-1"}>
         <label className="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" checked={Boolean(on)} onChange={(e) => setThread(e.target.checked ? asked : null)} data-thread-on={provider} />
           Send as a thread{!on && long ? ` of ${splitThread(p, text, asked).length}` : ""}
@@ -173,6 +204,103 @@ export function ComposerNetworkFields({ provider, accounts, fields, onChange, te
             );
           })}
         </ol>
+      )}
+    </div>
+  );
+}
+
+const Warning = ({ children }: { children: ReactNode }) => <p className="text-2xs m-0 mb-2" style={{ color: "var(--amber-on)" }} data-extras-problem="">{children}</p>;
+
+/** A poll on LinkedIn or X. It goes out with no picture, and the other networks keep theirs. */
+function PollFields({ provider, label, fields, onChange, text, blocked, media }: {
+  provider: string; label: string; fields: ComposerFields; onChange: (next: (f: ComposerFields) => ComposerFields) => void;
+  text: string;
+  /** The network is getting a PDF or a thread, which a poll can't join. */
+  blocked: boolean;
+  media: boolean;
+}) {
+  const rules = pollRules(provider)!;
+  const poll = fields.polls?.[provider];
+  if (blocked && !poll) return null;
+  const put = (next: typeof poll) => onChange((f) => {
+    const polls = { ...f.polls };
+    if (next) polls[provider] = next; else delete polls[provider];
+    return { ...f, polls: Object.keys(polls).length ? polls : undefined };
+  });
+  // A second network's poll starts from the first one's words.
+  const start = () => put({ ...(Object.values(fields.polls ?? {})[0] ?? NEW_POLL), days: 7 });
+  const problem = poll ? extrasProblem(provider, label, { poll: extrasFromFields(fields, provider).poll }, text, false) : null;
+  return (
+    <div data-poll={provider}>
+      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+        <input type="checkbox" checked={Boolean(poll)} onChange={(e) => (e.target.checked ? start() : put(undefined))} data-poll-on={provider} />
+        Add a poll
+      </label>
+      {poll && (
+        <div className="mt-1.5 flex flex-col gap-1.5">
+          <input type="hidden" name={`poll_${provider}`} value="1" />
+          {rules.question && (
+            <label>
+              <span className={LABEL}>Question · {poll.question.length}/{rules.question}</span>
+              <input name={`poll_question_${provider}`} value={poll.question} maxLength={rules.question} onChange={(e) => put({ ...poll, question: e.target.value })} placeholder="Blank = the text's first line" className={BOX} />
+            </label>
+          )}
+          <div className="grid grid-cols-1 @lg:grid-cols-2 gap-1.5">
+            {poll.choices.map((c, i) => (
+              <input key={i} name={`poll_choice_${provider}`} aria-label={`Choice ${i + 1}`} value={c} maxLength={rules.choice} placeholder={i < 2 ? `Choice ${i + 1}` : `Choice ${i + 1} (optional)`}
+                onChange={(e) => put({ ...poll, choices: poll.choices.map((x, n) => (n === i ? e.target.value : x)) })} className={BOX} />
+            ))}
+          </div>
+          <label className="inline-flex items-center gap-1 text-2xs text-[var(--mute)]">
+            Open for
+            <select name={`poll_days_${provider}`} value={poll.days} onChange={(e) => put({ ...poll, days: Number(e.target.value) })} className="border border-[var(--line-2)] rounded px-1 py-0.5 text-2xs">
+              {rules.days.map((d) => <option key={d} value={d}>{d === 1 ? "1 day" : `${d} days`}</option>)}
+            </select>
+          </label>
+          {problem && <Warning>{problem}</Warning>}
+          <p className="text-2xs text-[var(--mute)] m-0">{rules.question ? "" : "The post's text is the question. "}{media ? `${label} takes no picture beside a poll, so this post's go to the other networks only. ` : ""}A poll can&apos;t be changed once it&apos;s out.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** LinkedIn's PDF, shown there as pages people swipe through. It goes in place of the post's pictures, on LinkedIn only. */
+function DocumentPicker({ fields, set }: { fields: ComposerFields; set: (patch: Partial<ComposerFields>) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const { document: saved, documentPicked: picked } = fields;
+  // The box was taken off the screen and drawn again: the file it held is gone, so the card mustn't say it is there.
+  useEffect(() => {
+    if (picked && !input.current?.files?.length) set({ documentPicked: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the box appears
+  }, []);
+  const file = picked ?? saved;
+  const drop = () => {
+    if (input.current) input.current.value = "";
+    set({ document: undefined, documentPicked: undefined, documentTitle: undefined });
+  };
+  return (
+    <div data-document={picked ? "picked" : saved ? "saved" : "none"}>
+      {saved && !picked && <input type="hidden" name="linkedin_document_keep" value="1" />}
+      <label className={file ? "hidden" : "btn sm cursor-pointer inline-flex"}>
+        <FileText className="w-3.5 h-3.5" /> Add a PDF
+        <input ref={input} type="file" name="linkedin_document" accept="application/pdf" className="sr-only" data-document-input=""
+          onChange={(e) => { const f = e.target.files?.[0]; set({ documentPicked: f ? { name: f.name, bytes: f.size } : undefined }); }} />
+      </label>
+      {file ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <FileText className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{file.name}</span>
+            <button type="button" onClick={drop} aria-label={`Remove ${file.name}`} className="shrink-0 p-0.5"><X className="w-3.5 h-3.5" /></button>
+          </span>
+          <label>
+            <span className={LABEL}>Title shown on LinkedIn · {(fields.documentTitle ?? "").length}/{TITLE_MAX}</span>
+            <input name="linkedin_document_title" value={fields.documentTitle ?? ""} maxLength={TITLE_MAX} onChange={(e) => set({ documentTitle: e.target.value })} placeholder="Blank = the file's name" className={BOX} />
+          </label>
+          <p className="text-2xs text-[var(--mute)] m-0">LinkedIn shows the PDF as pages to swipe through, in place of the post&apos;s pictures. The other networks don&apos;t get it.</p>
+        </div>
+      ) : (
+        <span className="text-2xs text-[var(--mute)] ml-2">Shown as pages people swipe through</span>
       )}
     </div>
   );

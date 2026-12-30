@@ -3,6 +3,8 @@ import { jobs } from "@/lib/jobs";
 import { writeJson, readJson } from "@/lib/db/json";
 import { getImageProvider } from "@/lib/images";
 import { writeAudit } from "@/lib/governance";
+import { needsNoPicture } from "@/lib/social/post-extras";
+import { readTargetOptions } from "@/lib/social/platform-options";
 
 /**
  * Auto-image for social posts — "every post defaults to having a picture".
@@ -41,6 +43,7 @@ export function registerSocialImageJobs() {
     if (!post) return;
     if (post.status !== "draft" && post.status !== "scheduled") return;
     if (readJson<string[]>(post.mediaKeys, []).length > 0) return; // author's image wins
+    if (needsNoPicture(post.targets.map((t) => readTargetOptions(t.options)))) return; // a poll or a PDF everywhere: nobody would see one
 
     const { getSetting } = await import("@/lib/settings");
     const flag = await getSetting("social:auto_image", post.workspaceId).catch(() => "");

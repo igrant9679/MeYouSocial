@@ -17,6 +17,7 @@
  */
 import type { PinterestBoard, TargetOptions, TikTokOptions, TrialEnd } from "@/lib/social/platform-options";
 import type { ThreadOptions } from "@/lib/social/thread";
+import { documentTitle, readPeople, readPoll } from "@/lib/social/post-extras";
 
 export const KEEP_PREFIX = "mys:keep:";
 export const KEEP_DAYS = 7;
@@ -38,7 +39,32 @@ export type ComposerFields = {
   threads: Record<string, ThreadOptions>;
   /** Instagram: the video goes out as a Trial reel. Absent = a normal Reel. */
   instagramTrial?: TrialEnd;
+  /** Instagram: usernames as typed (lib/social/post-extras.ts reads them). */
+  instagramCollaborators?: string;
+  instagramTags?: string;
+  /** LinkedIn, X: a poll by UPPERCASED network, its four boxes as typed. */
+  polls?: Record<string, PollDraft>;
+  /** LinkedIn: the PDF already on the post, the one just picked (a browser can't keep the file itself), and its title. */
+  document?: { key: string; name: string };
+  documentPicked?: { name: string; bytes: number };
+  documentTitle?: string;
 };
+export type PollDraft = { question: string; choices: string[]; days: number };
+export const NEW_POLL: PollDraft = { question: "", choices: ["", "", "", ""], days: 7 };
+
+/** What these fields make of one network's poll, PDF and people: for the card's warning and the preview. */
+export function extrasFromFields(f: ComposerFields, providerUpper: string): Pick<TargetOptions, "poll" | "document" | "instagram"> {
+  const draft = f.polls?.[providerUpper];
+  const poll = draft ? readPoll(providerUpper, draft) : null;
+  const file = providerUpper === "LINKEDIN" ? f.documentPicked ? { key: "picked", name: f.documentPicked.name } : f.document : undefined;
+  const collaborators = providerUpper === "INSTAGRAM" ? readPeople(f.instagramCollaborators ?? "") : [];
+  const tags = providerUpper === "INSTAGRAM" ? readPeople(f.instagramTags ?? "") : [];
+  return {
+    ...(poll ? { poll } : {}),
+    ...(file && !poll ? { document: { ...file, title: documentTitle(f.documentTitle, file.name) } } : {}),
+    ...(collaborators.length || tags.length ? { instagram: { collaborators, tags } } : {}),
+  };
+}
 export const NO_FIELDS: ComposerFields = { youtubeTitle: "", facebookTitle: "", pinterestTitle: "", pinterestLink: "", boards: {}, threads: {} };
 
 /** The fields as a saved post holds them, for the editor. */
@@ -46,7 +72,14 @@ export function fieldsFromLegs(legs: Array<{ provider: string; accountRow: strin
   const f: ComposerFields = { ...NO_FIELDS, boards: {}, threads: {} };
   for (const { provider, accountRow, options: o } of legs) {
     if (o.youtube) f.youtubeTitle = o.youtube.title;
-    if (o.instagram) f.instagramTrial = o.instagram.trial;
+    if (o.instagram?.trial) f.instagramTrial = o.instagram.trial;
+    if (o.instagram?.collaborators) f.instagramCollaborators = o.instagram.collaborators.map((h) => `@${h}`).join(", ");
+    if (o.instagram?.tags) f.instagramTags = o.instagram.tags.map((h) => `@${h}`).join(", ");
+    if (o.poll) f.polls = { ...f.polls, [provider.toUpperCase()]: { ...o.poll, choices: [...o.poll.choices, "", "", "", ""].slice(0, 4) } };
+    if (o.document) {
+      f.document = { key: o.document.key, name: o.document.name };
+      f.documentTitle = o.document.title;
+    }
     if (o.facebook) f.facebookTitle = o.facebook.title;
     if (o.pinterest) {
       f.pinterestTitle = o.pinterest.title;
@@ -211,6 +244,7 @@ export function fitKept(
     when: whenAllowed(s.when, now.when) ? s.when : now.startWhen,
     // Files never come back; the notice says how many to add again.
     deviceFiles: 0,
+    ...(s.fields?.documentPicked ? { fields: { ...s.fields, documentPicked: undefined } } : {}),
   };
 }
 

@@ -19,6 +19,8 @@ export type ClientLeg = {
   text: string | null;
   /** The leg's own files; empty when it sends the post's. */
   files: string[];
+  /** It sends no file at all, whatever the post has: a poll. */
+  bare?: boolean;
   /** Its title, first comment and link, where it has them. */
   extras: ClientExtra[];
 };
@@ -43,7 +45,7 @@ export function clientVersions(
   const groups = new Map<string, { text: string; keys: string[]; legs: ClientLeg[] }>();
   for (const l of takers) {
     const text = l.text ?? post.text;
-    const keys = [...new Set(l.files.length ? l.files : post.files)];
+    const keys = [...new Set(l.bare ? [] : l.files.length ? l.files : post.files)];
     const same = JSON.stringify([text.trim(), keys]);
     const g = groups.get(same);
     if (g) g.legs.push(l);

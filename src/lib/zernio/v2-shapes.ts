@@ -116,11 +116,16 @@ const TIKTOK_NAMES: Record<string, string> = {
   video_made_with_ai: "videoMadeWithAi", content_preview_confirmed: "contentPreviewConfirmed", express_consent_given: "expressConsentGiven",
 };
 
-/** Version 1's `platformSpecificData` as version 2's `platformOptions`: the same names, but TikTok's settings are flat and spelled its way. */
+/** Version 1's `platformSpecificData` as version 2's `platformOptions`: the same names, but TikTok's settings are flat and spelled its way, and so are an X poll's minutes. */
 export function platformOptionsFor(platform: string, data: Rec | undefined): Rec | null {
   if (!data) return null;
   const { tiktokSettings, ...rest } = data;
   const out: Rec = { ...rest };
+  const poll = rec(rest.poll);
+  if (platform.toLowerCase() === "twitter" && poll.duration_minutes !== undefined) {
+    const { duration_minutes, ...asked } = poll;
+    out.poll = { ...asked, durationMinutes: duration_minutes };
+  }
   if (platform.toLowerCase() === "tiktok") for (const [k, v] of Object.entries(rec(tiktokSettings))) out[TIKTOK_NAMES[k] ?? k] = v;
   return Object.keys(out).length ? out : null;
 }

@@ -140,6 +140,29 @@ try {
   const drawn = (await previewPostsFor(await db.socialPost.findUniqueOrThrow({ where: { id: igTwo!.postId }, include: { targets: true, campaign: true } }))).find((p) => p.provider === "instagram");
   check("trial: the preview names it", drawn?.trial === true && drawn.subFormat === "reel", drawn);
 
+  // ── A poll and a PDF beside accounts that keep the picture (2026-12-30) ──
+  const pdfKey = (await storage.put(`ways${Date.now()}.pdf`, Buffer.from("%PDF-1.7\ntrailer << /Root 1 0 R >>"), "application/pdf", ws.id)).key;
+  extra.push(pdfKey);
+  type Sent = { customMedia?: { url: string; type: string }[]; platformSpecificData?: Body };
+  const ask = { poll: { question: "", choices: ["Yes", "No"], days: 3 } };
+  const mixed = await make("Do you score blind?", [{ provider: "linkedin", accountId: "li", options: ask }, { provider: "twitter", accountId: "x", options: ask }, { provider: "facebook", accountId: "fb" }]);
+  const r4 = await send(mixed.id);
+  const sent4 = r4.legs as Record<string, Sent>;
+  check("poll: LinkedIn and X are sent it, with no file", (sent4.linkedin?.platformSpecificData?.poll as Body)?.duration === "THREE_DAYS" && (sent4.twitter?.platformSpecificData?.poll as Body)?.duration_minutes === 4320 && !sent4.linkedin.customMedia && !sent4.twitter.customMedia, sent4);
+  check("poll: the post names no picture for everyone, and Facebook names its own", !(r4.body?.mediaItems as unknown[] | undefined)?.length && sent4.facebook?.customMedia?.length === 1, r4.body);
+  const doc = { document: { key: pdfKey, name: "ways.pdf", title: "Five ways" } };
+  const withPdf = await make("Swipe through.", [{ provider: "linkedin", accountId: "li", options: doc }, { provider: "facebook", accountId: "fb" }]);
+  const r5 = await send(withPdf.id);
+  const sent5 = r5.legs as Record<string, Sent>;
+  check("PDF: LinkedIn is sent it alone, as a document with its title", sent5.linkedin?.customMedia?.length === 1 && sent5.linkedin.customMedia[0].type === "document" && sent5.linkedin.platformSpecificData?.documentTitle === "Five ways", sent5.linkedin);
+  check("PDF: the others keep the post's picture", (r5.body?.mediaItems as unknown[] | undefined)?.length === 1 && !sent5.facebook?.customMedia, r5.body);
+  const { clientPost } = await import("../src/lib/social/client-post");
+  await db.socialPost.updateMany({ where: { id: { in: [withPdf.id, mixed.id] } }, data: { approval: "pending" } });
+  const asShare = (targetKey: string) => ({ kind: "post-approval", targetKey, workspaceId: ws.id }) as Parameters<typeof clientPost>[0];
+  const seen = await clientPost(asShare(withPdf.id)), seenPoll = await clientPost(asShare(mixed.id));
+  check("client: LinkedIn's version has the PDF, Facebook's the picture", seen?.versions.length === 2 && seen.files.filter((f) => f.pdf).length === 1 && seen.versions.every((v) => v.files.length === 1), seen);
+  check("client: the poll's versions show it and no picture", !!seenPoll && seenPoll.versions.filter((v) => v.files.length === 0 && v.extras.some((e) => e.label === "Poll")).length >= 1 && seenPoll.versions.some((v) => v.files.length === 1), seenPoll);
+
   // ── YouTube's comments ──
   const list = await listCommentablePosts({ workspaceId: ws.id });
   check("comments: a YouTube video is listed", list.rows[0]?.platform === "youtube" && list.rows[0].commentCount === 2, list.rows);

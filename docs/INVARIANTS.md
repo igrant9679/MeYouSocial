@@ -6328,6 +6328,22 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
   row first (`keepVideoFacts` → `StoredObject.contentType` / `durationSec`), and `videosAmong` reads both. Without it a
   waiting post on Drive was refused as having no video. ⚠ Anything else that removes a `MediaItem` calls it too.
 
+## ⚠ Polls, a PDF on LinkedIn, people on Instagram (2026-12-30, the owner's five next steps, the second)
+
+`lib/social/post-extras.ts` (pure, safe in the browser; `npm run eval:post-extras`); the send is in `eval:step4-db` (throwaway DB only).
+- They live in `SocialPostTarget.options` (`poll`, `document`, `instagram.collaborators` / `.tags`), one network's each. ⚠
+  `options.instagram` no longer means a Trial reel: ask `options.instagram?.trial`.
+- ⚠ **A leg's files are `legFiles(options, files)`**, never its keys or the post's directly: none with a poll, the PDF alone with a
+  document. Zernio gives the post's files to every leg that names none, so when any leg has a poll `publish.ts` sends none for the post
+  and names them on each other leg.
+- `extrasProblem` is asked by the card, Compose's button and `legProblem`: a draft may be half-written, a send may not.
+- A PDF's storage key is put on the form by the server (`storeDocument`, `DOCUMENT_STORED`), after deleting whatever the browser sent
+  under that name. An edit keeps the stored one by `linkedin_document_keep`, never by a key.
+- X's minutes are `duration_minutes` on version 1 and `durationMinutes` on version 2 (`platformOptionsFor`).
+- Zernio drops a collaborator Instagram refuses and still posts: the card and the Help say so, and nothing claims they accepted.
+- No picture is made for a post whose every account sends a poll or a PDF (`needsNoPicture`): it would be paid for and shown to nobody.
+- `extrasLines` is what the preview, the post's page and a client's approval page show, and the brand check reads the poll's words.
+
 ## ⚠ Zernio's API version 2, behind four switches (2026-12-26, the owner's "Build all four")
 
 `npm run eval:zernio-v2` (pure), `eval:zernio-v2-db` (throwaway DB only). Version 1 gets fixes until 7 March 2027; new

@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { networkFor } from "@/lib/social/networks";
 import { TRIAL_ENDS, formatLabel, readTargetOptions } from "@/lib/social/platform-options";
+import { extrasLines } from "@/lib/social/post-extras";
+import { storage } from "@/lib/storage";
 import { mayHavePosted } from "@/lib/social/unknown-outcome";
 import { isUnanswered } from "@/lib/social/unanswered";
 import { connectError } from "@/lib/zernio/connect-return";
@@ -193,6 +195,8 @@ export default async function SocialPostPage({ params, searchParams }: { params:
             const ts = STATUS_STYLE[t.status] ?? { bg: "var(--panel)", fg: "var(--mute)", label: t.status };
             const sub = formatLabel(t.provider, t.subFormat, t.options);
             const trial = TRIAL_ENDS.find((x) => x.value === readTargetOptions(t.options).instagram?.trial);
+            const extras = extrasLines(t.provider, readTargetOptions(t.options), t.text ?? post.text);
+            const pdf = readTargetOptions(t.options).document;
             const media = readJson<string[]>(t.mediaKeys, []);
             return (
               <div key={t.id} className="card text-xs border-l-4" style={{ borderLeftColor: net?.color ?? "var(--line-2)" }}>
@@ -213,6 +217,11 @@ export default async function SocialPostPage({ params, searchParams }: { params:
                     {t.status === "failed" && mayHavePosted(t.error) && " — this one may have posted anyway; check the network before retrying."}
                   </p>
                 )}
+                {extras.map((e) => (
+                  <p key={e.label} className="m-0 mt-1.5 break-words" data-post-extra="">
+                    <span className="text-[var(--mute)]">{e.label}:</span>{" "}{e.label === "PDF" && pdf ? <a href={storage.url(pdf.key)} target="_blank" rel="noreferrer" className="underline">{e.value}</a> : e.value}
+                  </p>
+                ))}
                 {trial && (
                   <p className="m-0 mt-1.5 text-[var(--mute)]" data-trial={trial.value}>
                     {t.status === "failed"

@@ -40,6 +40,8 @@ export type PreviewPost = {
   trial?: boolean;
   /** The network's own title, when the post gives one (YouTube, Pinterest). */
   title?: string | null;
+  /** A poll, a PDF, collaborators, tagged people (lib/social/post-extras.ts), said under the post. */
+  extras?: { label: string; value: string }[];
   /** The posts this goes out as, when it is sent as a thread. */
   thread?: string[] | null;
   /** True when no account on this network is ticked yet — shown, but marked. */
@@ -140,7 +142,8 @@ export function PostPreviewPane({
   const post = posts[Math.min(tab, posts.length - 1)];
 
   // The link card for this tab, read once per link (the page as it reads now).
-  const wantsCard = post && post.media.length === 0 && skinForFormat(post.provider, post.subFormat).linkCard !== "no";
+  const alone = post?.extras?.some((e) => e.label === "Poll" || e.label === "PDF");
+  const wantsCard = post && post.media.length === 0 && !alone && skinForFormat(post.provider, post.subFormat).linkCard !== "no";
   const link = post ? firstLink(post.text) : null;
   const cardKey = link ? untagged(link) : null;
   const asked = useRef(new Set<string>());
@@ -194,6 +197,11 @@ export function PostPreviewPane({
             </div>
           ) : (
             <NetworkPost key={`${post.provider}-${tab}`} post={post} skin={skin} avatarUrl={avatarUrl} brandName={brandName} card={card} />
+          )}
+          {!!post.extras?.length && (
+            <dl className="card !p-3 mt-2 mb-0 text-xs" data-preview-extras="">
+              {post.extras.map((e) => <div key={e.label} className="mb-1 last:mb-0"><dt className="inline font-semibold">{e.label}: </dt><dd className="inline m-0 break-words">{e.value}</dd></div>)}
+            </dl>
           )}
         </div>
       </div>

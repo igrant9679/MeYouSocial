@@ -3,6 +3,7 @@ import { readJson } from "@/lib/db/json";
 import { networkFor } from "@/lib/social/networks";
 import { subFormatsFor } from "@/lib/social/sub-formats";
 import { readTargetOptions, tiktokRefusal, trialProblem } from "@/lib/social/platform-options";
+import { extrasProblem, legFiles } from "@/lib/social/post-extras";
 import { lengthNote, postLength } from "@/lib/social/text-length";
 import { takesThread, threadFor, threadProblem } from "@/lib/social/thread";
 import { formatSeconds } from "@/lib/media-probe";
@@ -74,11 +75,13 @@ export function legProblem(leg: LegInput, post: { text: string; mediaKeys: strin
   const net = networkFor(leg.provider);
   const label = net?.label ?? leg.provider;
   const own = leg.mediaKeys ? readJson<string[]>(leg.mediaKeys, []) : [];
-  const media = own.length ? own : readJson<string[]>(post.mediaKeys, []);
+  const options = readTargetOptions(leg.options);
+  const media = legFiles(options, own.length ? own : readJson<string[]>(post.mediaKeys, []));
+  const text = sendText ?? leg.text ?? post.text;
   const hasVideo = media.some((k) => VIDEO_EXT.test(k) || (post.videos != null && k in post.videos));
   const sub = leg.subFormat ? subFormatsFor(leg.provider).find((o) => o.value === leg.subFormat) : undefined;
 
-  if (leg.provider.toLowerCase() === "instagram" && readTargetOptions(leg.options).instagram) {
+  if (leg.provider.toLowerCase() === "instagram" && options.instagram?.trial) {
     const problem = trialProblem({ story: leg.subFormat === "story", files: media.length, video: hasVideo });
     if (problem) return problem;
   }
@@ -98,12 +101,14 @@ export function legProblem(leg: LegInput, post: { text: string; mediaKeys: strin
     if (secs != null && secs > X_VIDEO_MAX_SEC) return `${label} takes videos up to ${formatSeconds(X_VIDEO_MAX_SEC)}, and this one is ${formatSeconds(secs)}. Trim it, or deselect ${label}.`;
   }
   if (leg.provider.toLowerCase() === "tiktok") {
-    const refusal = tiktokRefusal(readTargetOptions(leg.options).tiktok);
+    const refusal = tiktokRefusal(options.tiktok);
     if (refusal) return refusal;
   }
-  const text = sendText ?? leg.text ?? post.text;
+  // A poll, a PDF, collaborators and tags (post-extras.ts).
+  const extras = extrasProblem(leg.provider, label, options, text, leg.subFormat === "story");
+  if (extras) return extras;
   // Sent as a thread (roadmap step 4): each post of it is judged, not the whole text.
-  const thread = threadFor(leg.provider, text, readTargetOptions(leg.options).thread);
+  const thread = threadFor(leg.provider, text, options.thread);
   if (thread) return threadProblem(leg.provider, thread);
   // As the network counts it — X weighs links as 23 and emoji / most non-Latin letters as 2 (E-SOC-09).
   const length = postLength(leg.provider, text);

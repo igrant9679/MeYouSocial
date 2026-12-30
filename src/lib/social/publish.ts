@@ -37,6 +37,7 @@ import {
   sendOutcome,
 } from "@/lib/social/leg-outcome";
 import { legProblem, videosAmong } from "@/lib/social/validate";
+import { legFiles } from "@/lib/social/post-extras";
 
 /** Every leg was refused before sending — not an error to record on them again. */
 class NothingToSend extends Error {}
@@ -326,6 +327,9 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
     // Built in two goes: what is sent first, the files after, since a repeated version 2 send reuses the ones it named.
     const specs: ZernioPostTargetSpec[] = [];
     const drafts: (() => Promise<ZernioPostTargetSpec>)[] = [];
+    // A leg with a poll sends no file, and Zernio gives the post's files to every leg that names none of its own. So then
+    // the post carries none, and each other leg names what it sends.
+    const filesPerLeg = baseKeys.length > 0 && sending.some((t) => readTargetOptions(t.options).poll);
     // What the request id is made of: the same legs with STORAGE KEYS where
     // the specs carry upload URLs. Every attempt uploads afresh and gets new
     // URLs, so an id over the specs changed on every retry and Zernio's
@@ -368,11 +372,12 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
         refused.set(t.id, problem);
         continue;
       }
-      const effectiveKeys = ownKeys?.length ? ownKeys : baseKeys;
+      const options = readTargetOptions(t.options);
+      const effectiveKeys = legFiles(options, ownKeys?.length ? ownKeys : baseKeys);
+      const namesFiles = effectiveKeys.length > 0 && (Boolean(ownKeys?.length) || Boolean(options.document) || filesPerLeg);
       const isVideo = effectiveKeys.length > 0 && effectiveKeys.every((k) => k in videos || (contentTypeFor(k) ?? "").startsWith("video/"));
       // Story/Reel, first comment, TikTok settings — one documented builder.
       // Null when the network's defaults are wanted (a plain feed post).
-      const options = readTargetOptions(t.options);
       const isPin = t.provider.toLowerCase() === "pinterest";
       const thread = threadFor(t.provider, text, options.thread);
       const built = buildPlatformData({
@@ -380,6 +385,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
         subFormat: t.subFormat,
         firstComment,
         options,
+        text,
         // A caption's link isn't tappable on a pin: the pin itself leads somewhere, the text's first link unless a person said.
         pinLink: !isPin ? null : options.pinterest?.link
           ? await tagLinksForNetwork(options.pinterest.link, post.workspaceId, t.provider, post.campaign?.utmCampaign)
@@ -406,11 +412,11 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
           accountId: t.accountId,
           // Only send an override when it differs; otherwise let the base apply.
           ...(text !== post.text ? { content: text } : {}),
-          ...(ownKeys?.length ? { customMedia: await upload(ownKeys) } : {}),
+          ...(namesFiles ? { customMedia: await upload(effectiveKeys) } : {}),
           ...(platformSpecificData ? { platformSpecificData } : {}),
         };
       });
-      fingerprint.push([t.provider.toLowerCase(), t.accountId, text, ownKeys ?? null, built ?? null, ...(thread ? [thread] : [])]);
+      fingerprint.push([t.provider.toLowerCase(), t.accountId, text, ownKeys ?? null, built ?? null, ...(thread ? [thread] : []), ...(options.document ? [options.document.key] : [])]);
     }
 
     for (const [id, reason] of refused) {
@@ -428,7 +434,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
     const v2Key = api === "v2" ? keyFor(legsNow(), fp, new Date(), randomUUID) : null;
     for (const [k, f] of Object.entries(v2Key?.files ?? {})) files.set(k, f);
     for (const draft of drafts) specs.push(await draft());
-    const baseMedia = baseKeys.length ? await upload(baseKeys) : [];
+    const baseMedia = baseKeys.length && !filesPerLeg ? await upload(baseKeys) : [];
 
     // The workspace's Zernio profile scopes the accounts — without it Zernio
     // resolves the key's default profile and refuses other profiles' accounts.

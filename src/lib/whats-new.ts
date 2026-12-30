@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-post-kinds",
+    date: "2026-12-30",
+    title: "Polls, LinkedIn PDFs, and Instagram collaborators",
+    body: "Each network's card in Compose has more on it: a PDF on LinkedIn that people swipe through, a poll on LinkedIn or X, and collaborators and tagged people on Instagram. The other networks keep the post's pictures.",
+    href: "/social/compose",
+    cta: "Open Compose",
+  },
+  {
     id: "2026-12-30-first-day",
     date: "2026-12-30",
     title: "A set-up list for new workspaces",

@@ -11,9 +11,10 @@ import { publishSocialPost } from "@/lib/social/publish";
 import { legProblem, scheduleRefusal, videosAmong } from "@/lib/social/validate";
 import { sendNotice } from "@/lib/social/send-notice";
 import { probeVideo, VIDEO_BYTES, VIDEO_TYPES, videoKind, type VideoFacts } from "@/lib/media-probe";
+import { pdfProblem } from "@/lib/social/post-extras";
 import { networkFor } from "@/lib/social/networks";
 import { normaliseSubFormat, subFormatsFor } from "@/lib/social/sub-formats";
-import { networkOptionsFromForm, readTargetOptions, supportsFirstComment, tiktokOptionsFromForm, tiktokRefusal } from "@/lib/social/platform-options";
+import { DOCUMENT_STORED, networkOptionsFromForm, readTargetOptions, supportsFirstComment, tiktokOptionsFromForm, tiktokRefusal } from "@/lib/social/platform-options";
 import { setUsualBoard } from "@/lib/social/pinterest-boards";
 import { normaliseWatermark } from "@/lib/social/watermark";
 import { addCategory } from "@/lib/social/categories";
@@ -195,6 +196,27 @@ async function storeMedia(files: FormDataEntryValue[], workspaceId: string, fres
   return keys;
 }
 
+/**
+ * LinkedIn's PDF (2026-12-30): stored, then put on the form as its key and name, where `networkOptionsFromForm` reads it.
+ * Whatever the browser sent under that name goes first: a storage key is the server's to give.
+ */
+async function storeDocument(formData: FormData, workspaceId: string, refuse: (msg: string) => never): Promise<void> {
+  formData.delete(DOCUMENT_STORED);
+  const f = formData.get("linkedin_document");
+  if (!(f instanceof File) || f.size === 0) return;
+  if (f.size > VIDEO_BYTES) refuse(`The PDF must be under ${VIDEO_BYTES / 1024 / 1024} MB.`);
+  const bytes = Buffer.from(await f.arrayBuffer());
+  const wrong = pdfProblem(bytes);
+  if (wrong) refuse(wrong);
+  const name = f.name.replace(/\.pdf$/i, "").slice(0, 160) + ".pdf";
+  const stored = await storage.put(name, bytes, "application/pdf", workspaceId).catch((e: unknown) => {
+    console.warn("[social] storing a PDF failed:", e instanceof Error ? e.message : e);
+    return null;
+  });
+  if (!stored) refuse("The PDF couldn't be stored just now, so nothing was saved. Try again in a minute.");
+  formData.set(DOCUMENT_STORED, writeJson([stored.key, name]));
+}
+
 /** Campaign / category / evergreen fields shared by create and update. */
 async function parseCompositionExtras(workspaceId: string, formData: FormData) {
   // Campaign — validated against this workspace, same rule as topics.
@@ -281,6 +303,7 @@ export async function createSocialPostAction(formData: FormData) {
   if (accountIds.length === 0 && when !== "draft") backTo("Pick at least one account to post to — or save it as a draft.");
   const fresh: FreshVideos = new Map();
   const uploaded = await storeMedia(formData.getAll("media"), workspace.id, fresh, backTo);
+  await storeDocument(formData, workspace.id, backTo);
   const mediaKeys = [...uploaded, ...generatedKeysFrom(formData)];
   if (!text && mediaKeys.length === 0) backTo("Write something or attach an image.");
 
@@ -646,6 +669,7 @@ export async function updateSocialPostAction(formData: FormData) {
   const fresh: FreshVideos = new Map();
   const added = [...(await storeMedia(formData.getAll("media"), workspace.id, fresh, backTo)), ...generatedKeysFrom(formData)];
   if (added.length) mediaKeys = added;
+  await storeDocument(formData, workspace.id, backTo);
   if (!text && mediaKeys.length === 0) backTo("Write something or attach an image.");
 
   const topicRaw = String(formData.get("topicId") ?? "").trim();

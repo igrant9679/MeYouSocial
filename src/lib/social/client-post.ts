@@ -3,6 +3,7 @@ import { readJson } from "@/lib/db/json";
 import { networkFor } from "@/lib/social/networks";
 import { formatLabel, readTargetOptions, supportsFirstComment } from "@/lib/social/platform-options";
 import { videosAmong } from "@/lib/social/validate";
+import { extrasLines, legFiles } from "@/lib/social/post-extras";
 import { clientVersions, type ClientExtra } from "@/lib/social/client-media";
 import type { OpenShare } from "@/lib/share-links";
 
@@ -37,16 +38,20 @@ export async function clientPost(share: OpenShare | null) {
     return {
       name: `${networkFor(t.provider)?.label ?? t.provider}${t.accountName ? ` (${t.accountName})` : ""}${format ? ` · ${format}` : ""}`,
       text: t.text,
-      files: keysOf(t.mediaKeys),
+      files: legFiles(o, keysOf(t.mediaKeys)),
+      bare: Boolean(o.poll),
       extras: [
         // A Facebook title is sent only with a Reel.
         ...extra("Title", o.youtube?.title || o.pinterest?.title || (t.subFormat === "reel" ? o.facebook?.title : "")),
         ...extra("Pin link", o.pinterest?.link),
+        ...extrasLines(t.provider, o, t.text ?? post.text),
         ...extra("First comment", supportsFirstComment(t.provider, t.subFormat) ? t.firstComment ?? post.firstComment : null),
       ],
     };
   });
   const base = keysOf(post.mediaKeys);
   const known = await videosAmong(share.workspaceId, [...base, ...legs.flatMap((l) => l.files)]);
-  return { scheduledAt: post.scheduledAt, ...clientVersions({ text: post.text, files: base, extras: extra("First comment", post.firstComment) }, legs, (k) => k in known) };
+  const pdfs = new Set(post.targets.flatMap((t) => readTargetOptions(t.options).document?.key ?? []));
+  const shown = clientVersions({ text: post.text, files: base, extras: extra("First comment", post.firstComment) }, legs, (k) => k in known);
+  return { scheduledAt: post.scheduledAt, versions: shown.versions, files: shown.files.map((f) => ({ ...f, pdf: pdfs.has(f.key) })) };
 }

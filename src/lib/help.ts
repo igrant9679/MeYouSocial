@@ -971,6 +971,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["thread", "x", "twitter", "threads", "bluesky", "long post", "too long", "youtube title", "pinterest board", "pin", "reel title", "reddit"],
       },
       {
+        q: "Can I post a poll, a PDF carousel, or tag people?",
+        a: "Yes, on the network's own card in **Compose** and the post editor.\n\n· **LinkedIn: Add a PDF** — shown there as pages people swipe through, with the title you give it. One PDF of up to 60 MB, not locked with a password. It goes in place of the post's pictures.\n· **LinkedIn and X: Add a poll** — two to four choices, open for 1, 3 or 7 days (14 on LinkedIn too). On LinkedIn the question is its own box, or the first line of the text when that is blank; on X the text is the question. A poll goes out with no picture, and can't be changed once it's out.\n· **Instagram: Collaborators and People to tag** — usernames, with a comma between two. Up to 3 collaborators, who each get an invite; the post shows on their profile once they accept. Instagram leaves out an account that can't be invited without saying so. A Story takes tags but no collaborators.\n\nOnly that network's version changes: the others keep the post's pictures. Choices take 30 characters on LinkedIn and 25 on X. **Preview**, the post's page and a client's approval page all show the poll, the PDF and the people.",
+        links: [{ label: "Compose →", href: "/social/compose" }],
+        tags: ["poll", "pdf", "carousel", "document", "swipe", "linkedin", "x", "twitter", "instagram", "collaborator", "collab", "tag people", "mention"],
+      },
+      {
         q: "Can a script's promotion posts go straight to Compose?",
         a: "Yes. On a script's **Publish & promote** page, the X thread, the LinkedIn post and the Instagram caption each have **Open in Compose** once they're written: Compose opens with the text in it and that network's profiles ticked, the X thread already set to go out as a thread. Nothing is sent until you send it. The **Blog adaptation** has **Make it an article**, which puts it in Articles as a draft, once; pressed again it opens that article.",
         links: [{ label: "Compose →", href: "/social/compose" }],
