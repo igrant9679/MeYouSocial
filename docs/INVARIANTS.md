@@ -6410,3 +6410,18 @@ sentences, with no imports, since the error page reads them in the browser.
   throws, and `(app)/error.tsx` knows the error by its fixed `digest`: production hides messages but Next keeps a digest it is given.
 - Settings → Sign-ups marks the members with no AI key yet.
 - Checked by `npm run eval:own-key` (a throwaway schema ending in "verify").
+
+## The first-day list ticks what is there, and only a signed-up workspace sees it (2026-12-30, the owner's "Yes")
+
+A new member's sign-up lands on the Inbox, which had nothing to say to them. `lib/first-day.ts` (pure; `npm run eval:first-day`)
+is the list, `lib/first-day-data.ts` its reads, `components/FirstDay.tsx` the card above the queue.
+
+- **Who:** an ADMIN of a workspace with a `signupSource` ("app" or "website"). The operator's own workspaces have none, so they never
+  see it, and nothing is read for them.
+- ⚠ **A step is ticked by what the workspace has**, never by a press: a description, a connected account, a posting time, a post a
+  person made (`createdById`, so the engine's drafts don't count), a WordPress site, a key of its own or shared with it.
+- It goes when every step that isn't optional is done; the website is the one optional step. The key step is a membership's only
+  (`lib/own-key.ts`) and says something else once the trial is over.
+- Hide this list is an `ElsieDismissal` row, key `start:first-day`, for that person in that workspace; "How things are" brings it back.
+  Elsie's "Show them again" leaves `start:` rows alone, as it does `new:` ones.
+- ONE filled button: the next step's. The empty Inbox's own button steps aside while the list shows.

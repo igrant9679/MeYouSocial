@@ -172,10 +172,11 @@ export async function dismissElsieSuggestion(workspaceId: string, userId: string
 
 /**
  * "Show them again" — every suggestion this person dismissed here. Only Elsie's own
- * keys: the Inbox's "What's new" dismissals share the table ("new:<id>",
- * lib/whats-new.ts) and are not suggestions, so they stay put.
+ * keys: the Inbox's "What's new" dismissals ("new:<id>", lib/whats-new.ts) and its
+ * hidden set-up list ("start:…", lib/first-day.ts) share the table and are not
+ * suggestions, so they stay put.
  */
 export async function restoreElsieSuggestions(workspaceId: string, userId: string): Promise<number> {
-  const out = await db.elsieDismissal.deleteMany({ where: { workspaceId, userId, NOT: { key: { startsWith: "new:" } } } });
+  const out = await db.elsieDismissal.deleteMany({ where: { workspaceId, userId, NOT: [{ key: { startsWith: "new:" } }, { key: { startsWith: "start:" } }] } });
   return out.count;
 }

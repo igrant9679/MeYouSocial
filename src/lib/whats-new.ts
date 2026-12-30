@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-first-day",
+    date: "2026-12-30",
+    title: "A set-up list for new workspaces",
+    body: "A workspace that starts with a free trial or a membership now opens on a short list: describe the company, connect an account, pick posting times, write a first post. Steps tick themselves. Workspaces that were here before don't get it.",
+    href: "/help?q=set+up",
+    cta: "Read more",
+    admin: true,
+  },
+  {
     id: "2026-12-29-own-ai-key",
     date: "2026-12-29",
     title: "Paid memberships run on their own AI key",

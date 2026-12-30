@@ -26,6 +26,10 @@ import { InboxItem, InboxWhy, itemStatus, itemTag, itemTitle } from "@/component
 import { InboxKeys } from "@/components/InboxKeys";
 import { Tag } from "@/components/IdeaChips";
 import { WhatsNew } from "@/components/WhatsNew";
+import { FirstDay } from "@/components/FirstDay";
+import { firstDayFor } from "@/lib/first-day-data";
+import { SAID_BY_LIST, type FirstDayView } from "@/lib/first-day";
+import { showFirstDayAction } from "@/app/actions/first-day";
 import { EmptyState } from "@/components/EmptyState";
 import { SubmitButton } from "@/components/SubmitButton";
 import { snoozeInboxItemAction } from "@/app/actions/inbox";
@@ -65,14 +69,19 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const status = sp.view === "status";
 
-  const [inbox, paused] = await Promise.all([
+  const [read, paused, firstDays] = await Promise.all([
     getInboxData(workspace.id, { admin, editor, userId: user.id }),
     // ⚠ An empty engine feed is not evidence that autonomy is off. The global
     // pause short-circuits every generation path, so a fully autonomous
     // workspace with the pause on writes no audit rows at all — and telling
     // its owner to "turn on autonomy" names the one dial that is already on.
     isGloballyPaused(workspace.id),
+    // What a workspace that just signed up still needs (lib/first-day.ts); null for every other.
+    firstDayFor(workspace, { userId: user.id, admin }).catch(() => null),
   ]);
+  // While the list shows, it says what it covers and the conditions beside the queue leave it out.
+  const setUp = firstDays && !firstDays.hidden ? firstDays : null;
+  const inbox = setUp ? { ...read, conditions: read.conditions.filter((d) => !SAID_BY_LIST.has(d.kind)) } : read;
   const warn = inbox.conditions.filter((d) => d.severity === "warn");
   // A warning this person can't act on (an admin page) still shows, with who
   // can fix it — but it doesn't make the page say something needs YOU (SHL-07).
@@ -103,7 +112,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           <InboxIcon className="w-5 h-5" style={{ color: nothing ? "var(--green-on)" : "var(--amber-on)" }} /> Inbox
         </h1>
         <p className="text-sm text-[var(--mute)] m-0" data-inbox-summary>
-          {nothing && others > 0
+          {setUp && nothing
+            ? `${workspace.name} is new here. The list below is what to set up first.`
+            : nothing && others > 0
             ? `Nothing needs you in ${workspace.name}${stop(workspace.name)} ${others === 1 ? "One thing waits" : `${others} things wait`} on ${editor ? "an admin" : "an editor or an admin"}.`
             : nothing
             ? `Nothing needs you in ${workspace.name}${stop(workspace.name)}${engineLine}${warn.length ? ` ${warn.length === 1 ? "One thing is" : `${warn.length} things are`} for an admin.` : ""}`
@@ -129,11 +140,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       </nav>
 
       {status ? (
-        <HowThingsAre inbox={inbox} workspaceId={workspace.id} role={membership.role} editor={editor} paused={paused} />
+        <HowThingsAre inbox={inbox} workspaceId={workspace.id} role={membership.role} editor={editor} paused={paused} canShowFirstDay={Boolean(firstDays?.hidden)} />
       ) : (
         <NeedsYou
           inbox={inbox} all={queue} left={behind} sp={sp} workspace={workspace} role={membership.role} joinedAt={membership.createdAt}
-          userId={user.id} admin={admin} editor={editor} nothing={nothing} warn={warn}
+          userId={user.id} admin={admin} editor={editor} nothing={nothing} warn={warn} firstDays={setUp}
         />
       )}
     </div>
@@ -149,10 +160,10 @@ const LANE_HEAD: Record<Lane, (editor: boolean) => string> = {
 };
 
 async function NeedsYou({
-  inbox, all, left, sp, workspace, role, joinedAt, userId, admin, editor, nothing, warn,
+  inbox, all, left, sp, workspace, role, joinedAt, userId, admin, editor, nothing, warn, firstDays,
 }: {
   inbox: InboxData; all: QueueItem[]; left: [InboxGroup, number][]; sp: SP; workspace: { id: string; name: string }; role: Role; joinedAt: Date;
-  userId: string; admin: boolean; editor: boolean; nothing: boolean; warn: HomeDecision[];
+  userId: string; admin: boolean; editor: boolean; nothing: boolean; warn: HomeDecision[]; firstDays: FirstDayView | null;
 }) {
   const [origin, auditOpen, hasMailbox, autoqueue] = await Promise.all([
     getPublicUrl(),
@@ -194,6 +205,9 @@ async function NeedsYou({
   return (
     <>
       <InboxKeys at={cur} />
+
+      {/* A new workspace's first steps come before everything: until they're done there is little else here. */}
+      {firstDays && <FirstDay list={firstDays} />}
 
       {/* What changed in the app since this person last looked (lib/whats-new.ts).
           Renders nothing when there is nothing new; "Got it" hides it for them.
@@ -296,7 +310,7 @@ async function NeedsYou({
             icon={<Check className="w-5 h-5" style={{ color: "var(--green-on)" }} />}
             line="No approvals, questions, claims, images or connections are waiting."
             note={hasMailbox ? "Silence means all clear — if something urgent shows up, the bell rings and the morning digest says so." : "Silence means all clear — if something urgent shows up, the bell rings. (No mailbox is connected, so no digest is emailed.)"}
-            action={editor ? { label: "Find something to write", href: "/ideas" } : null}
+            action={editor && !firstDays ? { label: "Find something to write", href: "/ideas" } : null}
           />
         </div>
       )}
@@ -457,7 +471,7 @@ function RunningByItself({ inbox }: { inbox: InboxData }) {
 
 // ── How things are — Home, on its own tab ────────────────────────────────────
 
-async function HowThingsAre({ inbox, workspaceId, role, editor, paused }: { inbox: InboxData; workspaceId: string; role: Role; editor: boolean; paused: boolean }) {
+async function HowThingsAre({ inbox, workspaceId, role, editor, paused, canShowFirstDay }: { inbox: InboxData; workspaceId: string; role: Role; editor: boolean; paused: boolean; canShowFirstDay: boolean }) {
   const [stats, feed, channels, autonomous] = await Promise.all([
     homeStats(workspaceId),
     autopilotFeed(workspaceId, 6),
@@ -469,6 +483,12 @@ async function HowThingsAre({ inbox, workspaceId, role, editor, paused }: { inbo
 
   return (
     <>
+      {canShowFirstDay && (
+        <form action={showFirstDayAction} className="mb-3 text-xs text-[var(--mute)] flex items-center gap-2 flex-wrap" data-first-day-hidden>
+          You hid the set-up list. <SubmitButton className="btn sm" pendingText="…">Show it again</SubmitButton>
+        </form>
+      )}
+
       {/* ── The pipeline strip ──────────────────────────────────────────── */}
       <div className="card mb-6 !p-0 overflow-x-auto">
         <div className="flex items-stretch min-w-[720px]">
