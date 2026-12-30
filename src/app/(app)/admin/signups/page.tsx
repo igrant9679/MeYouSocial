@@ -10,10 +10,12 @@ import { trialPolicy, TRIAL_DEFAULTS, TRIAL_SUGGESTED_DAYS, SIGNUP_KEYS } from "
 import { TEMPLATE_PARTS, TEMPLATE_PART_LABEL } from "@/lib/workspace-template";
 import { holdSentence, trialState, workspaceHold } from "@/lib/workspace-hold";
 import { workspacesMissingOwnKey } from "@/lib/own-key";
+import { SEARCH_CAP_DEFAULT, SEARCH_CAP_KEY, searchCapOf, searchesByWorkspace } from "@/lib/search-allowance";
 import { readPlans, PLAN_ACCESS, PLAN_ACCESS_LABEL } from "@/lib/membership/plans";
 import { PREVIOUS_SECRET_GRACE_MS, PREVIOUS_SECRET_KEY, ROTATED_AT_KEY, SECRET_KEY, secretFingerprint } from "@/lib/membership/signature";
 import {
   saveTrialSettingsAction,
+  saveSearchCapAction,
   dropPreviousSecretAction,
   savePlanAction,
   removePlanAction,
@@ -82,6 +84,9 @@ export default async function SignupsPage() {
   );
   // Paying members whose AI has stopped for want of a key of their own (lib/own-key.ts).
   const keyless = new Set(await workspacesMissingOwnKey());
+  const [searchCapRaw, searches] = await Promise.all([getSetting(SEARCH_CAP_KEY), searchesByWorkspace(trialRows.map((w) => w.id), new Date(now))]);
+  const searchCap = searchCapOf(searchCapRaw);
+  const searchTotal = [...searches.values()].reduce((a, n) => a + n, 0);
   const mapped = new Set(plans.map((p) => p.id));
   const unmapped = [...new Map(events.filter((e) => e.externalPlanId && !mapped.has(e.externalPlanId)).map((e) => [e.externalPlanId!, e])).values()];
   const lastCall = events[0]?.receivedAt ?? null;
@@ -158,6 +163,28 @@ export default async function SignupsPage() {
           Now: {policy.days} days, {policy.tokenCap > 0 ? `${policy.tokenCap.toLocaleString("en-GB")} tokens` : "no token limit"},{" "}
           {policy.imageCap > 0 ? `${policy.imageCap} pictures` : "no picture limit"}, {policy.maxOpen > 0 ? `at most ${policy.maxOpen} at once` : "no cap on trials at once"}.
           A streamed reply that reports no size counts as 3,000 tokens.
+        </p>
+      </section>
+
+      {/* ── Web searches on the platform's keys ── */}
+      <section id="searches" className="card mb-4 text-xs flex flex-col gap-3 scroll-mt-20" data-search-limit="">
+        <div>
+          <h2 className="text-sm font-semibold m-0">Web searches on your keys</h2>
+          <p className="m-0 text-[var(--mute)]">
+            Research, ideas and source checks search the web. A signed-up workspace with no Tavily, Serper or Exa key of its own
+            uses yours, up to this many times a month; after that it uses the free search, so nothing stops. A workspace with its own
+            key, or one shared with it, has no limit, and neither have your own workspaces.
+          </p>
+        </div>
+        <form action={saveSearchCapAction} className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-[var(--mute)]">Searches a month, per workspace (0 = none)</span>
+            <input name="cap" inputMode="numeric" defaultValue={searchCapRaw} placeholder={String(SEARCH_CAP_DEFAULT)} className={field} />
+          </label>
+          <SubmitButton className="btn sm" pendingText="Saving…">Save the limit</SubmitButton>
+        </form>
+        <p className="m-0" data-search-total="">
+          This month so far: {searchTotal.toLocaleString("en-GB")} {searchTotal === 1 ? "search" : "searches"}{" "}on your keys. Each workspace&apos;s own count is in the list below.
         </p>
       </section>
 
@@ -299,6 +326,9 @@ export default async function SignupsPage() {
                     ) : (
                       <Pill tone="green">member workspace</Pill>
                     )}
+                    <div className="text-[var(--mute)]" data-searches={searches.get(w.id) ?? 0}>
+                      {(searches.get(w.id) ?? 0).toLocaleString("en-GB")} of {searchCap.toLocaleString("en-GB")} searches on your keys this month
+                    </div>
                   </td>
                   <td className="py-1.5 text-right whitespace-nowrap">
                     {w.trialEndsAt && (

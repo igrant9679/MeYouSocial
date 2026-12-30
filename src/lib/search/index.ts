@@ -118,16 +118,49 @@ function exaProvider(workspaceId?: string | null): SearchProvider {
   };
 }
 
+/**
+ * A signed-up workspace's searches on the platform's key are counted, and stop at the operator's monthly limit
+ * (lib/search-allowance.ts); the last one may be taken by another search just ahead, so each is counted as it is sent.
+ */
+function counted(provider: SearchProvider, workspaceId: string): SearchProvider {
+  return {
+    async search(query, limit) {
+      const { takeSearch } = await import("@/lib/search-allowance");
+      return (await takeSearch(workspaceId)) ? provider.search(query, limit) : exaProvider(workspaceId).search(query, limit);
+    },
+  };
+}
+
 export async function getSearchProvider(workspaceId?: string | null): Promise<{ provider: SearchProvider; real: boolean; vendor: string }> {
   if (env.USE_MOCK_SEARCH) return { provider: mock, real: false, vendor: "mock" };
   const keys = await resolveKeys(workspaceId);
-  if (keys.tavily) return { provider: tavilyProvider(keys.tavily), real: true, vendor: "tavily" };
-  if (keys.serper) return { provider: serperProvider(keys.serper), real: true, vendor: "serper" };
+  const vendor = keys.tavily ? "tavily" : keys.serper ? "serper" : null;
+  let limit: string | null = null;
+  if (vendor) {
+    const provider = vendor === "tavily" ? tavilyProvider(keys.tavily) : serperProvider(keys.serper);
+    const { onPlatformAllowance, searchAllowance, searchLimitLine } = await import("@/lib/search-allowance");
+    if (!workspaceId || !(await onPlatformAllowance(workspaceId, vendor))) return { provider, real: true, vendor };
+    // A key of its own of another kind comes before ours: Serper here, Exa below.
+    if (vendor === "tavily" && keys.serper && !(await onPlatformAllowance(workspaceId, "serper"))) return { provider: serperProvider(keys.serper), real: true, vendor: "serper" };
+    if (!(await onPlatformAllowance(workspaceId, "exa"))) return { provider: exaProvider(workspaceId), real: true, vendor: "exa" };
+    const month = await searchAllowance(workspaceId).catch(() => null);
+    if (month && month.used < month.cap) return { provider: counted(provider, workspaceId), real: true, vendor };
+    limit = searchLimitLine(month?.cap ?? 0);
+  }
   // No paid key: Exa (Reach). With its own key, or the free hosted endpoint
   // unless the workspace turned free public services off.
   const { keyFor, freeServicesOn } = await import("@/lib/reach/core");
-  if (await keyFor("exa", workspaceId)) return { provider: exaProvider(workspaceId), real: true, vendor: "exa" };
+  const exaKey = limit ? "" : await keyFor("exa", workspaceId);
+  if (exaKey && workspaceId) {
+    // Exa counts its own searches as it sends them (lib/reach/web.ts); here only whether any are left.
+    const { onPlatformAllowance, searchAllowance, searchLimitLine } = await import("@/lib/search-allowance");
+    const month = (await onPlatformAllowance(workspaceId, "exa")) ? await searchAllowance(workspaceId).catch(() => ({ used: 0, cap: 0 })) : null;
+    if (month && month.used >= month.cap) limit = searchLimitLine(month.cap);
+  }
+  if (exaKey && !limit) return { provider: exaProvider(workspaceId), real: true, vendor: "exa" };
   if (await freeServicesOn(workspaceId)) return { provider: exaProvider(workspaceId), real: true, vendor: "exa-free" };
+  // The limit is reached and free search is off: say so, rather than hand out placeholder results.
+  if (limit) return { provider: { search: () => Promise.reject(new Error(limit)) }, real: false, vendor: "limit" };
   return { provider: mock, real: false, vendor: "mock" };
 }
 

@@ -125,7 +125,8 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
   ]);
   // Reach (2026-11-09): the two dials and what each live source last did.
   const { freeServicesOn, reachHealth } = await import("@/lib/reach/core");
-  const [reachFree, reachRows] = await Promise.all([freeServicesOn(workspace.id), reachHealth(workspace.id)]);
+  const { searchAllowanceHere } = await import("@/lib/search-allowance");
+  const [reachFree, reachRows, searchesHere] = await Promise.all([freeServicesOn(workspace.id), reachHealth(workspace.id), searchAllowanceHere(workspace.id).catch(() => null)]);
   const ideasListen = byKey.get("ideas:listen") !== "off";
   const ttsSetting = byKey.get("tts:provider") ?? platformByKey.get("tts:provider");
   const ttsProvider = ttsSetting === "elevenlabs" ? "elevenlabs" : "mock";
@@ -570,6 +571,12 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           TikTok, Facebook and anyone&apos;s LinkedIn feed aren&apos;t offered: searching them needs their paid APIs or someone&apos;s
           own sign-in, which a shared server must never hold.
         </p>
+        {searchesHere && (
+          <p className="m-0" data-search-allowance="">
+            This workspace searches on Publisher&apos;s own keys: <b>{Math.min(searchesHere.used, searchesHere.cap).toLocaleString("en-US")} of {searchesHere.cap.toLocaleString("en-US")}</b>{" "}
+            used this month. After that it uses the free search until the 1st. With your own Tavily, Serper or Exa key there is no limit.
+          </p>
+        )}
         <ul className="m-0 p-0 grid sm:grid-cols-2 gap-1">
           {reachRows.map((h) => {
             const failing = !!h.failAt && (!h.okAt || h.failAt > h.okAt);

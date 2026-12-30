@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-search-limit",
+    date: "2026-12-30",
+    title: "Web searches have a monthly limit for signed-up workspaces",
+    body: "A workspace that came with a trial or a membership can make a set number of web searches a month on Publisher's own search keys. After that it uses the free search, so nothing stops. Your own Tavily, Serper or Exa key has no limit. Other workspaces work as before.",
+    href: "/admin/api-keys#reach",
+    cta: "Open Keys",
+    admin: true,
+  },
+  {
     id: "2026-12-30-post-kinds",
     date: "2026-12-30",
     title: "Polls, LinkedIn PDFs, and Instagram collaborators",

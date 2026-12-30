@@ -6412,7 +6412,8 @@ sentences, with no imports, since the error page reads them in the browser.
   `forgetOwnKeyRule` after a membership change. A failed read keeps the last answer.
 - **Which key:** `getApiKey` returns its own key or one shared with it (`getOwnApiKey`) for every AI and voice provider, and never
   the platform's row or the server's environment. ⚠ YouTube's Data key stays the platform's for everybody. The operator covers a
-  member by sharing a key with their workspace. Search services are not part of this rule.
+  member by sharing a key with their workspace. Search services are not part of this rule: they have a monthly number instead
+  ("Web searches on the platform's keys", below).
 - ⚠ **No key is a refusal, never the mock.** `llm.complete` / `stream` throw `OwnKeyNeededError` when no Anthropic, Google or
   OpenRouter key is there (`allowWhilePaused` doesn't lift it); `images.generate` when neither OpenAI nor Google is;
   `getVideoProvider` when Google isn't. A mock an admin chose stays a mock. An OpenAI-only workspace can still make pictures.
@@ -6441,3 +6442,18 @@ is the list, `lib/first-day-data.ts` its reads, `components/FirstDay.tsx` the ca
 - Hide this list is an `ElsieDismissal` row, key `start:first-day`, for that person in that workspace; "How things are" brings it back.
   Elsie's "Show them again" leaves `start:` rows alone, as it does `new:` ones.
 - ONE filled button: the next step's. The empty Inbox's own button steps aside while the list shows.
+
+## Web searches on the platform's keys have a monthly number (2026-12-30, the owner's five next steps, the third)
+
+`lib/search-allowance.ts`; `npm run eval:search-allowance` (a throwaway schema ending in "verify").
+- **Who:** a workspace that came through sign-up (a `signupSource`, a trial, or an active own-workspace membership). For the operator's
+  own workspaces nothing is counted and the order Tavily → Serper → Exa → free is as before.
+- **What counts:** one call on the PLATFORM's Tavily, Serper or Exa key, pages read through Exa included. Its own key, or one shared
+  with it, is used first and never counted.
+- The number is the operator's (`search:member_monthly_cap`, Settings → Sign-ups; blank = 500, 0 = none); the month is UTC, like the
+  keyword lookups'. Settings → Keys, Live sources, says it to the workspace's admins.
+- ⚠ **Counted before it is sent**, by compare-and-set (`takeSearch`), since an idea round starts several searches at once. A database
+  that doesn't answer is a no.
+- ⚠ **Past the number the free service answers** (Exa's hosted one): never the placeholder, and nothing stops. With free sources off,
+  `getSearchProvider` says `real: false, vendor: "limit"` and its search refuses with the reason.
+- A new paid search service goes through `onPlatformAllowance` / `takeSearch` too.

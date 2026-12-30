@@ -255,6 +255,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `Since 2026-12-26. A Trial reel is an Instagram Reel shown only to people who don't follow the account. In Compose or the post editor, a post with one video has a "Trial reel" tick on its Instagram card, and a choice of who shares it with followers: "you, in the Instagram app" (it stays a trial until someone does) or "Instagram, if it does well". It must be one video on its own, not a Story; otherwise the post is refused, because Instagram would show it to followers. The posting service says the account needs 200 followers, and that Instagram sometimes refuses an account's trials for about a day; the post's page shows the reason, and Retry sends a trial again. For a normal Reel: Duplicate, then turn it off. Instagram doesn't tell Publisher when a trial ends, so Publisher only knows it was sent as one. Lists, the calendar, previews and the post's page say "Trial reel". The engine never makes one by itself, and you can't set it: send the person to the post's editor.`,
   },
   {
+    id: "search-limit",
+    title: "The monthly number of web searches for signed-up workspaces",
+    keywords: ["search limit", "web search", "searches", "allowance", "tavily", "serper", "exa", "trial", "membership", "free search"],
+    body: `Since 2026-12-30 a workspace that came through a free trial or a meyousocial.com membership, with no Tavily, Serper or Exa key of its own, makes a set number of web searches a month on Publisher's own keys (the platform operator sets it; it starts again on the 1st). Settings → Keys, Live sources, shows how many are used. Past it, research, ideas and source checks use the free search, so nothing stops. With its own search key, or one shared with it, there is no limit. Workspaces the operator made aren't counted.`,
+  },
+  {
     id: "post-kinds",
     title: "Polls, LinkedIn PDF carousels, Instagram collaborators and tagged people",
     keywords: ["poll", "polls", "pdf", "carousel", "document post", "swipe", "collaborator", "collab", "tag people", "tagged", "linkedin", "instagram"],

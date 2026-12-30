@@ -12,6 +12,7 @@ import { SIGNUP_KEYS, TRIAL_LIMITS, readCount, readUrl } from "@/lib/trial-polic
 import { TEMPLATE_PARTS } from "@/lib/workspace-template";
 import { forgetHold } from "@/lib/workspace-hold";
 import { forgetOwnKeyRule } from "@/lib/own-key";
+import { readSearchCap, SEARCH_CAP_KEY, SEARCH_CAP_MAX, searchCapOf } from "@/lib/search-allowance";
 import { PLAN_ACCESS, readPlans, savePlans, type PlanAccess, type PlanRule } from "@/lib/membership/plans";
 import { newSecret, PREVIOUS_SECRET_KEY, ROTATED_AT_KEY, SECRET_KEY, secretFingerprint } from "@/lib/membership/signature";
 
@@ -54,6 +55,16 @@ export async function saveTrialSettingsAction(formData: FormData) {
   forgetOwnKeyRule();
   revalidatePath(PAGE);
   back("Free trial settings saved. New trials use them at once; running trials get the new allowance and keep their end date.", true, "#trial");
+}
+
+/** How many web searches a month a signed-up workspace makes on the platform's keys (lib/search-allowance.ts). */
+export async function saveSearchCapAction(formData: FormData) {
+  await requireOperator();
+  const cap = readSearchCap(String(formData.get("cap") ?? ""));
+  if (cap === null) return back(`Searches a month must be a whole number up to ${SEARCH_CAP_MAX.toLocaleString("en-US")}.`, false, "#searches");
+  await setPlatformSetting(SEARCH_CAP_KEY, cap);
+  revalidatePath(PAGE);
+  back(`Saved. Each signed-up workspace has ${searchCapOf(cap).toLocaleString("en-US")} searches a month on your keys, this month included.`, true, "#searches");
 }
 
 export type SecretState = { secret?: string; fingerprint?: string; replaced?: boolean; error?: string } | null;

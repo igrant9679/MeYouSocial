@@ -175,6 +175,15 @@ const fromApi = (r: ExaApiResult, source: ReachItem["source"], via: string): Rea
   via,
 });
 
+/** Before a call on Exa's paid API: a signed-up workspace on the platform's key has a monthly number of them. */
+async function countExa(workspaceId: string | null | undefined): Promise<void> {
+  if (!workspaceId) return;
+  const { onPlatformAllowance, takeSearch } = await import("@/lib/search-allowance");
+  if ((await onPlatformAllowance(workspaceId, "exa")) && !(await takeSearch(workspaceId))) {
+    throw new ReachError("RATE_LIMITED", "this month's searches on Publisher's own keys are used");
+  }
+}
+
 // ── Public surface ───────────────────────────────────────────────────────────
 
 export type WebSearchOptions = {
@@ -199,12 +208,12 @@ export async function webSearch(workspaceId: string | null | undefined, query: s
     return hits.slice(0, limit);
   };
   const backends: Backend<ReachItem[]>[] = [];
-  if (key) backends.push({ via: "exa-api", run: async () => keep((await exaApi("/search", key, {
+  if (key) backends.push({ via: "exa-api", run: async () => (await countExa(workspaceId), keep((await exaApi("/search", key, {
     query: q, numResults: limit, type: "auto",
     ...(opts.sites?.length ? { includeDomains: opts.sites } : {}),
     ...(opts.freshDays ? { startPublishedDate: new Date(Date.now() - opts.freshDays * 86_400_000).toISOString() } : {}),
     contents: { highlights: { numSentences: 3, highlightsPerUrl: 2 } },
-  })).map((r) => fromApi(r, source, "exa-api"))) });
+  })).map((r) => fromApi(r, source, "exa-api")))) });
   if (free) backends.push({ via: "exa", run: async () => keep(parseExaText(await exaHosted("web_search_exa", {
     query: opts.sites?.length ? `${opts.sites.map((s) => `site:${s}`).join(" OR ")} ${q}` : q,
     numResults: Math.min(10, limit + (opts.sites?.length ? 3 : 0)),
@@ -222,6 +231,7 @@ export async function webRead(workspaceId: string | null | undefined, rawUrl: st
   const backends: Backend<ReachItem>[] = [];
   if (!opts.skipJina && (jinaKey || free)) backends.push({ via: "jina", run: () => jinaRead(url, jinaKey) });
   if (exaKey) backends.push({ via: "exa-api", run: async () => {
+    await countExa(workspaceId);
     const [r] = await exaApi("/contents", exaKey, { urls: [url], text: { maxCharacters: maxChars } });
     if (!r || !(r.text ?? "").trim()) throw new ReachError("UPSTREAM", "Exa returned no content");
     return fromApi({ ...r, url: r.url ?? url }, source, "exa-api");
