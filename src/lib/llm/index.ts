@@ -219,6 +219,7 @@ export function forgetWritingLanguage(workspaceId: string): void {
 /** A job that writes for readers is told the workspace's language (lib/writing-language.ts); English adds nothing. */
 async function inItsLanguage(req: LLMRequest): Promise<LLMRequest> {
   if (!req.workspaceId || !writesForReaders(req.purpose, req.forReaders)) return req;
+  if (req.language) return { ...req, system: withLanguage(req.system, req.language) };
   let hit = languageCache.get(req.workspaceId);
   if (!hit || hit.expires < Date.now()) {
     const { db } = await import("@/lib/db");

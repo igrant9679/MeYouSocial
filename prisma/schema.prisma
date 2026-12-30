@@ -315,6 +315,11 @@ model BlogPost {
   gateOverrideHash   String?
   // JSON — the last reading against the company's own rules (2026-12-30, lib/article-brand.ts).
   brandCheck         String?
+  // The language it was made in, when it was made from another article (lib/translate-article.ts). Null = the text says.
+  language           String?
+  // The article this one is a version of; every version points at the first.
+  translationOfId    String?
+  translationNote    String?   // JSON: the text it was made from, and figures to check
   // When full autonomy's auto-review last worked on this article. The review
   // window takes the least recently reviewed first, so articles it can't clear
   // no longer fill the window for good (audit ART-08).
@@ -329,6 +334,8 @@ model BlogPost {
   workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   // Deleting a topic must not delete the posts that referenced it.
   topic     Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  translationOf BlogPost?  @relation("Translations", fields: [translationOfId], references: [id], onDelete: SetNull)
+  translations  BlogPost[] @relation("Translations")
   citations BlogCitation[]
   findings  BlogFinding[]
   comments  BlogComment[]
@@ -342,6 +349,7 @@ model BlogPost {
   searchPages   SearchPage[]
   versions  BlogPostVersion[]
 
+  @@unique([translationOfId, language])
   @@index([workspaceId, status])
 }
 

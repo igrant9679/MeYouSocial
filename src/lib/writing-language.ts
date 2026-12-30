@@ -51,6 +51,7 @@ export const FOR_READERS: Record<string, boolean> = {
   "article.review": false,
   "article.findings": false,
   "article.sources": false,
+  "article.translate": false, // its own prompt names the language (lib/translate-text.ts)
   "social.brand_check": false,
   "blog.brand_check": false,
   keywords: false,

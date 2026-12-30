@@ -6514,3 +6514,21 @@ router now do; `npm run eval:writing-language`, and `eval:writing-language-db` (
   letters). `FAQ_WORDS` / `TAKEAWAY_WORDS` find the headings Publisher adds in each language `articleHeading` has; others keep English.
 - A branded picture draws a headline only when its font can (`drawable`: Latin, Greek, Cyrillic); otherwise the strip alone.
 - The banned phrases (`blog-slop`) and the special-day check (`wrongDay`) know English only.
+
+## ⚠ An article made in another language waits for a person (2026-12-30, the owner's "proceed")
+
+The **Another language** card on an article (`LanguageVersions.tsx`) queues `blog.translate`. `lib/translate-text.ts` is the pure half
+(`npm run eval:translate`), `lib/translate-article.ts` makes the calls and the row (`eval:translate-db`, a throwaway database).
+
+- ⚠ **It is created in `drafting` and nothing moves it but a person.** The engine drafts ideas, never a `drafting` article that has a
+  text, and `completeFreshDraftCore` leaves a version that was never live where it is, even after Regenerate. A new sweep step that takes `drafting` articles must leave out
+  those with `translationOfId`: nobody who knows the language has read them.
+- ⚠ **All or nothing.** The text goes in pieces cut between sections (`cutForTranslation`; joined, they are the article). A piece must
+  keep its tags, links, pictures and [NEEDS SOURCE] markers (`pieceProblem`), else it is asked for once more, else nothing is written.
+- **Claims:** checked ones come across with their source; open ones are read from the new text's markers, so sourcing one finds its
+  sentence; an open claim with no marker comes across too and goes on holding the article.
+- **Figures** in the original that the new text doesn't have are listed for a person (`missingFigures`), never a reason to refuse: a
+  language may write a number as a word.
+- One version per language: `@@unique([translationOfId, language])`, and every version points at the FIRST article. `translationNote`
+  holds the original text's key, so a version says when the original has changed. Nothing updates it.
+- A rewrite of a version is written in its own language (`LLMRequest.language`), whatever the workspace's is.

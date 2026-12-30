@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-article-translate",
+    date: "2026-12-30",
+    title: "Make an article in another language",
+    body: "Open an article, unfold Another language under the text, pick one and press Make it. You get a new article with the same text, keywords, sources and pictures. It waits in Drafting until someone who knows the language has read it and sends it to review.",
+    href: "/blog",
+    cta: "Open Articles",
+  },
+  {
     id: "2026-12-30-writing-language",
     date: "2026-12-30",
     title: "Articles and posts can be written in another language",

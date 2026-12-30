@@ -1,3 +1,4 @@
+import { LanguageVersions, TranslationNotice } from "./LanguageVersions";
 import { SourceFinder } from "@/components/SourceFinder";
 import Link from "next/link";
 import { DiffRows } from "@/components/DiffView";
@@ -513,6 +514,8 @@ export default async function BlogPostPage({
         </div>
       )}
 
+      {post.translationOfId && <TranslationNotice workspaceId={workspace.id} postId={post.id} />}
+
       {/* What holds it, in words, and where it is fixed. */}
       {held && (
         <div role="status" className="relative card mb-4 flex flex-wrap items-center gap-2 text-xs" style={{ borderColor: "var(--amber-on)", background: "var(--amber-soft)" }} data-held-notice>
@@ -775,6 +778,8 @@ export default async function BlogPostPage({
               <ChevronRight className="w-4 h-4 text-[var(--mute)]" aria-hidden />
             </Link>
           )}
+
+          <LanguageVersions workspaceId={workspace.id} postId={post.id} editor={editor} />
 
           {/* E-ART-17: the article in a real page of the site, as readers will see it — loaded when opened. */}
           {open === "preview" ? (

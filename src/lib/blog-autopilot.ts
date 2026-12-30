@@ -331,6 +331,7 @@ export async function generateOutlineCore(workspaceId: string, postId: string): 
 
   const res = await llm.complete({
     purpose: "article.outline",
+    language: post.language,
     model: post.model ?? "",
     system,
     messages: [{ role: "user", content: prompt }],
@@ -484,6 +485,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
 
   const res = await llm.complete({
     purpose: "article.draft",
+    language: post.language,
     model: post.model ?? "",
     system,
     messages: [{ role: "user", content: prompt }],
@@ -585,7 +587,8 @@ export async function completeFreshDraftCore(
   const once = opts.once ?? (<T,>(_step: string, fn: () => Promise<T>) => fn());
 
   const moved = await db.blogPost.updateMany({
-    where: { id: postId, workspaceId, status: "drafting" },
+    // A version in another language that has never been live waits for a person who knows the language (lib/translate-article.ts).
+    where: { id: postId, workspaceId, status: "drafting", OR: [{ translationOfId: null }, { publishedAt: { not: null } }] },
     data: { status: "draft_review" },
   });
   out.advanced = moved.count > 0;

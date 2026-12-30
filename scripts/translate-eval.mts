@@ -1,0 +1,70 @@
+// An article in another language: the cutting, and what a translated piece must keep (2026-12-30). src/lib/translate-text.ts.
+//
+//   npx tsx scripts/translate-eval.mts        (npm run eval:translate)
+import { readFileSync } from "node:fs";
+import { bodyAsk, cantTranslate, cutForTranslation, languagesLeft, missingFigures, pieceProblem, readShort, shortAsk, translatorRules, unfenced, type ShortTexts } from "../src/lib/translate-text";
+
+let passed = 0, failed = 0;
+function check(name: string, ok: boolean, detail?: unknown) {
+  if (ok) { passed++; return; }
+  failed++;
+  console.error(`✗ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ""}`);
+}
+
+// ── Cutting ──
+const p = (n: number) => `<p>${"Grant teams read every form. ".repeat(n)}</p>\n`;
+const section = (i: number, n = 20) => `<h2>Part ${i}</h2>\n${p(n)}<ul><li>One</li><li>Two</li></ul>\n`;
+const article = `${p(3)}${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((i) => section(i)).join("")}`;
+const pieces = cutForTranslation(article);
+check("joined, the pieces are the article", pieces.join("") === article);
+check("none is over the size, and each but the first starts at a heading", pieces.length > 1 && pieces.every((x) => x.length <= 7000) && pieces.slice(1).every((x) => x.startsWith("<h2")), pieces.map((x) => x.length));
+check("a short article is one piece", cutForTranslation(section(1)).length === 1);
+const long = `<h2>Long</h2>${p(100)}${p(100)}<table><tbody>${"<tr><td>A</td><td>B</td></tr>".repeat(40)}</tbody></table>${p(100)}`;
+const cut = cutForTranslation(long);
+check("a section over the size is cut between blocks", cut.length > 1 && cut.join("") === long);
+check("…never inside a table", cut.every((x) => (x.match(/<table/g) ?? []).length === (x.match(/<\/table/g) ?? []).length));
+check("text with no tags stays whole", cutForTranslation("Just words.").join("") === "Just words." && cutForTranslation("").length === 0);
+
+// ── What a piece must keep ──
+const src = `<h2>Deadlines</h2><p>Send it by 1 March to <a href="https://a.example/x?a=1&amp;b=2">the fund</a>. About 1,250 groups apply [NEEDS SOURCE].</p><p><img src="/uploads/a.png" alt="A desk"></p>`;
+const good = `<h2>Plazos</h2><p>Envíela antes del 1 de marzo a <a href="https://a.example/x?a=1&b=2">el fondo</a>. Se presentan unos 1.250 grupos [NEEDS SOURCE].</p><p><img src="/uploads/a.png" alt="Un escritorio"></p>`;
+check("a good answer passes, however & is written", pieceProblem(src, good) === null, pieceProblem(src, good));
+check("emphasis may move", pieceProblem("<p><strong>Now</strong> go</p>", "<p>Vaya ya</p>") === null);
+check("a lost paragraph is refused", !!pieceProblem(src, good.replace("<p><img", "<img").replace('escritorio"></p>', 'escritorio">')));
+check("a changed link is refused", pieceProblem(src, good.replace("a.example", "b.example")) === "a link or a picture changed");
+check("a lost marker is refused", pieceProblem(src, good.replace(" [NEEDS SOURCE]", ""))?.includes("marker") === true);
+check("a translated marker is refused", pieceProblem(src, good.replace("[NEEDS SOURCE]", "[FALTA FUENTE]"))?.includes("marker") === true);
+check("an empty answer is refused", pieceProblem(src, "") !== null);
+check("the same English back is refused", pieceProblem(p(20), p(20)) === "it came back untranslated");
+check("an answer cut short is refused", pieceProblem(p(40), "<p>Los equipos.</p>") === "part of the text is missing");
+check("an added script is refused", pieceProblem(src, `${good}<script>x</script>`) !== null);
+
+// ── Figures ──
+check("the same amounts written the other way are found", missingFigures("<p>$1,250.50, 12% of 10,000 in 2026</p>", "<p>1.250,50 $, el 12 % de 10 000 en 2026</p>").length === 0, missingFigures("<p>$1,250.50, 12% of 10,000 in 2026</p>", "<p>1.250,50 $, el 12 % de 10 000 en 2026</p>"));
+check("a wrong one is named, once", JSON.stringify(missingFigures("<p>40 of 90, and 40 more</p>", "<p>4 de 90</p>")) === '["40"]');
+check("a word for a number is only something to look at", JSON.stringify(missingFigures("<p>3 steps</p>", "<p>tres pasos</p>")) === '["3"]');
+
+// ── The short texts ──
+const asked: ShortTexts = { title: "Grant deadlines", metaTitle: "Grant deadlines", metaDescription: null, focusKeyword: "grant deadline", secondaryKeywords: ["apply for a grant"], ogTitle: null, ogDescription: null, claims: ["Half are late."], alts: [] };
+const answer = { title: "Plazos de subvenciones", metaTitle: "Plazos", metaDescription: "Invented", focusKeyword: "plazo de subvención", secondaryKeywords: ["pedir una subvención"], ogTitle: null, ogDescription: null, claims: ["La mitad llega tarde."], alts: [], slug: "plazos-de-subvenciones" };
+const read = readShort(`Here it is:\n${JSON.stringify(answer)}`, asked);
+check("they are read back", read?.title === "Plazos de subvenciones" && read.slug === "plazos-de-subvenciones" && read.claims.length === 1);
+check("what was empty stays empty", read?.metaDescription === null);
+check("a list that lost an item is refused", readShort(JSON.stringify({ ...answer, claims: [] }), asked) === null);
+check("no title, or no JSON, is refused", readShort(JSON.stringify({ ...answer, title: " " }), asked) === null && readShort("Sorry", asked) === null);
+check("a fence is taken off", unfenced("```html\n<p>Hola</p>\n```") === "<p>Hola</p>" && unfenced("<p>Hola</p>") === "<p>Hola</p>");
+
+// ── What it is told, and when ──
+check("the language, the marker and the claims are in the rules", ["Spanish", "[NEEDS SOURCE]", "Add nothing", "not for you"].every((w) => translatorRules("es").includes(w)));
+check("the piece and the JSON are sent", bodyAsk(src).endsWith(src) && shortAsk(asked).includes(JSON.stringify(asked)));
+const can = { body: "<p>x</p>", own: "en", made: ["fr"] };
+check("Spanish can be made", cantTranslate({ ...can, to: "es" }) === null);
+check("its own language, one it has, no text and no language can't", [{ ...can, to: "en" }, { ...can, to: "fr" }, { ...can, to: "es", body: " " }, { ...can, to: "" }].every((i) => !!cantTranslate(i)));
+check("the picker leaves out what there is", !languagesLeft("en", ["fr"]).some((l) => l === "en" || l === "fr") && languagesLeft("en", ["fr"]).includes("es"));
+
+// ── It waits for a person ──
+check("the new article is made in drafting, and nowhere else", (readFileSync("src/lib/translate-article.ts", "utf8").match(/status: "/g) ?? []).length === 1 && readFileSync("src/lib/translate-article.ts", "utf8").includes('status: "drafting"'));
+check("a member's workspace with no key of its own waits", /WAITS_FOR_OWN_KEY = \[[^\]]*"blog\.translate"/.test(readFileSync("src/lib/jobs/index.ts", "utf8")));
+
+console.log(`translate: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

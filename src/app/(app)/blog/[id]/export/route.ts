@@ -88,7 +88,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   const html = fragment
     ? article
-    : `<!doctype html>\n<html lang="${articleLanguage((post.body ?? "").replace(/<[^>]+>/g, " "), workspace.defaultLanguage)}">\n<head>\n` +
+    : `<!doctype html>\n<html lang="${post.language ?? articleLanguage((post.body ?? "").replace(/<[^>]+>/g, " "), workspace.defaultLanguage)}">\n<head>\n` +
       `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
       `<title>${esc(post.metaTitle || post.title)}</title>\n` +
       (post.metaDescription ? `<meta name="description" content="${esc(post.metaDescription)}">\n` : "") +

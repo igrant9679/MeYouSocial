@@ -53,7 +53,7 @@ const RUNS_WHILE_PAUSED = ["hook.deliver"];
  * keys, and their jobs say for themselves what is missing.
  */
 const WAITS_FOR_OWN_KEY = [
-  "agent.run", "blog.draftidea", "blog.finishdraft", "onboarding.voice", "onboarding.audience", "onboarding.ideas", "social.article_share",
+  "agent.run", "blog.draftidea", "blog.finishdraft", "blog.translate", "onboarding.voice", "onboarding.audience", "onboarding.ideas", "social.article_share",
 ];
 
 /** Live = still to run. At most one live job per (name, refId) — ENG-22. */

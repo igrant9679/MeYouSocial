@@ -1,3 +1,4 @@
+import { countWords } from "@/lib/writing-language";
 /**
  * Articles as three screens (2026-12-09, the owner's "Build Articles" after the "Articles" mock-ups): the overview
  * (`/publish`: four steps, what needs doing, what waits at final approval, what went out), All articles (`/blog`: one
@@ -104,7 +105,7 @@ export function nextPublishRun(
 /** Words in stored HTML — the count the old overview showed. */
 export function wordsIn(html: string | null | undefined): number {
   const text = (html ?? "").replace(/<[^>]+>/g, " ").trim();
-  return text ? text.split(/\s+/).filter(Boolean).length : 0;
+  return countWords(text);
 }
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 

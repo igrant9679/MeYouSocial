@@ -63,6 +63,8 @@ export type LLMRequest = {
   purpose?: string;
   /** This call writes what readers see, or doesn't, whatever its purpose says (lib/writing-language.ts). */
   forReaders?: boolean;
+  /** Write in this language, not the workspace's: an article made in another one (`BlogPost.language`). */
+  language?: string | null;
 };
 
 export type LLMResponse = {

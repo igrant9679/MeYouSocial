@@ -41,4 +41,9 @@ export function registerBlogDraftJobs() {
     if (r.reason === "refused" || r.reason === "error") throw new Error(r.message);
     ctx.log(r.message);
   });
+
+  jobs.register<{ workspaceId: string; postId: string; to: string; actorId: string | null }>("blog.translate", async (p, ctx) => {
+    const { translateArticle } = await import("@/lib/translate-article");
+    ctx.log(`made ${await translateArticle(p, ctx)}`);
+  });
 }
