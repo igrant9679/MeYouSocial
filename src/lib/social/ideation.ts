@@ -146,7 +146,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
  */
 export async function socialIdeasFromArticle(workspaceId: string, postId: string, count = 3): Promise<number> {
   if (await isGloballyPaused(workspaceId)) return 0;
-  const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId, status: "published" }, select: { id: true, title: true, body: true, topicId: true, publishedUrl: true, metaDescription: true } });
+  const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId, status: "published" }, select: { id: true, title: true, body: true, topicId: true, publishedUrl: true, metaDescription: true, language: true } });
   if (!post || !post.body) return 0;
   const already = await db.socialIdea.count({ where: { workspaceId, sourceBlogPostId: post.id } });
   if (already > 0) return 0;
@@ -163,6 +163,7 @@ export async function socialIdeasFromArticle(workspaceId: string, postId: string
 
   const res = await llm.complete({
     purpose: "article.variants",
+    language: post.language,
     model: "",
     system:
       "You propose social post IDEAS that promote one published article — each a different angle on it, not a summary. " +

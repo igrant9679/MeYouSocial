@@ -88,6 +88,7 @@ export async function addFaqSectionAction(formData: FormData) {
 
   const res = await llm.complete({
     purpose: "article.optimize",
+    language: post.language,
     model: post.model ?? "",
     system:
       'Generate a FAQ section for a blog post. Respond ONLY with JSON: [{"q": string, "a": string}] — 3 to 5 pairs. Answers are 2-3 sentences, direct, snippet-friendly, and only claim what the article supports. No invented statistics.',
@@ -109,7 +110,7 @@ export async function addFaqSectionAction(formData: FormData) {
 
   await db.blogPostVersion.create({ data: { postId: post.id, label: "before FAQ section", body: post.body , actorId: user.id } });
   const html =
-    `\n<h2>${articleHeading("faq", articleLanguage(post.body.replace(/<[^>]+>/g, " "), workspace.defaultLanguage))}</h2>\n` +
+    `\n<h2>${articleHeading("faq", post.language ?? articleLanguage(post.body.replace(/<[^>]+>/g, " "), workspace.defaultLanguage))}</h2>\n` +
     pairs.map((f) => `<h3>${f.q}</h3>\n<p>${f.a}</p>`).join("\n");
   await db.blogPost.update({ where: { id: post.id }, data: { body: post.body + html } });
   await returnToReviewAfterEdit(workspace.id, post.id, "FAQ section");
@@ -128,6 +129,7 @@ export async function addKeyTakeawaysAction(formData: FormData) {
 
   const res = await llm.complete({
     purpose: "article.optimize",
+    language: post.language,
     model: post.model ?? "",
     system:
       'Generate a key-takeaways list. Respond ONLY with a JSON array of 3-5 short strings (≤120 chars), each a concrete takeaway the article supports. Snippet-friendly, no invented numbers.',
@@ -147,7 +149,7 @@ export async function addKeyTakeawaysAction(formData: FormData) {
   if (!items.length) backToOptimize(id, "The AI's answer had no usable takeaways, so nothing was added — try again.", "err");
 
   await db.blogPostVersion.create({ data: { postId: post.id, label: "before key takeaways", body: post.body , actorId: user.id } });
-  const block = `<h2>${articleHeading("takeaways", articleLanguage(post.body.replace(/<[^>]+>/g, " "), workspace.defaultLanguage))}</h2>\n<ul>\n${items.map((i) => `<li>${i}</li>`).join("\n")}\n</ul>\n`;
+  const block = `<h2>${articleHeading("takeaways", post.language ?? articleLanguage(post.body.replace(/<[^>]+>/g, " "), workspace.defaultLanguage))}</h2>\n<ul>\n${items.map((i) => `<li>${i}</li>`).join("\n")}\n</ul>\n`;
   // Insert after the first paragraph; fall back to prepending.
   const firstParaEnd = post.body.search(/<\/p>/i);
   const newBody =

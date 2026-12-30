@@ -113,6 +113,7 @@ const old = doingLine({ id: "a", status: "drafting", updatedAt: d("2026-08-21T12
 check("a draft untouched for weeks says since when", old.why === "99 words · untouched since 21 Aug" && old.next === "Open", old);
 const fresh = doingLine({ id: "a", status: "drafting", updatedAt: d("2026-12-05T12:00:00Z"), words: 0, failing: null }, WED, TZ);
 check("a fresh empty draft: no text yet, updated", fresh.why === "No text yet · updated 5 Dec", fresh);
+check("a version in another language says who it waits for", (() => { const l = doingLine({ id: "a", status: "drafting", updatedAt: WED, words: 900, failing: null, version: "Spanish" }, WED, TZ); return l.why === "900 words · in Spanish, waiting for someone to read it and send it to review" && l.next === "Read it" && l.warn; })());
 check("one word is a word", doingLine({ id: "a", status: "drafting", updatedAt: WED, words: 1, failing: null }, WED, TZ).why.startsWith("1 word ·"));
 
 check("no website: the by-hand sentence", headSentence({ site: null, mode: "auto", day: "Wednesday" }).startsWith("No website is connected"));

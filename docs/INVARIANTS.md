@@ -6501,7 +6501,8 @@ database), swept every 15 minutes from `instrumentation.ts`.
 router now do; `npm run eval:writing-language`, and `eval:writing-language-db` (a throwaway database) for what is really sent.
 
 - ⚠ **One seam.** `inItsLanguage` (`lib/llm/index.ts`) adds `languageRule` to the system prompt of every call that writes for readers.
-  Which ones is `FOR_READERS`, by purpose; the eval fails when a purpose isn't placed. No call site names a language. A call that
+  Which ones is `FOR_READERS`, by purpose; the eval fails when a purpose isn't placed. No call site names a language: one that writes about
+  one article passes that article's own (`language: post.language`, null for an ordinary one), and `eval:translate` checks they all do. A call that
   differs from its purpose says so with `forReaders` (the post box's draft button).
 - ⚠ **English adds nothing**: such a workspace's prompts are word for word what they were.
 - ⚠ **A text that exists keeps its own language**: the rule tells the writer to use the language of an article or post it is given.
@@ -6522,7 +6523,8 @@ The **Another language** card on an article (`LanguageVersions.tsx`) queues `blo
 
 - ⚠ **It is created in `drafting` and nothing moves it but a person.** The engine drafts ideas, never a `drafting` article that has a
   text, and `completeFreshDraftCore` leaves a version that was never live where it is, even after Regenerate. A new sweep step that takes `drafting` articles must leave out
-  those with `translationOfId`: nobody who knows the language has read them.
+  those with a `translationNote`: nobody who knows the language has read them. (The note, not `translationOfId`: deleting the original
+  clears that.) Articles → Needs doing says who it waits for, and the person who pressed Make it is told when it is there.
 - ⚠ **All or nothing.** The text goes in pieces cut between sections (`cutForTranslation`; joined, they are the article). A piece must
   keep its tags, links, pictures and [NEEDS SOURCE] markers (`pieceProblem`), else it is asked for once more, else nothing is written.
 - **Claims:** checked ones come across with their source; open ones are read from the new text's markers, so sourcing one finds its
@@ -6531,7 +6533,10 @@ The **Another language** card on an article (`LanguageVersions.tsx`) queues `blo
   language may write a number as a word.
 - One version per language: `@@unique([translationOfId, language])`, and every version points at the FIRST article. `translationNote`
   holds the original text's key, so a version says when the original has changed. Nothing updates it.
-- A rewrite of a version is written in its own language (`LLMRequest.language`), whatever the workspace's is.
+- ⚠ Whatever is written into a version later, or from it, is in its own language (`LLMRequest.language`), whatever the workspace's is: a
+  rewrite, an FAQ, search texts, alt text, its social posts. An English workspace's router adds no rule, so a call that leaves it out
+  writes English into a Spanish article.
+- An article with no language recorded, in an English workspace, whose text isn't English is "not in English": it is never called English.
 
 ## ⚠ Alerts go to a person's own devices, turned on by them (2026-12-30, the owner's "Choose the best improvement and make it")
 

@@ -49,8 +49,10 @@ const kept = new Map<string, unknown>();
 const ctx = { progress: async () => {}, once: async <T,>(k: string, fn: () => Promise<T>) => { if (!kept.has(k)) kept.set(k, await fn()); return kept.get(k) as T; } };
 const error = async (p: Promise<unknown>) => p.then(() => "", (e: Error) => e.message);
 
+const user = await db.user.create({ data: { email: `translate-${Date.now().toString(36)}@example.com`, name: "Editor" } });
 const ws = await db.workspace.create({ data: { name: `Translate eval ${Date.now().toString(36)}`, defaultModel: "claude-sonnet" } });
 try {
+  await db.membership.create({ data: { userId: user.id, workspaceId: ws.id, role: "EDITOR" } });
   await setWorkspaceSetting(ws.id, "api_key:anthropic", `sk-ant-${"x".repeat(40)}`);
   invalidateSettingsCache();
   llm.invalidateKeyCache();
@@ -73,10 +75,12 @@ try {
 
   // Once, then right.
   spoil = "linkOnce"; asks.length = 0;
-  const id = await translateArticle({ workspaceId: ws.id, postId: src.id, to: "es", actorId: null }, ctx);
+  const id = await translateArticle({ workspaceId: ws.id, postId: src.id, to: "es", actorId: user.id }, ctx);
   check("a link that changed once is asked for again", asks.length === 3 && asks[1].includes("Your last answer couldn't be used"), asks.length);
   check("the translator is told the language, and the workspace's rule isn't added", systems.every((s) => s.includes("into Spanish") && !s.includes("Language: write everything")));
   const made = await db.blogPost.findUniqueOrThrow({ where: { id }, include: { citations: true, images: true, versions: true } });
+  const told = await db.notification.findMany({ where: { workspaceId: ws.id } });
+  check("who asked for it is told once it is there, and nobody else", told.length === 1 && told[0].userId === user.id && told[0].url === `/blog/${id}` && /Spanish version is ready to read/.test(told[0].title), told);
   check("it waits in drafting, its own article", made.status === "drafting" && made.wpPostId === null && made.publishedUrl === null && made.scheduledAt === null);
   check("it says what it is", made.language === "es" && made.translationOfId === src.id && made.title === "Granto deadlineso", made.title);
   check("the text kept its link and marker", made.body!.includes('href="https://a.example/guide"') && made.body!.includes("[NEEDS SOURCE]") && made.body!.includes("Budgetso"));
@@ -111,8 +115,23 @@ try {
   check("…one that has been live goes on as any article does", (await completeFreshDraftCore(ws.id, fr)).advanced);
   await db.blogPost.delete({ where: { id: src.id } });
   check("deleting the original keeps its versions", (await db.blogPost.count({ where: { id: { in: [id, fr] } } })) === 2);
+  check("…and the unread one still waits for a person", (await db.blogPost.findUniqueOrThrow({ where: { id } })).translationOfId === null && !(await completeFreshDraftCore(ws.id, id)).advanced);
+
+  // What is written into a version later, in this English workspace.
+  systems.length = 0;
+  const { generateSeoMetaCore } = await import("../src/lib/blog-seo");
+  await generateSeoMetaCore(ws.id, id).catch(() => undefined);
+  check("a version's search texts are asked for in its language", systems.length === 1 && systems[0].includes("in Spanish"), systems);
+  const plain = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Plain", body, status: "drafting" } });
+  systems.length = 0;
+  await generateSeoMetaCore(ws.id, plain.id).catch(() => undefined);
+  check("…an ordinary article's as before", systems.length === 1 && !systems[0].includes("Language: write everything"), systems);
+  const es = `<p>${"Los equipos de subvenciones leen cada formulario en el orden de llegada y buscan un presupuesto que cuadre. ".repeat(3)}</p>`;
+  const hand = await db.blogPost.create({ data: { workspaceId: ws.id, title: "A mano", body: es, status: "drafting" } });
+  check("one written by hand in another language isn't called English", (await versionsOf(ws.id, hand.id))?.own === "");
 } finally {
   await db.workspace.delete({ where: { id: ws.id } });
+  await db.user.delete({ where: { id: user.id } });
   await db.$disconnect();
 }
 console.log(`translate (database): ${pass} passed, ${fail} failed`);

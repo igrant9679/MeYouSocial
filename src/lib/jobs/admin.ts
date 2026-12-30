@@ -12,6 +12,7 @@ export const JOB_LABELS: Record<string, string> = {
   "blog.draftidea": "Write an article draft",
   "hook.deliver": "Tell another tool",
   "blog.finishdraft": "Finish an article draft",
+  "blog.translate": "Make an article in another language",
   "analytics.backfill": "Pull 16 months of analytics history",
   "brand.extractdoc": "Read a brand document",
   "onboarding.audience": "Build a channel's audience avatar",
@@ -19,7 +20,9 @@ export const JOB_LABELS: Record<string, string> = {
   "onboarding.voice": "Train a channel's voice",
   "research.read": "Read an attached file",
   "site.audit": "Audit the website",
+  "social.article_share": "Write the post for an article that went live",
   "social.autoimage": "Make a social post's image",
+  "video.extend": "Extend a video scene",
   "video.render": "Render a video board",
   "youtube.upload": "Upload a video to YouTube",
 };

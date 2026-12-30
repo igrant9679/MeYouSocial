@@ -1,8 +1,9 @@
 // An article in another language: the cutting, and what a translated piece must keep (2026-12-30). src/lib/translate-text.ts.
 //
 //   npx tsx scripts/translate-eval.mts        (npm run eval:translate)
-import { readFileSync } from "node:fs";
-import { bodyAsk, cantTranslate, cutForTranslation, languagesLeft, missingFigures, pieceProblem, readShort, shortAsk, translatorRules, unfenced, type ShortTexts } from "../src/lib/translate-text";
+import { readdirSync, readFileSync } from "node:fs";
+import { JOB_LABELS } from "../src/lib/jobs/admin";
+import { bodyAsk, cantTranslate, cutAtWord, cutForTranslation, languagesLeft, missingFigures, pieceProblem, readShort, shortAsk, translatorRules, unfenced, type ShortTexts } from "../src/lib/translate-text";
 
 let passed = 0, failed = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -44,7 +45,11 @@ check("the same amounts written the other way are found", missingFigures("<p>$1,
 check("a wrong one is named, once", JSON.stringify(missingFigures("<p>40 of 90, and 40 more</p>", "<p>4 de 90</p>")) === '["40"]');
 check("a word for a number is only something to look at", JSON.stringify(missingFigures("<p>3 steps</p>", "<p>tres pasos</p>")) === '["3"]');
 
+check("two numbers side by side stay two, a grouped one stays one", JSON.stringify(missingFigures("<p>In 2026 40 groups of 10 000</p>", "<p>40 grupos, 10.000</p>")) === '["2026"]', missingFigures("<p>In 2026 40 groups of 10 000</p>", "<p>40 grupos, 10.000</p>"));
+
 // ── The short texts ──
+check("a long one ends on a whole word", cutAtWord("Plazos de subvenciones para organizaciones comunitarias de todo el país", 60) === "Plazos de subvenciones para organizaciones comunitarias de", cutAtWord("Plazos de subvenciones para organizaciones comunitarias de todo el país", 60));
+check("…a word that ends at the limit is kept, and one with no spaces is cut", cutAtWord("abcd efgh ijkl", 9) === "abcd efgh" && cutAtWord("字".repeat(80), 60).length === 60 && cutAtWord("Corto", 60) === "Corto");
 const asked: ShortTexts = { title: "Grant deadlines", metaTitle: "Grant deadlines", metaDescription: null, focusKeyword: "grant deadline", secondaryKeywords: ["apply for a grant"], ogTitle: null, ogDescription: null, claims: ["Half are late."], alts: [] };
 const answer = { title: "Plazos de subvenciones", metaTitle: "Plazos", metaDescription: "Invented", focusKeyword: "plazo de subvención", secondaryKeywords: ["pedir una subvención"], ogTitle: null, ogDescription: null, claims: ["La mitad llega tarde."], alts: [], slug: "plazos-de-subvenciones" };
 const read = readShort(`Here it is:\n${JSON.stringify(answer)}`, asked);
@@ -62,9 +67,31 @@ check("Spanish can be made", cantTranslate({ ...can, to: "es" }) === null);
 check("its own language, one it has, no text and no language can't", [{ ...can, to: "en" }, { ...can, to: "fr" }, { ...can, to: "es", body: " " }, { ...can, to: "" }].every((i) => !!cantTranslate(i)));
 check("the picker leaves out what there is", !languagesLeft("en", ["fr"]).some((l) => l === "en" || l === "fr") && languagesLeft("en", ["fr"]).includes("es"));
 
+check("one in a language nobody recorded can be made in English too", cantTranslate({ ...can, own: "", to: "en" }) === null && languagesLeft("", []).includes("en"));
+
+// ── What is written into it, or from it, afterwards ──
+// Every AI call that writes readers' words about one article says that article's language: in an English workspace the
+// router adds nothing, so an FAQ, a search title or a post for a Spanish article came back in English.
+const WRITES = /purpose: "article\.(outline|draft|seo|craft|variants|images|video)",/g;
+for (const f of ["src/app/actions/blog-craft.ts", "src/lib/blog-seo.ts", "src/lib/blog-images.ts", "src/lib/blog-autopilot.ts", "src/lib/social/ideation.ts"]) {
+  const s = readFileSync(f, "utf8");
+  const calls = [...s.matchAll(WRITES)];
+  check(`${f} says the article's language on every call`, calls.length > 0 && calls.every((m) => /language: post\.language/.test(s.slice(m.index, m.index! + 1200).split("llm.complete(")[0])), calls.length);
+}
+const optimize = readFileSync("src/app/actions/blog-optimize.ts", "utf8");
+check("…and so do the FAQ and the takeaways, their headings too", (optimize.match(/language: post\.language,/g) ?? []).length === 2 && (optimize.match(/post\.language \?\? articleLanguage\(/g) ?? []).length === 2);
+check("…and the post for an article", (readFileSync("src/lib/social/drafting.ts", "utf8").match(/language: idea\.sourceBlogPost\?\.language,/g) ?? []).length === 2);
+
 // ── It waits for a person ──
 check("the new article is made in drafting, and nowhere else", (readFileSync("src/lib/translate-article.ts", "utf8").match(/status: "/g) ?? []).length === 1 && readFileSync("src/lib/translate-article.ts", "utf8").includes('status: "drafting"'));
+check("nobody asks by the link to the original, which deleting it clears", !/post\.translationOfId &&/.test(readFileSync("src/app/(app)/blog/[id]/page.tsx", "utf8")) && !/translationOfId: null \}/.test(readFileSync("src/lib/blog-autopilot.ts", "utf8")));
 check("a member's workspace with no key of its own waits", /WAITS_FOR_OWN_KEY = \[[^\]]*"blog\.translate"/.test(readFileSync("src/lib/jobs/index.ts", "utf8")));
+
+// ── Every background job has a name people can read (Settings → Jobs, and the notice when one gives up) ──
+const sources = (readdirSync("src", { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(`src/${f}`, "utf8"));
+const consts = new Map(sources.flatMap((s) => [...s.matchAll(/const (\w*JOB) = "([\w.]+)"/g)].map((m) => [m[1], m[2]] as const)));
+const registered = [...new Set(sources.flatMap((s) => [...s.matchAll(/jobs\.register(?:<[^(]*>)?\(("[\w.]+"|\w+)/g)].map((m) => (m[1].startsWith('"') ? m[1].slice(1, -1) : consts.get(m[1]) ?? m[1]))))];
+check("every background job has a name", registered.length >= 14 && registered.every((n) => JOB_LABELS[n]), registered.filter((n) => !JOB_LABELS[n]));
 
 console.log(`translate: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -9,6 +9,10 @@ import { readTranslationNote, TRANSLATE_JOB, versionsOf } from "@/lib/translate-
 import { languagesLeft } from "@/lib/translate-text";
 import { languageName } from "@/lib/writing-language";
 
+/** How long a version that couldn't be made is still said on the card. */
+const FAILED_SHOWN_MS = 2 * 86_400_000;
+const nameOf = (code: string) => (code ? languageName(code) : "Another language");
+
 // An article's versions in other languages, and the button that makes one (lib/translate-article.ts).
 
 const stepWord = (status: string) => STEP_LABEL[status as Step] ?? status;
@@ -16,21 +20,21 @@ const stepWord = (status: string) => STEP_LABEL[status as Step] ?? status;
 /** Above the text of a version: what it was made from, and what to look at before it goes on. */
 export async function TranslationNotice({ workspaceId, postId }: { workspaceId: string; postId: string }) {
   const v = await versionsOf(workspaceId, postId);
-  if (!v?.post.translationOfId) return null;
-  const from = v.others.find((o) => o.id === v.root);
-  const note = readTranslationNote(v.post.translationNote);
+  // The note, not the link: deleting the original takes the link away, and the text still has to be read.
+  const note = readTranslationNote(v?.post.translationNote ?? null);
+  if (!v || !note) return null;
+  const from = v.post.translationOfId ? v.others.find((o) => o.id === v.root) : undefined;
   const waiting = v.post.status === "drafting" && !v.post.publishedAt;
-  const changed = !!from && !!note && from.key !== note.source;
-  if (!from) return null;
+  const changed = !!from && from.key !== note.source;
   return (
     <div className="card mb-4 text-xs" style={waiting ? { borderColor: "var(--amber-on)" } : undefined} data-translation-notice={waiting ? "waiting" : "on"}>
       <p className="m-0">
         <Languages className="w-4 h-4 inline-block mr-1.5 align-text-bottom" aria-hidden />
-        Made in {languageName(v.own)} from <Link href={`/blog/${from.id}`} className="underline font-semibold">{from.title}</Link>.
+        Made in {languageName(v.own)} from {from ? <Link href={`/blog/${from.id}`} className="underline font-semibold">{from.title}</Link> : "an article that has since been deleted"}.
         {waiting && <> <strong>It waits here until someone sends it to review.</strong> Have a person who knows {languageName(v.own)} read it first.</>}
         {changed && " The original has changed since this was made, and the changes aren't in it."}
       </p>
-      {waiting && !!note?.figures.length && (
+      {waiting && note.figures.length > 0 && (
         <p className="m-0 mt-1.5" style={{ color: "var(--amber-on)" }} data-figures>
           Check these figures. They are in the original and weren&apos;t found here, perhaps because they are written as words: {note.figures.join(", ")}.
         </p>
@@ -45,16 +49,17 @@ export async function LanguageVersions({ workspaceId, postId, editor }: { worksp
   const jobs = await db.job.findMany({
     where: { name: TRANSLATE_JOB, workspaceId, refId: { startsWith: `${v.root}:` } },
     orderBy: { createdAt: "desc" }, take: 40,
-    select: { refId: true, state: true, error: true, progress: true },
+    select: { refId: true, state: true, error: true, progress: true, finishedAt: true },
   });
   const latest = new Map<string, (typeof jobs)[number]>();
   for (const j of jobs) { const to = j.refId!.slice(v.root.length + 1); if (!latest.has(to)) latest.set(to, j); }
   const made = v.others.map((o) => o.language);
   const going = [...latest].filter(([to, j]) => !made.includes(to) && (j.state === "queued" || j.state === "running"));
-  const failed = [...latest].filter(([to, j]) => !made.includes(to) && j.state === "failed");
+  const now = new Date();
+  const failed = [...latest].filter(([to, j]) => !made.includes(to) && j.state === "failed" && !!j.finishedAt && now.getTime() - j.finishedAt.getTime() < FAILED_SHOWN_MS);
   const left = languagesLeft(v.own, [...made, ...going.map(([to]) => to)]);
   if (!editor && !v.others.length) return null;
-  const summary = v.others.length ? `Also in ${v.others.map((o) => languageName(o.language)).join(", ")}` : going.length ? `Making ${languageName(going[0][0])}…` : `This one is in ${languageName(v.own)}`;
+  const summary = v.others.length ? `Also in ${v.others.map((o) => (o.language ? languageName(o.language) : "another language")).join(", ")}` : going.length ? `Making ${languageName(going[0][0])}…` : v.own ? `This one is in ${languageName(v.own)}` : "This one isn't in English";
   return (
     <details id="languages" className="card group/l scroll-mt-24 !py-2.5" open={going.length > 0 || failed.length > 0} data-languages>
       <summary className="cursor-pointer list-none flex items-center gap-2 text-sm">
@@ -67,7 +72,7 @@ export async function LanguageVersions({ workspaceId, postId, editor }: { worksp
           <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
             {v.others.map((o) => (
               <li key={o.id} data-version={o.language}>
-                <span className="font-semibold">{languageName(o.language)}</span> · <Link href={`/blog/${o.id}`} className="underline">{o.title}</Link>{" "}
+                <span className="font-semibold">{nameOf(o.language)}</span> · <Link href={`/blog/${o.id}`} className="underline">{o.title}</Link>{" "}
                 <span className="text-[var(--mute)]">· {stepWord(o.status)}{o.id === v.root ? " · the original" : ""}</span>
               </li>
             ))}

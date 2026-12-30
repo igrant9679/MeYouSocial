@@ -116,7 +116,7 @@ export async function writeArticleShare(
 
 const IDEA_INCLUDE = {
   topic: { select: { id: true, name: true, keywords: true } },
-  sourceBlogPost: { select: { id: true, title: true, publishedUrl: true } },
+  sourceBlogPost: { select: { id: true, title: true, publishedUrl: true, language: true } },
 } satisfies Prisma.SocialIdeaInclude;
 
 type DraftResult = { ok: true; postId: string } | { ok: false; message: string; /** The text came back but couldn't be stored. */ unusable?: true };
@@ -196,6 +196,7 @@ async function writePostFromIdea(
   const ask = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", "Write the post."].filter(Boolean).join("\n\n");
   const res = await llm.complete({
     purpose: "social.draft",
+    language: idea.sourceBlogPost?.language,
     model,
     system,
     messages: [{ role: "user", content: ask }],
@@ -212,6 +213,7 @@ async function writePostFromIdea(
   const again = async (post: string, request: string): Promise<string | null> => {
     const r = await llm.complete({
       purpose: "social.draft",
+      language: idea.sourceBlogPost?.language,
       model,
       system,
       messages: [{ role: "user", content: ask }, { role: "assistant", content: post }, { role: "user", content: request }],

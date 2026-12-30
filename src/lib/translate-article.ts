@@ -37,10 +37,10 @@ export function readTranslationNote(raw: string | null): TranslationNote | null 
   }
 }
 
-/** The language an article is in: what is recorded on it, else what its text says. */
+/** The language an article is in: what is recorded on it, else what its text says. "" when that is neither English nor the workspace's. */
 export function languageOf(p: { language: string | null; body: string | null }, workspaceLanguage: string): string {
   if (p.language) return p.language;
-  return looksEnglish((p.body ?? "").replace(/<[^>]+>/g, " ")) ? "en" : workspaceLanguage;
+  return looksEnglish((p.body ?? "").replace(/<[^>]+>/g, " ")) ? "en" : workspaceLanguage === "en" ? "" : workspaceLanguage;
 }
 
 /** The article and its other versions, with the languages they are in. */
@@ -108,7 +108,7 @@ export async function translateArticle(i: { workspaceId: string; postId: string;
     title: post.title, metaTitle: post.metaTitle, metaDescription: post.metaDescription, focusKeyword: post.focusKeyword, secondaryKeywords: secondary,
     ogTitle: post.ogTitle, ogDescription: post.ogDescription, claims: citations.map((c) => c.claim), alts: images.map((x) => x.altText ?? "").filter(Boolean),
   };
-  const short = await ctx.once(`${text0}:short`, async () => {
+  const short = await ctx.once(`${text0}:short:${bodyKey(JSON.stringify(asked)).slice(0, 8)}`, async () => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const res = await ask(shortAsk(asked), 4_000);
       const none = placeholderProblem(res, `no version in ${name} was made`);
@@ -151,5 +151,14 @@ export async function translateArticle(i: { workspaceId: string; postId: string;
     select: { id: true },
   });
   await writeAudit({ workspaceId: i.workspaceId, actorId: i.actorId, action: "blog.translated", entityType: "blog_post", entityId: made.id, meta: { from: post.id, to: i.to, pieces: pieces.length, figuresToCheck: note.figures.length } });
+  // It took minutes, and the person was told they could leave the page. A review given to them, so it counts as one.
+  if (i.actorId) {
+    const { notify } = await import("@/lib/notify");
+    await notify({
+      workspaceId: i.workspaceId, kind: "assigned", userIds: [i.actorId], entityType: "blog_post", entityId: made.id, path: `/blog/${made.id}`,
+      title: `The ${name} version is ready to read: ${short.title}`,
+      body: `It waits in drafting until someone who knows ${name} has read it and pressed Send to review.`,
+    });
+  }
   return made.id;
 }

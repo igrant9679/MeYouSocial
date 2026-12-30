@@ -80,7 +80,7 @@ export function pieceProblem(source: string, out: string): string | null {
 
 /** Digits only, so 1,250.50 and 1.250,50 are the same figure. */
 const figures = (html: string) =>
-  [...plain(html).replace(/(\d)[.,\u00a0\u202f'’ ](?=\d)/g, "$1").matchAll(/\p{Nd}+/gu)].map((m) => m[0].normalize("NFKC"));
+  [...plain(html).replace(/(\d)[.,\u00a0\u202f'’](?=\d)/g, "$1").replace(/(\d) (?=\d{3}(?!\d))/g, "$1").matchAll(/\p{Nd}+/gu)].map((m) => m[0].normalize("NFKC"));
 
 /** Figures in the original that the translation doesn't have: each once, for a person to look at. A language may write one as a word. */
 export function missingFigures(source: string, out: string): string[] {
@@ -127,6 +127,13 @@ export const shortAsk = (t: ShortTexts) =>
   `Translate the values of this JSON, the short texts of one article. Answer with JSON alone: the same keys, null where it is null, lists the same length and in the same order, and one more key "slug": the title as a web address in the new language, plain letters a to z without accents, hyphens between words, at most 6 words. ` +
   `focusKeyword and secondaryKeywords are what people type into Google: give what people searching in the new language would type for the same thing, and use focusKeyword word for word in title and metaTitle. metaTitle is at most 60 characters, metaDescription at most 155.\n\n${JSON.stringify(t)}`;
 
+/** At most `max` characters, ending on a whole word where the language has spaces to end on. */
+export function cutAtWord(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max + 1), space = cut.lastIndexOf(" ");
+  return (space > max * 0.6 ? cut.slice(0, space) : s.slice(0, max)).replace(/[\s,;:–—|-]+$/u, "");
+}
+
 /** Reads the short texts back. Null when the title is missing or a list lost an item: nothing is guessed. */
 export function readShort(raw: string, asked: ShortTexts): (ShortTexts & { slug: string | null }) | null {
   let o: Record<string, unknown>;
@@ -137,7 +144,7 @@ export function readShort(raw: string, asked: ShortTexts): (ShortTexts & { slug:
   }
   const str = (k: string, was: string | null, max: number) => {
     const v = o[k];
-    return was == null ? null : typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
+    return was == null ? null : typeof v === "string" && v.trim() ? cutAtWord(v.trim(), max) : null;
   };
   const list = (k: string, was: string[]) => {
     const v = o[k];

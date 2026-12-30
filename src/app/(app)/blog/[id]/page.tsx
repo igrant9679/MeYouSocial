@@ -514,7 +514,7 @@ export default async function BlogPostPage({
         </div>
       )}
 
-      {post.translationOfId && <TranslationNotice workspaceId={workspace.id} postId={post.id} />}
+      {post.translationNote && <TranslationNotice workspaceId={workspace.id} postId={post.id} />}
 
       {/* What holds it, in words, and where it is fixed. */}
       {held && (

@@ -220,7 +220,11 @@ export function stepTiles(i: {
   ];
 }
 
-export type DoingRow = { id: string; status: Step; updatedAt: Date; words: number; failing: Check[] | null };
+export type DoingRow = {
+  id: string; status: Step; updatedAt: Date; words: number; failing: Check[] | null;
+  /** A version in another language nobody has sent on yet: the language's name (lib/translate-article.ts). */
+  version?: string | null;
+};
 
 /** What needs doing: the step nearest to going out first (in review before drafting), then whoever waited longest. */
 export function orderDoing<R extends { status: string; updatedAt: Date }>(rows: R[]): R[] {
@@ -241,6 +245,7 @@ export function doingLine(r: DoingRow, now: Date, tz: string): { why: string; wa
     }
     return { why: `${words} · every check passes, so it can go to final approval`, warn: false, next: "Open", open: null };
   }
+  if (r.version) return { why: `${words} · in ${r.version}, waiting for someone to read it and send it to review`, warn: true, next: "Read it", open: null };
   const stale = now.getTime() - r.updatedAt.getTime() > STALE_DAYS * 86_400_000;
   return { why: `${words} · ${stale ? "untouched since" : "updated"} ${shortDay(r.updatedAt, tz)}`, warn: false, next: "Open", open: null };
 }

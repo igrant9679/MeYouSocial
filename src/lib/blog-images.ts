@@ -272,6 +272,7 @@ export async function generateImageBriefsCore(workspaceId: string, postId: strin
 
   const res = await llm.complete({
     purpose: "article.images",
+    language: post.language,
     model: post.model ?? "",
     system,
     messages: [{ role: "user", content: prompt }],

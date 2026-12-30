@@ -14,6 +14,7 @@ import { StateChip } from "@/components/StageShell";
 import { EmptyState } from "@/components/EmptyState";
 import { AddLiveLink } from "@/components/AddLiveLink";
 import { FlashNotice } from "@/components/FlashNotice";
+import { languageName } from "@/lib/writing-language";
 import { ArticlesHead } from "@/components/ArticlesHead";
 import {
   STEP_HUE, STEP_LABEL, STEPS, articleHref, doingLine, finalEmptyLine, headSentence, heldLine, nextLine, nextPublishRun, orderDoing,
@@ -50,7 +51,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
       where: { workspaceId: workspace.id, status: { in: ["drafting", "draft_review"] } },
       orderBy: { updatedAt: "desc" },
       take: DOING_READ,
-      select: { id: true, title: true, status: true, updatedAt: true, body: true },
+      select: { id: true, title: true, status: true, updatedAt: true, body: true, language: true, translationNote: true, publishedAt: true },
     }),
     db.blogPost.groupBy({ by: ["status"], where: { workspaceId: workspace.id }, _count: { _all: true } }),
     // ⚠ An empty list has to say WHY nothing is being written, and the app
@@ -154,7 +155,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
         ) : (
           <ul className="m-0 p-0 list-none flex flex-col divide-y divide-[var(--line)]">
             {doing.map((p) => {
-              const line = doingLine({ id: p.id, status: p.status as Step, updatedAt: p.updatedAt, words: wordsIn(p.body), failing: reviewFailing.get(p.id) ?? null }, now, tz);
+              const line = doingLine({ id: p.id, status: p.status as Step, updatedAt: p.updatedAt, words: wordsIn(p.body), failing: reviewFailing.get(p.id) ?? null, version: p.translationNote && p.language && !p.publishedAt ? languageName(p.language) : null }, now, tz);
               return (
                 <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-doing={p.id}>
                   <StateChip label={STEP_LABEL[p.status as Step] ?? p.status} hue={STEP_HUE[p.status as Step] ?? "zebra"} />

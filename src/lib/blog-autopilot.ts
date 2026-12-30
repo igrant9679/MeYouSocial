@@ -588,7 +588,7 @@ export async function completeFreshDraftCore(
 
   const moved = await db.blogPost.updateMany({
     // A version in another language that has never been live waits for a person who knows the language (lib/translate-article.ts).
-    where: { id: postId, workspaceId, status: "drafting", OR: [{ translationOfId: null }, { publishedAt: { not: null } }] },
+    where: { id: postId, workspaceId, status: "drafting", OR: [{ translationNote: null }, { publishedAt: { not: null } }] },
     data: { status: "draft_review" },
   });
   out.advanced = moved.count > 0;
@@ -659,6 +659,7 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
 
   const res = await llm.complete({
     purpose: "article.variants",
+    language: post.language,
     // ⚠ Blank, never the workspace's default by name: the router inherits it,
     // moves a model whose provider has no key here to one that has (Demo:
     // defaultModel gemini-2.5-pro, only an env anthropic key — every generation
@@ -1180,6 +1181,7 @@ export async function packageVideoCore(workspaceId: string, blogPostId: string):
     "the last scene is the call to action. No statistics, no invented claims, no brand logos.";
   const res = await llm.complete({
     purpose: "article.video",
+    language: post.language,
     // ⚠ Blank, never the workspace's default by name: the router inherits it,
     // moves a model whose provider has no key here to one that has (Demo:
     // defaultModel gemini-2.5-pro, only an env anthropic key — every generation

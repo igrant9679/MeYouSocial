@@ -121,7 +121,7 @@ export async function writeHeadline(workspaceId: string, text: string): Promise<
       system:
         "You write the headline that is set in large type on the image of a company's social media post. " +
         "Return ONLY the headline: 3 to 8 words, Title Case, no quotation marks, no hashtags, no emoji, no full stop at the end. " +
-        "Say what the post is about in its own spirit. ⚠ Never add a fact, number, name or claim the post doesn't make.",
+        "Say what the post is about in its own spirit, in the language the post is written in. ⚠ Never add a fact, number, name or claim the post doesn't make.",
       messages: [{ role: "user", content: `The post:\n${text.replace(/https?:\/\/\S+/g, "").trim().slice(0, 1200)}` }],
       workspaceId,
       maxTokens: 120,
