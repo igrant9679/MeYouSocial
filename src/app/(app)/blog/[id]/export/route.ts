@@ -1,3 +1,4 @@
+import { articleLanguage, slugOf } from "@/lib/writing-language";
 import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { storage } from "@/lib/storage";
@@ -82,12 +83,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     `  ${body}\n` +
     `</article>`;
 
-  const slug = (post.slug || post.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 80) || "article";
+  const slug = slugOf(post.slug || post.title).slice(0, 80) || "article";
   const filename = `${slug}${fragment ? ".fragment" : ""}.html`;
 
   const html = fragment
     ? article
-    : `<!doctype html>\n<html lang="en">\n<head>\n` +
+    : `<!doctype html>\n<html lang="${articleLanguage((post.body ?? "").replace(/<[^>]+>/g, " "), workspace.defaultLanguage)}">\n<head>\n` +
       `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
       `<title>${esc(post.metaTitle || post.title)}</title>\n` +
       (post.metaDescription ? `<meta name="description" content="${esc(post.metaDescription)}">\n` : "") +

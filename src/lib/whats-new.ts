@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-writing-language",
+    date: "2026-12-30",
+    title: "Articles and posts can be written in another language",
+    body: "Pick it under Settings → Workspace, Language for articles and posts. New ideas, articles, posts and captions are then written in it. What is already written stays as it is, and a video script follows its channel's language.",
+    href: "/admin/settings",
+    cta: "Pick the language",
+    admin: true,
+  },
+  {
     id: "2026-12-30-article-brand",
     date: "2026-12-30",
     title: "Articles are read against your brand rules too",

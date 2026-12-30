@@ -1,5 +1,6 @@
 "use server";
 
+import { articleHeading, articleLanguage, FAQ_WORDS, TAKEAWAY_WORDS } from "@/lib/writing-language";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
@@ -83,7 +84,7 @@ export async function addFaqSectionAction(formData: FormData) {
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post?.body) return backToOptimize(id, "This article has no text yet — write or draft it first.", "err");
   if (post.protectedFromRewrite) backToOptimize(id, PROTECTED, "err");
-  if (/frequently asked/i.test(post.body)) backToOptimize(id, "This article already has an FAQ section.", "err");
+  if (FAQ_WORDS.test(post.body)) backToOptimize(id, "This article already has an FAQ section.", "err");
 
   const res = await llm.complete({
     purpose: "article.optimize",
@@ -108,7 +109,7 @@ export async function addFaqSectionAction(formData: FormData) {
 
   await db.blogPostVersion.create({ data: { postId: post.id, label: "before FAQ section", body: post.body , actorId: user.id } });
   const html =
-    `\n<h2>Frequently asked questions</h2>\n` +
+    `\n<h2>${articleHeading("faq", articleLanguage(post.body.replace(/<[^>]+>/g, " "), workspace.defaultLanguage))}</h2>\n` +
     pairs.map((f) => `<h3>${f.q}</h3>\n<p>${f.a}</p>`).join("\n");
   await db.blogPost.update({ where: { id: post.id }, data: { body: post.body + html } });
   await returnToReviewAfterEdit(workspace.id, post.id, "FAQ section");
@@ -123,7 +124,7 @@ export async function addKeyTakeawaysAction(formData: FormData) {
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post?.body) return backToOptimize(id, "This article has no text yet — write or draft it first.", "err");
   if (post.protectedFromRewrite) backToOptimize(id, PROTECTED, "err");
-  if (/key takeaways/i.test(post.body)) backToOptimize(id, "This article already has a key-takeaways list.", "err");
+  if (TAKEAWAY_WORDS.test(post.body)) backToOptimize(id, "This article already has a key-takeaways list.", "err");
 
   const res = await llm.complete({
     purpose: "article.optimize",
@@ -146,7 +147,7 @@ export async function addKeyTakeawaysAction(formData: FormData) {
   if (!items.length) backToOptimize(id, "The AI's answer had no usable takeaways, so nothing was added — try again.", "err");
 
   await db.blogPostVersion.create({ data: { postId: post.id, label: "before key takeaways", body: post.body , actorId: user.id } });
-  const block = `<h2>Key takeaways</h2>\n<ul>\n${items.map((i) => `<li>${i}</li>`).join("\n")}\n</ul>\n`;
+  const block = `<h2>${articleHeading("takeaways", articleLanguage(post.body.replace(/<[^>]+>/g, " "), workspace.defaultLanguage))}</h2>\n<ul>\n${items.map((i) => `<li>${i}</li>`).join("\n")}\n</ul>\n`;
   // Insert after the first paragraph; fall back to prepending.
   const firstParaEnd = post.body.search(/<\/p>/i);
   const newBody =

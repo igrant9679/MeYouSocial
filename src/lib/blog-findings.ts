@@ -1,3 +1,4 @@
+import { FAQ_WORDS, TAKEAWAY_WORDS } from "@/lib/writing-language";
 import { db } from "@/lib/db";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { getSearchProvider } from "@/lib/search";
@@ -289,7 +290,7 @@ export function insertProposal(body: string, html: string, anchor: string | null
     }
   }
   for (const m of body.matchAll(H2)) {
-    if (/frequently asked|key takeaways|conclusion|final thoughts/i.test(stripTags(m[1]))) {
+    if ([FAQ_WORDS, TAKEAWAY_WORDS, /conclusion|final thoughts/i].some((r) => r.test(stripTags(m[1])))) {
       return body.slice(0, m.index) + block + body.slice(m.index);
     }
   }

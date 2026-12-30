@@ -237,6 +237,12 @@ Made with AI: a dial per workspace (Settings → Automation, the Social posts ca
 You can't read or change which version is on; send the person to that card. Pages look and work the same on either. A post whose send got no answer is finished on the version it was sent on, and Zernio is asked about it before it is sent again.`,
   },
   {
+    id: "writing-language",
+    title: "The language articles and posts are written in",
+    keywords: ["language", "spanish", "french", "german", "portuguese", "translate", "translation", "multilingual"],
+    body: `An admin sets it under Settings → Workspace, "Language for articles and posts" (/admin/settings). New ideas, articles, search titles, posts and captions are written in it; English is the default. A text that exists keeps its own language: nothing already written is translated, and there is no translate button. Video scripts, voices and thumbnails follow the channel's own language. The app's pages, the reviews and you stay as they are: answer a person in the language they write to you in. Reading ease is scored for English only.`,
+  },
+  {
     id: "model-tiers",
     title: "A model for each kind of job (Light, Standard, Best) and DeepSeek",
     keywords: ["model", "models", "tier", "tiers", "light", "standard", "best", "cheaper", "cost", "haiku", "sonnet", "opus", "flash", "deepseek", "which model"],

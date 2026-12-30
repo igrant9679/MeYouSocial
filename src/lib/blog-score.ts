@@ -1,4 +1,5 @@
-import { fleschReadingEase, focusPhrases, phraseFound, runBlogChecks, type CheckResult } from "@/lib/blog-checks";
+import { countWords } from "@/lib/writing-language";
+import { fleschReadingEase, noScoreWhy, focusPhrases, phraseFound, runBlogChecks, type CheckResult } from "@/lib/blog-checks";
 
 /**
  * Content score v1 (Wave A′): a deterministic 0-100 composite from signals we
@@ -26,7 +27,7 @@ const strip = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " 
 export function contentScore(post: PostLike, checks?: CheckResult[]): ContentScore {
   const body = post.body ?? "";
   const text = strip(body).toLowerCase();
-  const words = text ? text.split(/\s+/).length : 0;
+  const words = countWords(text);
   // Each comma-separated phrase counts, as in the checks (blog-checks `focusPhrases`).
   const phrases = focusPhrases(post.focusKeyword);
   let secondary: string[] = [];
@@ -88,7 +89,13 @@ export function contentScore(post: PostLike, checks?: CheckResult[]): ContentSco
   // Readability (15).
   const flesch = text ? fleschReadingEase(text) : null;
   const readScore = flesch === null ? 0 : flesch >= 60 ? 15 : flesch >= 50 ? 12 : flesch >= 40 ? 7 : 3;
-  parts.push({ label: "Readability", score: readScore, max: 15, detail: flesch === null ? "too short to score" : `Flesch ${flesch}` });
+  // Reading ease is measured in English only: another language isn't marked down for it, the rest is scaled to 100.
+  const why = flesch === null ? noScoreWhy(text) : null;
+  if (why && !why.startsWith("too short")) {
+    const max = parts.reduce((a, p) => a + p.max, 0);
+    return { total: Math.round((parts.reduce((a, p) => a + p.score, 0) / max) * 100), parts };
+  }
+  parts.push({ label: "Readability", score: readScore, max: 15, detail: why ?? `Flesch ${flesch}` });
 
   return { total: parts.reduce((a, p) => a + p.score, 0), parts };
 }

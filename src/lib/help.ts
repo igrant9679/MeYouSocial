@@ -939,6 +939,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["topics", "themes", "ideation", "tagging", "content"],
       },
       {
+        q: "Can articles and posts be written in another language?",
+        a: "Yes. An admin picks it under Settings → **Workspace**, *Language for articles and posts*, and presses Save. From then on new ideas, articles, search titles, posts and captions are written in it.\n\n· **A text that exists keeps its own language** — an FAQ added to an English article is in English.\n· **Video scripts, voices and thumbnails** follow the channel's language, on the channel's page.\n· **Publisher itself stays in English**, and so do Elsie, the reviews and your settings.\n· The reading-ease score is for English only, so an article in another language isn't scored on it.\n· A headline in Arabic, Hindi, Chinese, Japanese, Korean or Thai isn't drawn on a branded picture; the strip along the bottom is.\n\nRead the first few before you publish: a person who knows the language should check them.",
+        links: [{ label: "Settings → Workspace →", href: "/admin/settings" }],
+        tags: ["language", "spanish", "french", "german", "portuguese", "translate", "translation", "multilingual", "other languages"],
+      },
+      {
         q: "Can we use our own logo and colors?",
         a: "Settings → **Workspace** → *Branding*: pick an accent color (presets or any hex) and upload a logo. The whole app chrome — buttons, active states, sidebar mark and menu — re-tints for members of your workspace only; other companies keep their own look. Note this styles the **app**; the brand used in generated content lives separately on Brand (colours, logo, frame) and under Brand → Tone & motifs (tone).",
         links: [{ label: "Settings → Workspace →", href: "/admin/settings" }],

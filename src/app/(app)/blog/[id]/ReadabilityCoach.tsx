@@ -1,3 +1,4 @@
+import { looksEnglish } from "@/lib/writing-language";
 import { levelOf, readabilityReport, TARGETS, type Flag } from "@/lib/readability";
 
 // Optimize → Readability coaching (E-ART-11): each section scored against the
@@ -22,6 +23,8 @@ export function ReadabilityCoach({ body, readingLevel }: { body: string | null; 
   const t = TARGETS[level];
   const report = readabilityReport(body, level);
   if (!report.length) return null;
+  // Reading ease and passive voice are measured in English only.
+  if (!looksEnglish((body ?? "").replace(/<[^>]+>/g, " "))) return null;
   const flagged = report.reduce((n, s) => n + s.flags.length, 0);
   return (
     <div className="card mt-4" data-readability-coach>

@@ -191,6 +191,8 @@ export async function draftFieldAction(input: {
     const model = await resolveUsableModel(channel?.defaultModel ?? "", workspace.id, "assist");
     const res = await llm.complete({
       purpose: "assist",
+      // A post is read by followers; the other fields are the team's own.
+      forReaders: input.field === "social.post",
       model,
       system,
       messages: [{ role: "user", content: prompt }],

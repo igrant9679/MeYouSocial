@@ -1,3 +1,4 @@
+import { countWords, looksEnglish } from "@/lib/writing-language";
 import { trackLabel, trackWordTarget } from "@/lib/blog-templates";
 import { articleBrandCheck } from "@/lib/article-brand";
 import { countMarkers } from "@/lib/citations-extract";
@@ -58,8 +59,12 @@ export function phraseFound(phrases: string[], ...texts: Array<string | null | u
   return phrases.find((p) => hay.some((t) => t.includes(p))) ?? null;
 }
 
-/** Flesch reading ease (0–100; higher = easier). Ported from Spark. */
+/** Why a text has no reading-ease score. */
+export const noScoreWhy = (text: string) => (looksEnglish(text) ? "too short to score" : "only English is scored");
+
+/** Flesch reading ease (0–100; higher = easier). Ported from Spark. Null for text that isn't English: the formula is English's. */
 export function fleschReadingEase(text: string): number | null {
+  if (!looksEnglish(text)) return null;
   const words = text.toLowerCase().match(/[a-z']+/g) ?? [];
   const sentences = text.split(/[.!?]+/).filter((s) => s.trim().length > 0);
   if (words.length < 20 || sentences.length === 0) return null;
@@ -135,7 +140,7 @@ export function runBlogChecks(
 ): CheckResult[] {
   const body = post.body ?? "";
   const text = stripTags(body);
-  const words = text ? text.split(/\s+/).length : 0;
+  const words = countWords(text);
   const phrases = focusPhrases(post.focusKeyword);
   const inTitle = phraseFound(phrases, post.title, post.metaTitle);
   // A keyword of one phrase reads exactly as before; with several, say which was found.
@@ -253,7 +258,7 @@ export function runBlogChecks(
     label: "Readability ≥ 50 (Flesch)",
     pass: flesch === null || flesch >= 50,
     required: false,
-    detail: flesch === null ? "too short to score" : `score ${flesch}`,
+    detail: flesch === null ? noScoreWhy(text) : `score ${flesch}`,
   });
 
   return checks;

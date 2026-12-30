@@ -1,3 +1,4 @@
+import { LANGUAGES, languageName } from "@/lib/writing-language";
 import { stop } from "@/lib/sentence";
 import { Palette, CheckCircle2, AlertTriangle, Download } from "lucide-react";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -18,7 +19,6 @@ import { getPostingTimeZone } from "@/lib/social/slots";
 // Workspace settings: name, defaults, and per-company branding (accent color +
 // logo — applied to the whole app chrome for this workspace only).
 
-const LANGS = ["en", "es", "fr", "de", "it", "pt", "nl", "sv", "da", "fi", "no", "pl", "cs", "ro", "tr", "el", "ru", "uk", "ar", "hi", "bn", "ja", "ko", "zh", "th", "vi", "id", "ms"];
 
 // Preset accents drawn from the app's own hue palette (all pass the same
 // contrast treatment the default coral gets).
@@ -76,10 +76,14 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Default language (18N-01)</span>
+          <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Language for articles and posts</span>
           <select key={`defaultLanguage:${workspace.defaultLanguage ?? "en"}`} name="defaultLanguage" defaultValue={workspace.defaultLanguage ?? "en"} className="border border-[var(--line-2)] rounded-lg p-2 text-sm">
-            {LANGS.map((l) => (<option key={l} value={l}>{l}</option>))}
+            {LANGUAGES.map((l) => (<option key={l} value={l}>{languageName(l)}</option>))}
           </select>
+          <span className="text-2xs text-[var(--mute)]" data-language-note="">
+            New articles, ideas, posts and captions are written in it. A text that exists keeps its own language, a video script follows
+            its channel&apos;s, and Publisher&apos;s own pages stay in English.
+          </span>
         </label>
 
         <label className="flex flex-col gap-1">

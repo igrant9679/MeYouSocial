@@ -1,3 +1,4 @@
+import { slugOf } from "@/lib/writing-language";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
@@ -80,7 +81,7 @@ export async function generateSeoMetaCore(
   }
   const slug =
     typeof meta.slug === "string"
-      ? meta.slug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80)
+      ? slugOf(meta.slug).slice(0, 80)
       : null;
 
   const fill = opts?.onlyFillEmpty === true;

@@ -37,6 +37,8 @@
     "eval:member-notices-db": "tsx scripts/member-notices-db-eval.mts",
     "eval:search-allowance": "tsx scripts/search-allowance-eval.mts",
     "eval:first-day": "tsx scripts/first-day-eval.mts",
+    "eval:writing-language": "tsx scripts/writing-language-eval.mts",
+    "eval:writing-language-db": "tsx scripts/writing-language-db-eval.mts",
     "eval:own-key": "tsx scripts/own-key-eval.mts",
     "eval:platform-sender": "tsx scripts/platform-sender-eval.mts",
     "eval:site-audit": "tsx scripts/site-audit-eval.mts",

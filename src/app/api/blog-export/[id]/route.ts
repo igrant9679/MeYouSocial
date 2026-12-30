@@ -1,3 +1,4 @@
+import { articleLanguage } from "@/lib/writing-language";
 import { NextRequest, NextResponse } from "next/server";
 import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
@@ -89,7 +90,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const title = post.metaTitle ?? post.title;
   const html = [
     "<!doctype html>",
-    `<html lang="en">`,
+    `<html lang="${articleLanguage((post.body ?? "").replace(/<[^>]+>/g, " "), workspace.defaultLanguage)}">`,
     "<head>",
     `<meta charset="utf-8"/>`,
     `<meta name="viewport" content="width=device-width, initial-scale=1"/>`,

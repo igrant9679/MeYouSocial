@@ -76,7 +76,7 @@ export function cleanQuestions(raw: Array<{ q?: unknown; url?: unknown }>): Aske
   for (const r of raw) {
     if (typeof r.q !== "string") continue;
     const q = r.q.replace(/\s+/g, " ").trim().slice(0, 200);
-    const key = q.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const key = q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     if (q.length < 8 || !key || seen.has(key)) continue;
     seen.add(key);
     out.push({ q, url: httpUrl(r.url) });

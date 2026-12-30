@@ -6494,3 +6494,23 @@ database), swept every 15 minutes from `instrumentation.ts`.
 - A membership's email says what happens if the first payment hasn't arrived. It never says the payment will be taken: Publisher
   doesn't know.
 - The banner on a membership's trial names the same day.
+
+## ⚠ Articles and posts are written in the workspace's language (2026-12-30, the owner's "proceed")
+
+`Workspace.defaultLanguage` could be chosen since the first version and nothing read it. `lib/writing-language.ts` (pure) and the AI
+router now do; `npm run eval:writing-language`, and `eval:writing-language-db` (a throwaway database) for what is really sent.
+
+- ⚠ **One seam.** `inItsLanguage` (`lib/llm/index.ts`) adds `languageRule` to the system prompt of every call that writes for readers.
+  Which ones is `FOR_READERS`, by purpose; the eval fails when a purpose isn't placed. No call site names a language. A call that
+  differs from its purpose says so with `forReaders` (the post box's draft button).
+- ⚠ **English adds nothing**: such a workspace's prompts are word for word what they were.
+- ⚠ **A text that exists keeps its own language**: the rule tells the writer to use the language of an article or post it is given.
+  Nothing already written is translated.
+- Not told: Elsie, the reviews and brand checks, claims and sources, keywords, research, a team's own fields. Scripts, voices and
+  thumbnails follow `Channel.defaultLanguage`.
+- **Measured in English only:** reading ease and passive voice. `looksEnglish` decides from the text itself; another language says "only
+  English is scored", and the content score is the other parts scaled to 100. An English text's score is as it was.
+- Words are counted by `countWords` (Chinese, Japanese and Thai have no spaces), addresses made by `slugOf` (accents become plain
+  letters). `FAQ_WORDS` / `TAKEAWAY_WORDS` find the headings Publisher adds in each language `articleHeading` has; others keep English.
+- A branded picture draws a headline only when its font can (`drawable`: Latin, Greek, Cyrillic); otherwise the strip alone.
+- The banned phrases (`blog-slop`) and the special-day check (`wrongDay`) know English only.

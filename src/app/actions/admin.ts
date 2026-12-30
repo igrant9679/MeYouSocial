@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
-import { modelChoiceProblem } from "@/lib/llm";
+import { forgetWritingLanguage, modelChoiceProblem } from "@/lib/llm";
+import { isLanguage } from "@/lib/writing-language";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { CHANNEL_CREATORS_SETTING } from "@/lib/channel-drafts";
 import { writeAudit } from "@/lib/governance";
@@ -37,9 +38,10 @@ export async function updateWorkspaceSettingsAction(formData: FormData) {
       name: parsed.data.name,
       defaultChannelId: parsed.data.defaultChannelId || null,
       defaultModel: parsed.data.defaultModel || null,
-      defaultLanguage: parsed.data.defaultLanguage || "en",
+      defaultLanguage: isLanguage(parsed.data.defaultLanguage) ? parsed.data.defaultLanguage : "en",
     },
   });
+  forgetWritingLanguage(workspace.id);
   // Who may start channels (E-SET-09): empty = editors and admins, as before.
   await setWorkspaceSetting(workspace.id, CHANNEL_CREATORS_SETTING, formData.get("channelCreators") === "admins" ? "admins" : "");
   revalidatePath("/admin/settings");

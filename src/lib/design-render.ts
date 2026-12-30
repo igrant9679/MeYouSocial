@@ -89,7 +89,7 @@ const CALLOUT_KIND: Record<string, "info" | "warning"> = {
 const CTA_WORDS =
   /\b(book|schedule|request|get in touch|contact us|start|try|download|subscribe|talk to|see our|compare|join)\b/i;
 
-const FAQ_HEADING = /^\s*(?:frequently asked questions|faqs?|common questions|questions (?:and|&(?:amp;)?) answers)\s*$/i;
+const FAQ_HEADING = /^\s*(?:frequently asked questions|faqs?|common questions|questions (?:and|&(?:amp;)?) answers|preguntas frecuentes|questions fréquentes|häufig gestellte fragen|domande frequenti|perguntas frequentes|veelgestelde vragen)\s*$/i;
 
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 

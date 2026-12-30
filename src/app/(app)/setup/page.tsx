@@ -1,3 +1,4 @@
+import { languageName } from "@/lib/writing-language";
 import Link from "next/link";
 import { Fragment } from "react";
 import { OctagonPause, Play } from "lucide-react";
@@ -163,6 +164,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
       label: budgetPct != null ? `${Math.floor(budgetPct)}% of this month's token budget used` : "No monthly token budget",
       detail: `${used.toLocaleString("en-GB")} tokens used this month`,
     },
+    language: { label: languageName(workspace.defaultLanguage) },
     email: { label: sender ? `Sent from ${sender.name ?? "a connected mailbox"}${sender.platform ? ", the platform's mailbox" : ""}` : "Not sent: no mailbox is connected" },
     analytics: { label: analytics ? sentence(analytics.detail) : "Not connected" },
     jobs: { label: jobsGaveUp ? `${plural(jobsGaveUp, "job")} gave up in the last 7 days` : "None gave up in the last 7 days" },

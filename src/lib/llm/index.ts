@@ -11,6 +11,7 @@ import { TIER_SETTING_KEYS, isTier, tierModel, tierOf, type Tier, type TierSetti
 import { getApiKey, getOwnApiKey, invalidateKeyCache } from "./keys";
 import { getSetting } from "@/lib/settings";
 import { meterAi } from "@/lib/usage-meter";
+import { withLanguage, writesForReaders } from "@/lib/writing-language";
 import { clearProviderRefusal, recordProviderRefusal, refusalKind } from "./provider-health";
 import { SECOND_WRITER_PROVIDERS, readSecondWriter, recordCover, secondWriterTakes, type SecondPick } from "./second-writer";
 
@@ -208,6 +209,26 @@ async function refuseIfPaused(req: LLMRequest): Promise<void> {
   await refuseWithoutOwnKey(req.workspaceId);
 }
 
+const languageCache = new Map<string, { code: string; expires: number }>();
+
+/** Forget a workspace's language after its settings are saved (this replica; others catch up within 30 s). */
+export function forgetWritingLanguage(workspaceId: string): void {
+  languageCache.delete(workspaceId);
+}
+
+/** A job that writes for readers is told the workspace's language (lib/writing-language.ts); English adds nothing. */
+async function inItsLanguage(req: LLMRequest): Promise<LLMRequest> {
+  if (!req.workspaceId || !writesForReaders(req.purpose, req.forReaders)) return req;
+  let hit = languageCache.get(req.workspaceId);
+  if (!hit || hit.expires < Date.now()) {
+    const { db } = await import("@/lib/db");
+    const ws = await db.workspace.findUnique({ where: { id: req.workspaceId }, select: { defaultLanguage: true } });
+    hit = { code: ws?.defaultLanguage ?? "en", expires: Date.now() + 30_000 };
+    languageCache.set(req.workspaceId, hit);
+  }
+  return { ...req, system: withLanguage(req.system, hit.code) };
+}
+
 export const llm = {
   models: MODELS,
   defaultModel: env.DEFAULT_LLM_MODEL,
@@ -216,7 +237,7 @@ export const llm = {
   // wrote mock prose. The reply's `model` is the one that actually ran.
   async complete(req: LLMRequest): Promise<LLMResponse> {
     await refuseIfPaused(req);
-    req = { ...req, model: await resolveUsableModel(req.model, req.workspaceId, req.purpose) };
+    req = await inItsLanguage({ ...req, model: await resolveUsableModel(req.model, req.workspaceId, req.purpose) });
     const p = await selectProvider(req.model, req.workspaceId);
     const out = await p.complete(req);
     // Providers don't set this; the router does. `p` is already the mock when a
@@ -229,7 +250,7 @@ export const llm = {
   },
   async *stream(req: LLMRequest): AsyncIterable<string> {
     await refuseIfPaused(req);
-    req = { ...req, model: await resolveUsableModel(req.model, req.workspaceId, req.purpose) };
+    req = await inItsLanguage({ ...req, model: await resolveUsableModel(req.model, req.workspaceId, req.purpose) });
     const p = await selectProvider(req.model, req.workspaceId);
     // Who answers is written here — by this router, then by the wrapper if another writer takes over.
     const by: { provider: string; model?: string } = req.answeredBy ?? { provider: p.id };

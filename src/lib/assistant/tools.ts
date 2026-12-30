@@ -1,3 +1,4 @@
+import { slugOf } from "@/lib/writing-language";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { APP_GUIDE, appGuide } from "@/lib/assistant/knowledge";
@@ -774,7 +775,7 @@ export const TOOLS: Tool[] = [
       const post = await db.blogPost.findFirst({ where: { id: str(a.articleId, 40), workspaceId: ctx.workspaceId }, select: { id: true } });
       if (!post) return "refused: no such article";
       const data: Record<string, string> = {};
-      for (const k of ["title", "metaTitle", "metaDescription", "slug", "focusKeyword"] as const) { const v = str(a[k], 300); if (v) data[k] = k === "slug" ? v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") : v; }
+      for (const k of ["title", "metaTitle", "metaDescription", "slug", "focusKeyword"] as const) { const v = str(a[k], 300); if (v) data[k] = k === "slug" ? slugOf(v) : v; }
       if (!Object.keys(data).length) return "nothing to set";
       await db.blogPost.update({ where: { id: post.id }, data });
       // What a reader sees changed: an approved article goes back to review,

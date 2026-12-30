@@ -268,6 +268,9 @@ async function footer(input: FrameInput, W: number, H: number, s: number, bg: st
   if (website) out.svg.push(textEl(website, right, two ? top + fh * 0.78 : top + fh / 2 + h2 * 0.36, h2, ink, { anchor: "end", opacity: 0.92 }));
 }
 
+/** Can the frame's font (Liberation Sans on the server) draw these words? */
+export const drawable = (s: string) => !/[^\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\P{L}]/u.test(s);
+
 /**
  * Frame `base` (any image sharp reads). Returns a JPEG of the same size. Throws only on unreadable input;
  * callers keep the plain picture when it does.
@@ -281,7 +284,10 @@ export async function frameSocialImage(base: Buffer, input: FrameInput): Promise
   const s = Math.min(W, H) / 1080;
   const pad = Math.round(56 * s);
   const { primary, accent, footer: footerBg } = framePalette(input.colors);
-  const headline = (input.headline ?? "").trim();
+  // The server's fonts draw Latin, Greek and Cyrillic letters. A headline in another script would come out as empty boxes,
+  // so the picture keeps the strip along the bottom and no headline.
+  const words = (input.headline ?? "").trim();
+  const headline = drawable(words) ? words : "";
   const layout = (input.layout === "headline" || input.layout === "bands") && !headline ? "footer" : input.layout;
   const out: Placed = { svg: [], logo: null };
   const layers: Array<{ input: Buffer; left: number; top: number }> = [];

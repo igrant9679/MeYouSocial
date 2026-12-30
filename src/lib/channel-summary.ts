@@ -17,22 +17,15 @@ import { systemForOutline } from "@/lib/canvas/prompts";
 import { slugProblem } from "@/lib/submit-slug";
 import { looksLikeVoiceId } from "@/lib/voice-id";
 import { areBaselineQuestions, isAudienceBaseline } from "@/lib/audience-baseline";
+import { LANGUAGES, languageName } from "@/lib/writing-language";
 import { NO_VOICE, VOICE_CHARS, voiceForWriter } from "@/lib/voice-brief";
 
 // ── Vocabulary ────────────────────────────────────────────────────────────────
 
-export const CHANNEL_LANGS = [
-  "en", "es", "fr", "de", "it", "pt", "nl", "sv", "da", "fi", "no", "pl", "cs", "ro", "tr", "el", "ru", "uk", "ar", "hi", "bn", "ja", "ko", "zh", "th", "vi", "id", "ms",
-] as const;
+export const CHANNEL_LANGS = LANGUAGES;
 
 /** A language code's English name ("en" → "English"); the code itself when the runtime can't name it. */
-export function langName(code: string): string {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
+export const langName = languageName;
 
 /** presentationStyle's values, in the words the page uses. */
 export const STYLES: { value: string; label: string }[] = [

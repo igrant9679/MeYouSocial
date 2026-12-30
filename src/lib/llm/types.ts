@@ -61,6 +61,8 @@ export type LLMRequest = {
    * on (E-ENG-07). Every call site names one.
    */
   purpose?: string;
+  /** This call writes what readers see, or doesn't, whatever its purpose says (lib/writing-language.ts). */
+  forReaders?: boolean;
 };
 
 export type LLMResponse = {

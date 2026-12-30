@@ -5,6 +5,7 @@
 // p answer pairs). Embedded into the WordPress payload at publish and into the
 // HTML export.
 
+import { FAQ_WORDS } from "@/lib/writing-language";
 type PostLike = {
   title: string;
   metaTitle: string | null;
@@ -28,7 +29,7 @@ export type JsonLdExtras = {
 const strip = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 export function extractFaq(body: string): Array<{ q: string; a: string }> {
-  const faqIdx = body.search(/<h2[^>]*>[^<]*frequently asked[^<]*<\/h2>/i);
+  const faqIdx = [...body.matchAll(/<h2[^>]*>([^<]*)<\/h2>/gi)].find((h) => FAQ_WORDS.test(h[1]))?.index ?? -1;
   if (faqIdx < 0) return [];
   const tail = body.slice(faqIdx);
   const pairs: Array<{ q: string; a: string }> = [];
