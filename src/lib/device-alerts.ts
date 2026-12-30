@@ -9,7 +9,8 @@ import { isPushTarget, newPushKeys, sendPush, type PushKeys, type PushOutcome, t
  * - A device is a PERSON's (`AlertDevice`), turned on by them, on it. Nobody turns one on for someone else. Which kinds
  *   alert them is theirs per workspace (`NotificationPreference.alert`; null = `ALERT_DEFAULT` in lib/notify.ts).
  * - An alert is the bell's own notice, said once: `notify()` sends it after its dedupe, to active members only.
- * - Signing out of a browser takes its alerts with it (the auth `signOut` event reads the cookie below).
+ * - Signing out of a browser takes its alerts with it (the auth `signOut` event reads the cookie below), and so does
+ *   somebody else signing in there (`signIn`): a session can also just run out.
  * - Google, Mozilla, Apple and Microsoft carry it sealed; they can't read it.
  * - Publisher's own key pair is made once, on first use, and kept sealed in the platform's settings (`push:vapid`).
  *   ⚠ Never replace it: every device is tied to it and would stop without a word.
@@ -130,6 +131,15 @@ export async function testDevice(userId: string, id: string): Promise<PushOutcom
   const keys = await alertKeys();
   if (!d || !keys) return "missing";
   return sendTo(d, alertMessage({ title: "Alerts work on this device", body: `${PRODUCT} will tell you here when something needs you.`, url: "/notifications#alerts", tag: "test" }), keys);
+}
+
+/** Someone signed in here: alerts still on from another person, whose session ended without signing out, go. */
+export async function forgetSomeoneElsesDevice(userId: string): Promise<void> {
+  const jar = await cookies();
+  const id = jar.get(DEVICE_COOKIE)?.value;
+  if (!id) return;
+  const { count } = await db.alertDevice.deleteMany({ where: { id, userId: { not: userId } } });
+  if (count) jar.delete(DEVICE_COOKIE);
 }
 
 /** Signing out: this browser's alerts end with it. */

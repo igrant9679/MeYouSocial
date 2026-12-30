@@ -93,6 +93,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   events: {
+    async signIn({ user }) {
+      if (!user.id) return;
+      const { forgetSomeoneElsesDevice } = await import("@/lib/device-alerts");
+      await forgetSomeoneElsesDevice(user.id).catch(() => undefined);
+    },
     // This browser's alerts end with the session: the next person to use it must not see this one's.
     async signOut() {
       const { forgetThisDevice } = await import("@/lib/device-alerts");

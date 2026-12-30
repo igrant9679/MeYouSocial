@@ -10,6 +10,8 @@ self.addEventListener("push", (event) => {
       body: m.body || "",
       icon: "/apple-icon",
       tag: m.tag || undefined,
+      // One that replaces another still sounds: without this a changed notice, or a second test, arrives in silence.
+      renotify: !!m.tag,
       data: { url: m.url },
     }),
   );

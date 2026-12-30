@@ -6544,7 +6544,8 @@ against RFC 8291's worked example; `lib/device-alerts.ts` is who gets what; `pub
 - ⚠ **The address comes from a browser and this server posts to it.** `isPushAddress` lists the push services; never widen it to any address.
 - An alert is the bell's notice, sent from `notify()` after its dedupe. A new notice needs nothing here but its line in `ALERT_DEFAULT`:
   true only for what waits on a person.
-- Signing out drops that browser's device (the auth `signOut` event), "sign everyone out" drops every older one, and someone who left the
+- Signing out drops that browser's device (the auth `signOut` event), someone else signing in there does too (`signIn`: a session can also
+  just run out), "sign everyone out" drops every older one, and someone who left the
   workspace gets nothing from it.
 - A device the push service calls gone is marked `stoppedAt`, not deleted, so its owner sees that it stopped.
 - ⚠ **The service worker has no `fetch` handler.** One that kept pages would show an old release after a deploy. A pressed alert opens a new

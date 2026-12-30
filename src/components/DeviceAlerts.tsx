@@ -63,7 +63,8 @@ export function DeviceAlerts({ alertKey, thisId, devices }: { alertKey: string |
     setSaid(r);
   });
 
-  const others = devices.filter((d) => d.id !== thisId || d.stopped);
+  // This browser has its own buttons above only while alerts are on in it; a row it no longer honours can be seen and removed.
+  const others = devices.filter((d) => d.id !== thisId || d.stopped || (here !== "on" && here !== "looking"));
   return (
     <section id="alerts" className="card mt-2 scroll-mt-24" data-alerts={here}>
       <h2 className="text-sm font-semibold mb-1">Alerts on your phone or computer</h2>

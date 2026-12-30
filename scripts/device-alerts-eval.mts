@@ -63,6 +63,8 @@ const sw = readFileSync("public/sw.js", "utf8");
 check("the service worker keeps no pages and answers no requests", !/addEventListener\("fetch"|caches\./.test(sw));
 check("…and opens this site only, in a window of its own", sw.includes('!url.startsWith("//")') && sw.includes("openWindow(path)") && !sw.includes(".navigate("));
 check("signing out of a browser ends its alerts", /async signOut\(\) \{[\s\S]{0,200}forgetThisDevice/.test(readFileSync("src/auth.ts", "utf8")));
+check("somebody else signing in there ends the last person's", /async signIn\(\{ user \}\) \{[\s\S]{0,250}forgetSomeoneElsesDevice\(user\.id\)/.test(readFileSync("src/auth.ts", "utf8")));
+check("one that replaces another isn't silent, and one with no tag is still allowed", sw.includes("renotify: !!m.tag"));
 
 console.log(`device alerts: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
