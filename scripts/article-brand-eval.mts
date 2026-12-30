@@ -43,6 +43,8 @@ check("an edit elsewhere doesn't lift it before it is read again", !A.articleBra
 check("the words edited out: it isn't held for them", A.articleBrandCheck(edited("sure to get", "ready for"), rules)!.pass && A.articleReason(edited("sure to get", "ready for"), rules) === null);
 check("a rule taken away no longer holds it", A.articleBrandCheck(broken, [rules[1]])!.pass);
 check("a rule added means it is read again", A.isRead(broken, rules) && !A.isRead(broken, [...rules, "Always name a contact"]));
+const es = { title: "Fondos", body: "<p>Empiece pronto. ¿Le aseguramos la ayuda? Él responde después.</p>" };
+check("…in a Spanish article too, and no more than it", A.sentenceWith(es, "aseguramos la ayuda") === "¿Le aseguramos la ayuda?", A.sentenceWith(es, "aseguramos la ayuda"));
 const missing = { ...art, brandCheck: kept([{ rule: rules[0], quote: null, why: "x" }]) };
 check("a rule about something left out stands until it is read again", !A.articleBrandCheck(missing, rules)!.pass && A.articleReason(missing, rules)!.breaks[0].quote === null);
 check("a broken record is no record", A.articleBrandCheck({ ...art, brandCheck: "{" }, rules)!.pass);

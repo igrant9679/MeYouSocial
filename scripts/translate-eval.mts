@@ -3,7 +3,8 @@
 //   npx tsx scripts/translate-eval.mts        (npm run eval:translate)
 import { readdirSync, readFileSync } from "node:fs";
 import { JOB_LABELS } from "../src/lib/jobs/admin";
-import { bodyAsk, cantTranslate, cutAtWord, cutForTranslation, languagesLeft, missingFigures, pieceProblem, readShort, shortAsk, translatorRules, unfenced, type ShortTexts } from "../src/lib/translate-text";
+import { cutAtWord } from "../src/lib/writing-language";
+import { bodyAsk, cantTranslate, cutForTranslation, languagesLeft, missingFigures, pieceProblem, readShort, shortAsk, translatorRules, unfenced, type ShortTexts } from "../src/lib/translate-text";
 
 let passed = 0, failed = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -58,6 +59,8 @@ check("what was empty stays empty", read?.metaDescription === null);
 check("a list that lost an item is refused", readShort(JSON.stringify({ ...answer, claims: [] }), asked) === null);
 check("no title, or no JSON, is refused", readShort(JSON.stringify({ ...answer, title: " " }), asked) === null && readShort("Sorry", asked) === null);
 check("a fence is taken off", unfenced("```html\n<p>Hola</p>\n```") === "<p>Hola</p>" && unfenced("<p>Hola</p>") === "<p>Hola</p>");
+
+check("the search texts of every article are cut that way", !/meta\.meta(Title|Description)\.slice/.test(readFileSync("src/lib/blog-seo.ts", "utf8")) && !readFileSync("src/app/actions/blog-craft.ts", "utf8").includes("title.slice(0, 60)"));
 
 // ── What it is told, and when ──
 check("the language, the marker and the claims are in the rules", ["Spanish", "[NEEDS SOURCE]", "Add nothing", "not for you"].every((w) => translatorRules("es").includes(w)));

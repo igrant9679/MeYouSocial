@@ -8,6 +8,7 @@ import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { generateOutlineCore } from "@/lib/blog-autopilot";
 import { returnToReviewAfterEdit } from "@/lib/blog-gates";
 import { motifPromptFor } from "@/lib/motifs";
+import { cutAtWord } from "@/lib/writing-language";
 
 /**
  * Craft actions (Wave A′): outline, per-section regenerate, A/B titles,
@@ -137,7 +138,7 @@ export async function applyTitleAction(formData: FormData) {
   if (!post || !title) return;
   await db.blogPost.update({
     where: { id: post.id },
-    data: { title, metaTitle: post.metaTitle ?? title.slice(0, 60) },
+    data: { title, metaTitle: post.metaTitle ?? cutAtWord(title.trim(), 60) },
   });
   if (title !== post.title) await returnToReviewAfterEdit(workspace.id, post.id, "title");
   revalidatePath(`/blog/${id}`);

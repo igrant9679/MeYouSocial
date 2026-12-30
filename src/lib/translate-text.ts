@@ -1,4 +1,4 @@
-import { isLanguage, languageName, LANGUAGES } from "@/lib/writing-language";
+import { cutAtWord, isLanguage, languageName, LANGUAGES } from "@/lib/writing-language";
 
 /**
  * An article in another language (2026-12-30): what the translator is told, and what its answer must keep. Pure;
@@ -126,13 +126,6 @@ export type ShortTexts = {
 export const shortAsk = (t: ShortTexts) =>
   `Translate the values of this JSON, the short texts of one article. Answer with JSON alone: the same keys, null where it is null, lists the same length and in the same order, and one more key "slug": the title as a web address in the new language, plain letters a to z without accents, hyphens between words, at most 6 words. ` +
   `focusKeyword and secondaryKeywords are what people type into Google: give what people searching in the new language would type for the same thing, and use focusKeyword word for word in title and metaTitle. metaTitle is at most 60 characters, metaDescription at most 155.\n\n${JSON.stringify(t)}`;
-
-/** At most `max` characters, ending on a whole word where the language has spaces to end on. */
-export function cutAtWord(s: string, max: number): string {
-  if (s.length <= max) return s;
-  const cut = s.slice(0, max + 1), space = cut.lastIndexOf(" ");
-  return (space > max * 0.6 ? cut.slice(0, space) : s.slice(0, max)).replace(/[\s,;:–—|-]+$/u, "");
-}
 
 /** Reads the short texts back. Null when the title is missing or a list lost an item: nothing is guessed. */
 export function readShort(raw: string, asked: ShortTexts): (ShortTexts & { slug: string | null }) | null {

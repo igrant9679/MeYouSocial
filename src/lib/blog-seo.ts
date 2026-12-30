@@ -1,4 +1,4 @@
-import { slugOf } from "@/lib/writing-language";
+import { cutAtWord, slugOf } from "@/lib/writing-language";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
@@ -88,10 +88,10 @@ export async function generateSeoMetaCore(
   const fill = opts?.onlyFillEmpty === true;
   const data: { metaTitle?: string; metaDescription?: string; slug?: string } = {};
   if (typeof meta.metaTitle === "string" && meta.metaTitle.trim() && (!fill || !post.metaTitle)) {
-    data.metaTitle = meta.metaTitle.slice(0, 60);
+    data.metaTitle = cutAtWord(meta.metaTitle.trim(), 60);
   }
   if (typeof meta.metaDescription === "string" && meta.metaDescription.trim() && (!fill || !post.metaDescription)) {
-    data.metaDescription = meta.metaDescription.slice(0, 155);
+    data.metaDescription = cutAtWord(meta.metaDescription.trim(), 155);
   }
   if (slug && (!fill || !post.slug)) {
     data.slug = slug;

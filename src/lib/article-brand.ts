@@ -60,7 +60,7 @@ export function standingBreaks(a: CheckableArticle, rules: string[]): BrandBreak
 export function sentenceWith(a: CheckableArticle, quote: string): string {
   for (const part of partsOfArticle(a)) {
     for (const line of part.text.split("\n")) {
-      for (const sentence of line.split(/(?<=[.!?]["”’)]?)\s+(?=["“‘(]?[A-Z0-9])/)) {
+      for (const sentence of line.split(/(?<=[.!?…]["”’»)]?)\s+(?=["“‘«(¿¡]*[\p{Lu}\p{Nd}])/u)) {
         if (stillThere([{ rule: "", quote, why: "" }], [{ where: "", text: sentence }]).length) return sentence.length > 320 ? quote : sentence;
       }
     }

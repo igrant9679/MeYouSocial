@@ -124,6 +124,13 @@ export function countWords(text: string): number {
   return n;
 }
 
+/** At most `max` characters, ending on a whole word where the language has spaces to end on. */
+export function cutAtWord(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max + 1), space = cut.lastIndexOf(" ");
+  return (space > max * 0.6 ? cut.slice(0, space) : s.slice(0, max)).replace(/[\s,;:–—|-]+$/u, "");
+}
+
 /** The last part of a web address: accents become their plain letter ("Guía rápida" → "guia-rapida"), the rest a hyphen. */
 export function slugOf(text: string): string {
   return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/ß/g, "ss").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
