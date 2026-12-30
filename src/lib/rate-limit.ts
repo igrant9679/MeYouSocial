@@ -41,6 +41,8 @@ export const LIMITS = {
   appSignInPerIp: { limit: 600, windowSec: 60 },
   appRegisterPerIp: { limit: 60, windowSec: 3600 },
   // Opening /connect makes this server read the app's own document: not endlessly, for one person.
+  // Turning alerts on for a device and sending it a test (2026-12-30).
+  alertsPerUser: { limit: 20, windowSec: 600 },
   appAsksPerUser: { limit: 60, windowSec: 600 },
 } as const;
 export type LimitName = keyof typeof LIMITS;

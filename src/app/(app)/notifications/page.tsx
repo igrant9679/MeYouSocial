@@ -1,4 +1,4 @@
-import { formatZonedMoment } from "@/lib/zoned-dates";
+import { formatDay, formatZonedMoment } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { isTimeZone } from "@/lib/display-zone";
 import Link from "next/link";
@@ -7,13 +7,15 @@ import { Bell } from "lucide-react";
 import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
+import { DeviceAlerts } from "@/components/DeviceAlerts";
+import { alertKeys, thisDeviceId } from "@/lib/device-alerts";
 import {
   clearReadNotificationsAction,
   markAllNotificationsReadAction,
   markNotificationReadAction,
   saveNotificationPreferencesAction,
 } from "@/app/actions/notifications";
-import { KIND_LABELS, NOTIFICATION_KINDS, type NotificationKind } from "@/lib/notify";
+import { ALERT_DEFAULT, KIND_LABELS, NOTIFICATION_KINDS, type NotificationKind } from "@/lib/notify";
 import { resolveEmailSender } from "@/lib/unipile/accounts";
 import { listNotifications, notificationsHref, parseNotificationQuery, safeNotificationTarget, unreadElsewhere } from "@/lib/notification-list";
 
@@ -50,13 +52,16 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const q = { ...parsed, scope: multi ? parsed.scope : ("here" as const) };
   const names = new Map(memberships.map((m) => [m.workspaceId, m.workspace.name]));
   const workspaceIds = q.scope === "all" ? memberships.map((m) => m.workspaceId) : [workspace.id];
-  const [list, prefs, sender, elsewhere] = await Promise.all([
+  const [list, prefs, sender, elsewhere, devices, thisDevice, keys] = await Promise.all([
     listNotifications(user.id, workspaceIds, q),
     db.notificationPreference.findMany({ where: { workspaceId: workspace.id, userId: user.id } }),
     // Name the route out. Without a connected mailbox every email below — the
     // morning digest included — is logged, not delivered (ENG-20).
     resolveEmailSender(workspace.id).catch(() => null),
     q.scope === "here" ? unreadElsewhere(user.id, memberships.map((m) => m.workspaceId).filter((id) => id !== workspace.id)) : 0,
+    db.alertDevice.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, createdAt: true, stoppedAt: true } }),
+    thisDeviceId(user.id),
+    alertKeys(),
   ]);
   if (q.page > list.pages) redirect(notificationsHref(q, { page: list.pages }));
   // Each item's time in its own workspace's posting zone — the zone its schedules are in.
@@ -204,6 +209,12 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         </nav>
       )}
 
+      <DeviceAlerts
+        alertKey={keys?.publicKey ?? null}
+        thisId={thisDevice}
+        devices={devices.map((d) => ({ id: d.id, name: d.name, since: formatDay(d.createdAt, mine ?? "UTC"), stopped: d.stoppedAt ? formatDay(d.stoppedAt, mine ?? "UTC") : null }))}
+      />
+
       {/* Preferences are per workspace — these are for the one you're in. */}
       <form action={saveNotificationPreferencesAction} className="card mt-2">
         <h2 className="text-sm font-semibold mb-1">Delivery{multi ? ` — ${workspace.name}` : ""}</h2>
@@ -224,6 +235,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
               <th className="pb-1 font-medium">Event</th>
               <th className="pb-1 font-medium w-16">In-app</th>
               <th className="pb-1 font-medium w-16">Email</th>
+              <th className="pb-1 font-medium w-16" title="On the phones and computers where you turned alerts on">Alert</th>
             </tr>
           </thead>
           <tbody>
@@ -243,6 +255,13 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   </td>
                   <td className="py-1.5">
                     <input type="checkbox" name={`email_${kind}`} defaultChecked={p ? p.email : DEFAULT_EMAIL[kind]} />
+                  </td>
+                  <td className="py-1.5">
+                    {kind === "daily_digest" ? (
+                      <span className="text-[var(--mute)]" title="The digest is an email">—</span>
+                    ) : (
+                      <input type="checkbox" name={`alert_${kind}`} defaultChecked={p?.alert ?? ALERT_DEFAULT[kind]} aria-label={`Alert: ${KIND_LABELS[kind]}`} />
+                    )}
                   </td>
                 </tr>
               );

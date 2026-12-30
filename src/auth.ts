@@ -92,6 +92,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
+  events: {
+    // This browser's alerts end with the session: the next person to use it must not see this one's.
+    async signOut() {
+      const { forgetThisDevice } = await import("@/lib/device-alerts");
+      await forgetThisDevice().catch(() => undefined);
+    },
+  },
   callbacks: {
     async jwt({ token, user }) {
       if (user) {

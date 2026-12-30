@@ -47,7 +47,7 @@ export const config = {
        *   header; next.config raises the limit to the actions' own for it.
        * - Prefetches: data for a later visit, never rendered as a page.
        */
-      source: "/((?!api/|uploads/|_next/static|_next/image|favicon.ico|icon/|apple-icon|manifest.webmanifest).*)",
+      source: "/((?!api/|uploads/|_next/static|_next/image|favicon.ico|icon/|apple-icon|manifest.webmanifest|sw.js).*)",
       missing: [
         { type: "header", key: "next-action" },
         { type: "header", key: "next-router-prefetch" },

@@ -171,6 +171,7 @@ export async function deleteMyAccountAction(formData: FormData) {
     db.session.deleteMany({ where: { userId: user.id } }),
     db.notification.deleteMany({ where: { userId: user.id } }),
     db.notificationPreference.deleteMany({ where: { userId: user.id } }),
+    db.alertDevice.deleteMany({ where: { userId: user.id } }),
     db.apiToken.updateMany({ where: { createdById: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
     db.verificationToken.deleteMany({ where: { identifier: { contains: user.id } } }),
     db.user.update({

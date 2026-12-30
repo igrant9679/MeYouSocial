@@ -17,6 +17,10 @@ import { PRODUCT } from "@/lib/product";
  *
  * A notice email links through the bell (`/notifications/open/<id>`, step 2c):
  * opening it marks that person's row read, as clicking it in the bell does.
+ *
+ * An alert on a person's own phone or computer (2026-12-30, lib/device-alerts.ts)
+ * goes to the devices they turned on, for the kinds they chose; it opens their
+ * row the same way.
  */
 
 export const NOTIFICATION_KINDS = [
@@ -97,6 +101,28 @@ const EMAIL_DEFAULT: Record<NotificationKind, boolean> = {
 };
 
 /**
+ * On a device someone turned on: only what waits for them. A phone that buzzes for news gets turned off, and then the
+ * approval is missed too. `daily_digest` never goes through notify(), so it can't alert.
+ */
+export const ALERT_DEFAULT: Record<NotificationKind, boolean> = {
+  approval_needed: true,
+  publish_failed: true,
+  assigned: true,
+  mentioned: true,
+  account_broken: true,
+  approval_decided: false,
+  published: false,
+  scheduled: false,
+  comment: false,
+  generation_failed: false,
+  security: false,
+  submission: false,
+  job_failed: false,
+  daily_digest: false,
+  ai_budget: false,
+};
+
+/**
  * Kinds that repeat for the same thing until a person acts — the autopilot
  * retries a failing publish every 30 minutes, and this emailed every admin and
  * editor each time (ENG-13). One notice per thing per window; a different
@@ -149,13 +175,13 @@ async function preferencesFor(
   workspaceId: string,
   userIds: string[],
   kind: NotificationKind,
-): Promise<Map<string, { inApp: boolean; email: boolean }>> {
+): Promise<Map<string, { inApp: boolean; email: boolean; alert: boolean }>> {
   const rows = await db.notificationPreference.findMany({
     where: { workspaceId, kind, userId: { in: userIds } },
   });
-  const out = new Map<string, { inApp: boolean; email: boolean }>();
-  for (const id of userIds) out.set(id, { inApp: true, email: EMAIL_DEFAULT[kind] });
-  for (const r of rows) out.set(r.userId, { inApp: r.inApp, email: r.email });
+  const out = new Map<string, { inApp: boolean; email: boolean; alert: boolean }>();
+  for (const id of userIds) out.set(id, { inApp: true, email: EMAIL_DEFAULT[kind], alert: ALERT_DEFAULT[kind] });
+  for (const r of rows) out.set(r.userId, { inApp: r.inApp, email: r.email, alert: r.alert ?? ALERT_DEFAULT[kind] });
   return out;
 }
 
@@ -240,6 +266,15 @@ export async function notify(input: NotifyInput): Promise<number> {
       : [];
     const rowOf = new Map(rows.map((r) => [r.userId, r.id]));
 
+    // Their own phones and computers, beside the email: neither waits for the other (8 s limit, never throws).
+    const alertFor = recipients.filter((id) => prefs.get(id)?.alert);
+    const { alertPath, alertPeople } = await import("@/lib/device-alerts");
+    const alerted = alertPeople(input.workspaceId, new Map(alertFor.map((id) => [id, {
+      title: input.title, body: input.body, url: alertPath(rowOf.get(id) ?? null),
+      // The same news again replaces the one on the screen instead of stacking.
+      tag: input.entityId ? `${input.kind}:${input.entityId}` : undefined,
+    }])));
+
     // emailedAt marks mail that LEFT — a mocked send (no mailbox, SMTP blocked)
     // is not delivered and isn't stamped (ENG-20).
     const delivered = new Set<string>();
@@ -276,6 +311,7 @@ export async function notify(input: NotifyInput): Promise<number> {
     const stamped = [...delivered].map((id) => rowOf.get(id)).filter((id): id is string => !!id);
     if (stamped.length) await db.notification.updateMany({ where: { id: { in: stamped } }, data: { emailedAt: new Date() } });
 
+    await alerted;
     await toChats();
     return inAppFor.length;
   } catch {

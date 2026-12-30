@@ -921,6 +921,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["slack", "telegram", "notifications", "notices", "chat", "channel", "webhook", "bot", "weekly summary"],
       },
       {
+        q: "Can Publisher alert me on my phone or computer?",
+        a: "Yes, on each device you choose. Open **Notifications** on that device, go to **Alerts on your phone or computer** and press **Turn on for this device**. Your browser asks for permission; allow it. Then press **Send a test**. An alert shows up with Publisher closed too, and pressing it opens what it is about.\n\n· **On an iPhone or iPad**, add Publisher to the Home Screen first: in Safari press **Share**, then **Add to Home Screen**. Open it from there, sign in, and turn alerts on. It needs iOS 16.4 or later.\n· **What alerts you**: something that needs approval, a publish that failed, a review or thread given to you, someone mentioning you, and an account that stopped working. Tick others, or untick these, in the **Alert** column under Delivery. It is set for each workspace.\n· **What it shows**: the notice's title, the workspace and a line of text, on a locked screen as well if your device allows it.\n· **Turning it off**: press **Turn off here**, or **Remove** beside a device you no longer use. Signing out of a browser ends its alerts.\n· A device marked **stopped** no longer accepts them, for example after its browser's data was cleared. Turn it on again there.\n\nNobody can turn alerts on for you, and they are off until you do.",
+        links: [{ label: "Notifications →", href: "/notifications#alerts" }],
+        tags: ["alert", "alerts", "push", "phone", "mobile", "iphone", "android", "desktop", "notification", "notifications", "device", "lock screen"],
+      },
+      {
         q: "What happens when I open a notice email?",
         a: "It opens the notice through the bell: that notice is marked read, Publisher switches to the workspace it is about, and you land on the page it points to. If you are signed out, you sign in first and then land there. Which notices email you is yours to choose on **Notifications**; a notice you turned off in the bell still emails you if email is on, and that email goes straight to the page.",
         links: [{ label: "Notifications →", href: "/notifications" }],

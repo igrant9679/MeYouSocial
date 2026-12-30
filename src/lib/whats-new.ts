@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-device-alerts",
+    date: "2026-12-30",
+    title: "Alerts on your phone or computer",
+    body: "Publisher can alert you when something needs you, such as an approval or a post that didn't go out, even when it's closed. Turn it on once on each device, on Notifications. You choose what alerts you.",
+    href: "/notifications#alerts",
+    cta: "Turn on alerts",
+  },
+  {
     id: "2026-12-30-article-translate",
     date: "2026-12-30",
     title: "Make an article in another language",

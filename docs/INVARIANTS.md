@@ -6532,3 +6532,20 @@ The **Another language** card on an article (`LanguageVersions.tsx`) queues `blo
 - One version per language: `@@unique([translationOfId, language])`, and every version points at the FIRST article. `translationNote`
   holds the original text's key, so a version says when the original has changed. Nothing updates it.
 - A rewrite of a version is written in its own language (`LLMRequest.language`), whatever the workspace's is.
+
+## ⚠ Alerts go to a person's own devices, turned on by them (2026-12-30, the owner's "Choose the best improvement and make it")
+
+Notifications → **Alerts on your phone or computer** (`DeviceAlerts.tsx`). `lib/web-push.ts` is the protocol on node's crypto, checked
+against RFC 8291's worked example; `lib/device-alerts.ts` is who gets what; `public/sw.js` shows it.
+
+- ⚠ **Nobody turns one on for someone else**, and nothing is on until its owner presses the button on that device.
+- ⚠ **`push:vapid` is made once and never replaced.** Every device is tied to that key; a new one would stop them all without a word. A
+  stored one that can't be opened means alerts are unavailable, said on the page. It is never written over.
+- ⚠ **The address comes from a browser and this server posts to it.** `isPushAddress` lists the push services; never widen it to any address.
+- An alert is the bell's notice, sent from `notify()` after its dedupe. A new notice needs nothing here but its line in `ALERT_DEFAULT`:
+  true only for what waits on a person.
+- Signing out drops that browser's device (the auth `signOut` event), "sign everyone out" drops every older one, and someone who left the
+  workspace gets nothing from it.
+- A device the push service calls gone is marked `stoppedAt`, not deleted, so its owner sees that it stopped.
+- ⚠ **The service worker has no `fetch` handler.** One that kept pages would show an old release after a deploy. A pressed alert opens a new
+  window: someone may be writing in the one already open.

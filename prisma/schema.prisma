@@ -1101,11 +1101,29 @@ model NotificationPreference {
   kind        String
   inApp       Boolean @default(true)
   email       Boolean @default(false)
+  alert       Boolean? // on the person's own devices (AlertDevice); null = ALERT_DEFAULT in lib/notify.ts
   updatedAt   DateTime @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId, kind])
+}
+
+// Alerts on a person's own phone or computer (2026-12-30, lib/device-alerts.ts). Turned on by them, on it.
+model AlertDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  endpoint   String    @unique // the browser's push service address: one of lib/web-push.ts's, nothing else
+  p256dh     String
+  auth       String
+  name       String // "Chrome on Windows"
+  createdAt  DateTime  @default(now())
+  lastSentAt DateTime?
+  stoppedAt  DateTime? // the push service said this browser is gone
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // FR-10: inline review comments, optionally anchored to a passage.
@@ -1493,6 +1511,7 @@ model User {
   authoredScripts Script[]
   assignedTasks Task[]        @relation("TaskAssignee")
   projectAssignments ProjectAssignee[]
+  alertDevices  AlertDevice[]
 }
 
 model Membership {

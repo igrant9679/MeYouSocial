@@ -37,6 +37,8 @@
     "eval:member-notices-db": "tsx scripts/member-notices-db-eval.mts",
     "eval:search-allowance": "tsx scripts/search-allowance-eval.mts",
     "eval:first-day": "tsx scripts/first-day-eval.mts",
+    "eval:device-alerts": "tsx scripts/device-alerts-eval.mts",
+    "eval:device-alerts-db": "tsx scripts/device-alerts-db-eval.mts",
     "eval:translate": "tsx scripts/translate-eval.mts",
     "eval:translate-db": "tsx scripts/translate-db-eval.mts",
     "eval:writing-language": "tsx scripts/writing-language-eval.mts",

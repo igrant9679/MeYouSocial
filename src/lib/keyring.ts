@@ -109,7 +109,8 @@ export function open(enc: Sealed): string {
 
 const PREFIX = "enc:v1:";
 // `webhook_url` (2026-12-17, roadmap step 2): a Slack channel address is the permission to post there.
-const SECRET_SETTING = /^(api_key:[\w.-]+|email:smtp|[\w.-]+:(api_key|client_secret|webhook_secret|webhook_url|service_account|password))$/;
+// `push:vapid` (2026-12-30): Publisher's own key pair for alerts on people's devices.
+const SECRET_SETTING = /^(api_key:[\w.-]+|email:smtp|push:vapid|[\w.-]+:(api_key|client_secret|webhook_secret|webhook_url|service_account|password))$/;
 
 export function isSecretSetting(key: string): boolean {
   return SECRET_SETTING.test(key);

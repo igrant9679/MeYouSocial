@@ -57,10 +57,12 @@ export async function saveNotificationPreferencesAction(formData: FormData) {
     // field is absent from the form — don't let that absence write `false`.
     const inApp = kind === "daily_digest" ? true : formData.get(`inapp_${kind}`) === "on";
     const emailOn = formData.get(`email_${kind}`) === "on";
+    // Same for its alert: the digest is an email.
+    const alert = kind !== "daily_digest" && formData.get(`alert_${kind}`) === "on";
     await db.notificationPreference.upsert({
       where: { workspaceId_userId_kind: { workspaceId: workspace.id, userId: user.id, kind } },
-      update: { inApp, email: emailOn },
-      create: { workspaceId: workspace.id, userId: user.id, kind, inApp, email: emailOn },
+      update: { inApp, email: emailOn, alert },
+      create: { workspaceId: workspace.id, userId: user.id, kind, inApp, email: emailOn, alert },
     });
   }
   revalidatePath("/notifications");
