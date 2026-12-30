@@ -312,6 +312,8 @@ model BlogPost {
   gateOverrideById   String?
   gateOverrideReason String?
   gateOverrideHash   String?
+  // JSON — the last reading against the company's own rules (2026-12-30, lib/article-brand.ts).
+  brandCheck         String?
   // When full autonomy's auto-review last worked on this article. The review
   // window takes the least recently reviewed first, so articles it can't clear
   // no longer fill the window for good (audit ART-08).

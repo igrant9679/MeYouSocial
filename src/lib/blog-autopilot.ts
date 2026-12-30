@@ -727,6 +727,10 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
   // WordPress id used to pass this check and could be sent again.)
   if (post.wpPostId != null && !isRefresh) return false;
 
+  // The brand rules (lib/article-brand.ts): read as it is now, if it hasn't been. No answer holds nothing.
+  const { readArticleNow } = await import("@/lib/article-brand-read");
+  const brandRead = await readArticleNow(workspaceId, post.id);
+  if (brandRead === "read") post.brandCheck = (await db.blogPost.findUnique({ where: { id: post.id }, select: { brandCheck: true } }))?.brandCheck ?? null;
   const unverified = await db.blogCitation.count({ where: { postId: post.id, verified: false } });
   const [assets, editorial] = await Promise.all([
     loadAssetGate(workspaceId, post.id),
@@ -765,6 +769,7 @@ export async function publishCore(workspaceId: string, postId: string, opts: { u
     data: { status: "publishing" },
   });
   if (claim.count !== 1) return false;
+  if (brandRead === "unread") await writeAudit({ workspaceId, action: "blog.brand_unread", entityType: "blog_post", entityId: post.id, meta: { why: "no AI answer before it was published" } }).catch(() => {});
   let settled = false;
   try {
     const workspace = await db.workspace.findUnique({ where: { id: workspaceId } });
@@ -2068,6 +2073,7 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
       // The selector is shared with the "Next sweep will…" preview (E-ENG-05).
       const { publishCandidates, PUBLISHES_PER_SWEEP } = await import("@/lib/sweep-plan");
       const { cantOverrideLine } = await import("@/lib/articles-view");
+      const { readArticleNow } = await import("@/lib/article-brand-read");
       const { candidates } = await publishCandidates(workspaceId, modes.publishing);
       // ⚠ The checks run BEFORE the two are picked (audit ART-08). publishCore
       // re-checks and quietly refuses an article that no longer passes, so with
@@ -2077,6 +2083,7 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
       const ready: typeof candidates = [];
       for (const p of candidates) {
         if (ready.length >= PUBLISHES_PER_SWEEP) break;
+        await readArticleNow(workspaceId, p.id);
         const hold = await publishHold(workspaceId, p.id);
         if (!hold) continue;
         if (hold.stops.length === 0) { ready.push(p); continue; }

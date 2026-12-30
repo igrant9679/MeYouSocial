@@ -58,6 +58,7 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   "social.hashtags": "light",
   "social.headline": "light",
   "social.brand_check": "light",
+  "blog.brand_check": "light",
   thumbnails: "light",
   // Standard
   assistant: "standard",

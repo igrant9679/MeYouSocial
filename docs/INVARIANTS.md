@@ -6283,6 +6283,15 @@ Zernio's v1 fields were read in its OpenAPI on 2026-12-25. `npm run eval:full-po
   asked for changes (`takenOver`); never into a schedule its networks refuse.
 - **No answer is not an answer**: a refusing provider or the mock leaves the post unread, it goes out at its time, and
   `social.brand_unread` is in the audit log. Never "fine", never held for an outage.
+- **Articles are read too** (2026-12-30, the owner's five next steps, the fifth; `lib/article-brand.ts`, pure,
+  `npm run eval:article-brand`; the reading is `lib/article-brand-read.ts`): the same rules, switch and model tier, its own words
+  (`ARTICLE_CHECK_SYSTEM`). A breach is the REQUIRED check `brand-rules` in `runBlogChecks`, never a second gate, so
+  `publishStops`, the Inbox and every page know it, and an admin's override covers it for that text. Kept on
+  `BlogPost.brandCheck`; a breach stands only while its words are in the text and its rule is written.
+  - Read by the minute pass once two minutes quiet (`checkWaitingArticles`), else by `readArticleNow` before publishing.
+    ⚠ A new way to publish calls `readArticleNow` BEFORE it asks `publishHold`, or the reason isn't there to say.
+  - ⚠ Unread passes and says "not read yet"; one that publishes unread writes `blog.brand_unread`. Keeping an answer never
+    moves `updatedAt`. The reader is `readerText`: tags inside a word join it, a block ends a line.
 - **Find a source chooses nothing** (`lib/find-source.ts`, `find-source-run.ts`; kept on `BlogCitation.found`): a page is
   offered only with a passage that is on the page as read, never from a search snippet; "Backs it" needs the claim's own
   figures in the passage; a page that says something different can't be used; forums, social networks and the company's own

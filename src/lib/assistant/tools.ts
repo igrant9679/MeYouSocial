@@ -289,7 +289,7 @@ export const TOOLS: Tool[] = [
       const stops = stopsPublishing(post, checks);
       return [
         `${post.title} — status ${post.status}${overrideHolds(post) ? ` (checks OVERRIDDEN by an admin${stops.length ? `, but it still won't publish: ${stops.map((c) => c.label).join("; ")} — an override can't cover that` : ""})` : post.gateOverrideAt ? " (an admin's override no longer applies: the text changed after it)" : ""}`,
-        `required failing: ${checks.filter((c) => c.required && !c.pass).map((c) => c.label).join("; ") || "none"}`,
+        `required failing: ${checks.filter((c) => c.required && !c.pass).map((c) => (c.id === "brand-rules" && c.detail ? `${c.label} (${c.detail})` : c.label)).join("; ") || "none"}`,
         `optional failing: ${checks.filter((c) => !c.required && !c.pass).map((c) => c.label).join("; ") || "none"}`,
         `open findings: ${findings.map((f) => `${f.id} [${f.kind}] ${f.title}`).join("; ") || "none"}`,
         `unverified claims: ${cites.map((c) => `${c.id}: "${c.claim.slice(0, 80)}"`).join("; ") || "none"}`,
@@ -1002,6 +1002,8 @@ export const TOOLS: Tool[] = [
       const conn = await db.wordPressConnection.findUnique({ where: { workspaceId: ctx.workspaceId }, select: { id: true } });
       if (!conn) return "no WordPress connection — export_html_link then mark_published instead, or connect under /website";
       const { publishHold } = await import("@/lib/blog-gates");
+      const { readArticleNow } = await import("@/lib/article-brand-read");
+      await readArticleNow(ctx.workspaceId, post.id);
       const hold = await publishHold(ctx.workspaceId, post.id);
       if (hold?.stops.length) return `not published — held by: ${hold.stops.map((c) => c.label).join("; ")}${hold.overridden ? " (an admin's override can't cover that: verify_claim with a source, or drop_claim)" : ""}. It stays at final approval.`;
       const { publishCore } = await import("@/lib/blog-autopilot");

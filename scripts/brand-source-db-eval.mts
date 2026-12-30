@@ -12,7 +12,7 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
   console.log("Refusing: DATABASE_URL must be a throwaway database on localhost.");
   process.exit(2);
 }
-let sends = 0, checks = 0;
+let sends = 0, checks = 0, articleChecks = 0;
 let aiDown = false, searchDown = false;
 const text = (t: string) => Response.json({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: t }], stop_reason: "end_turn", usage: { input_tokens: 5, output_tokens: 5 } });
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -20,6 +20,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const raw = input instanceof Request ? await input.clone().text().catch(() => "") : typeof init?.body === "string" ? init.body : "";
   if (u.startsWith("https://api.anthropic.com/")) {
     if (aiDown) return Response.json({ type: "error", error: { type: "billing_error", message: "Your credit balance is too low." } }, { status: 402 });
+    if (raw.includes("You check an article against")) {
+      articleChecks++;
+      const article = raw.slice(raw.indexOf("What readers will see"));
+      return text(JSON.stringify({ broken: /sure to win/i.test(article) ? [{ rule: 1, words: "sure to win", why: "It promises an award." }] : [] }));
+    }
     if (raw.includes("company's own rules before it goes out")) {
       checks++;
       const post = raw.slice(raw.indexOf("What readers will see"));
@@ -160,6 +165,45 @@ try {
   check("still breaking: the first text, with its reason", w2.text === "We leverage." && !w2.rewritten && w2.check?.breaks.length === 1, w2);
   const eng = await make(w2.text, { brandCheck: JSON.stringify(w2.check), approval: "approved" });
   check("…stored, it is held even where Draft now approved it unseen", (await holdNew(eng.id)) && (await get(eng.id)).approval === "pending");
+
+  // ── Articles ────────────────────────────────────────────────────────────────
+  {
+    const { checkWaitingArticles, readArticleNow } = await import("../src/lib/article-brand-read");
+    const { publishHold, overrideGateCore } = await import("../src/lib/blog-gates");
+    const old = () => new Date(Date.now() - hour);
+    const article = (body: string, over = {}) => db.blogPost.create({ data: { workspaceId: ws.id, title: "Grant tips", slug: `tips-${Math.random().toString(36).slice(2)}`, status: "draft_review", body, updatedAt: old(), ...over } });
+    const row = (id: string) => db.blogPost.findUniqueOrThrow({ where: { id } });
+    const holds = async (id: string) => (await publishHold(ws.id, id))!.stops.some((c) => c.id === "brand-rules");
+    const bad = await article("<p>Apply early. You are <b>sure to win</b> the grant.</p>");
+    const fine = await article("<p>Apply early.</p>");
+    const typing = await article("<p>You are sure to win.</p>", { updatedAt: new Date() });
+    const drafting = await article("<p>You are sure to win.</p>", { status: "drafting" });
+    check("unread, an article isn't held", !(await holds(bad.id)));
+    const before = (await row(bad.id)).updatedAt.getTime();
+    await checkWaitingArticles();
+    check("articles in review are read; one still being typed, or not in review, isn't", articleChecks === 2 && !!(await row(bad.id)).brandCheck && !!(await row(fine.id)).brandCheck && !(await row(typing.id)).brandCheck && !(await row(drafting.id)).brandCheck, articleChecks);
+    check("the one that breaks a rule won't publish; the other isn't held for it", (await holds(bad.id)) && !(await holds(fine.id)));
+    check("reading it doesn't count as an edit", (await row(bad.id)).updatedAt.getTime() === before);
+    await checkWaitingArticles();
+    check("nothing changed: nothing is read again", articleChecks === 2, articleChecks);
+    const inbox = await getInboxLists(ws.id, { admin: true, userId: admin.id });
+    check("the Inbox names the check", inbox.articles.some((a) => a.id === bad.id && a.failing.includes("Keeps to your brand rules")), inbox.articles.map((a) => a.failing));
+    await overrideGateCore(ws.id, bad.id, admin.id, "Our lawyer agreed.");
+    check("an admin's override lets it through as it is", !(await holds(bad.id)));
+    await db.blogPost.update({ where: { id: bad.id }, data: { body: "<p>Now you are sure to win it.</p>" } });
+    check("the text changed after: held again", await holds(bad.id));
+    await db.blogPost.update({ where: { id: bad.id }, data: { body: "<p>We help you apply.</p>" } });
+    check("the words gone: no longer held", !(await holds(bad.id)));
+    check("asked for before publishing: read there and then", (await readArticleNow(ws.id, typing.id)) === "read" && (await holds(typing.id)));
+    aiDown = true;
+    const dark = await article("<p>You are sure to win in the dark.</p>");
+    check("no AI answered: unread, not held, not marked as read", (await readArticleNow(ws.id, dark.id)) === "unread" && !(await holds(dark.id)) && (await row(dark.id)).brandCheck === null);
+    aiDown = false;
+    await setWorkspaceSetting(ws.id, "social:brand_check", "off"); invalidateSettingsCache();
+    check("the switch turns it off for articles too", !(await holds(typing.id)) && (await readArticleNow(ws.id, dark.id)) === "none");
+    await setWorkspaceSetting(ws.id, "social:brand_check", "on"); invalidateSettingsCache();
+    await db.blogPost.deleteMany({ where: { workspaceId: ws.id } });
+  }
 
   // ── Find a source ───────────────────────────────────────────────────────────
   const claim = "In 2023, community foundations gave $13.1 billion in grants.";

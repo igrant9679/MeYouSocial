@@ -308,9 +308,9 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
           />
         </label>
         <p className="text-xs text-[var(--mute)] m-0" data-brand-check-note>
-          {!checkOn ? <>The brand check is <b>off</b>, so no post is held for breaking these. </>
-            : rules ? <>{rules === 1 ? "1 rule" : `${rules} rules`} saved. A social post that breaks one waits on <Link href="/social/approvals" className="underline">Approvals</Link>, with the rule and the words. </>
-            : <>No rules saved yet, so posts aren&apos;t checked. Write one rule to a line; a social post that breaks one will wait on Approvals. </>}
+          {!checkOn ? <>The brand check is <b>off</b>, so no post or article is held for breaking these. </>
+            : rules ? <>{rules === 1 ? "1 rule" : `${rules} rules`} saved. A social post that breaks one waits on <Link href="/social/approvals" className="underline">Approvals</Link>, with the rule and the words; an article that breaks one fails its checks and isn&apos;t published. </>
+            : <>No rules saved yet, so nothing is checked. Write one rule to a line; a social post that breaks one will wait on Approvals, and an article won&apos;t be published. </>}
           <Link href="/setup?open=brandCheck" className="underline">Turn the check on or off in Settings</Link>
         </p>
         {admin && <AiAssist field="brand.guardrails" target="toneGuardrails" />}

@@ -139,6 +139,10 @@ export async function register() {
     const { checkUpcomingPosts } = await import("@/lib/social/brand-hold");
     const { read, held } = await checkUpcomingPosts();
     if (read) console.log(`[brand-check] read ${read} post(s), held ${held}`);
+    // Articles in review or at final approval (2026-12-30): a broken rule is one of the article's checks.
+    const { checkWaitingArticles } = await import("@/lib/article-brand-read");
+    const articles = await checkWaitingArticles();
+    if (articles.read) console.log(`[brand-check] read ${articles.read} article(s)`);
   });
   globals.__brandCheckTimer = setInterval(brandSweep, 60 * 1000);
 

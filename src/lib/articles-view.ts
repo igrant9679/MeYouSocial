@@ -147,6 +147,7 @@ const REASON: Record<string, string> = {
   "img-og": "the share-card picture isn't attached and approved",
   "needs-source": "a [NEEDS SOURCE] marker is still in the text",
   citations: "a citation isn't verified yet",
+  "brand-rules": "it breaks one of your brand rules",
 };
 /** A failing check in plain words; an unknown one reads as its own label. */
 export function failReason(c: { id: string; label: string }): string {

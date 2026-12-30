@@ -1,4 +1,5 @@
 import { trackLabel, trackWordTarget } from "@/lib/blog-templates";
+import { articleBrandCheck } from "@/lib/article-brand";
 import { countMarkers } from "@/lib/citations-extract";
 import { editorialChecks, type EditorialContext } from "@/lib/blog-slop";
 
@@ -24,6 +25,9 @@ type PostLike = {
   focusKeyword: string | null;
   wordCountTarget: number | null;
   contentTier?: number | null;
+  ogTitle?: string | null;
+  ogDescription?: string | null;
+  brandCheck?: string | null;
 };
 
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -212,6 +216,8 @@ export function runBlogChecks(
 
   // --- FR-9 link/label depth + FR-10 anti-slop pre-checks ---------------------
   if (editorial && body) checks.push(...editorialChecks(body, editorial));
+  const brand = articleBrandCheck(post, editorial?.brandRules);
+  if (brand) checks.push(brand);
 
   // --- Truthfulness (required — Spark hard constraint) ------------------------
   // Every spelling — [Needs Source], [NEEDS CITATION], [NEEDS SOURCE: …] (ART-20).

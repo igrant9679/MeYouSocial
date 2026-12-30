@@ -181,6 +181,10 @@ export async function advanceBlogStatusAction(formData: FormData) {
   if (dir > 0 && (next === "final_approval" || next === "published")) {
     // Spark gate: checks must pass and citations must be verified to advance
     // into approval/publish. Server-enforced — the UI banner is advisory only.
+    if (next === "published") {
+      const { readArticleNow } = await import("@/lib/article-brand-read");
+      if ((await readArticleNow(workspace.id, post.id)) === "read") post.brandCheck = (await db.blogPost.findUnique({ where: { id: post.id }, select: { brandCheck: true } }))?.brandCheck ?? null;
+    }
     const unverified = await db.blogCitation.count({ where: { postId: post.id, verified: false } });
     const [assets, editorial] = await Promise.all([
       loadAssetGate(workspace.id, post.id),

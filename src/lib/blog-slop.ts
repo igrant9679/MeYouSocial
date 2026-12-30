@@ -193,6 +193,8 @@ export type EditorialContext = {
   blockOnOpenComments?: boolean;
   /** A client's send-back not yet resolved (roadmap step 2a) — always holds the article in review. */
   openClientComments?: number;
+  /** The written brand rules articles are read against (lib/article-brand.ts); empty with none, or the check off. */
+  brandRules?: string[];
 };
 
 /** Resolve the rules this post is answerable to. */
@@ -200,11 +202,13 @@ export async function loadEditorialContext(
   workspaceId: string,
   post: { id?: string; smeProfileId?: string | null; title?: string; focusKeyword?: string | null; audience?: string | null },
 ): Promise<EditorialContext> {
-  const [sme, brand, openComments, openClientComments] = await Promise.all([
+  const { brandRulesFor } = await import("@/lib/social/brand-hold");
+  const [sme, brand, openComments, openClientComments, brandRules] = await Promise.all([
     selectSmeProfile(workspaceId, post),
     db.brandKit.findUnique({ where: { workspaceId }, select: { toneGuardrails: true, blockOnOpenComments: true } }),
     post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false } }) : Promise.resolve(undefined),
     post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false, client: { not: null } } }) : Promise.resolve(undefined),
+    brandRulesFor(workspaceId).catch(() => [] as string[]),
   ]);
   return {
     smeName: sme?.name ?? null,
@@ -213,6 +217,7 @@ export async function loadEditorialContext(
     openComments,
     blockOnOpenComments: brand?.blockOnOpenComments ?? false,
     openClientComments,
+    brandRules,
   };
 }
 

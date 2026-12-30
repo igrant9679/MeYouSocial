@@ -175,12 +175,12 @@ export const SETTINGS: readonly SettingDef[] = [
 
   {
     // 2026-12-26: posts read against Tone & motifs → Tone guardrails before they go out (lib/social/brand-hold.ts).
-    id: "brandCheck", group: "runs", kind: "choice", name: "Brand check on posts", note: "Whether a post that breaks one of your written rules is held",
-    href: "/blog/brand?show=kit", more: "Your rules, on Tone & motifs", who: "admin", words: "brand check rules guardrails tone voice hold compliance banned words",
+    id: "brandCheck", group: "runs", kind: "choice", name: "Brand check", note: "Whether a post or an article that breaks one of your written rules is held",
+    href: "/blog/brand?show=kit", more: "Your rules, on Tone & motifs", who: "admin", words: "brand check posts articles rules guardrails tone voice hold compliance banned words",
     form: { action: "brandCheck", field: "brandCheck" },
     options: [
-      { value: "on", label: "On", means: "A post that breaks a rule waits on Approvals", effect: "Every social post is read against your Tone guardrails before it goes out. One that breaks a rule waits on Approvals and says which rule and which words. With no rules written there is nothing to check." },
-      { value: "off", label: "Off", means: "Posts go out without the check", effect: "Posts are no longer read against your rules. The writers are still given them. A post held already keeps waiting for an admin." },
+      { value: "on", label: "On", means: "What breaks a rule waits for a person", effect: "Every social post and article is read against your Tone guardrails before it goes out. A post that breaks a rule waits on Approvals; an article fails its checks and isn't published. Both say which rule and which words. With no rules written there is nothing to check." },
+      { value: "off", label: "Off", means: "Posts and articles go out without the check", effect: "Posts and articles are no longer read against your rules. The writers are still given them. A post held already keeps waiting for an admin; an article is no longer held." },
     ],
   },
 

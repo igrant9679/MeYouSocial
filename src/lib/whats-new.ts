@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-article-brand",
+    date: "2026-12-30",
+    title: "Articles are read against your brand rules too",
+    body: "Like posts, an article in review is read for what it means, not only for exact words. One that breaks a rule you wrote isn't published: its page shows the rule and the sentence. Change the words, or an admin can override the checks. With no rules written, nothing is checked.",
+    href: "/blog/brand?show=kit",
+    cta: "Your brand rules",
+  },
+  {
     id: "2026-12-30-client-notices",
     date: "2026-12-30",
     title: "Clients can be emailed when something waits for them",

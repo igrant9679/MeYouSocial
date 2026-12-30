@@ -5,7 +5,9 @@ import { compareWithLive } from "@/lib/wp-update";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, X, Send } from "lucide-react";
 import { requireMembership, canEdit, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { ARTICLE_CHECK_ID, articleReason } from "@/lib/article-brand";
 import { publishStops, runBlogChecks } from "@/lib/blog-checks";
+import { BrandReason } from "@/components/BrandReason";
 import { bodyHash, overrideHolds, stopsPublishing } from "@/lib/blog-gates";
 import { formatInZone, getPostingTimeZone, toZonedInput } from "@/lib/social/slots";
 import { contentScore } from "@/lib/blog-score";
@@ -250,6 +252,7 @@ export default async function BlogPostPage({
   // the page must say so rather than "every check passes" beside red ✕s — and
   // what no override covers (`cantOverride`) still stops it publishing.
   const failing = failingRequired(checks);
+  const brandWhy = articleReason(post, editorial.brandRules);
   const failingCount = failing.length;
   const overridden = overrideHolds(post) && failingCount > 0;
   const cantOverride = publishStops(checks, true, post.body);
@@ -840,11 +843,16 @@ export default async function BlogPostPage({
                 {failing.map((c) => (
                   <li key={c.id} className="flex items-start gap-2 text-xs">
                     <X className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--rose-on)" }} />
-                    <span className="flex-1 min-w-0">{c.label}{c.detail ? <span className="text-[var(--mute)]"> · {c.detail}</span> : null}</span>
+                    <span className="flex-1 min-w-0">{c.label}{c.detail && c.id !== ARTICLE_CHECK_ID ? <span className="text-[var(--mute)]"> · {c.detail}</span> : null}</span>
                     {editor && <FixLink open={groupForCheck(c.id)} href={articleHref(post.id, groupForCheck(c.id))} className="btn sm">Fix</FixLink>}
                   </li>
                 ))}
               </ul>
+            )}
+            {brandWhy && (
+              <div className="mb-2" data-article-brand={brandWhy.breaks.length}>
+                <BrandReason what="article" heading={brandWhy.heading} breaks={brandWhy.breaks} foot={`Change the words and Save; it is read again within a few minutes. Or an admin can override the checks for the text as it is.`} />
+              </div>
             )}
             <p className="text-2xs m-0 mb-1.5 font-semibold" style={{ color: gate.warn ? "var(--amber-on)" : "var(--green-on)" }} data-gate-line>{gate.text}</p>
             <details data-all-checks>

@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import {
-  BRAND_CHECK_KEY, brandCheckOn, breakLine, breaksToShow, checkKey, checkPrompt, CHECK_SYSTEM, heldHeading, needsCheck, partsOf, readBrandCheck, readVerdict,
+  ARTICLE_CHECK_SYSTEM, BRAND_CHECK_KEY, brandCheckOn, breakLine, breaksToShow, checkKey, checkPrompt, CHECK_SYSTEM, heldHeading, needsCheck, partsOf, readBrandCheck, readVerdict,
   rewriteForRules, rulesFrom, type BrandBreak, type BrandCheck, type CheckablePost, type CheckedPart,
 } from "@/lib/social/brand-check";
 
@@ -37,21 +37,22 @@ export async function brandRulesFor(workspaceId: string): Promise<string[]> {
 }
 
 /** One reading of these words against these rules, or null when no real model answered. */
-async function readAgainst(workspaceId: string, rules: string[], parts: CheckedPart[], timeoutMs = 60_000): Promise<BrandCheck | null> {
+export async function readAgainst(workspaceId: string, rules: string[], parts: CheckedPart[], opts: { timeoutMs?: number; article?: boolean } = {}): Promise<BrandCheck | null> {
   const done = (breaks: BrandBreak[]): BrandCheck => ({ key: checkKey(rules, parts), at: new Date().toISOString(), breaks });
   if (!parts.length) return done([]);
   try {
     const { llm, resolveUsableModel } = await import("@/lib/llm");
-    const model = await resolveUsableModel("", workspaceId, "social.brand_check");
-    const res = await llm.complete({
-      purpose: "social.brand_check",
+    const model = await resolveUsableModel("", workspaceId, opts.article ? "blog.brand_check" : "social.brand_check");
+    const ask = {
       model,
-      system: CHECK_SYSTEM,
-      messages: [{ role: "user", content: checkPrompt(rules, parts) }],
+      messages: [{ role: "user" as const, content: checkPrompt(rules, parts) }],
       workspaceId,
       temperature: 0,
-      timeoutMs,
-    });
+      timeoutMs: opts.timeoutMs ?? 60_000,
+    };
+    const res = opts.article
+      ? await llm.complete({ purpose: "blog.brand_check", system: ARTICLE_CHECK_SYSTEM, ...ask })
+      : await llm.complete({ purpose: "social.brand_check", system: CHECK_SYSTEM, ...ask });
     if (res.provider === "mock") return null;
     const breaks = readVerdict(res.content ?? "", rules, parts);
     return breaks ? done(breaks) : null;
@@ -119,7 +120,7 @@ async function checkOne(post: PostRow, rules: string[], from: string[], timeoutM
   let check = readBrandCheck(post.brandCheck);
   if (needsCheck(post, key)) {
     const was = post.approval === "pending" ? check?.held : undefined;
-    check = await readAgainst(post.workspaceId, rules, parts, timeoutMs);
+    check = await readAgainst(post.workspaceId, rules, parts, { timeoutMs });
     if (!check) return { read: false, held: null };
     if (was) {
       if (!check.breaks.length && (await release(post, check, was))) return { read: true, held: null };

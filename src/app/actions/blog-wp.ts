@@ -273,6 +273,8 @@ export async function publishToWordPressAction(formData: FormData) {
   }
 
   // What holds it is said: the core refuses without a word (2026-12-13).
+  const { readArticleNow } = await import("@/lib/article-brand-read");
+  await readArticleNow(workspace.id, postId);
   const hold = await publishHold(workspace.id, postId);
   if (hold?.stops.length) {
     redirect(`/blog/${encodeURIComponent(postId)}?open=going&flashErr=${encodeURIComponent(
@@ -301,6 +303,8 @@ export async function updateOnWordPressAction(formData: FormData) {
   const cmp = await compareWithLive(workspace.id, postId);
   if (!cmp.ok) back(cmp.error, false);
   if (cmp.ok && cmp.unchanged) back("Nothing to update — the site already says exactly this.", false);
+  const { readArticleNow } = await import("@/lib/article-brand-read");
+  await readArticleNow(workspace.id, postId);
   const blocking = await blockingChecks(workspace.id, postId);
   if (blocking?.length) back(`Held by the publish checks: ${blocking.join("; ")}.`, false);
   const ok = await publishCore(workspace.id, postId, { update: true });

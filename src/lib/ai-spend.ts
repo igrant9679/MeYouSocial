@@ -48,6 +48,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   "social.hashtags": "Hashtag suggestions",
   "social.headline": "Headlines on post images",
   "social.brand_check": "Brand check on posts",
+  "blog.brand_check": "Brand check on articles",
   captions: "Caption Studio",
   "script.generate": "Script writing",
   "script.builder": "Script builder",
