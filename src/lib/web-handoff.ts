@@ -1,3 +1,4 @@
+import type { LinkGroup } from "@/lib/link-group";
 import { isHomePage, isPrivatePage, parseLiveLink, sameLivePage } from "@/lib/live-link";
 
 /**
@@ -40,7 +41,7 @@ export function readCopied(raw: string | null | undefined): string | null {
 }
 
 /** The newest link for an article: still open, or answered with an address. */
-export type Handoff = { id: string; name: string; until: Date; views: number; live: { url: string; at: Date; changed: boolean } | null };
+export type Handoff = { id: string; name: string; until: Date; views: number; live: { url: string; at: Date; changed: boolean } | null; /** Made together with links for other articles. */ group: LinkGroup | null };
 
 export type LiveAddress = { ok: true; url: string } | { ok: false; message: string };
 /** An address someone says an article is live at. `others`: this workspace's other articles with an address. */
@@ -68,6 +69,23 @@ export function handoffMessage(i: { name: string; title: string; url: string; un
     i.url,
     "",
     `When it's live, paste its address at the bottom of that page so we know. The link works until ${i.until}. Thank you!`,
+  ].join("\n");
+}
+
+/** The same for a link that covers several articles (lib/link-group.ts). */
+export function handoffManyMessage(i: { name: string; articles: { title: string; replaces: string | null; day: string | null }[]; url: string; until: string }): string {
+  return [
+    `Hi ${i.name},`,
+    "",
+    `These ${i.articles.length} articles are finished. Could you put them on our website?`,
+    "",
+    ...i.articles.map((a) => `· “${a.title}”${a.replaces ? `, a new version of the page at ${a.replaces}` : ""}${a.day ? ` (on ${a.day}, not before)` : ""}`),
+    "",
+    "They are all behind this link, one article after the other, each with its text and any pictures, and the title and description for Google. You don't need an account:",
+    "",
+    i.url,
+    "",
+    `When one is live, paste its address at the bottom of its page so we know. The link works until ${i.until}. Thank you!`,
   ].join("\n");
 }
 

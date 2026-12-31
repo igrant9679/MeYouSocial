@@ -1,4 +1,5 @@
 import type { FindingQuestion } from "@/lib/blog-findings";
+import type { LinkGroup } from "@/lib/link-group";
 
 /**
  * Ask someone who knows (2026-12-30): an article's open questions, answered by a colleague who has no account, through a
@@ -21,7 +22,7 @@ type Said = { a: string; by: string; found?: true; url?: string; /** Found in wh
 export type Suggested = Said & { at: string; before?: Said[] };
 const BEFORE_MAX = 3;
 /** The open link for an article's questions. `since`: it asks only what was open when it was made. */
-export type Asked = { id: string; name: string; since: Date; until: Date; views: number };
+export type Asked = { id: string; name: string; since: Date; until: Date; views: number; /** Made together with links for other articles. */ group: LinkGroup | null };
 
 /** Did this link ask this question? One found later was never sent to them. */
 export const wasAsked = (since: Date, question: { createdAt: Date }): boolean => question.createdAt <= since;
@@ -95,6 +96,23 @@ export function askMessage(i: { name: string; title: string; url: string; until:
     `Hi ${i.name},`,
     "",
     `We're writing an article, “${i.title}”, and ${i.questions === 1 ? "there is a question" : `there are ${i.questions} questions`} only someone like you can answer. It takes a few minutes, you don't need an account, and you can leave blank what you don't know:`,
+    "",
+    i.url,
+    "",
+    `The link works until ${i.until}. Thank you!`,
+  ].join("\n");
+}
+
+/** The same for a link that covers several articles (lib/link-group.ts). */
+export function askManyMessage(i: { name: string; titles: string[]; url: string; until: string }): string {
+  return [
+    `Hi ${i.name},`,
+    "",
+    `We're writing ${i.titles.length} articles, and each has a few questions only someone like you can answer:`,
+    "",
+    ...i.titles.map((t) => `· “${t}”`),
+    "",
+    "They are all behind this link, one article after the other. You don't need an account, you can do one now and the rest later, and you can leave blank what you don't know:",
     "",
     i.url,
     "",

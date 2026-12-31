@@ -8,7 +8,9 @@ import { openQuestionsOf, takeAnswers } from "@/lib/ask-expert-data";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { inboxReturn } from "@/lib/inbox-queue";
-import { makeApprovalLink, openShare } from "@/lib/share-links";
+import { leftOut, linkCovers, offSays, tickedMore } from "@/lib/link-group";
+import { othersToAsk, turnOff } from "@/lib/link-group-data";
+import { makeGroupLinks, openShare } from "@/lib/share-links";
 import { HANDOFF_KIND } from "@/lib/web-handoff";
 
 /**
@@ -32,25 +34,33 @@ export async function createAskLinkAction(formData: FormData) {
   const days = Number(formData.get("days"));
   if (!(ASK_DAYS as readonly number[]).includes(days)) back(formData, post.id, false, "Choose how long the link stays open.");
   if (!(await openQuestionsOf(workspace.id, post.id)).length) back(formData, post.id, false, "This article has no open question any more, so no link was made.");
-  if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) >= 50) back(formData, post.id, false, "This workspace has 50 open links. Turn some off first.");
-  const link = await makeApprovalLink({ workspaceId: workspace.id, kind: ASK_KIND, targetKey: post.id, label: name, days, userId: user.id });
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.question_link_created", entityType: "blog_post", entityId: post.id, meta: { name, days, linkId: link.id } });
-  back(formData, post.id, true, `Link made for ${name}. Nothing was sent: copy the message under the questions and send it yourself.`);
+  // Other articles ticked beside it go into the same link, while they still have questions nobody was asked.
+  const ticked = tickedMore(formData, post.id);
+  const can = ticked.length ? (await othersToAsk(workspace.id, post.id)).filter((o) => ticked.includes(o.id)) : [];
+  const gone = ticked.length > can.length ? (await db.blogPost.findMany({ where: { workspaceId: workspace.id, id: { in: ticked.filter((id) => !can.some((o) => o.id === id)) } }, select: { title: true } })).map((p) => p.title) : [];
+  const ids = [post.id, ...can.map((o) => o.id)];
+  if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) + ids.length > 50) back(formData, post.id, false, "A workspace can have 50 open links, one for each article, and this would be more. Turn some off first.");
+  const links = await makeGroupLinks({ workspaceId: workspace.id, kind: ASK_KIND, targetKeys: ids, label: name, days, userId: user.id });
+  for (const l of links) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.question_link_created", entityType: "blog_post", entityId: l.targetKey, meta: { name, days, linkId: l.id, ...(links.length > 1 ? { articles: links.length } : {}) } });
+  back(formData, post.id, true, `Link made for ${name}.${linkCovers(ids.length)} Nothing was sent: copy the message under the questions and send it yourself.${leftOut(gone)}`);
 }
 
 export async function revokeAskLinkAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
-  const link = await db.shareLink.findFirst({ where: { id: String(formData.get("id") ?? ""), workspaceId: workspace.id, kind: ASK_KIND }, select: { id: true, targetKey: true } });
+  const link = await db.shareLink.findFirst({ where: { id: String(formData.get("id") ?? ""), workspaceId: workspace.id, kind: ASK_KIND }, select: { id: true, targetKey: true, groupId: true } });
   if (!link) redirect("/inbox");
-  const off = await db.shareLink.updateMany({ where: { id: link.id, revokedAt: null }, data: { revokedAt: new Date() } });
-  if (off.count) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.question_link_revoked", entityType: "blog_post", entityId: link.targetKey, meta: { linkId: link.id } });
-  back(formData, link.targetKey, true, off.count ? "Link turned off. It no longer opens." : "That link was already closed.");
+  const { off, left } = await turnOff(workspace.id, link, formData.get("all") === "1");
+  for (const id of off) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.question_link_revoked", entityType: "blog_post", entityId: id, meta: { linkId: link.id } });
+  back(formData, link.targetKey, true, offSays(off.length, left));
 }
 
-/** The page is open in someone's browser. A chat that fetches the link to show a preview runs no script, so it isn't counted. */
+/** The page is open in someone's browser: one opening of the link, for every article it covers. A chat that fetches the link to show a preview runs no script, so it isn't counted. */
 export async function openedLinkAction(token: string): Promise<void> {
   const share = await openShare(String(token).slice(0, 200));
-  if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND) await db.shareLink.updateMany({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
+  if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND) {
+    const { groupId } = (await db.shareLink.findUnique({ where: { id: share.id }, select: { groupId: true } })) ?? {};
+    await db.shareLink.updateMany({ where: { workspaceId: share.workspaceId, revokedAt: null, ...(groupId ? { groupId } : { id: share.id }) }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
+  }
 }
 
 /**

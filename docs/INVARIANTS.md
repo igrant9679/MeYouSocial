@@ -7013,3 +7013,20 @@ briefs, the draft button, the voiceover and others ended in a bare `return;`: pa
 - What is attached to a script's chat is read from what was typed (`readAttached`, `lib/chat-attach.ts`): a link, else words with their lines kept. An item comes off through the delete registry (`chatContext`), which leaves the uploaded file under Research.
 - ⚠ Saving a WordPress connection that fails its test never replaces one that works (`connectWordPressAction`), and says why in words (`refusedLine`, `lib/wordpress.ts`).
 - The script chat and Elsie's channel brief are told the voice by `voiceForWriter`, never the stored JSON; the chat is told the date (`todayRule`).
+
+## One link can cover several articles — 2026-12-31
+
+The owner's "How could this be better for the people who use it?": four articles with questions for one colleague, or five
+finished ones for one web person, took a link and a message each. `lib/link-group.ts` (pure, `npm run eval:link-group`),
+`lib/link-group-data.ts` (`npm run eval:link-group-db`, throwaway DB only), `components/MoreArticles.tsx`.
+
+- Every article keeps a `ShareLink` of its own, with its own checks, answer, notice and off switch. Links made together share
+  `groupId`, the id of the first (`makeGroupLinks`). Nothing about one article's answer or hand-off changed.
+- ⚠ The address to send is the FIRST link's, on every article of the group. It must keep opening the others after its own
+  article was answered, put up, closed or taken out: `/q` and `/w` read `partsOf` before they say a link doesn't open.
+- ⚠ A link an admin turned off is not in the list, and its own page never opens again. An expired one lists nothing.
+- ⚠ Nothing is ticked until a person does it, and a finished article with open questions says so beside its tick: a link lets
+  someone put it on the public site. The press checks each article again (`othersToAsk`, `othersToHandOff`) and names what it left out.
+- Offered: this workspace's articles that nobody has a link for. A question a colleague already answered isn't asked of another.
+- A page opened from the list (`?from=list`) isn't another opening; one opening counts for every article the link covers.
+- The 50 open links a workspace may have are counted by article.

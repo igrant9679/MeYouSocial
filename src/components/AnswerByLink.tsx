@@ -8,8 +8,8 @@ import { ANSWER_MAX } from "@/lib/ask-expert";
  * The boxes a colleague fills in (app/q/[token]). What they type is kept in their own browser until it is sent, so a
  * phone that drops the page, a Send that is refused, or a new link for the same questions, loses nothing.
  */
-export function AnswerByLink({ token, postId, questions }: {
-  token: string; postId: string; questions: { name: string; ask: string }[];
+export function AnswerByLink({ token, postId, questions, count = true }: {
+  token: string; postId: string; /** Opened from the link's own list: not another opening. */ count?: boolean; questions: { name: string; ask: string }[];
 }) {
   const [state, action, pending] = useActionState(answerByLinkAction, null);
   const form = useRef<HTMLFormElement>(null);
@@ -27,7 +27,7 @@ export function AnswerByLink({ token, postId, questions }: {
     } catch { /* nothing kept */ }
   }, [key, state]);
 
-  useEffect(() => { openedLinkAction(token).catch(() => {}); }, [token]);
+  useEffect(() => { if (count) openedLinkAction(token).catch(() => {}); }, [token, count]);
 
   return (
     <form ref={form} action={action} onChange={keep} className="flex flex-col gap-3" data-answer-form>

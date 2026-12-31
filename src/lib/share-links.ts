@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
@@ -99,6 +99,22 @@ export async function readRecipient(workspaceId: string, formData: FormData): Pr
   if (!clientId) return { clientId: null, label: String(formData.get("label") ?? "").trim().slice(0, 80) || null, tells: false };
   const c = await db.clientPage.findFirst({ where: { id: clientId, workspaceId }, select: { id: true, name: true, email: true, notifySince: true } });
   return c ? { clientId: c.id, label: c.name, tells: !!c.email && !!c.notifySince } : null;
+}
+
+/**
+ * Links for several articles, made together for one person (lib/link-group.ts): one row an article, `groupId` the first
+ * one's id. A single article makes an ordinary link. The caller has checked each article and who may send it.
+ */
+export async function makeGroupLinks(i: { workspaceId: string; kind: "article-questions" | "article-handoff"; targetKeys: string[]; label: string; days: number; userId: string }): Promise<{ id: string; targetKey: string }[]> {
+  if (i.targetKeys.length < 2) return Promise.all(i.targetKeys.map((targetKey) => makeApprovalLink({ ...i, targetKey })));
+  const now = Date.now();
+  const rows = i.targetKeys.map((targetKey) => ({ id: randomUUID(), targetKey }));
+  await db.$transaction([
+    db.shareLink.updateMany({ where: { workspaceId: i.workspaceId, kind: i.kind, targetKey: { in: i.targetKeys }, revokedAt: null }, data: { revokedAt: new Date(now) } }),
+    // A millisecond apart, so they are always listed in the order they were ticked.
+    db.shareLink.createMany({ data: rows.map((r, n) => ({ ...r, workspaceId: i.workspaceId, kind: i.kind, label: i.label, groupId: rows[0].id, expiresAt: new Date(now + i.days * 86_400_000), createdById: i.userId, createdAt: new Date(now + n) })) }),
+  ]);
+  return rows;
 }
 
 export type Branding = { name: string; color: string; logo: Buffer | null };

@@ -1,6 +1,7 @@
 import { ASK_KIND, addSuggested, cleanAnswer, parseQuestions, wasAsked, type Asked } from "@/lib/ask-expert";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
+import { groupsOf } from "@/lib/link-group-data";
 import { notify } from "@/lib/notify";
 import { openShare, verifyShareToken, type OpenShare } from "@/lib/share-links";
 
@@ -18,9 +19,10 @@ export async function askedFor(workspaceId: string, postIds: string[]): Promise<
   if (!postIds.length) return new Map();
   const rows = await db.shareLink.findMany({
     where: { workspaceId, kind: ASK_KIND, targetKey: { in: postIds }, revokedAt: null, expiresAt: { gt: new Date() } },
-    orderBy: { createdAt: "asc" }, select: { id: true, targetKey: true, label: true, createdAt: true, expiresAt: true, views: true },
+    orderBy: { createdAt: "asc" }, select: { id: true, targetKey: true, label: true, createdAt: true, expiresAt: true, views: true, groupId: true },
   });
-  return new Map(rows.map((r) => [r.targetKey, { id: r.id, name: r.label ?? "Someone", since: r.createdAt, until: r.expiresAt, views: r.views }]));
+  const groups = await groupsOf(workspaceId, rows.map((r) => r.groupId));
+  return new Map(rows.map((r) => [r.targetKey, { id: r.id, name: r.label ?? "Someone", since: r.createdAt, until: r.expiresAt, views: r.views, group: groups.get(r.groupId ?? "") ?? null }]));
 }
 
 /** What a link opens: the article's title, the questions it asked that are still open, and who asks. Null when the link doesn't open one. */

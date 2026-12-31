@@ -1,8 +1,9 @@
 import { MessageCircleQuestion } from "lucide-react";
 import { createAskLinkAction, revokeAskLinkAction } from "@/app/actions/ask-expert";
 import { AskMessage } from "@/components/AskMessage";
+import { CoversLine, MoreArticles } from "@/components/MoreArticles";
 import { SubmitButton } from "@/components/SubmitButton";
-import { ASK_DAYS, NAME_MAX, askMessage, askedLine, wasAsked, type Asked, type Suggested } from "@/lib/ask-expert";
+import { ASK_DAYS, ASK_KIND, NAME_MAX, askManyMessage, askMessage, askedLine, wasAsked, type Asked, type Suggested } from "@/lib/ask-expert";
 import { shareToken } from "@/lib/share-links";
 import { formatDay } from "@/lib/zoned-dates";
 
@@ -19,12 +20,23 @@ export function AskSomeone({ postId, title, questions, asked, admin, origin, bac
   const theirs = asked ? questions.filter((q) => wasAsked(asked.since, q)).reduce((n, q) => n + q.n, 0) : 0;
   const to = back ? <input type="hidden" name="back" value={back} /> : null;
   if (!admin) return asked && theirs ? <p className="text-xs m-0" data-ask-someone="asked">{askedLine(asked, until)}</p> : null;
+  const also = (asked?.group?.articles ?? []).filter((a) => a.postId !== postId);
   const off = asked && (
-    <form action={revokeAskLinkAction}>
-      <input type="hidden" name="id" value={asked.id} />
-      {to}
-      <SubmitButton className="btn sm" pendingText="Turning off…">Turn off the link</SubmitButton>
-    </form>
+    <div className="flex flex-wrap justify-end gap-2">
+      <form action={revokeAskLinkAction}>
+        <input type="hidden" name="id" value={asked.id} />
+        {to}
+        <SubmitButton className="btn sm" pendingText="Turning off…">{also.length ? "Take this article out of the link" : "Turn off the link"}</SubmitButton>
+      </form>
+      {also.length > 0 && (
+        <form action={revokeAskLinkAction}>
+          <input type="hidden" name="id" value={asked.id} />
+          <input type="hidden" name="all" value="1" />
+          {to}
+          <SubmitButton className="btn sm" pendingText="Turning off…">Turn off the whole link</SubmitButton>
+        </form>
+      )}
+    </div>
   );
   if (!asked || !theirs) {
     return (
@@ -48,6 +60,7 @@ export function AskSomeone({ postId, title, questions, asked, admin, origin, bac
               <select name="days" defaultValue="14" className="text-sm" aria-label="How long the link stays open">
                 {ASK_DAYS.map((d) => <option key={d} value={d}>Open {d} days</option>)}
               </select>
+              <MoreArticles kind={ASK_KIND} postId={postId} />
               <SubmitButton className="btn" pendingText="Making the link…">Make a link</SubmitButton>
             </form>
             <p className="text-2xs text-[var(--mute)] mt-2 mb-0">
@@ -60,12 +73,14 @@ export function AskSomeone({ postId, title, questions, asked, admin, origin, bac
     );
   }
   // The signature may end in "_" or "-", which some chats leave out of a link; the slash after it keeps it whole.
-  const url = `${origin.replace(/\/+$/, "")}/q/${shareToken(asked.id)}/`;
+  const url = `${origin.replace(/\/+$/, "")}/q/${shareToken(also.length ? asked.group!.first : asked.id)}/`;
+  const message = also.length ? askManyMessage({ name: asked.name, titles: asked.group!.articles.map((a) => a.title), url, until }) : askMessage({ name: asked.name, title, url, until, questions: theirs });
   return (
     <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-ask-someone="asked" aria-label="Who you asked">
       <p className="text-xs m-0 flex items-start gap-1.5"><MessageCircleQuestion className="w-4 h-4 shrink-0" aria-hidden /> <span>{askedLine(asked, until)}</span></p>
-      <AskMessage key={asked.id} message={askMessage({ name: asked.name, title, url, until, questions: theirs })} url={url} />
-      <div className="flex justify-end">{off}</div>
+      <CoversLine titles={also.map((a) => a.title)} />
+      <AskMessage key={message} message={message} url={url} />
+      {off}
       <p className="text-2xs text-[var(--mute)] m-0">Publisher sends nothing: paste it into your own email or chat. You can still answer yourself.</p>
     </section>
   );

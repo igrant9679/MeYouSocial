@@ -64,10 +64,10 @@ export function CopyArticle({ src }: { src: string }) {
 }
 
 /** "Where is it live?": one address, sent once. */
-export function LiveAt({ token, start }: { token: string; start: string }) {
+export function LiveAt({ token, start, count = true }: { token: string; start: string; /** Opened from the link's own list: not another opening. */ count?: boolean }) {
   const [state, action, pending] = useActionState(reportLiveAction, null);
   // Counts as opened only in a real browser: a chat that fetches the link for a preview runs no script.
-  useEffect(() => { openedLinkAction(token).catch(() => {}); }, [token]);
+  useEffect(() => { if (count) openedLinkAction(token).catch(() => {}); }, [token, count]);
   return (
     <form action={action} className="flex flex-col gap-2" data-handoff-live>
       <input type="hidden" name="token" value={token} />

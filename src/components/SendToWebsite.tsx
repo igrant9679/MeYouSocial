@@ -1,10 +1,11 @@
 import { Globe } from "lucide-react";
 import { createHandoffAction, revokeHandoffAction } from "@/app/actions/web-handoff";
 import { AskMessage } from "@/components/AskMessage";
+import { CoversLine, MoreArticles } from "@/components/MoreArticles";
 import { SubmitButton } from "@/components/SubmitButton";
 import { NAME_MAX } from "@/lib/ask-expert";
 import { shareToken } from "@/lib/share-links";
-import { HANDOFF_DAYS, handoffLine, handoffMessage, type Handoff } from "@/lib/web-handoff";
+import { HANDOFF_DAYS, HANDOFF_KIND, dayAhead, handoffLine, handoffManyMessage, handoffMessage, type Handoff } from "@/lib/web-handoff";
 import { formatDay } from "@/lib/zoned-dates";
 
 /**
@@ -31,17 +32,32 @@ export function SendToWebsite({ postId, title, replaces, handoff, day, admin, or
   }
   if (!admin) return handoff ? <p className="text-xs m-0" data-send-website="sent">{handoffLine(handoff, until)}</p> : null;
   if (!handoff) return <MakeLink postId={postId} to={to} summary="Someone else runs the website? Send it to them" />;
+  const also = (handoff.group?.articles ?? []).filter((a) => a.postId !== postId);
   // The signature may end in "_" or "-", which some chats leave out of a link; the slash after it keeps it whole.
-  const url = `${origin.replace(/\/+$/, "")}/w/${shareToken(handoff.id)}/`;
+  const url = `${origin.replace(/\/+$/, "")}/w/${shareToken(also.length ? handoff.group!.first : handoff.id)}/`;
+  const message = also.length
+    ? handoffManyMessage({ name: handoff.name, articles: handoff.group!.articles.map((a) => ({ title: a.title, replaces: a.replaces, day: dayAhead(a.scheduledAt, (d) => formatDay(d, timeZone)) })), url, until })
+    : handoffMessage({ name: handoff.name, title, url, until, replaces, day });
   return (
     <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-send-website="sent" aria-label="Who has the link">
       <p className="text-xs m-0 flex items-start gap-1.5"><Globe className="w-4 h-4 shrink-0" aria-hidden /> <span>{handoffLine(handoff, until)}</span></p>
-      <AskMessage key={handoff.id} message={handoffMessage({ name: handoff.name, title, url, until, replaces, day })} url={url} />
-      <form action={revokeHandoffAction} className="flex justify-end">
-        <input type="hidden" name="id" value={handoff.id} />
-        {to}
-        <SubmitButton className="btn sm" pendingText="Turning off…">Turn off the link</SubmitButton>
-      </form>
+      <CoversLine titles={also.map((a) => a.title)} />
+      <AskMessage key={message} message={message} url={url} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <form action={revokeHandoffAction}>
+          <input type="hidden" name="id" value={handoff.id} />
+          {to}
+          <SubmitButton className="btn sm" pendingText="Turning off…">{also.length ? "Take this article out of the link" : "Turn off the link"}</SubmitButton>
+        </form>
+        {also.length > 0 && (
+          <form action={revokeHandoffAction}>
+            <input type="hidden" name="id" value={handoff.id} />
+            <input type="hidden" name="all" value="1" />
+            {to}
+            <SubmitButton className="btn sm" pendingText="Turning off…">Turn off the whole link</SubmitButton>
+          </form>
+        )}
+      </div>
       <p className="text-2xs text-[var(--mute)] m-0">Publisher sends nothing: paste it into your own email or chat.</p>
     </section>
   );
@@ -61,6 +77,7 @@ function MakeLink({ postId, to, summary }: { postId: string; to: React.ReactNode
         <select name="days" defaultValue="14" className="text-sm" aria-label="How long the link stays open">
           {HANDOFF_DAYS.map((d) => <option key={d} value={d}>Open {d} days</option>)}
         </select>
+        <MoreArticles kind={HANDOFF_KIND} postId={postId} />
         <SubmitButton className="btn" pendingText="Making the link…">Make a link</SubmitButton>
       </form>
       <p className="text-2xs text-[var(--mute)] mt-2 mb-0">

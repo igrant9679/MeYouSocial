@@ -43,6 +43,8 @@
     "eval:translate-db": "tsx scripts/translate-db-eval.mts",
     "eval:newsletter": "tsx scripts/newsletter-eval.mts",
     "eval:ask-expert": "tsx scripts/ask-expert-eval.mts",
+    "eval:link-group": "tsx scripts/link-group-eval.mts",
+    "eval:link-group-db": "tsx scripts/link-group-db-eval.mts",
     "eval:web-handoff": "tsx scripts/web-handoff-eval.mts",
     "eval:web-handoff-db": "tsx scripts/web-handoff-db-eval.mts",
     "eval:find-answers": "tsx scripts/find-answers-eval.mts",

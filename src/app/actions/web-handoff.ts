@@ -7,7 +7,9 @@ import { NAME_MAX, cleanAnswer } from "@/lib/ask-expert";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { inboxReturn } from "@/lib/inbox-queue";
-import { makeApprovalLink } from "@/lib/share-links";
+import { leftOut, linkCovers, offSays, tickedMore } from "@/lib/link-group";
+import { othersToHandOff, turnOff } from "@/lib/link-group-data";
+import { makeGroupLinks } from "@/lib/share-links";
 import { HANDOFF_DAYS, HANDOFF_KIND } from "@/lib/web-handoff";
 import { cantHandOff, takeLive } from "@/lib/web-handoff-data";
 
@@ -37,19 +39,25 @@ export async function createHandoffAction(formData: FormData) {
   await readArticleNow(workspace.id, post.id);
   const cant = await cantHandOff(workspace.id, post);
   if (cant) back(formData, post.id, false, `${cant} No link was made.`);
-  if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) >= 50) back(formData, post.id, false, "This workspace has 50 open links. Turn some off first.");
-  const link = await makeApprovalLink({ workspaceId: workspace.id, kind: HANDOFF_KIND, targetKey: post.id, label: name, days, userId: user.id });
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.handoff_link_created", entityType: "blog_post", entityId: post.id, meta: { name, days, linkId: link.id } });
-  back(formData, post.id, true, `Link made for ${name}. Nothing was sent: copy the message and send it yourself.`);
+  // Other finished articles ticked beside it go into the same link, each read and checked as this one was.
+  const ticked = tickedMore(formData, post.id);
+  await Promise.all(ticked.map((id) => readArticleNow(workspace.id, id)));
+  const can = ticked.length ? (await othersToHandOff(workspace.id, post.id)).filter((o) => ticked.includes(o.id)) : [];
+  const gone = ticked.length > can.length ? (await db.blogPost.findMany({ where: { workspaceId: workspace.id, id: { in: ticked.filter((id) => !can.some((o) => o.id === id)) } }, select: { title: true } })).map((p) => p.title) : [];
+  const ids = [post.id, ...can.map((o) => o.id)];
+  if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) + ids.length > 50) back(formData, post.id, false, "A workspace can have 50 open links, one for each article, and this would be more. Turn some off first.");
+  const links = await makeGroupLinks({ workspaceId: workspace.id, kind: HANDOFF_KIND, targetKeys: ids, label: name, days, userId: user.id });
+  for (const l of links) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.handoff_link_created", entityType: "blog_post", entityId: l.targetKey, meta: { name, days, linkId: l.id, ...(links.length > 1 ? { articles: links.length } : {}) } });
+  back(formData, post.id, true, `Link made for ${name}.${linkCovers(ids.length)} Nothing was sent: copy the message and send it yourself.${leftOut(gone)}`);
 }
 
 export async function revokeHandoffAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
-  const link = await db.shareLink.findFirst({ where: { id: String(formData.get("id") ?? ""), workspaceId: workspace.id, kind: HANDOFF_KIND }, select: { id: true, targetKey: true } });
+  const link = await db.shareLink.findFirst({ where: { id: String(formData.get("id") ?? ""), workspaceId: workspace.id, kind: HANDOFF_KIND }, select: { id: true, targetKey: true, groupId: true } });
   if (!link) redirect("/inbox");
-  const off = await db.shareLink.updateMany({ where: { id: link.id, revokedAt: null }, data: { revokedAt: new Date() } });
-  if (off.count) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.handoff_link_revoked", entityType: "blog_post", entityId: link.targetKey, meta: { linkId: link.id } });
-  back(formData, link.targetKey, true, off.count ? "Link turned off. It no longer opens." : "That link was already closed.");
+  const { off, left } = await turnOff(workspace.id, link, formData.get("all") === "1");
+  for (const id of off) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.handoff_link_revoked", entityType: "blog_post", entityId: id, meta: { linkId: link.id } });
+  back(formData, link.targetKey, true, offSays(off.length, left));
 }
 
 /** "It's live", without a session: the TOKEN is the permission, checked again here. A refusal comes back as a sentence. */

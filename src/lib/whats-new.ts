@@ -45,6 +45,13 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-one-link",
+    date: "2026-12-31",
+    title: "One link for several articles",
+    body: "Asking a colleague about four articles, or sending five finished ones to whoever runs the website, took a link and a message for each. Now you tick the articles that go along and send one message. The person sees them as a list and does them one after the other, now or later.",
+    href: "/inbox",
+  },
+  {
     id: "2026-12-31-forms-answer",
     date: "2026-12-31",
     title: "A form that refuses your words says why",

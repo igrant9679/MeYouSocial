@@ -33,7 +33,7 @@ check("a set day is in the message, and no day is not", W.handoffMessage({ ...m,
 const iso = (d: Date) => d.toISOString().slice(0, 10), noon = new Date("2027-01-10T12:00:00Z");
 check("a day counts only while it is still ahead", W.dayAhead(new Date("2027-01-15T09:00:00Z"), iso, noon) === "2027-01-15" && W.dayAhead(new Date("2027-01-10T15:00:00Z"), iso, noon) === null && W.dayAhead(new Date("2027-01-02T09:00:00Z"), iso, noon) === null && W.dayAhead(null, iso, noon) === null);
 check("which text was copied is read, and is never an answer", W.readCopied('{"text":"abc"}') === "abc" && W.readNote('{"text":"abc"}') === null && W.readCopied(null) === null && W.readCopied("[]") === null);
-const h = { id: "1", name: "Kira", until: now, views: 0, live: null };
+const h = { id: "1", name: "Kira", until: now, views: 0, live: null, group: null };
 check("the line says whether it was opened", /Not opened yet/.test(W.handoffLine(h, "x")) && /opened once/.test(W.handoffLine({ ...h, views: 1 }, "x")) && /opened 3 times/.test(W.handoffLine({ ...h, views: 3 }, "x")));
 check("a row says where it stands", W.handoffStatus(null).includes("not on your website") && W.handoffStatus(h) === "Kira has the link" && W.handoffStatus({ ...h, live: { url: "u", at: now, changed: false } }) === "Kira says it's live");
 

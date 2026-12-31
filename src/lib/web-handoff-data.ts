@@ -2,6 +2,7 @@ import { waitingForClient } from "@/lib/client-article";
 import { bodyHash, publishHold } from "@/lib/blog-gates";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
+import { groupsOf } from "@/lib/link-group-data";
 import { notify } from "@/lib/notify";
 import { openShare, verifyShareToken } from "@/lib/share-links";
 import { HANDOFF_KIND, byHand, liveAddress, readCopied, readNote, type Handoff, type HandoffNote } from "@/lib/web-handoff";
@@ -23,9 +24,10 @@ export async function handoffsFor(workspaceId: string, postIds: string[]): Promi
   const rows = await db.shareLink.findMany({ where: { workspaceId, kind: HANDOFF_KIND, targetKey: { in: postIds } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   const answered = [...new Set(rows.filter((r) => r.answeredAt).map((r) => r.targetKey))];
   const posts = answered.length ? await db.blogPost.findMany({ where: { workspaceId, id: { in: answered } }, select: { id: true, title: true, body: true, refreshStartedAt: true } }) : [];
+  const groups = await groupsOf(workspaceId, rows.map((r) => (r.revokedAt ? null : r.groupId)));
   for (const r of rows) {
     const id = r.targetKey;
-    const base = { id: r.id, name: r.label ?? "Someone", until: r.expiresAt, views: r.views };
+    const base = { id: r.id, name: r.label ?? "Someone", until: r.expiresAt, views: r.views, group: r.revokedAt ? null : groups.get(r.groupId ?? "") ?? null };
     const note = r.answeredAt ? readNote(r.answerNote) : null;
     const post = posts.find((p) => p.id === id);
     if (r.answeredAt && note && post) {

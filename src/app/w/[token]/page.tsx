@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { ClientNote } from "@/components/ClientNote";
 import { CopyArticle, CopyField, LiveAt } from "@/components/HandoffTools";
+import { NextPart, PartsList } from "@/components/MoreArticles";
 import { featuredOf, fileName, textPictures } from "@/lib/article-file";
+import { nextPart } from "@/lib/link-group";
+import { partsOf } from "@/lib/link-group-data";
 import { brandingFor } from "@/lib/share-links";
 import { getPostingTimeZone } from "@/lib/social/slots";
-import { dayAhead } from "@/lib/web-handoff";
+import { HANDOFF_KIND, dayAhead } from "@/lib/web-handoff";
 import { handedPage, handoffPage } from "@/lib/web-handoff-data";
 import { formatDay } from "@/lib/zoned-dates";
 
@@ -16,15 +19,19 @@ import { formatDay } from "@/lib/zoned-dates";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "An article for the website", robots: { index: false, follow: false }, referrer: "same-origin" };
 
-export default async function HandoffPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
-  const sent = await handedPage(token);
-  if (sent) return <ClientNote title="Thank you" text={`The team knows it's live at ${sent.url}. You can close this page.`} marker="done" />;
+export default async function HandoffPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ from?: string }> }) {
+  const [{ token }, { from }] = await Promise.all([params, searchParams]);
+  // The other articles this link covers, whatever became of this one.
+  const [sent, parts] = await Promise.all([handedPage(token), partsOf(token, HANDOFF_KIND)]);
+  const more = nextPart(parts);
+  const rest = <><NextPart parts={parts} path="w" /><PartsList parts={parts} path="w" done="Live" /></>;
+  if (sent) return <ClientNote title="Thank you" text={`The team knows it's live at ${sent.url}. ${more ? "There is more to put up below: now, or later with the same link." : "You can close this page."}`} marker="done">{rest}</ClientNote>;
   const page = await handoffPage(token);
+  if (!page && more) return <ClientNote title="This article is taken care of" text="The team doesn't need you to put this one up any more. The others in your link are still waiting." marker="part-closed">{rest}</ClientNote>;
   if (!page) return <ClientNote title="This link doesn't open" text="It may have expired, or been turned off. Ask whoever sent it for a new one." marker="closed" />;
   const { share, post, state, replaces } = page;
-  if (state === "live") return <ClientNote title="Nothing left to do" text="This article is already on the website. Thank you for looking." marker="decided" />;
-  if (state === "own") return <ClientNote title="Nothing for you to do" text={`The website now gets its articles from the team by itself, “${post.title}” too. If you already put it up, tell whoever sent you this link, or it may appear twice.`} marker="own" />;
+  if (state === "live") return <ClientNote title="Nothing left to do" text="This article is already on the website. Thank you for looking." marker="decided">{rest}</ClientNote>;
+  if (state === "own") return <ClientNote title="Nothing for you to do" text={`The website now gets its articles from the team by itself, “${post.title}” too. If you already put it up, tell whoever sent you this link, or it may appear twice.`} marker="own">{rest}</ClientNote>;
   const [brand, tz] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId)]);
   const logo = brand.logo ? `data:image/png;base64,${brand.logo.toString("base64")}` : null;
   const files = `/api/article-handoff/${encodeURIComponent(token)}`;
@@ -46,6 +53,8 @@ export default async function HandoffPage({ params }: { params: Promise<{ token:
             <p className="text-xs text-[var(--mute)] m-0">{brand.name}{share.label ? ` · for ${share.label}` : ""}</p>
           </div>
         </header>
+
+        <PartsList parts={parts} path="w" done="Live" />
 
         {state === "wait" ? (
           <section className="card">
@@ -99,7 +108,7 @@ export default async function HandoffPage({ params }: { params: Promise<{ token:
 
         <section className="card flex flex-col gap-2" aria-labelledby="w-live">
           <h2 id="w-live" className="text-base font-semibold m-0">{state === "wait" ? "Already put it up?" : "3. When it's live, tell the team where"}</h2>
-          <LiveAt token={token} start={replaces ?? ""} />
+          <LiveAt key={token} token={token} count={from !== "list"} start={replaces ?? ""} />
         </section>
         <p className="text-2xs text-[var(--mute)] m-0">This page is open until {formatDay(share.expiresAt, tz)}, or until you send the address.</p>
       </div>
