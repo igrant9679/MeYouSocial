@@ -3335,7 +3335,8 @@ day" still took two looks. Now the default view shows both.
   - **The "new" mark on a page's strip** (2026-12-31; `components/NewHere.tsx`, `lib/whats-new-pages.ts`): the same
     entries, on the page each is about: its link's page, plus the ones it names in `on`. ⚠ An entry whose link goes to a
     page without a strip (Notifications, the Inbox, Help) names its page in `on`, or its mark shows nowhere;
-    `npm run eval:whats-new` fails on an `on` that is no tab. Got it there puts exactly those away, for the Inbox too.
+    `npm run eval:whats-new` fails on an `on` that is no tab. Got it there puts exactly those away, for the Inbox too;
+    **Hide the marks on every page** beside it, all of them. Escape and Close give the focus back to the mark.
     ⚠ The layout sends ids only, and the texts load when the mark is pressed: `whats-new-pages.ts` takes nothing but a
     type from the list, which would otherwise ride on every page.
   - **The Inbox card** (`components/WhatsNew.tsx`, under the Inbox's header line): the entries of the last `SHOW_DAYS`

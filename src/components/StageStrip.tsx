@@ -1,7 +1,7 @@
 "use client";
 
 import { PRODUCTION_TAB_TIPS } from "@/lib/help-tips";
-import { useCallback, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -104,7 +104,8 @@ export function StageStrip({
   }, []);
   // Open on the page it was opened on, so moving on closes it.
   const [newsAt, setNewsAt] = useState<string | null>(null);
-  const closeNews = useCallback(() => setNewsAt(null), []);
+  const newsMark = useRef<HTMLButtonElement>(null);
+  const closeNews = useCallback((backToMark?: boolean) => { setNewsAt(null); if (backToMark) newsMark.current?.focus(); }, []);
   const key = stageFor(pathname);
   if (!key) return null;
   const stage = STAGES[key];
@@ -266,6 +267,7 @@ export function StageStrip({
         {fresh.length > 0 && (
           // First on a phone, where the row's end is off the screen.
           <button
+            ref={newsMark}
             type="button"
             onClick={() => setNewsAt(newsAt === pathname ? null : pathname)}
             aria-expanded={newsAt === pathname}
@@ -302,7 +304,7 @@ export function StageStrip({
           })}
         </div>
       )}
-      {fresh.length > 0 && newsAt === pathname && <NewHere ids={fresh} pathname={pathname} close={closeNews} />}
+      {fresh.length > 0 && newsAt === pathname && <NewHere ids={fresh} everywhere={[...new Set(Object.values(news).flat())]} pathname={pathname} close={closeNews} />}
     </nav>
   );
 }

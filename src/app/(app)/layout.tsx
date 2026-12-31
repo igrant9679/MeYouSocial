@@ -148,7 +148,7 @@ html[data-theme="dark"] .ws-brand {
     membership.role === "ADMIN" ? currentIncident() : Promise.resolve(null),
     badgesRead,
     // Which pages wear the strip's "new" mark for this person (lib/whats-new-pages.ts).
-    newsFor(user.id, membership.role, membership.createdAt).then((n) => newsByPage(n.entries)).catch(() => ({})),
+    newsFor(user.id, membership.role, membership.createdAt.getTime()).then((n) => newsByPage(n.entries)).catch(() => ({})),
   ]);
   const workspaceChoices = activeChoices.map((w) => ({ id: w.id, name: w.name, badge: badges.get(w.id) ?? null }));
   // A free trial's standing (2026-11-26, lib/workspace-hold.ts) — its days and allowance, for the

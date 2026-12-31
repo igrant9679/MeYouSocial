@@ -23,7 +23,7 @@ import { SubmitButton } from "@/components/SubmitButton";
  * same entries, the same "Got it".
  */
 export async function WhatsNew({ userId, role, joinedAt, folded = false }: { userId: string; role: Role; joinedAt: Date; folded?: boolean }) {
-  const news = await newsFor(userId, role, joinedAt);
+  const news = await newsFor(userId, role, joinedAt.getTime());
   const entries = sinceLastLook(news.entries, news.dismissed);
   if (!entries.length) return null;
   const shown = entries.slice(0, CARD_MAX);
