@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { amountsIn, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { amountsIn, unsourcedIn, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -85,5 +85,16 @@ const site = "- 165M+ applications processed — Stated on https://acme.example/
 check("a big figure needs one word in common, a small one two", !inventedIn("45,000 members rely on us every day.", site).length && !inventedIn("165,000,000 applications so far.", site).length && inventedIn("Cut costs by 15% with us.", site).length === 1);
 check("⚠ a link to the home page, or to the page a Brand figure came from, sources nothing", ["https://acme.example/", "https://acme.example", "https://law.example"].every((u) => is(`About 40% of renewals are lost, says <a href="${u}">Acme</a>.`, { facts: site, brief: "" })));
 check("…a page the writer was given does", !is('The match is <a href="https://law.example/match">15%</a> of the award.', { facts: site, brief: "" }));
+// An article that is already there: read, never changed (31 December 2026).
+const old = (html: string, o: { facts?: string; settled?: string[]; own?: string } = {}) => unsourcedIn(html, o.facts ?? "", (o.settled ?? []).map((claim) => ({ claim })), o.own ?? "https://www.acme.example/");
+const stored = "<h2>Why 40% leave</h2><p>Viewers retain 95% of a message in a video. Plan early.</p><ul><li>Research shows that short forms work</li></ul><table><tr><td>40%</td></tr></table>";
+check("an old article: what it states with nothing to show for it, not its headings or a table's bare figures", old(stored).join("|") === "Viewers retain 95% of a message in a video.|Research shows that short forms work", old(stored));
+check("a link to another site's page in the same paragraph is a source", !old('<p>Renewals slip. About 40% of schools lose some. See <a href="https://nces.example/report">the report</a>.</p>').length);
+check("⚠ a link to its own site, or to a home page, is not", old('<p>About 40% of schools lose some, says <a href="https://acme.example/blog/x">our post</a>.</p>').length === 1 && old('<p>About 40% of schools lose some, says <a href="https://nces.example/">NCES</a>.</p>').length === 1);
+check("a figure on Brand, a claim already listed or called fine, and a marked one are left out", !old("<p>We serve 45,000 members.</p>", { facts: "Over 45,000 members" }).length && !old("<p>About 40% of schools lose some.</p>", { settled: ["About 40% of schools lose some."] }).length && !old("<p>About 40% of schools lose some. [NEEDS SOURCE]</p>").length);
+check("advice, a way of speaking and a page's own words are no claims", !old("<p>Take 10% to 20% of your budget and plan. Say, “A $500 gift fills one classroom.” They send 100% of their traffic to one page. It’s a static page that says, “Look at the good work we do every day.”</p>").length, old("<p>Take 10% to 20% of your budget and plan. Say, “A $500 gift fills one classroom.” They send 100% of their traffic to one page. It’s a static page that says, “Look at the good work we do every day.”</p>"));
+check("the same sentence twice is one, and entities are read as people see them", old("<p>Donors&#8217; gifts fell 40% in May.</p><p>Donors&#8217; gifts fell 40% in May.</p>").join("|") === "Donors’ gifts fell 40% in May.");
+check("⚠ a post can't promise money off as advice", inventedIn("Take 10% off your first order.", "").length === 1);
+check("what the check of a draft called fine is handed on", (() => { const r = settleDraft("<p>Award $500 to each student.</p>", { facts: "", brief: "" }, JSON.stringify({ claims: [{ n: 1, is: "fine" }], changes: [] }), id); return r.marked === 0 && r.fine?.length === 1 && takenOutOf(JSON.stringify({ fineClaims: r.fine }), "fineClaims").length === 1; })());
 console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);
 process.exit(bad ? 1 : 0);

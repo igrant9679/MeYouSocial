@@ -6666,7 +6666,8 @@ decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:
 - ⚠ A figure that is also in the title, the outline or the angle is marked, never taken out: a person may have put it there.
 - Taking one claim out can't take another with it, and no section is left with only its heading. A heading is never marked.
 - The raw draft is kept as the version "AI draft, with what was taken out"; the sentences are in `blog.draft_generated`'s `takenOut`, shown in Review.
-- It runs on what the AI just wrote, never on a stored article: a marker a person dropped must not come back.
+- It runs on what the AI just wrote, never on a stored article: a marker a person dropped must not come back. A stored one is only read ("Statements
+  with no source", below).
 - Amounts are compared by value (`amountsIn`): "165M+", "165 million" and "165,000,000" are one, and "forty percent" is 40. A big one (10,000 up)
   needs one word in common with what was given, a small one two.
 - ⚠ A link is a source only when the writer was given that page. A home page never is, nor the page a Brand figure came from ("Stated on …"): that
@@ -6698,3 +6699,19 @@ makes us different, admins) reads the site's own pages and offers what they stat
   or the draft check takes out figures the company did give.
 - It is a route (`POST /api/brand/site-facts`), not a server action: actions run one at a time, and Save would wait behind a minute of reading.
 - `lib/site-fact.ts` holds the little the browser needs; `lib/site-facts.ts` must not be imported by a client component.
+
+## ⚠ Articles that state something with no source are listed, never changed (2026-12-31, the owner's "What's the next enhancement? Choose it yourself and build it")
+
+The check of fresh drafts left everything written before it, or by hand, unread. `unsourcedIn` (`lib/draft-claims.ts`, pure) reads a stored article with the
+same patterns; `lib/unsourced.ts` runs it over articles at review, final approval and published (`npm run eval:unsourced-db`, a throwaway database). It is
+**Statements with no source** on Articles and in an article's Review (`components/Unsourced.tsx`).
+
+- ⚠ No AI, no web, and it never writes an article: no marker, no version, no `updatedAt`. A person says "It needs a source" (a `BlogCitation`, with
+  everything that brings) or "It's fine" (`blog.claim_fine` in the audit log, `fineClaims`).
+- Not listed: a sentence with a marker or a claim of its own; one Brand, a document, an expert or an answer to that article's own questions says; a
+  paragraph with a link to ANOTHER site's page (never a home page or its own site); headings; advice; "100% of".
+- ⚠ What somebody decided stays decided: `blog.citation_dropped` and the draft check's "fine" (`blog.draft_generated`) carry `fineClaims` too. A new way
+  to drop a claim writes it, or the sentence comes back.
+- Only what is on the list now can be settled (`settleUnsourced` reads again), so a browser can't list a claim the article doesn't make.
+- A claim holds an article that isn't out. At final approval it is in the Inbox too (`heldByMarker` counts the `citations` check).
+- The overview streams it: it reads every body, at most `READ_AT_MOST`.

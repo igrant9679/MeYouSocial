@@ -192,6 +192,8 @@ ChatGPT, Claude (web, app, Claude Code) and other AI apps that take an MCP addre
 
 **Handle an unsourced claim.** Inbox → the claim with no source → **Verify the source** with a URL that actually supports the sentence, or **Nobody can back this up** (shows every place that rests on it, struck out; a second press takes it out and keeps the old text as a version). Drop the claim removes only the marker and the record: the sentence stays for readers. The same button is under an article's open questions. The next sweep advances the article.
 
+**Clean up older articles.** Articles → Statements with no source → Look at them → **It needs a source** (it becomes a claim: find a source or take it out) or **It's fine**. A true figure of the company's own goes on Brand, which clears it everywhere.
+
 **Answer a knowledge question.** Inbox or the article's **Improve it** (under its text) → answer in your own words → it is woven into the article and banked in the Experts profile so it is asked once.
 
 **Telling a client by email.** Settings → Clients → the client → tick Email them when you send them something (off by default; needs their email). One email about five minutes after a send, one reminder in the last day. The client shows whether the last one went; a failed one is not retried.

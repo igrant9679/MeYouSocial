@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireMembership, canAdmin, canEdit } from "@/lib/acl";
 import { formatInZone, getPostingTimeZone, zonedParts, zonedTimeToUtc } from "@/lib/social/slots";
@@ -12,6 +13,7 @@ import { advanceBlogStatusAction } from "@/app/actions/blog";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { StateChip } from "@/components/StageShell";
 import { EmptyState } from "@/components/EmptyState";
+import { UnsourcedSection } from "@/components/Unsourced";
 import { AddLiveLink } from "@/components/AddLiveLink";
 import { FlashNotice } from "@/components/FlashNotice";
 import { languageName } from "@/lib/writing-language";
@@ -233,6 +235,9 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
           </p>
         )}
       </section>
+
+      {/* Reads every article's text, so the page doesn't wait for it. */}
+      <Suspense fallback={null}><UnsourcedSection workspaceId={workspace.id} total={n.draft_review + n.final_approval + n.published} /></Suspense>
 
       <section className="card mb-4" aria-labelledby="published" data-published>
         <div className="flex flex-wrap items-baseline gap-x-3 mb-2">

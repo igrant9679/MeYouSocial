@@ -48,6 +48,7 @@
     "eval:take-out": "tsx scripts/take-out-eval.mts",
     "eval:draft-claims": "tsx scripts/draft-claims-eval.mts",
     "eval:draft-claims-db": "tsx scripts/draft-claims-db-eval.mts",
+    "eval:unsourced-db": "tsx scripts/unsourced-db-eval.mts",
     "eval:site-facts": "tsx scripts/site-facts-eval.mts",
     "eval:site-facts-db": "tsx scripts/site-facts-db-eval.mts",
     "eval:take-out-db": "tsx scripts/take-out-db-eval.mts",

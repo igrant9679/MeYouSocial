@@ -559,7 +559,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
     // ⚠ provider, not just model: `model` is what was ASKED FOR. The 08-21
     // mock drafts audited as "claude-sonnet" while the mock had answered —
     // the ledger must record who actually replied.
-    meta: { model: res.model, provider: res.provider, claimsFlagged: claims.length, ...(checked.out.length ? { takenOut: checked.out.slice(0, 8).map((s) => s.slice(0, 240)) } : {}) },
+    meta: { model: res.model, provider: res.provider, claimsFlagged: claims.length, ...(checked.out.length ? { takenOut: checked.out.slice(0, 8).map((s) => s.slice(0, 240)) } : {}), ...(checked.fine?.length ? { fineClaims: checked.fine.slice(0, 20).map((s) => s.slice(-240)) } : {}) },
   });
   return true;
 }

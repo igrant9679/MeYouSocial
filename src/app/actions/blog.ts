@@ -668,7 +668,7 @@ export async function deleteCitationAction(formData: FormData) {
     action: "blog.citation_dropped",
     entityType: "blog_post",
     entityId: cit.postId,
-    meta: { citationId: id, claim: cit.claim.slice(0, 200), markerRemoved },
+    meta: { citationId: id, claim: cit.claim.slice(0, 200), fineClaims: [cit.claim.slice(-240)], markerRemoved },
   });
   // Dropping the claim that held the article moves it now, not next sweep.
   await advanceIfReadyCore(workspace.id, cit.postId, "dropped a claim");

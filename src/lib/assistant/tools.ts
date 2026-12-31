@@ -937,7 +937,7 @@ export const TOOLS: Tool[] = [
       await db.blogCitation.delete({ where: { id: cit.id } });
       const [{ removeMarkerForClaim }, { advanceIfReadyCore }] = await Promise.all([import("@/lib/blog-autoreview"), import("@/lib/blog-gates")]);
       const markerRemoved = await removeMarkerForClaim(cit.postId, cit.claim);
-      await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "blog.citation_dropped", entityType: "blog_post", entityId: cit.postId, meta: { citationId: cit.id, claim: cit.claim.slice(0, 200), markerRemoved, via: "assistant" } });
+      await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "blog.citation_dropped", entityType: "blog_post", entityId: cit.postId, meta: { citationId: cit.id, claim: cit.claim.slice(0, 200), fineClaims: [cit.claim.slice(-240)], markerRemoved, via: "assistant" } });
       const moved = await advanceIfReadyCore(ctx.workspaceId, cit.postId, "dropped a claim (assistant)");
       return `dropped${moved ? "; the article advanced to final approval" : ""}`;
     },

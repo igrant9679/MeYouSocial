@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-unsourced",
+    date: "2026-12-31",
+    title: "See which articles state a figure with no source",
+    body: "Articles now lists your published and nearly finished articles that state a figure, a study or a client story with nothing to show for it. Say which statements need a source, then find one or take the statement out. Nothing in an article changes by itself.",
+    href: "/publish",
+    cta: "Open Articles",
+  },
+  {
     id: "2026-12-31-site-facts",
     date: "2026-12-31",
     title: "Brand can find your figures on your own website",

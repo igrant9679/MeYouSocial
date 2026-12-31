@@ -1,6 +1,7 @@
 import { plain } from "@/lib/find-source";
+import { decodeEntities } from "@/lib/html-safety";
 import { jsonList } from "@/lib/find-answers";
-import { hasMarker, NEEDS_SOURCE } from "@/lib/citations-extract";
+import { hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
 import { editsFrom, partsOf, tidyShells, type Part } from "@/lib/take-out";
 
 /**
@@ -50,7 +51,8 @@ const HARD = [
   /\b(?:experts?|analysts?|researchers) (?:say|agree|predict|estimate|recommend|found)\b/i,
   /["“][^"”]{25,}["”],?\s*(?:says?|said|explains?|explained|notes?|noted|recalls?|adds?|added)\b/i,
   /["“][^"”]{12,}["”],?\s*(?:says?|said|explains?|explained|recalls?)\s+(?:one|an?|[A-Z][\w.]+)\s/,
-  /\b(?:says?|said|explains?|explained|noted|recalls?|adds?|added)\b[^."“]{0,60}[,:]\s*["“][^"”]{25,}/i,
+  // "A page that says …" quotes nobody, and nor does "Say, …".
+  /(?<!\bthat )(?!^say\b)\b(?:says?|said|explains?|explained|noted|recalls?|adds?|added)\b[^."“]{0,60}[,:]\s*["“][^"”]{25,}/i,
   new RegExp(`\\b(?:one|another) (?:of our |recent |[\\w-]+ ){0,4}(?:${PEOPLE})\\b[^.!?]{0,80}\\b(?:${DID})\\b`, "i"),
   new RegExp(`\\b(?:${PEOPLE}) (?:we(?:'ve|’ve| have)? (?:work|worked|helped|serve|served|partnered|spoke)|that (?:switched|moved) to)\\b`, "i"),
   /\bour (?:own )?(?:(?:[\w-]+ )?(?:clients?|customers?) (?:report|see|have|say|tell|told|save|cut)|(?:own )?(?:data|analysis|research|survey|numbers|benchmarks?))\b/i,
@@ -61,7 +63,7 @@ const HARD = [
 export type Claim = { n: number; part: number; sentence: string; hard: boolean; /** In the title, the outline or the angle: marked, never taken out. */ mentioned: boolean };
 export type Given = { /** What the company told the writer, and the live version of a refresh. */ facts: string; /** Title, outline, angle: may be a person's words, may be the AI's. */ brief: string };
 
-const text = (html: string) => html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;|&ldquo;|&rdquo;/g, '"').replace(/&#39;|&rsquo;|&lsquo;/g, "'").replace(/\s+/g, " ").trim();
+const text = (html: string) => decodeEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;|&ldquo;|&rdquo;/g, '"').replace(/&#39;|&rsquo;|&lsquo;/g, "'")).replace(/\s+/g, " ").trim();
 /** A block's sentences with their markup. A marker written after the full stop stays with the sentence it is about. */
 export function sentencesOf(inner: string): string[] {
   const out: string[] = [];
@@ -92,14 +94,18 @@ export const telling = (amount: string) => Number(amount) >= 10_000;
 const words = (s: string) => new Set(plain(s).match(/\p{L}{4,}/gu) ?? []);
 /** Text pasted from a PDF or an email breaks its lines in mid-sentence ("…has\nprocessed over 165 million…"): one sentence again. A list keeps its lines. */
 export const unwrap = (s: string) => s.replace(/\r\n?/g, "\n").replace(/(?<![.!?:;])[ \t]*\n[ \t]*(?=\p{Ll})|(?<=(?:,|\b(?:and|or|of|the|a|an|for|to|in|on|by|with|from|than|over)))[ \t]*\n[ \t]*(?=[\p{L}\d$€£])/gu, " ");
+// The last source, read into passages: a list of articles asks the same one hundreds of times.
+let lastRead: { source: string; passages: { has: string[]; w: Set<string> }[] } | null = null;
+const passagesOf = (source: string) => {
+  if (lastRead?.source !== source) lastRead = { source, passages: unwrap(source).split(/(?<=[.!?])\s+|\n+/).filter((p) => p.trim()).map((p) => ({ has: amountsIn(p), w: words(p) })) };
+  return lastRead.passages;
+};
 /** Whether one passage of `source` says it: the sentence's figures, and enough of its words. */
 export function says(source: string, sentence: string): boolean {
   const figures = amountsIn(sentence), want = [...words(sentence)];
   const need = figures.length ? Math.min(figures.every(telling) ? 1 : 2, want.length) : Math.max(3, Math.ceil(want.length * 0.6));
-  return unwrap(source).split(/(?<=[.!?])\s+|\n+/).some((p) => {
-    const has = amountsIn(p);
+  return passagesOf(source).some(({ has, w }) => {
     if (figures.some((f) => !has.includes(f))) return false;
-    const w = words(p);
     return want.filter((x) => w.has(x)).length >= need;
   });
 }
@@ -142,7 +148,7 @@ export const CLAIMS_SYSTEM =
 export const askFor = (parts: Part[], claims: Claim[]): string =>
   `The sentences:\n${claims.map((c) => `${c.n}. (part ${c.part + 1}) ${c.sentence}`).join("\n")}\n\nThe parts they stand in:\n${[...new Set(claims.map((c) => c.part))].map((i) => `[${i + 1}] (${parts[i].tag}) ${parts[i].inner}`).join("\n")}`;
 
-export type Checked = { body: string; /** What the draft said and no longer says. */ out: string[]; marked: number };
+export type Checked = { body: string; /** What the draft said and no longer says. */ out: string[]; marked: number; /** Said by the AI to be no claim: not asked about again (`unsourcedIn`). */ fine?: string[] };
 
 /** Headings with nothing under them. */
 const bare = (html: string) => (html.match(/<h([2-6])\b[^>]*>(?:(?!<\/h\1>)[\s\S])*<\/h\1>\s*(?=<h[12]\b|$)/gi) ?? []).length;
@@ -195,7 +201,7 @@ export function settleDraft(body: string, given: Given, raw: string | null, clea
   if (bare(done.body) > bare(body)) { edits.clear(); done = build(edits); }
   const after = text(partsOf({ body: done.body }).map((p) => p.inner).join(" "));
   for (const c of claims) if (edits.has(c.part) && !after.includes(c.sentence)) said.add(c.sentence);
-  return { body: done.body, out: [...said], marked: done.marked };
+  return { body: done.body, out: [...said], marked: done.marked, fine: [...fine] };
 }
 
 /** An idea that rests on a figure or a study the listening didn't bring. Its title would become the article's. */
@@ -205,10 +211,10 @@ export const restsOnInvented = (title: string, heard: string): boolean =>
 /** The line on the article. Null when nothing was taken out. */
 export const outLine = (n: number): string | null => (n ? `${n === 1 ? "One statement was" : `${n} statements were`} taken out of the AI draft before it was kept: nobody gave the writer a source.` : null);
 
-/** What was taken out of a draft, from its audit row. */
-export function takenOutOf(meta: string | null | undefined): string[] {
+/** What was taken out of a draft (or `fineClaims`: what its check called no claim), from its audit row. */
+export function takenOutOf(meta: string | null | undefined, key: "takenOut" | "fineClaims" = "takenOut"): string[] {
   try {
-    const list = (JSON.parse(meta ?? "") as { takenOut?: unknown } | null)?.takenOut;
+    const list = (JSON.parse(meta ?? "") as Record<string, unknown> | null)?.[key];
     return Array.isArray(list) ? list.filter((s): s is string => typeof s === "string" && !!s) : [];
   } catch { return []; }
 }
@@ -216,7 +222,7 @@ export function takenOutOf(meta: string | null | undefined): string[] {
 // A post is short, goes out by itself and has no marker to wait on: it says only what the writer was given.
 
 /** Advice or an example, whose number is the reader's to choose. ⚠ Never "Save 40%" or "Spend 40% less": those promise something. */
-const ADVICE = /^[^\p{L}\d]*(?:aim (?:for|at|to)|set (?:aside|a|an)|try|say your?|imagine|suppose|ask|budget|block|give 1[01]0|if (?:you|your [\w-]+) (?:raise|award|give|have|get|need|want|run|receive|ask))\b(?!.*\b(?:more|less|fewer|faster|higher|lower)\b)/iu;
+const ADVICE = /^[^\p{L}\d]*(?:aim (?:for|at|to)|set (?:aside|a|an)|take \d+|try|say(?=,)|say your?|imagine|suppose|ask|budget|block|give 1[01]0|if (?:you|your [\w-]+) (?:raise|award|give|have|get|need|want|run|receive|ask))\b(?!.*\b(?:more|less|fewer|faster|higher|lower|off|discount)\b)/iu;
 
 /** What a post states that nobody gave its writer. `facts` = everything the writer may lean on, as text or HTML. */
 export const inventedIn = (post: string, facts: string): string[] =>
@@ -234,4 +240,29 @@ export async function settleInvented(raw: string, facts: string, rewrite: (post:
   if (!said.length) return raw;
   const again = await rewrite(raw, withoutInvented(said)).catch(() => null);
   return again?.trim() && !inventedIn(again, facts).length ? again : null;
+}
+
+// An article that is already there (written before the check, or by hand) is only read, never changed.
+
+const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
+
+/**
+ * What a stored article states with nothing to show for it: no marker, no link to another site's page in the same paragraph, nothing on Brand or from an
+ * expert that says it, and no row of its own (`settled`: claims listed or verified, and what a person or the check of the draft called fine).
+ */
+export function unsourcedIn(body: string, facts: string, settled: { claim: string }[], own: string): string[] {
+  const out: string[] = [];
+  for (const p of partsOf({ body })) {
+    // What a heading says is said again under it.
+    if (/^h[1-6]$/.test(p.tag)) continue;
+    if (linksIn(p.inner).some((u) => host(u) !== host(own) && /^https?:\/\/[^/]+\/./i.test(u))) continue;
+    for (const s of sentencesOf(p.inner)) {
+      const said = text(s);
+      // "100% of their traffic" is a way of speaking.
+      if (!hardIn(said) && amountsIn(said).join() === "100") continue;
+      if (words(said).size < 2 || !open(s, { facts, brief: "" }) || (!hardIn(said) && ADVICE.test(said))) continue;
+      if (!hasRow(settled, said) && !out.includes(said)) out.push(said);
+    }
+  }
+  return out;
 }
