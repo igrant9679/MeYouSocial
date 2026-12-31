@@ -34,6 +34,15 @@ try {
   await arrive();
   check("who has looked hears about the next one; who hasn't has one still", (await rows(bob.id)).length === 2 && (await rows(ann.id)).length === 1);
   check("still waiting: nothing closes", (await settleNotices(ws.id)) === 0);
+  // Bob's first notice was read; Ann still has hers. Two days on, Jo writes again.
+  const old = async (kind: string) => db.notification.updateMany({ where: { workspaceId: ws.id, kind, readAt: null }, data: { createdAt: new Date(Date.now() - 48 * 3_600_000) } });
+  await old("message"); await arrive();
+  const anns = await rows(ann.id);
+  check("⚠ days later it is news again: a new notice on top, the old one closed", anns.length === 2 && anns[0].settled === "A newer notice says the same." && !anns[1].readAt && anns[1].body?.startsWith(`“Hello ${seq}”`) === true && Date.now() - anns[1].createdAt.getTime() < 60_000, anns.map((r) => [r.title, r.settled]));
+  await db.notification.deleteMany({ where: { workspaceId: ws.id, settled: "A newer notice says the same." } });
+  await db.zernioAccount.create({ data: { workspaceId: ws.id, accountId: "acc", platform: "facebook", status: "connected", username: "ourpage", displayName: "Our Page" } });
+  const own = await Promise.all(["Our Page", "@OurPage"].map((authorName) => arrive({ kind: "comment", threadId: "post0", authorName })));
+  check("⚠ our own comment under our post tells nobody", own.every((r) => r.body.ignored === "our own comment") && !(await rows()).some((r) => r.entityId === "post0"), own);
   await arrive({ kind: "comment", threadId: "post1" });
   const under = async (id = ann.id) => (await rows(id)).filter((r) => r.kind === "post_comment");
   check("a comment is a notice of its own, opening the post", (await rows()).length === 5 && (await under())[0]?.title === "Jo Baker commented on your Facebook post" && (await under())[0].url === "/social/engage?post=post1&acct=acc", await under());
@@ -63,6 +72,16 @@ try {
   check("found once", (await watchReviews(new Date(), read)) === 0 && (await about("g1")).length === 1);
   const late = await recordInbox(ws.id, `late${tag}`, { kind: "review", platform: "googlebusiness", accountId: "goog", threadId: "accounts/1/reviews/g1", authorName: "Kim", preview: "★★☆☆☆ 2/5 — About g1" }, true);
   check("⚠ a notice that comes after it, under another id, is the same review", late.body.ignored !== undefined && (await rows(ann.id)).filter((r) => r.kind === "customer_review").length === 2, late);
+  // A notice names a review one way, the list another: Engage knows the list's name.
+  await recordInbox(ws.id, `other${tag}`, { kind: "review", platform: "googlebusiness", accountId: "goog", threadId: "accounts/1/reviews/g2", authorName: "Kim", preview: "★★☆☆☆ 2/5 — About g2" }, false);
+  await db.socialInboxItemState.create({ data: { workspaceId: ws.id, kind: "review", targetId: "g3", state: "aside", actorId: ann.id } });
+  reviews = [g("g1"), g("g2"), g("g3")];
+  const more = await watchReviews(new Date(), read);
+  const named = await about("g2");
+  check("⚠ a review told under another name takes the list's, so its notice opens it and can close", more === 0 && named.length === 1 && named[0].url === "/social/engage?review=g2" && !(await about("accounts/1/reviews/g2")).length, { more, named });
+  check("⚠ one somebody already set aside in Engage is not announced after it", !(await about("g3")).length);
+  await markAnswered(ws.id, "g2"); await settleNotices(ws.id);
+  check("…and closes when it is answered", !!(await about("g2"))[0].settled);
   reviews = [g("g1", { hasReply: true })];
   await watchReviews(new Date(), read); await settleNotices(ws.id);
   check("answered on Google itself: its notice closes", !!(await about("g1"))[0].settled);

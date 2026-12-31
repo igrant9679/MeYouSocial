@@ -23,7 +23,10 @@ async function whoAnswers(workspaceId: string, kind: ArrivalKind, key: string): 
 const waitingComments = (workspaceId: string, e: Arrival) =>
   db.socialInboxEvent.findMany({ where: { workspaceId, kind: "comment", threadId: e.threadId, accountId: e.accountId, readAt: null }, orderBy: [{ receivedAt: "desc" }, { id: "desc" }], take: 200 });
 
-/** Something arrived. Someone whose notice of this thread is still unread gets the newest words in it, not a second one. */
+/** Words written within the hour go into the notice already there. Later ones are news again: a new notice, on top of the list, with its alert. */
+const SAME_NOTICE_MS = 60 * 60_000;
+
+/** Something arrived. Someone whose notice of this thread is new and unread gets the newest words in it, not a second one. */
 export async function tellAboutArrival(workspaceId: string, e: Arrival): Promise<void> {
   const kind = arrivalKind(e.kind), about = ARRIVAL[kind], key = threadKey(e);
   const tell = async () => {
@@ -35,8 +38,10 @@ export async function tellAboutArrival(workspaceId: string, e: Arrival): Promise
       said = newComment(waiting[0], waiting.length);
     }
     const open = { workspaceId, kind: about.notice, entityId: key, readAt: null };
+    // ⚠ Only quietly rewritten, a notice from Monday said nothing of Friday's message to someone who hadn't opened it.
+    await db.notification.updateMany({ where: { ...open, createdAt: { lt: new Date(Date.now() - SAME_NOTICE_MS) } }, data: { readAt: new Date(), settled: SAID_AGAIN } });
     const [people, told] = await Promise.all([whoAnswers(workspaceId, kind, key), db.notification.findMany({ where: open, select: { userId: true } })]);
-    if (told.length && e.preview) await db.notification.updateMany({ where: open, data: said });
+    if (told.length && (e.preview || kind === "comment")) await db.notification.updateMany({ where: open, data: said });
     const has = new Set(told.map((t) => t.userId));
     const userIds = people.filter((id) => !has.has(id));
     if (userIds.length) await notify({ workspaceId, kind: about.notice, ...said, path: threadLink(e), entityType: about.type, entityId: key, userIds });

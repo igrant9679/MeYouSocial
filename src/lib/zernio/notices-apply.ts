@@ -101,6 +101,13 @@ export async function recordInbox(workspaceId: string, eventId: string, e: Inbox
     },
     select: { id: true },
   })) return ok({ ignored: "already recorded" });
+  // ⚠ Our own comment under our post (the first comment Publisher adds, an answer given in the network's app) is nothing
+  // to answer. The networks mostly mark it as ours; where one doesn't, the name does.
+  if (e.kind === "comment" && e.authorName) {
+    const us = await db.zernioAccount.findFirst({ where: { workspaceId, accountId: e.accountId }, select: { username: true, displayName: true } });
+    const plain = (s: string | null | undefined) => (s ?? "").trim().replace(/^@/, "").toLowerCase();
+    if (plain(e.authorName) && [us?.username, us?.displayName].some((x) => plain(x) === plain(e.authorName))) return ok({ ignored: "our own comment" });
+  }
   const row = { kind: e.kind, platform: (e.platform ?? "").toLowerCase(), accountId: e.accountId, threadId: e.threadId, authorName: e.authorName?.slice(0, 120) || null, preview };
   const fresh = await db.socialInboxEvent.createMany({ data: [{ workspaceId, eventId: id, ...row }], skipDuplicates: true });
   if (!fresh.count) return ok({ ignored: "already recorded" });

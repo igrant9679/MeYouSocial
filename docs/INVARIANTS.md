@@ -6922,7 +6922,7 @@ sending are `lib/social/message-notices-run.ts` (`npm run eval:message-notices-d
 
 - ⚠ Sent once per arrival: `recordInbox` tells only when its row is new, so a redelivery tells nobody. Two lines written in a row are one notice: the second waits for the first's lock and puts its words there. ⚠ A lock that can't be had never means silence.
 - ⚠ `conversation.started` is not an arrival: Zernio sends it when EITHER side opens a conversation, with our own words in it when that was us, and their first message comes as `message.received` too. It is answered and dropped in both versions.
-- One unread notice per person and thread: the next message changes its words. Who has opened theirs gets a new one.
+- One unread notice per person and thread: a message within the hour changes its words. ⚠ A later one closes it ("a newer notice says the same") and makes a new one, with its alert: rewritten only, a notice from Monday stayed at Monday's place and said nothing of Friday's message. Who has opened theirs gets a new one either way.
 - To whoever has the thread, if they are still an active editor or admin; else to all of those. A viewer can't answer and isn't told.
 - The last call (`remindAt`): three hours before the end, or 17:00 before it when that falls between 20:00 and 08:00 where the workspace posts. Once per arrival, by a `WebhookReceipt` made before it is sent; the time runs from their newest message.
 - "Waiting" is `SocialInboxEvent.readAt` being empty: a reply sent in Engage (`markAnswered`), Read, Set aside and Mark all seen fill it, and the notice closes (`lib/notice-settle.ts`). Answering one comment fills it for what that person wrote under the post.
@@ -6930,7 +6930,17 @@ sending are `lib/social/message-notices-run.ts` (`npm run eval:message-notices-d
 - No email by default, and no `KIND_GROUP` in `lib/team-chats.ts`: a customer's words don't go to a shared chat.
 - A comment under one of our posts (`post_comment`) and a review (`customer_review`) are told the same way, since the same day; `ARRIVAL` pairs each with its notice, its type and Engage's name for it. Neither has a time limit, so neither has a last call, and no text says 24 hours about them (the Inbox counted a Facebook review as a message with a limit until then).
 - Comments share one notice per post: it says how many wait and quotes the newest, read from `SocialInboxEvent` when it is written. On a busy post a comment steps back once a later one is there. They alert nobody unless the person ticked it; a review alerts.
-- ⚠ A review isn't left to the webhook, which may not ask for them: `watchReviews` (`lib/social/review-watch.ts`, hourly, reads only) records what is on Google's or Facebook's list, a week old at most, unanswered, on an account of THIS workspace. The same review by both ways, even under two ids, counts once (`recordInbox`). One answered on the network's own site stops waiting.
+- ⚠ Our own comment under our post tells nobody: the network's own mark, else the account's name (`recordInbox`).
+- ⚠ A review isn't left to the webhook, which may not ask for them: `watchReviews` (`lib/social/review-watch.ts`, hourly, reads only) records what is on Google's or Facebook's list, a week old at most, unanswered, on an account of THIS workspace. The same review by both ways, even under two ids, counts once (`recordInbox`), and takes the id the LIST gives it (`takeListName`): Engage opens, answers and sets aside by that one, so under another its notice never closed. One already marked read or set aside in Engage isn't announced after it. One answered on the network's own site stops waiting.
+
+## ⚠ A reply being written in Engage is kept until it is sent (2026-12-31)
+
+Every action on Engage answers by opening the page again, which makes the reply box anew: a reply the network refused was gone with the refusal, and so were
+words half typed when somebody pressed Mark read. `lib/social/reply-keep.ts` (pure, `npm run eval:engage`); `InboxReply` reads and writes `sessionStorage`.
+
+- One entry per person answered (`keepAs`, the box's own `key`), in this browser tab only. A new `InboxReply` names both.
+- ⚠ Words that went out never come back: a press marks them `sent`, and an "ok" drops every entry so marked, also the one a submission for approval left under the box's earlier name. No answer at all brings them back with a line that says to look first.
+- ⚠ A refused answer to ONE comment comes back still answering it (`to` in `back`; `engageReturn` drops it on "ok" only). Without it the second try went out as a new comment on the post.
 
 ## ⚠ "Write a reply" in Engage suggests, a person sends (2026-12-31, the owner's "Fix what you find, then take the next step")
 
