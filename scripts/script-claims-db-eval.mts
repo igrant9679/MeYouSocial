@@ -46,6 +46,9 @@ try {
   const b = await backedScript(ws.id, s.id);
   check("what is written from the script leaves it out", !b.body.includes("74") && b.body.includes("Who checks it?") && b.title.includes("don't repeat"), b);
 
+  const bare = await make({ body: null });
+  check("a script with no words yet still has its title read, and its writer is told", (await scriptSays(ws.id, bare.id)).title === bare.title && (await backedScript(ws.id, bare.id)).title.includes("don't repeat"));
+
   const claim = "Your program pays out $74 million a year.";
   reply = "Your program pays out $92 million a year.";
   const again = await reword(ws.id, s.id, claim, user.id);

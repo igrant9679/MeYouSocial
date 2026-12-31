@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import type { ScriptSays } from "@/lib/script-claims-run";
 
 /** Over a script's words: what it says and nobody gave its writer, each with a person's two answers (lib/script-claims.ts). ⚠ Never inside another form. */
-export function ScriptClaims({ scriptId, says, editor }: { scriptId: string; says: ScriptSays; editor: boolean }) {
+export function ScriptClaims({ scriptId, says, editor, written }: { scriptId: string; says: ScriptSays; editor: boolean; /** The script has words. */ written: boolean }) {
   const n = says.claims.length + (says.title ? 1 : 0);
   if (!n) return null;
   const say = (claim: string, what: "fine" | "reword", label: string, pending: string, title: string) => (
@@ -26,7 +26,7 @@ export function ScriptClaims({ scriptId, says, editor }: { scriptId: string; say
       </summary>
       <div className="px-3 pb-3 flex flex-col gap-2">
         <p className="m-0 text-[var(--mute)]">
-          Check {n === 1 ? "this" : "these"} before filming: {n === 1 ? "it isn't" : "they aren't"} on Brand, in the channel&apos;s own description or memory, in this script&apos;s plan or in its sources. A true figure about your own company belongs on <Link href="/brand#different" className="underline">Brand</Link>: no script lists it then.
+          Check {n === 1 ? "this" : "these"} {written ? "before filming" : "before the script is written"}: {n === 1 ? "it isn't" : "they aren't"} on Brand, in the channel&apos;s own description or memory, in this script&apos;s plan or in its sources. A true figure about your own company belongs on <Link href="/brand#different" className="underline">Brand</Link>: no script lists it then.
         </p>
         <ul className="m-0 p-0 list-none flex flex-col gap-2">
           {says.title && (

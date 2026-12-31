@@ -6735,6 +6735,7 @@ them, each time the script is opened; `lib/script-claims-run.ts` has the data (`
   memory, the plan's answers, the builder's frame, payoffs and sources, attached research.
 - ⚠ Everything written FROM a script reads `backedScript`, never `body`: promotion posts, the blog version, the builder's description, a Short. The
   exports, the teleprompter and Compose's saved texts are the script as it is; the Publish page says how many statements are open.
+- The title is read before there are words (on the Plan), and the three outline writers get it from `backedScript`, which says not to repeat an unbacked one.
 - "It's fine" is `script.claim_fine` (`fineClaims`) in the audit log; a Short keeps what was said of its long script. Only what is listed can be settled.
 - "Say it without this" is a person's press: one sentence, read back, refused when it states another made-up thing; the old text is a version first, and
   the write is only over the text that was read. Not while an agent run is writing.

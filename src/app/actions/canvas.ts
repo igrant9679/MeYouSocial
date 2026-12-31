@@ -16,6 +16,7 @@ import { systemForOutline, systemForScript, systemForImprove, HUMANIZE_SYSTEM } 
 import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 import { outlineForRestore, snapshotScript } from "@/lib/script-versions";
 import { bodyHash } from "@/lib/blog-gates";
+import { backedScript } from "@/lib/script-claims-run";
 
 // Helper — load + authorize a script.
 async function load(scriptId: string) {
@@ -138,6 +139,8 @@ export async function generateOutlineAction(formData: FormData) {
 
   const outline = readJson<{ questions?: Record<string, string>; markdown?: string }>(script.outline ?? null, {});
   const audienceKQ = readJson<string[]>(script.channel.audience?.keyQuestions ?? null, []);
+  // A title that states what nobody has backed says so to the writer (lib/script-claims.ts).
+  const working = (await backedScript(script.channel.workspaceId, script.id)).title;
 
   const result = await llm.complete({
     purpose: "script.canvas",
@@ -153,7 +156,7 @@ export async function generateOutlineAction(formData: FormData) {
     }),
     messages: [
       { role: "user", content: [
-        `Title: ${script.title}`,
+        `Title: ${working}`,
         outline.questions?.takeaway ? `Main takeaway: ${outline.questions.takeaway}` : "",
         outline.questions?.concerns ? `Audience concerns: ${outline.questions.concerns}` : "",
         outline.questions?.points ? `Points to cover: ${outline.questions.points}` : "",

@@ -20,5 +20,5 @@ export async function settleScriptClaimAction(formData: FormData) {
     said = ok ? "Noted as fine. It won't be listed again." : "That isn't in the script any more, or somebody has dealt with it.";
   }
   revalidatePath(`/scripts/${id}`);
-  redirect(`/scripts/${encodeURIComponent(id)}?tab=script&${ok ? "flash" : "flashErr"}=${encodeURIComponent(said)}`);
+  redirect(`/scripts/${encodeURIComponent(id)}?${ok ? "flash" : "flashErr"}=${encodeURIComponent(said)}`);
 }

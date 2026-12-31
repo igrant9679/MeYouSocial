@@ -121,6 +121,8 @@ export function registerAgentJobs() {
 
       // ── 2. Outline ─────────────────────────────────────────────────────
       await mark("outline", { status: "running", startedAt: new Date().toISOString() });
+      // A title that states what nobody has backed says so to the writer (lib/script-claims.ts).
+      const working = (await (await import("@/lib/script-claims-run")).backedScript(script.channel.workspaceId, scriptId)).title;
       const outlineRes = await keptReply(ctx, "agent:outline", () => llm.complete({
         purpose: "script.agent",
         ...call,
@@ -133,7 +135,7 @@ export function registerAgentJobs() {
           template: templateName,
           memory,
         }),
-        messages: [{ role: "user", content: `Title: ${script.title}\n\nResearch:\n${researchText}` }],
+        messages: [{ role: "user", content: `Title: ${working}\n\nResearch:\n${researchText}` }],
       }));
       const outline = real(outlineRes, "outline");
       if (await isCancelled()) return await finish("cancelled", "Cancelled before the outline was written.");

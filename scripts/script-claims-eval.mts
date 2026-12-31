@@ -41,7 +41,7 @@ check("a title Brand backs, and one a person called fine", !titleClaims("How We 
 // Every writer is told, and everything written from a script reads what is backed.
 check("the outline and the script writers are told", [P.systemForOutline({ channelName: "A", niche: "n", differentiation: "", audienceKQ: [], voice: "", template: "" }), P.systemForScript({ channelName: "A", niche: "n", voice: "", template: "", lengthGuide: "" })].every((s) => s.includes(P.NOTHING_MADE_UP)));
 check("so are the passes that rewrite one", [P.HUMANIZE_SYSTEM, P.systemForImprove("x"), readFileSync("src/lib/jobs/agent.ts", "utf8")].every((s) => /Add no figure, study, quotation, customer or result/.test(s)));
-for (const f of ["src/lib/shorts.ts", "src/app/actions/publish.ts", "src/app/actions/builder.ts"]) check(`⚠ ${f} writes from backedScript`, readFileSync(f, "utf8").includes("backedScript("));
+for (const f of ["src/lib/jobs/agent.ts", "src/app/actions/canvas.ts", "src/app/api/scripts/[id]/generate/route.ts", "src/lib/shorts.ts", "src/app/actions/publish.ts", "src/app/actions/builder.ts"]) check(`⚠ ${f} writes from backedScript`, readFileSync(f, "utf8").includes("backedScript("));
 
 console.log(bad ? `${bad} of ${n} failed` : `script-claims: all ${n} passed`);
 process.exit(bad ? 1 : 0);

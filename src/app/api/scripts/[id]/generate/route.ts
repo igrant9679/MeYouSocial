@@ -52,7 +52,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const userContent = stage === "outline"
     ? [
-        `Title: ${script.title}`,
+        `Title: ${(await (await import("@/lib/script-claims-run")).backedScript(workspace.id, script.id)).title}`,
         outline.questions?.takeaway ? `Main takeaway: ${outline.questions.takeaway}` : "",
         outline.questions?.concerns ? `Audience concerns: ${outline.questions.concerns}` : "",
         outline.questions?.points ? `Points to cover: ${outline.questions.points}` : "",

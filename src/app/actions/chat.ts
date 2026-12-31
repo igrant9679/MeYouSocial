@@ -9,6 +9,7 @@ import { readJson } from "@/lib/db/json";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { cleanTitle } from "@/lib/list-marker";
 import { softLimitProblem } from "@/lib/soft-limits";
+import { NOTHING_MADE_UP } from "@/lib/canvas/prompts";
 
 // createChatAction retired 2026-09-09: the ideation chat is the assistant now.
 // What remains serves the canvas chat that belongs to a script (/chat/<id>).
@@ -99,7 +100,8 @@ Voice profile (truncated): ${(voice?.data ?? "").slice(0, 600)}
 ${memoryLines ? `\nChannel Memory (durable facts — ALWAYS respect these):\n${memoryLines}\n` : ""}
 ${starredResearch ? `\nStarred research (persisted across all scripts,):\n${starredResearch}\n` : ""}${extraContext}
 Attached context items:
-${contextLines || "(none)"}`;
+${contextLines || "(none)"}
+${NOTHING_MADE_UP}`;
 
   const history = [...chat.messages].reverse().map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
   // channel → workspace → env, then a model this workspace can actually reach;

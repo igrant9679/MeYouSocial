@@ -120,13 +120,15 @@ export default async function CanvasPage({
   );
 
   // What the words state and nobody gave their writer (2026-12-31): read here, whoever wrote them; not while a run is writing them.
-  const says = activeTab === "script" && hasBody && !inFlight ? await scriptSays(workspace.id, script.id) : null;
+  // The title is read before there are words too: the agent would write the script on it.
+  const all = activeTab !== "shots" && !inFlight ? await scriptSays(workspace.id, script.id) : null;
+  const says = all && activeTab === "plan" ? { ...all, claims: [] } : all;
 
   // Over the words: the agent's progress, and who last wrote this part (E-VID-13; nothing for text written before stamps existed).
   const above = (
     <>
       {latest && <AgentPanel scriptId={script.id} runId={latest.id} initialStatus={latest.status} />}
-      {says && <ScriptClaims scriptId={script.id} says={says} editor={editor} />}
+      {says && <ScriptClaims scriptId={script.id} says={says} editor={editor} written={hasBody} />}
       {activeTab !== "shots" && (activeTab === "plan" ? script.outlineBy : script.bodyBy) && (
         <div className="flex justify-end" data-provenance-row>
           <ProvenanceChip stamp={activeTab === "plan" ? script.outlineBy : script.bodyBy} what={activeTab === "plan" ? "outline" : "script"} timeZone={tz} />
