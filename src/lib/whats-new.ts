@@ -49,7 +49,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     on: ["/blog"],
     date: "2026-12-31",
     title: "Buttons that use the AI say how it went",
-    body: "An article's Improve menu, the rewrite of one section, Find what to improve, the picture briefs, the draft itself and others used to end in silence, whether they had worked or not. Each now says at the top what it made, or why it made nothing: everything is paused, the AI provider refuses, the article is protected. Title ideas no longer state a figure nobody has a source for.",
+    body: "An article's Improve menu, the rewrite of one section, Find what to improve, the picture briefs, the draft itself and others used to end in silence, whether they had worked or not. Each now says at the top what it made, or why it made nothing: everything is paused, the AI provider refuses, the article is protected. A rewritten section also keeps its pictures, and title ideas no longer state a figure nobody has a source for.",
     href: "/blog",
   },
   {

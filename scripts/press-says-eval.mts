@@ -4,6 +4,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { failureSays, pressSays } from "../src/lib/press-says";
+import { keepFromSection } from "../src/lib/richtext";
 
 let n = 0, bad = 0;
 const check = (what: string, ok: boolean, got?: unknown) => { n++; if (!ok) { bad++; console.error(`  ✗ ${what}`, got ?? ""); } };
@@ -16,6 +17,14 @@ check("a plain page", goesTo("/blog/a1", "ok", "Done & dusted.") === "/blog/a1?f
 check("⚠ an address with a query and an anchor keeps both, the anchor last", goesTo("/blog/a1?open=search#group-search", "err", "No.") === "/blog/a1?open=search&flashErr=No.#group-search", goesTo("/blog/a1?open=search#group-search", "err", "No."));
 check("a long reason is cut, not refused", decodeURIComponent(goesTo("/x", "err", "a".repeat(900))).length < 420);
 check("what a maker said, on one line", failureSays("Not made.", new Error("a\n  b")) === "Not made. a b" && failureSays("Not made.", "why") === "Not made. why");
+
+const WAS = '<h2>Flour</h2><p>Use <a href="https://a.example/rye">rye</a>.</p><figure><img src="/x/loaf.jpg" alt="A loaf"><figcaption>Day one</figcaption></figure><img src="/x/oven.jpg">';
+const k = keepFromSection(WAS, "<h2>Flour</h2><p>Weigh it.</p><p>Then mix.</p>");
+check("⚠ a rewritten section keeps its pictures, caption and all, after its first paragraph", k.pictures === 2 && k.html.startsWith("<h2>Flour</h2><p>Weigh it.</p>\n<figure>") && k.html.includes("Day one") && k.html.endsWith("<p>Then mix.</p>") && k.html.split("loaf.jpg").length === 2, k);
+check("a link that went is counted", k.linksGone === 1);
+const same = keepFromSection(WAS, WAS.replace("Use", "Take"));
+check("what the answer kept is not doubled", same.pictures === 0 && same.linksGone === 0 && same.html === WAS.replace("Use", "Take"), same);
+check("a section without a paragraph gets its picture at the end", keepFromSection(WAS, "<h2>Flour</h2>").html.endsWith('<img src="/x/oven.jpg">'));
 
 const DIR = "src/app/actions/";
 const ASKS = /\bllm\.complete\(|\bimages\.generate\(|\.speak\(|\baskAboutImage\(/;

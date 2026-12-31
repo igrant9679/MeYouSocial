@@ -73,7 +73,7 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "I pressed an AI button and nothing changed. Why?",
-        a: "The line at the top of the page says why. Since 31 December 2026 every button that asks the AI ends with a sentence: what it made, or what stopped it.\n\n- **Everything is paused**: resume it under Settings → Automation.\n- **A provider is refusing** this workspace's calls (out of credits, a rejected key): the sentence names it. Fix it under Settings → Keys.\n- **The article is protected from rewrites**: turn the protection off first.\n- **The answer couldn't be used**: nothing was changed, so press again.\n- **Every title it wrote stated a figure nobody has a source for**: none is shown. Try again, or write your own.",
+        a: "The line at the top of the page says why. Since 31 December 2026 every button that asks the AI ends with a sentence: what it made, or what stopped it.\n\n- **Everything is paused**: resume it under Settings → Automation.\n- **A provider is refusing** this workspace's calls (out of credits, a rejected key): the sentence names it. Fix it under Settings → Keys.\n- **The article is protected from rewrites**: turn the protection off first.\n- **The answer couldn't be used**: nothing was changed, so press again.\n- **Every title it wrote stated a figure nobody has a source for**: none is shown. Try again, or write your own.\n\nWhen you rewrite one section of an article, its pictures stay. If the AI left a link out, the sentence says so, and the text before it is under **Versions**.",
         links: [{ label: "Settings → Keys →", href: "/admin/api-keys" }],
         tags: ["button", "nothing happened", "silent", "paused", "refused", "improve", "rewrite"],
       },

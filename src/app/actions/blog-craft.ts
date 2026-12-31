@@ -13,6 +13,7 @@ import { settleTitle } from "@/lib/search-text";
 import { noAnswerSays, PAUSED_SAYS, pressSays } from "@/lib/press-says";
 import { articleHref } from "@/lib/articles-view";
 import { inventedIn } from "@/lib/draft-claims";
+import { keepFromSection } from "@/lib/richtext";
 
 /**
  * Craft actions (Wave A′): outline, per-section regenerate, A/B titles,
@@ -78,7 +79,7 @@ export async function regenerateSectionAction(formData: FormData) {
     language: post.language,
     model: post.model ?? "",
     system:
-      "Rewrite one section of a blog post. Respond ONLY with the replacement HTML for that section, starting with the same <h2> heading. " +
+      "Rewrite one section of a blog post. Respond ONLY with the replacement HTML for that section, starting with the same <h2> heading. Keep every picture (<img>, <figure>) and every link it has. " +
       "Never invent statistics or quotes; flag unverifiable claims with [NEEDS SOURCE].",
     messages: [
       {
@@ -94,12 +95,13 @@ export async function regenerateSectionAction(formData: FormData) {
   if (!/^<h2/i.test(written)) pressSays(`/blog/${id}`, "err", "The AI's answer wasn't a section, so the text is unchanged. Try again.");
 
   await db.blogPostVersion.create({ data: { postId: post.id, label: `before section rewrite: ${heading.slice(0, 40)}`, body: post.body, actorId: user.id } });
-  parts[idx] = written + "\n";
+  const { html, pictures, linksGone } = keepFromSection(parts[idx], written);
+  parts[idx] = html + "\n";
   await db.blogPost.update({ where: { id: post.id }, data: { body: parts.join("") } });
   await returnToReviewAfterEdit(workspace.id, post.id, "section rewrite");
   await writeAudit({ workspaceId: workspace.id, action: "blog.section_regenerated", entityType: "blog_post", entityId: post.id, meta: { heading } });
   revalidatePath(`/blog/${id}`);
-  pressSays(`/blog/${id}`, "ok", `“${heading.slice(0, 80)}” is rewritten. The text before it is kept as a version.`);
+  pressSays(`/blog/${id}`, "ok", `“${heading.slice(0, 80)}” is rewritten. The text before it is kept as a version.${pictures ? ` The AI left ${pictures === 1 ? "a picture" : `${pictures} pictures`} out; ${pictures === 1 ? "it was" : "they were"} put back.` : ""}${linksGone ? ` ${linksGone === 1 ? "A link that stood in it is" : `${linksGone} links that stood in it are`} gone: look whether you want ${linksGone === 1 ? "it" : "them"} back.` : ""}`);
 }
 
 export async function generateTitlesAction(formData: FormData) {

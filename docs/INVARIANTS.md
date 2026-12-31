@@ -7006,5 +7006,6 @@ briefs, the draft button, the voiceover and others ended in a bare `return;`: pa
 - `pressSays(to, "ok" | "err", text)` ends a press; `PAUSED_SAYS` and `noAnswerSays(workspaceId, outcome)` hold the words, and the second names the provider that refuses.
 - ⚠ The eval reads every action: one that asks an AI has no bare `return;` after asking, none returns silently because everything is paused, and each tells the stand-in's text from an answer. The voice sample kept the stand-in's prose and showed it as the channel's voice.
 - ⚠ A picture or a voice that fails THROWS: catch it and say it, or the person gets the error page. A brainstorm that stops halfway keeps the concepts already drawn.
+- A section's rewrite replaced the whole section, pictures included. `keepFromSection` puts back what the answer left out and counts the links that went.
 - Title ideas are written from `backedBody` / `backedTitle`, and one that states a figure nobody gave is dropped.
 - An article that can't move on names the required checks that fail.
