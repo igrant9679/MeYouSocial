@@ -776,6 +776,7 @@ export const TOOLS: Tool[] = [
       if (!post) return "refused: no such article";
       const data: Record<string, string> = {};
       for (const k of ["title", "metaTitle", "metaDescription", "slug", "focusKeyword"] as const) { const v = str(a[k], 300); if (v) data[k] = k === "slug" ? slugOf(v) : v; }
+      if (data.slug === "") return "refused: a web address uses plain letters a to z, digits and hyphens. Write it that way and try again.";
       if (!Object.keys(data).length) return "nothing to set";
       await db.blogPost.update({ where: { id: post.id }, data });
       // What a reader sees changed: an approved article goes back to review,

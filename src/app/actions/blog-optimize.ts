@@ -1,6 +1,6 @@
 "use server";
 
-import { articleHeading, articleLanguage, FAQ_WORDS, TAKEAWAY_WORDS } from "@/lib/writing-language";
+import { articleHeading, articleLanguage, FAQ_WORDS, hasSection, TAKEAWAY_WORDS } from "@/lib/writing-language";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
@@ -84,7 +84,7 @@ export async function addFaqSectionAction(formData: FormData) {
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post?.body) return backToOptimize(id, "This article has no text yet — write or draft it first.", "err");
   if (post.protectedFromRewrite) backToOptimize(id, PROTECTED, "err");
-  if (FAQ_WORDS.test(post.body)) backToOptimize(id, "This article already has an FAQ section.", "err");
+  if (hasSection(post.body, FAQ_WORDS)) backToOptimize(id, "This article already has an FAQ section.", "err");
 
   const res = await llm.complete({
     purpose: "article.optimize",
@@ -125,7 +125,7 @@ export async function addKeyTakeawaysAction(formData: FormData) {
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post?.body) return backToOptimize(id, "This article has no text yet — write or draft it first.", "err");
   if (post.protectedFromRewrite) backToOptimize(id, PROTECTED, "err");
-  if (TAKEAWAY_WORDS.test(post.body)) backToOptimize(id, "This article already has a key-takeaways list.", "err");
+  if (hasSection(post.body, TAKEAWAY_WORDS)) backToOptimize(id, "This article already has a key-takeaways list.", "err");
 
   const res = await llm.complete({
     purpose: "article.optimize",

@@ -10,7 +10,7 @@ import { extractFaq } from "../src/lib/blog-jsonld";
 import { drawable } from "../src/lib/images/social-frame";
 import { PURPOSE_TIER, UNTIERED_PURPOSES } from "../src/lib/llm/tiers";
 import { cleanQuestions } from "../src/lib/what-to-write";
-import { articleHeading, articleLanguage, countWords, FAQ_WORDS, FOR_READERS, isLanguage, languageName, languageRule, LANGUAGES, looksEnglish, slugOf, TAKEAWAY_WORDS, withLanguage, writesForReaders } from "../src/lib/writing-language";
+import { hasSection, articleHeading, articleLanguage, countWords, FAQ_WORDS, FOR_READERS, isLanguage, languageName, languageRule, LANGUAGES, looksEnglish, slugOf, TAKEAWAY_WORDS, withLanguage, writesForReaders } from "../src/lib/writing-language";
 
 let passed = 0, failed = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -69,8 +69,12 @@ check("other languages keep the English heading", articleHeading("faq", "ja") ==
 check("a Spanish FAQ reaches the search data", extractFaq("<p>Hola</p><h2>Preguntas frecuentes</h2><h3>¿Cuándo?</h3><p>En marzo.</p>").length === 1);
 check("…and an English one still does", extractFaq("<h2>Other</h2><h3>No</h3><p>x</p><h2>Frequently asked questions</h2><h3>When?</h3><p>March.</p>").length === 1 && extractFaq("<h2>Other</h2><h3>No</h3><p>x</p>").length === 0);
 
+check("a phrase in a sentence is no section", !hasSection("<p>Voici les points clés à vérifier.</p><p>Voici les <strong>points clés</strong>.</p>", TAKEAWAY_WORDS));
+check("…a heading is, and so is a paragraph that opens in bold", hasSection("<h2 id=\"a\"><span>Points clés</span></h2>", TAKEAWAY_WORDS) && hasSection("<p><strong>Key takeaways:</strong></p>", TAKEAWAY_WORDS) && hasSection("<h3>FAQ</h3>", FAQ_WORDS));
+
 // ── Addresses, questions, pictures ──
 check("accents become plain letters", slugOf("Guía rápida: ¿cómo financiarse?") === "guia-rapida-como-financiarse" && slugOf("Straße für Ærø") === "strasse-fur-aero", slugOf("Straße für Ærø"));
+check("Vietnamese and Turkish letters too", slugOf("Hướng dẫn đầu tư") === "huong-dan-dau-tu" && slugOf("Bağışçılar için") === "bagiscilar-icin", slugOf("Bağışçılar için"));
 check("a plain address is as it was", slugOf("The 2026 Grant-Writing Guide!") === "the-2026-grant-writing-guide");
 check("questions in another script aren't all one question", cleanQuestions([{ q: "كيف أكتب طلب منحة؟" }, { q: "ما هي المنح المتاحة؟" }]).length === 2);
 check("…and repeats still are", cleanQuestions([{ q: "What is a grant?" }, { q: "What is a grant" }]).length === 1);

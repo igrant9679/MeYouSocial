@@ -134,7 +134,7 @@ export function cutAtWord(s: string, max: number): string {
 
 /** The last part of a web address: accents become their plain letter ("Guía rápida" → "guia-rapida"), the rest a hyphen. */
 export function slugOf(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/ß/g, "ss").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/ß/g, "ss").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ł/g, "l").replace(/[đð]/g, "d").replace(/ı/g, "i").replace(/þ/g, "th").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
 // The two headings Publisher itself puts into an article. Other languages keep the English one: a person can change it.
@@ -153,6 +153,9 @@ export function articleHeading(which: "faq" | "takeaways", language: string): st
 }
 
 const any = (which: "faq" | "takeaways", extra: string) => new RegExp([extra, ...Object.values(HEADINGS).map((h) => h[which])].join("|"), "i");
-/** An FAQ heading or a takeaways one, in any of those languages. Match against one heading or a whole body. */
-export const FAQ_WORDS = any("faq", "frequently asked");
+/** Does an article have a section headed so: a heading, or a paragraph that opens in bold? The words in a sentence are no section. */
+export const hasSection = (body: string, words: RegExp) =>
+  [...body.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>|<p\b[^>]*>\s*<(strong|b)\b[^>]*>([\s\S]*?)<\/\3>/gi)].some((m) => words.test((m[2] ?? m[4] ?? "").replace(/<[^>]+>/g, " ")));
+/** An FAQ heading or a takeaways one, in any of those languages. Match against one heading, or a body through `hasSection`. */
+export const FAQ_WORDS = any("faq", "\\bfaqs?\\b|frequently asked");
 export const TAKEAWAY_WORDS = any("takeaways", "key takeaways");
