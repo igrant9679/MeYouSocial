@@ -5,7 +5,6 @@ import { getZernioPost, listZernioAccounts } from "@/lib/zernio";
 import { saveZernioAccount } from "@/lib/zernio/accounts";
 import { LAST_NOTICE_KEY, NOTICE_SECRET_KEY, readNotice, verifyNotice, type InboxNotice } from "@/lib/zernio/notices";
 import { accountOfV2, postOfV2 } from "@/lib/zernio/v2-shapes";
-import { MESSAGE_KINDS } from "@/lib/social/message-notices";
 import { zernioV2 } from "@/lib/zernio/version";
 
 /**
@@ -100,7 +99,7 @@ export async function recordInbox(workspaceId: string, eventId: string, e: Inbox
   // Engage's kept lists are behind now (SOC-26).
   const { markInboxStale } = await import("@/lib/zernio/inbox-cache");
   await markInboxStale(workspaceId);
-  if (MESSAGE_KINDS.includes(e.kind)) {
+  if (e.kind === "message") {
     // After the answer: Zernio isn't kept waiting while phones are told.
     await afterAnswer(async () => {
       const { tellAboutMessage } = await import("@/lib/social/message-notices-run");

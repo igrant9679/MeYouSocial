@@ -11,8 +11,6 @@ import { zonedParts, zonedTimeToUtc } from "@/lib/social/slots";
 
 export const NOTICE_KIND = "message";
 export const NOTICE_TYPE = "inbox_message";
-/** A first message comes as both: "a conversation started" and the message itself. */
-export const MESSAGE_KINDS = ["message", "conversation"];
 
 export type Arrival = { platform: string; accountId: string; threadId: string | null; authorName: string | null; preview: string | null };
 
@@ -48,6 +46,13 @@ export function remindAt(receivedAt: Date, timeZone: string): Date {
   const day = new Date(Date.UTC(p.year, p.month - 1, p.day - (hour < DAY_STARTS ? 1 : 0)));
   return zonedTimeToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), EVENING, 0, timeZone);
 }
+
+/** An automatic "thanks, we'll be in touch" comes within seconds, so only a reply later than this was a person's. */
+const BY_HAND_MS = 2 * 60_000;
+
+/** Somebody answered in the network's own app: something of ours went out well after their last message. */
+export const answeredThere = (receivedAt: Date, thread: { direction: string; createdAt: string | null; isDeleted: boolean }[]): boolean =>
+  thread.some((m) => m.direction === "outgoing" && !m.isDeleted && !!m.createdAt && Date.parse(m.createdAt) > receivedAt.getTime() + BY_HAND_MS);
 
 /** Whether to remind now: the message is still unseen, the network still takes a reply, and it is time. */
 export function reminderDue(e: Pick<Arrival, "platform"> & { receivedAt: Date }, timeZone: string, now: Date): boolean {

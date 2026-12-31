@@ -1,5 +1,5 @@
 /** Telling the team that somebody wrote: `npm run eval:message-notices`. Pure; made-up people. */
-import { lastCall, newMessage, remindAt, reminderDue, threadKey, threadLink } from "../src/lib/social/message-notices";
+import { answeredThere, lastCall, newMessage, remindAt, reminderDue, threadKey, threadLink } from "../src/lib/social/message-notices";
 import { ALERT_DEFAULT } from "../src/lib/notify";
 import { groupOfKind } from "../src/lib/team-chats";
 
@@ -38,6 +38,9 @@ check("⚠ no last call where nothing closes", !due("2026-12-11T15:00:00Z", "lin
 const last = lastCall({ ...e, receivedAt: got }, at("2026-12-11T14:02:00Z"));
 check("the last call says how long", last.title === "About 3 hours left to answer Jo Baker on Facebook" && last.body.includes("until they write again"), last);
 check("one hour, and less", lastCall({ ...e, receivedAt: got }, at("2026-12-11T16:00:00Z")).title.startsWith("About 1 hour left") && lastCall({ ...e, authorName: null, receivedAt: got }, at("2026-12-11T16:45:00Z")).title === "Less than an hour left to answer a message on Facebook");
+const ours = (iso: string, o: object = {}) => [{ direction: "incoming", createdAt: "2026-12-10T17:00:00Z", isDeleted: false }, { direction: "outgoing", createdAt: iso, isDeleted: false, ...o }];
+check("answered in Facebook's own app an hour later", answeredThere(got, ours("2026-12-10T18:00:00Z")));
+check("⚠ an automatic answer within seconds, one from before, one taken back, or none: still waiting", ![ours("2026-12-10T17:00:05Z"), ours("2026-12-10T16:00:00Z"), ours("2026-12-10T18:00:00Z", { isDeleted: true }), ours("2026-12-10T18:00:00Z", { createdAt: null }), []].some((t) => answeredThere(got, t)));
 check("it alerts the devices somebody turned on", ALERT_DEFAULT.message === true);
 check("⚠ a customer's words never go to Slack or Telegram", groupOfKind("message") === null);
 

@@ -6912,9 +6912,11 @@ Facebook and Instagram take a reply to a direct message for 24 hours, and all a 
 `message`) and, when nobody has answered or marked it, one last call. Pure in `lib/social/message-notices.ts` (`npm run eval:message-notices`); the reads and the
 sending are `lib/social/message-notices-run.ts` (`npm run eval:message-notices-db`, a throwaway database).
 
-- ⚠ Sent once per arrival: `recordInbox` tells only when its row is new, so a redelivery tells nobody. A first message comes from Zernio as `conversation.started` AND `message.received`; the lock and the unread row make them one notice.
+- ⚠ Sent once per arrival: `recordInbox` tells only when its row is new, so a redelivery tells nobody. Two lines written in a row are one notice: the second waits for the first's lock and puts its words there. ⚠ A lock that can't be had never means silence.
+- ⚠ `conversation.started` is not an arrival: Zernio sends it when EITHER side opens a conversation, with our own words in it when that was us, and their first message comes as `message.received` too. It is answered and dropped in both versions.
 - One unread notice per person and thread: the next message changes its words. Who has opened theirs gets a new one.
 - To whoever has the thread, if they are still an active editor or admin; else to all of those. A viewer can't answer and isn't told.
 - The last call (`remindAt`): three hours before the end, or 17:00 before it when that falls between 20:00 and 08:00 where the workspace posts. Once per arrival, by a `WebhookReceipt` made before it is sent; the time runs from their newest message.
-- "Waiting" is `SocialInboxEvent.readAt` being empty: a reply sent in Engage (`markAnswered`), Read, Set aside and Mark all seen fill it, and the notice closes (`lib/notice-settle.ts`). ⚠ An answer given in Facebook's own app isn't taken for one: an automatic "thanks, we'll be in touch" looks the same.
+- "Waiting" is `SocialInboxEvent.readAt` being empty: a reply sent in Engage (`markAnswered`), Read, Set aside and Mark all seen fill it, and the notice closes (`lib/notice-settle.ts`). Answering one comment fills it for what that person wrote under the post.
+- An answer given in Facebook's own app is found when the last call is due: the thread is read, and something of ours more than two minutes after their message counts (`answeredThere`). ⚠ Sooner than that is an automatic "thanks, we'll be in touch". A thread that can't be read gets its last call.
 - No email by default, and no `KIND_GROUP` in `lib/team-chats.ts`: a customer's words don't go to a shared chat.

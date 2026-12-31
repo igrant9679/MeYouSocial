@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { verifyZernioSignature } from "@/lib/zernio";
-import { arrivalOfV1, isV2Notice, reviewPreview } from "@/lib/zernio/notices";
+import { CONVERSATION_STARTED, arrivalOfV1, isV2Notice, reviewPreview } from "@/lib/zernio/notices";
 import { accountCameBack, handleV2Notice, heardOnV2, oncePerEvent, recordInbox, rollUpAfterNotice } from "@/lib/zernio/notices-apply";
 
 /**
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(r.body, { status: r.status });
   }
 
-  // ── Inbox: a comment, a DM, or a brand-new conversation ───────────────────
+  // ── Inbox: a comment, a DM or a review ────────────────────────────────────
   //
   // ⚠ These have been arriving all along. Both tenants' subscriptions have
   // listed comment.received / message.received / conversation.started since
@@ -142,10 +142,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, ignored: "review.updated — a reply or edit, not a new review" });
   }
 
+  if (type === "conversation.started") return NextResponse.json({ ok: true, ignored: CONVERSATION_STARTED });
+
   if (
     type === "comment.received" ||
     type === "message.received" ||
-    type === "conversation.started" ||
     type === "review.new"
   ) {
     const account = (event.account ?? data.account ?? {}) as Record<string, unknown>;
@@ -173,9 +174,8 @@ export async function POST(req: NextRequest) {
 
     const kind =
       type === "comment.received" ? "comment"
-      : type === "message.received" ? "message"
       : type === "review.new" ? "review"
-      : "conversation";
+      : "message";
 
     const from = arrivalOfV1({ message, comment, conversation, post });
     if (from.own) return NextResponse.json({ ok: true, ignored: "our own message or comment" });

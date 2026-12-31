@@ -14,7 +14,7 @@ export const NOTICE_SECRET_KEY = "zernio_v2:webhook_secret";
 export const LAST_NOTICE_KEY = "zernio_v2:last_notice";
 /** What the webhook is asked for: the events the version 1 one was. */
 export const NOTICE_EVENTS = [
-  "account.connected", "account.disconnected", "comment.received", "message.received", "conversation.started", "review.new",
+  "account.connected", "account.disconnected", "comment.received", "message.received", "review.new",
   "post.published", "post.failed", "post.partial",
 ] as const;
 const TOLERANCE_SEC = 300;
@@ -48,8 +48,11 @@ type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
+/** ⚠ Zernio says it when EITHER side opens a conversation, so its words can be our own; theirs come as `message.received` too. */
+export const CONVERSATION_STARTED = "a conversation started: what they wrote comes as a message of its own";
+
 export type InboxNotice = {
-  kind: "comment" | "message" | "conversation" | "review";
+  kind: "comment" | "message" | "review";
   platform: string | null;
   accountId: string;
   threadId: string | null;
@@ -120,10 +123,7 @@ export function readNotice(payload: unknown): Notice {
       });
     }
     case "conversation.started":
-      return inbox({
-        kind: "conversation", accountId: str(o.accountId) ?? "", platform: str(o.platform),
-        threadId: str(o.platformConversationId) ?? id, authorName: str(o.participantName) ?? str(o.participantUsername), preview: str(o.lastMessage),
-      });
+      return { kind: "ignored", why: CONVERSATION_STARTED };
     case "review.new":
       return inbox({
         kind: "review", accountId: str(o.accountId) ?? (id ?? "").split(":")[0], platform: str(o.platform),

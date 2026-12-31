@@ -301,6 +301,7 @@ export async function replyOnPostAction(formData: FormData) {
     action: "social.comment_replied", entityType: "zernio_post", entityId: postId,
     meta: { platform: account.platform, account: account.displayName ?? account.username, chars: message.length },
   });
+  if (commentId && commentAuthor) await markAnswered(workspace.id, postId, commentAuthor);
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
   back(commentId ? `Your answer${commentAuthor ? ` to ${commentAuthor}` : ""} is posted on ${account.platform}.` : `Comment posted on ${account.platform}.`, "ok");
@@ -427,6 +428,7 @@ export async function approveCommentReplyAction(formData: FormData) {
     back(`Couldn't post that comment — it's still waiting. ${explainInboxSendError(detail)}`);
   }
   await db.inboxReplyDraft.deleteMany({ where: { id: draft.id, workspaceId: workspace.id } });
+  if (draft.commentId && draft.commentAuthor) await markAnswered(workspace.id, draft.targetId, draft.commentAuthor);
   await writeAudit({
     workspaceId: workspace.id, actorId: membership.userId,
     action: "social.comment_replied", entityType: "zernio_post", entityId: draft.targetId,

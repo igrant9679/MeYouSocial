@@ -19,10 +19,9 @@ let seq = 0;
 const arrive = (o: object = {}) => recordInbox(ws.id, `m${tag}-${++seq}`, { kind: "message", platform: "Facebook", accountId: "acc", threadId: "t_1", authorName: "Jo Baker", preview: `Hello ${seq}`, ...o }, false);
 const age = (threadId: string, hours: number) => db.socialInboxEvent.updateMany({ where: { workspaceId: ws.id, threadId }, data: { receivedAt: new Date(Date.now() - hours * 3_600_000) } });
 try {
-  await arrive({ kind: "conversation", preview: null });
-  await arrive();
+  await arrive(); await arrive();
   let all = await rows();
-  check("⚠ a first message told twice by Zernio is one notice each, for those who can answer", all.length === 2 && !all.some((r) => r.userId === vic.id), all.map((r) => r.title));
+  check("⚠ two lines in a row are one notice each, for those who can answer", all.length === 2 && !all.some((r) => r.userId === vic.id), all.map((r) => r.title));
   check("…with its words, opening the thread", all.every((r) => r.body?.startsWith("“Hello 2”") && r.url === "/social/engage?dm=t_1&acct=acc"), all[0]);
   check("nobody is emailed about it", all.every((r) => !r.emailedAt) && out.length === 0, out);
   await arrive();
@@ -36,6 +35,9 @@ try {
   check("still waiting: nothing closes", (await settleNotices(ws.id)) === 0);
   await arrive({ kind: "comment", threadId: "post1" });
   check("a comment isn't a message", (await rows()).length === 3);
+  await arrive({ kind: "comment", threadId: "post1", authorName: "Lee" });
+  await markAnswered(ws.id, "post1", "Jo Baker");
+  check("answering one person's comment leaves another's waiting", (await db.socialInboxEvent.findMany({ where: { workspaceId: ws.id, threadId: "post1", readAt: null } })).map((x) => x.authorName).join() === "Lee");
   await markAnswered(ws.id, "t_1");
   check("⚠ a reply clears what had arrived in its thread, and no other", (await db.socialInboxEvent.count({ where: { workspaceId: ws.id, readAt: null } })) === 1);
   await settleNotices(ws.id);
@@ -52,6 +54,8 @@ try {
   await db.engageAssignment.deleteMany({ where: { workspaceId: ws.id } });
   await Promise.all([1, 2, 3].map(() => tellAboutMessage(ws.id, { platform: "facebook", accountId: "acc", threadId: "t_3", authorName: "Sam", preview: "Hi" })));
   check("three at the same moment: one notice each", (await mine(ann.id, "t_3")).length === 1);
+  await Promise.all(["One", "Two"].map((preview) => tellAboutMessage(ws.id, { platform: "facebook", accountId: "acc", threadId: "t_4", authorName: "Sam", preview })));
+  check("⚠ of two at once the later one's words are kept", (await mine(ann.id, "t_4"))[0].body?.startsWith("“Two”") === true, (await mine(ann.id, "t_4"))[0]);
 
   // ── The last call ──
   await db.notification.deleteMany({ where: { workspaceId: ws.id } });
@@ -69,6 +73,12 @@ try {
   await arrive({ threadId: "fb" });
   await age("fb", 22);
   check("they wrote again: the time runs from there, and there is one more call", (await remindAboutMessages()) === 1);
+  await arrive({ threadId: "fb2" });
+  await age("fb2", 22);
+  const answered = (async () => [{ direction: "outgoing", createdAt: new Date(Date.now() - 3_600_000).toISOString(), isDeleted: false }]) as unknown as Parameters<typeof remindAboutMessages>[1];
+  check("⚠ answered in Facebook's own app: no last call, and it no longer waits", (await remindAboutMessages(new Date(), answered)) === 0 && (await db.socialInboxEvent.count({ where: { workspaceId: ws.id, threadId: "fb2", readAt: null } })) === 0);
+  await arrive({ threadId: "fb" });
+  await age("fb", 22);
   await db.workspace.update({ where: { id: ws.id }, data: { deletedAt: new Date() } });
   await db.webhookReceipt.deleteMany({ where: { source: "reply-reminder" } });
   check("a deleted workspace is told nothing", (await remindAboutMessages()) === 0);
