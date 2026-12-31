@@ -53,12 +53,12 @@ export async function createHandoffAction(formData: FormData) {
 
 /** Look for a finished article on the company's own website now (lib/seen-live.ts). It marks nothing. */
 export async function lookOnWebsiteAction(formData: FormData) {
-  const { workspace } = await requireRole("EDITOR");
+  const { workspace, membership } = await requireRole("EDITOR");
   const post = await db.blogPost.findFirst({ where: { id: String(formData.get("postId") ?? ""), workspaceId: workspace.id }, select: { id: true, status: true } });
   if (!post) redirect("/inbox");
   if (post.status !== "final_approval") back(formData, post.id, false, post.status === "published" ? "This article is already recorded as published." : "This article isn't at final approval, so Publisher doesn't look for it yet.");
-  const { lookOnWebsite } = await import("@/lib/seen-live-run");
-  const r = await lookOnWebsite(workspace.id, post.id);
+  const { lookNow } = await import("@/lib/seen-live-run");
+  const r = await lookNow(workspace.id, post.id, membership.role === "ADMIN");
   back(formData, post.id, r.seen.has(post.id), r.lines.get(post.id) ?? "There is nothing to look for: somebody already said where it is, or Publisher puts this article on the site itself.");
 }
 

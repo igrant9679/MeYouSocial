@@ -5,7 +5,7 @@ process.env.AUTH_SECRET ||= "eval-only-secret";
 const { db } = await import("../src/lib/db");
 const { bodyHash } = await import("../src/lib/blog-gates");
 const { getInboxLists } = await import("../src/lib/inbox");
-const { lookOnWebsite, seenFor, watchWebsites, SEEN_KEY } = await import("../src/lib/seen-live-run");
+const { lookNow, lookOnWebsite, seenFor, watchWebsites, SEEN_KEY } = await import("../src/lib/seen-live-run");
 const { makeApprovalLink } = await import("../src/lib/share-links");
 const { FRAME_WEBSITE_KEY } = await import("../src/lib/social/frame");
 const { invalidateSettingsCache } = await import("../src/lib/settings");
@@ -70,6 +70,23 @@ try {
   await watchWebsites(deps);
   check("once, not every few hours", (await notices()).length === 1);
 
+  // It slides off the blog's page, and the site is slow once: it is still there, and no news.
+  const journal = pages["/journal"], there = pages["/p/77"];
+  pages["/journal"] = html("<p>Newer posts only</p>");
+  await watchWebsites(deps);
+  check("⚠ a page nothing links to any more is still found where it was", (await listed())[0]?.seen?.url === `${SITE}/p/77`);
+  await watchWebsites({ ...deps, fetch: async (url: string) => { if (url.includes("/p/77")) throw new Error("timeout"); return deps.fetch(url); } });
+  check("⚠ no answer once isn't gone", (await listed())[0]?.seen?.url === `${SITE}/p/77`);
+  await db.notification.updateMany({ where: { workspaceId: ws.id }, data: { createdAt: new Date(Date.now() - 48 * 3_600_000) } });
+  await watchWebsites(deps);
+  check("…and the next look is no second notice", (await notices()).length === 1, (await notices()).map((x) => x.title));
+  delete pages["/p/77"];
+  await watchWebsites(deps);
+  check("taken down: it isn't said to be there", (await listed())[0]?.seen === null);
+  pages["/p/77"] = there; pages["/journal"] = journal;
+  await lookNow(ws.id, rye.id, true, deps);
+  check("an admin's own find is no notice to them", (await notices()).length === 1);
+
   await db.blogPost.update({ where: { id: rye.id }, data: { body: text("Rye") + "<p>And one more sentence that nobody has put up yet.</p>" } });
   const edited = await db.blogPost.findUniqueOrThrow({ where: { id: rye.id } });
   check("⚠ after an edit here the old comparison isn't shown", !(await seenFor(ws.id, [edited])).size);
@@ -96,7 +113,8 @@ try {
   // Beside the other articles, linked from nowhere.
   pages["/p/spelt"] = html(text("Spelt"));
   const spelt = await finished("Spelt for beginners", "spelt", text("Spelt"));
-  r = await lookOnWebsite(ws.id, spelt.id, deps);
+  r = await lookNow(ws.id, spelt.id, false, deps);
+  check("⚠ found by an editor's press: the admins are told", (await notices()).some((x) => x.userId === admin.id && x.title.includes("Spelt")));
   check("an address nobody links to is found beside the others", r.seen.get(spelt.id)?.url === `${SITE}/p/spelt`, r.lines);
 
   // A sitemap, and a page drawn by scripts.

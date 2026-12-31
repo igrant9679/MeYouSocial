@@ -36,13 +36,15 @@ export function isPrivatePage(url: string): boolean {
   }
 }
 
-/** Host without "www." plus the path analytics matches on (lib/analytics/sync `urlKey`'s rule): lower case, no query, no hash, no trailing slash. */
+/** Host without "www." plus the path analytics matches on (lib/analytics/sync `urlKey`'s rule): lower case, no query (but for a plain address's own number), no hash, no trailing slash. */
 function pageKey(url: string): string | null {
   try {
     const u = new URL(url);
     let path = u.pathname.toLowerCase();
     if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
-    return `${u.hostname.toLowerCase().replace(/^www\./, "")}${path}`;
+    // ⚠ A site with plain addresses has every article at /?p=15: without the number they were all one page.
+    const plain = /^\/(index\.php)?$/.test(path) ? ["p", "page_id"].map((k) => u.searchParams.get(k)).find((v) => /^\d+$/.test(v ?? "")) : null;
+    return `${u.hostname.toLowerCase().replace(/^www\./, "")}${plain ? `/?p=${plain}` : path}`;
   } catch {
     return null;
   }

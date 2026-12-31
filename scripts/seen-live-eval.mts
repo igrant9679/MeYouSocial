@@ -1,3 +1,4 @@
+import { sameLivePage } from "../src/lib/live-link";
 import * as S from "../src/lib/seen-live";
 
 /** Found on your website, the pure half: `npm run eval:seen-live`. */
@@ -11,13 +12,25 @@ const page = (inner: string, title = "How to bake rye") => `<html><head><title>$
 const RETYPED = LINES.map((l) => `<div class="x"><span>${l.replace("’", "'").replace(/–/g, "&mdash;").replace("oven", "ov<b>en</b>")}</span>&nbsp;</div>`).join("\n") + "<h3>How To Bake Rye Bread At Home</h3>";
 
 check("the article's sentences, each once, without the tiny ones", S.sentencesOf(BODY + `<p>${LINES[0]}</p>`).length === 6, S.sentencesOf(BODY));
-check("the same text in another dress is the article", JSON.stringify(S.matchOf(BODY, page(RETYPED))) === JSON.stringify({ there: 6, of: 6, missing: null }), S.matchOf(BODY, page(RETYPED)));
+check("the same text in another dress is the article", JSON.stringify(S.matchOf(BODY, page(RETYPED))) === JSON.stringify({ there: 6, of: 6, missing: null, short: "Salt" }) && S.matchOf(BODY, page(RETYPED + "<li>salt</li>"))?.short === undefined, S.matchOf(BODY, page(RETYPED)));
 const part = S.matchOf(BODY, page(RETYPED.replace("every single time", "now and then")));
 check("one sentence changed there: still the article, and the sentence is named", part?.there === 5 && part.missing === LINES[1], part);
 check("⚠ a page with the name and only the first lines is not the article", S.matchOf(BODY, page(LINES.slice(0, 2).join(" "))) === null);
 check("⚠ text only in a script is not on the page", S.matchOf(BODY, page("<p>Coming soon</p>")) === null);
 check("⚠ too short an article proves nothing", S.matchOf(`<p>${LINES[0]}</p>`, page(RETYPED)) === null);
-check("⚠ a new version counts only when all of it is there", S.matchOf(BODY, page(RETYPED.replace("every single time", "now and then")), true) === null && !!S.matchOf(BODY, page(RETYPED), true));
+check("⚠ a new version counts only when all of it is there", S.matchOf(BODY, page(RETYPED.replace("every single time", "now and then")), []) === null && !!S.matchOf(BODY, page(RETYPED), []));
+{
+  const old = `${BODY}<p>A 2023 study found 47% of loaves come out flat.</p>`, table = (x: string) => `${BODY}<table><tr><td>Loaf</td><td>${x}</td></tr></table>`;
+  check("⚠ a new version that only takes something away isn't on the page that still says it", S.matchOf(BODY, page(old), [old]) === null && S.staleOn(BODY, page(old), [old])?.still === "A 2023 study found 47% of loaves come out flat.", S.staleOn(BODY, page(old), [old]));
+  check("…and is once it is gone", !!S.matchOf(BODY, page(BODY), [old]));
+  check("⚠ a new price in a table counts too", S.staleOn(table("$65"), page(table("$40")), [table("$40")])?.lacks === "$65" && S.staleOn(table("$65"), page(table("$65")), [table("$40")]) === null);
+  check("a cell that got lost on the way is named, never called the same", S.sameLine(S.matchOf(table("$65"), page(BODY))!) === "All its sentences are there, but “$65” isn't: look at its tables, lists and short lines.", S.matchOf(table("$65"), page(BODY)));
+  check("1920x1080, however the site writes it", S.pageWords("<p>Save it at 1920×1080.</p>") === S.pageWords("Save it at 1920x1080."));
+  check("⚠ links in the reader's Markdown don't break a sentence", S.pageWords(S.fromReader('Rye needs [less water](https://a.org/w_(rye) "Water") than ![loaf](https://a.org/x.png) people think.')) === S.pageWords("Rye needs less water than people think."), S.fromReader('Rye needs [less water](https://a.org/w_(rye) "Water") than ![loaf](https://a.org/x.png) people think.'));
+  check("what the old page still says is named", /it says “X”, which this version no longer does/.test(S.notSeenLine({ site: "a.org", pages: 1, refused: null, replaces: true, stale: { still: "X" } })) && /“\$65” isn't there/.test(S.notSeenLine({ site: "a.org", pages: 1, refused: null, replaces: true, stale: { lacks: "$65" } })));
+  const plain = [{ url: "https://a.org/?p=12", title: "White bread" }, { url: "https://a.org/?p=15", title: "Bake rye bread" }];
+  check("⚠ plain addresses are pages of their own", S.likelyPages({ title: "Bake rye bread", slug: null }, plain, ["https://a.org/?p=12"]).join() === "https://a.org/?p=15" && sameLivePage("https://a.org/?p=15&utm_source=x", "http://www.a.org/index.php?p=15") && !sameLivePage("https://a.org/?p=15", "https://a.org/") && sameLivePage("https://a.org/rye?p=2", "https://a.org/rye"));
+}
 check("a text without spaces between words works too", S.matchOf(["今日はパンを焼く方法について詳しく説明します。それから材料を準備してください。", "オーブンを二百二十度に予熱してからパンを入れます。", "焼き上がったら完全に冷めるまで待ってから切ってください。", "ライ麦パンは普通のパンより水分が少なくて済みます。"].map((l) => `<p>${l}</p>`).join(""), page("<p>今日はパンを焼く方法について詳しく説明します。それから材料を準備してください。オーブンを二百二十度に予熱してからパンを入れます。焼き上がったら完全に冷めるまで待ってから切ってください。ライ麦パンは普通のパンより水分が少なくて済みます。</p>")) !== null);
 
 const art = { title: "How to Bake Rye Bread at Home, Step by Step", slug: "bake-rye-bread" };

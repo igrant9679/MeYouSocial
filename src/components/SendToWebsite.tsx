@@ -69,7 +69,7 @@ export function SeenOnWebsite({ seen, replaces, admin, timeZone }: { seen: Seen;
   return (
     <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-1.5" data-send-website="seen" aria-label="Where it was found">
       <p className="text-sm m-0 break-words">Publisher found it on your website, at <a href={seen.url} target="_blank" rel="noopener noreferrer" className="underline break-all">{seen.url}</a> ({formatDay(new Date(seen.at), timeZone)}).</p>
-      <p className="text-xs m-0 break-words" style={seen.there < seen.of ? { color: "var(--amber-on)" } : undefined} data-seen-same={seen.there === seen.of ? "1" : "0"}>{sameLine(seen)}</p>
+      <p className="text-xs m-0 break-words" style={seen.there < seen.of || seen.short ? { color: "var(--amber-on)" } : undefined} data-seen-same={seen.there === seen.of && !seen.short ? "1" : "0"}>{sameLine(seen)}</p>
       <p className="text-xs text-[var(--mute)] m-0">Open the page and check it{admin ? <>, then press <b>{replaces ? "Mark as refreshed" : "Mark as published"}</b></> : ""}. Until then Publisher doesn&apos;t count it as published.</p>
     </section>
   );

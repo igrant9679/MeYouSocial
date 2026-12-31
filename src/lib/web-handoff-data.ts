@@ -94,7 +94,9 @@ export async function takeLive(token: string, rawUrl: string): Promise<{ ok: tru
   const others = await db.blogPost.findMany({ where: { workspaceId: share.workspaceId, id: { not: post.id }, publishedUrl: { not: null } }, select: { id: true, title: true, publishedUrl: true } });
   // Also what was said of an article nobody marked yet: with several in one link, the last address is still on the clipboard.
   const told = await db.shareLink.findMany({ where: { workspaceId: share.workspaceId, kind: HANDOFF_KIND, targetKey: { not: post.id }, answeredAt: { not: null } }, orderBy: { answeredAt: "desc" }, take: 100, select: { targetKey: true, answeredTitle: true, answerNote: true } });
-  const waiting = [...new Map(told.reverse().map((l) => [l.targetKey, l])).values()].filter((l) => !others.some((o) => o.id === l.targetKey))
+  // ⚠ One of an article deleted since holds its address for nobody.
+  const still = new Set((await db.blogPost.findMany({ where: { workspaceId: share.workspaceId, id: { in: told.map((l) => l.targetKey) } }, select: { id: true } })).map((p) => p.id));
+  const waiting = [...new Map(told.reverse().map((l) => [l.targetKey, l])).values()].filter((l) => still.has(l.targetKey) && !others.some((o) => o.id === l.targetKey))
     .map((l) => ({ title: l.answeredTitle ?? "another article", publishedUrl: readNote(l.answerNote)?.url ?? null, told: true }));
   const said = liveAddress(rawUrl.slice(0, 2_000), [...others, ...waiting]);
   if (!said.ok) return said;

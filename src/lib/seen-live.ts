@@ -12,9 +12,12 @@ import { attr, decodeEntities, resolveHref } from "@/lib/site-audit/parse";
  */
 
 /** Compared by letters and figures only: sites change quotes, dashes, spaces and bullets. */
-const squash = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const squash = (s: string): string => s.replace(/(\d)\s*[x×]\s*(?=\d)/gi, "$1x").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const HIDDEN = /<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi;
 const text = (html: string): string => decodeEntities(html.replace(/<[^>]+>/g, ""));
+
+/** The reader that runs a page's scripts answers in Markdown: a link's address stood in the middle of its sentence. */
+export const fromReader = (md: string): string => md.replace(/!\[[^\]]*\]\([^()\s]*(?:\([^()]*\)[^()\s]*)*(?:\s+"[^"]*")?\)/g, " ").replace(/\[([^\][]*)\]\([^()\s]*(?:\([^()]*\)[^()\s]*)*(?:\s+"[^"]*")?\)/g, "$1");
 
 /** What a reader sees of a page, for comparing. */
 export const pageWords = (html: string): string => squash(text(html.replace(HIDDEN, " ")));
@@ -23,11 +26,13 @@ const BLOCK_END = /<\/(p|h[1-6]|li|td|th|blockquote|figcaption|div|pre)\s*>|<br\
 /** Shorter ones ("Learn more", "Step 1") stand on any page. A script that writes a word in a letter or two says as much in less. */
 const longEnough = (key: string): boolean => key.length >= (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(key) ? 10 : 20);
 /** The article's sentences and longer headings, each once. */
-export function sentencesOf(body: string): string[] {
+export const sentencesOf = (body: string): string[] => piecesOf(body).filter((s) => longEnough(squash(s)));
+/** …and the short ones too: a table's cells, an item of one word. */
+function piecesOf(body: string): string[] {
   const seen = new Set<string>();
   return text(body.replace(HIDDEN, " ").replace(BLOCK_END, "$&\n")).split("\n").flatMap((l) => l.split(/(?<=[.!?])\s+|(?<=[。！？])/)).map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => {
     const key = squash(s);
-    if (!longEnough(key) || seen.has(key)) return false;
+    if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
@@ -36,16 +41,31 @@ export function sentencesOf(body: string): string[] {
 /** Fewer sentences than this prove nothing. */
 const FEWEST = 4;
 const MOST_OF_IT = 0.7;
-export type Match = { there: number; of: number; /** The first sentence of ours that isn't on the page. */ missing: string | null };
+export type Match = { there: number; of: number; /** The first sentence of ours that isn't on the page. */ missing: string | null; /** All of them are, and this cell, item or few words isn't. */ short?: string };
+/** Why a page still counts as the old version: what it says and this one no longer does, or what it hasn't got yet. */
+export type Stale = { still?: string; lacks?: string };
+/** ⚠ A new version that only takes something away stands whole on the old page. `was`: the texts it had before. */
+export function staleOn(body: string, html: string, was: string[]): Stale | null {
+  const page = pageWords(html), ours = piecesOf(body), keys = squash(text(body.replace(HIDDEN, " ")));
+  const lacks = ours.find((s) => longEnough(squash(s)) && !page.includes(squash(s)));
+  if (lacks) return { lacks: lacks.slice(0, 160) };
+  const before = was.map((w) => squash(text(w.replace(HIDDEN, " "))));
+  const still = was.flatMap(sentencesOf).find((s) => !keys.includes(squash(s)) && page.includes(squash(s)));
+  if (still) return { still: still.slice(0, 160) };
+  // A price in a table: too short to be proof by itself, but it is new here and not on the page.
+  const small = before.length ? ours.find((s) => { const k = squash(s); return !longEnough(k) && !page.includes(k) && !before.some((b) => b.includes(k)); }) : undefined;
+  return small ? { lacks: small } : null;
+}
 /** How much of the article stands on a page; null when that isn't enough to call it the article. */
-export function matchOf(body: string, html: string, /** A new version of this very page: every sentence, or it is still the old one. */ whole = false): Match | null {
+export function matchOf(body: string, html: string, /** A new version of this very page, with its earlier texts: all of it, or it is still the old one. */ was: string[] | null = null): Match | null {
   const ours = sentencesOf(body);
   if (ours.length < FEWEST) return null;
   const page = pageWords(html);
   const missing = ours.filter((s) => !page.includes(squash(s)));
   const there = ours.length - missing.length;
-  if (whole ? missing.length : there / ours.length < MOST_OF_IT) return null;
-  return { there, of: ours.length, missing: missing[0]?.slice(0, 160) ?? null };
+  if (was ? staleOn(body, html, was) : there / ours.length < MOST_OF_IT) return null;
+  const short = missing.length ? undefined : piecesOf(body).find((s) => !page.includes(squash(s)));
+  return { there, of: ours.length, missing: missing[0]?.slice(0, 160) ?? null, ...(short ? { short } : {}) };
 }
 
 const NOISE = new Set(["the", "and", "for", "with", "your", "you", "how", "what", "why", "when", "from", "that", "this", "into", "about", "blog", "news", "html", "index", "php"]);
@@ -122,15 +142,15 @@ export function readSeen(raw: string | null | undefined): Record<string, Seen> {
 
 /** How the page's text compares with ours. */
 export function sameLine(m: Match): string {
-  if (m.there === m.of) return "The text there is the same as here.";
+  if (m.there === m.of) return m.short ? `All its sentences are there, but “${m.short}” isn't: look at its tables, lists and short lines.` : "The text there is the same as here.";
   const n = m.of - m.there;
   return `${m.there} of its ${m.of} sentences are there. ${n === 1 ? "One is" : `${n} are`} missing or worded differently${m.missing ? `: “${m.missing}”` : "."}`;
 }
 
 /** What a look without a find says. */
-export function notSeenLine(i: { site: string; pages: number; refused: string | null; replaces: boolean }): string {
+export function notSeenLine(i: { site: string; pages: number; refused: string | null; replaces: boolean; stale?: Stale | null }): string {
   if (i.refused) return `${i.site} couldn't be read: ${i.refused}. If the article is there, paste its address yourself.`;
-  if (i.replaces) return "The page on your website still has the older text. Replace it with this version, then look again.";
+  if (i.replaces) return `The page on your website still has the older text${i.stale?.still ? `: it says “${i.stale.still}”, which this version no longer does` : i.stale?.lacks ? `: “${i.stale.lacks}” isn't there` : ""}. Replace it with this version, then look again.`;
   return i.pages
     ? `Not found on ${i.site} yet. ${i.pages === 1 ? "One page with a similar name was" : `${i.pages} pages with a similar name were`} opened, and the text is not this article's. If it is there under another name, paste its address yourself.`
     : `Not found on ${i.site} yet: no page that opens there has a name like this article's. If it is there under another name, paste its address yourself.`;

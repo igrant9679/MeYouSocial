@@ -77,6 +77,18 @@ try {
   check("one put up", (await takeLive(wr, "https://example.org/blog/rye")).ok);
   const same = await takeLive(wo, "https://www.example.org/blog/rye/");
   check("⚠ the address of the one before isn't taken for the next", !same.ok && same.message.includes("already given for “Rye"), same);
+  {
+    // An address given for an article that was deleted since (a duplicate) is free for the one that stayed.
+    const copy = await article("Rye copy", 0), dup = await article("Barley", 0);
+    const [first] = await make(HANDOFF_KIND, dup.id), [second] = await make(HANDOFF_KIND, copy.id);
+    const url = "https://example.org/blog/barley-only";
+    await takeLive(shareToken(first.id), url);
+    const taken = await takeLive(shareToken(second.id), url);
+    await db.blogPost.delete({ where: { id: dup.id } });
+    const free = await takeLive(shareToken(second.id), url);
+    check("⚠ a deleted article keeps no address from another", !taken.ok && free.ok, [taken, free]);
+    await db.blogPost.delete({ where: { id: copy.id } });
+  }
   await db.blogPost.update({ where: { id: spelt.id }, data: { status: "draft_review" } });
   check("live, to do, and being changed are told apart", states(await partsOf(wr, HANDOFF_KIND)) === "Rye:done,Oats:todo,Spelt:later", await partsOf(wr, HANDOFF_KIND));
   const hands = await handoffsFor(ws.id, [rye.id, oats.id]);

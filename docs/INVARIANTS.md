@@ -7101,6 +7101,14 @@ the site stayed "not on your website yet" until a person came back and pasted it
 - ⚠ It only offers an address. Mark as published may announce the article on the social accounts, so it stays an admin's press.
 - ⚠ A name is not proof. At least 70% of the article's own sentences (four or more of them) must stand on the page, compared by
   letters and figures only; text in scripts doesn't count. A new version of a live page needs every sentence, or the old page would pass.
+- ⚠ Every sentence isn't enough when the new version only took something away: the old page has them all too. `staleOn` reads the versions kept before it: a sentence
+  they had, this one hasn't and the page still says means the old page; so does a short piece (a price in a cell) that is new here and not there.
+- "The text there is the same" is said only when the short pieces are there too (`Match.short`); else the one that is missing is named.
+- ⚠ No answer isn't "gone". The page found last time is tried first, and kept when it can't be read (`silent`); it is dropped when it answers 404, or with other text. Dropped after one
+  slow minute it was "not on your website yet", then announced to the admins a second time.
+- What a look by an editor finds is told to the admins (`lookNow`), who alone can mark it.
+- The first `<h1>` is left out of the comparison (`stripLeadingH1`): the site shows the title itself. The script-running reader answers in Markdown: `fromReader` takes its link addresses out.
+- `pageKey` keeps the number of a plain address (`/?p=15`): without it every article on such a site was one page. An address given for an article deleted since is free again (`takeLive`).
 - Where it looks: the links of the front page and of the pages that list posts, then the sitemap (read each time: an audit's
   list of pages is older than the article), then the folder our other articles stand in. At most four likely pages and three guesses an article.
 - ⚠ Only the company's own site (`ownSite`), never another article's page, never the front page. A page sent on to another site is not read.
