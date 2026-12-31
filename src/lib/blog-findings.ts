@@ -365,7 +365,8 @@ export async function answerFindingCore(
 
   await db.blogFinding.update({
     where: { id: finding.id },
-    data: { status: "answered", answers: JSON.stringify(pairs.map((p) => p.a)), resolvedById: actor.id },
+    data: { status: "answered", // One place per question, "" for a blank: the passage is written from question i and answer i.
+      answers: JSON.stringify(questions.map((_, i) => (answers[i] ?? "").trim().slice(0, 2000))), resolvedById: actor.id },
   });
 
   // Bank the answers where drafting already reads: the Experts profile — the

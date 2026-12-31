@@ -813,11 +813,12 @@ export const TOOLS: Tool[] = [
   {
     name: "answer_finding",
     description: "Answer a knowledge question on the person's behalf WITH THEIR WORDS (ask them first if you don't have the answer); it is woven in and banked to the Experts profile. Then the article advances if that was the last thing holding it.",
-    args: { findingId: "the finding id", answers: "the answers, one per question, separated by ' || '" },
+    args: { findingId: "the finding id", answers: "the answers, one per question, separated by ' || '; leave a place empty for a question they didn't answer" },
     confirmWhen: publishesUnattended,
     async run(a, ctx) {
-      const answers = str(a.answers, 4000).split("||").map((s) => s.trim()).filter(Boolean);
-      if (!answers.length) return "refused: no answers given — ask the person";
+      // One place per question: an empty one is a question left blank, never closed up onto the next answer's place.
+      const answers = str(a.answers, 4000).split("||").map((s) => s.trim());
+      if (!answers.some(Boolean)) return "refused: no answers given — ask the person";
       const f = await db.blogFinding.findFirst({ where: { id: str(a.findingId, 40), workspaceId: ctx.workspaceId }, select: { id: true, postId: true } });
       if (!f) return "no such finding";
       const [{ answerFindingCore }, { advanceIfReadyCore }] = await Promise.all([import("@/lib/blog-findings"), import("@/lib/blog-gates")]);
