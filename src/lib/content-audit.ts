@@ -167,6 +167,8 @@ export async function runContentAuditCore(workspaceId: string, maxPosts = 200): 
   const conn = await db.wordPressConnection.findUnique({ where: { workspaceId } });
   const candidates: Candidate[] = [];
   let source: AuditReport["source"] = "none";
+  /** Why the connected site gave no post: said, since the public pages stand in for it, or nothing does. */
+  let wordpress: string | null = null;
 
   if (conn) {
     let creds: WpCredentials | null = null;
@@ -185,7 +187,13 @@ export async function runContentAuditCore(workspaceId: string, maxPosts = 200): 
         candidates.push({ url: p.link, title: p.title, content: p.content, source: "wordpress", position: null });
       }
       if (candidates.length) source = "wordpress";
-    }
+      else {
+        const { refusedLine, wpTestConnection } = await import("@/lib/wordpress");
+        const test = await wpTestConnection(creds);
+        const host = conn.baseUrl.replace(/^https?:\/\//, "");
+        wordpress = test.ok ? `WordPress at ${host} has no published post yet.` : `WordPress at ${host} gave no posts: ${refusedLine(test.detail)}`;
+      }
+    } else wordpress = "The stored WordPress password can't be read: type it again under Website → Connection.";
   }
 
   // Fallback: the page inventory, fetched publicly. Slower and shallower, but it
@@ -213,7 +221,7 @@ export async function runContentAuditCore(workspaceId: string, maxPosts = 200): 
       scanned: 0,
       written: 0,
       source: "none",
-      note: "Nothing to audit — connect WordPress or add pages to the site inventory.",
+      note: wordpress ? `Nothing was read. ${wordpress} Pages added under Website → Site pages are read too.` : "Nothing to read: connect WordPress, or add your pages, under Articles → Website.",
     };
   }
 
@@ -282,9 +290,10 @@ export async function runContentAuditCore(workspaceId: string, maxPosts = 200): 
     scanned: candidates.length,
     written,
     source,
-    note: !read
-      ? "No Search Console numbers for this site yet — recommendations are based on content quality alone."
-      : undefined,
+    note: [
+      wordpress && `${wordpress} The pages under Website → Site pages were read instead.`,
+      !read && "No Search Console numbers for this site yet, so what it says rests on the text alone.",
+    ].filter(Boolean).join(" ") || undefined,
   };
 }
 
