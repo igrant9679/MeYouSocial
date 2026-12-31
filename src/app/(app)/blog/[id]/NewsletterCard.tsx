@@ -11,11 +11,15 @@ const textOf = (e: Newsletter): NewsletterText => ({ subject: e.subject, preview
 const same = (a: NewsletterText, b: NewsletterText) => a.subject === b.subject && a.preview === b.preview && a.body === b.body && a.button === b.button;
 
 /** An email about the article for the company's subscribers: written on a press, edited here, copied out. Publisher doesn't send it. */
-export function NewsletterCard({ postId, stored, article, publishedUrl, source, editor, colors }: {
+export function NewsletterCard({ postId, stored, article, publishedUrl, noLink, revising, source, editor, colors }: {
   postId: string;
   stored: Newsletter | null;
   article: { title: string; body: string | null };
+  /** Null while there is nothing to link to; `noLink` says why. */
   publishedUrl: string | null;
+  noLink: string;
+  /** The live page still has the text from before the revision in hand. */
+  revising: boolean;
   /** The key of the article's text as it is now. */
   source: string;
   editor: boolean;
@@ -88,7 +92,7 @@ export function NewsletterCard({ postId, stored, article, publishedUrl, source, 
   );
 
   const figures = text ? figuresToCheck(text, article) : [];
-  const summary = !email ? "a short email about it, to paste into your email tool" : link ? `“${email.subject}”` : "written; it can be copied once the article is live";
+  const summary = !email ? "a short email about it, to paste into your email tool" : `“${email.subject}”`;
   return (
     <details id="newsletter" className="card group/n scroll-mt-24 !py-2.5" data-newsletter={email ? "written" : "none"}>
       <summary className="cursor-pointer list-none flex items-center gap-2 text-sm">
@@ -133,7 +137,7 @@ export function NewsletterCard({ postId, stored, article, publishedUrl, source, 
                 <div className="flex flex-col gap-2 min-w-0">
                   <label className="flex flex-col gap-1">
                     <span className="text-2xs text-[var(--mute)]">Email. A blank line starts a new paragraph; &quot;- &quot; starts a point.</span>
-                    <textarea value={text.body} maxLength={BODY_MAX} rows={14} readOnly={locked} onChange={(e) => set("body", e.target.value)} onBlur={() => !locked && save(text)} className={inp} />
+                    <textarea dir="auto" value={text.body} maxLength={BODY_MAX} rows={14} readOnly={locked} onChange={(e) => set("body", e.target.value)} onBlur={() => !locked && save(text)} className={inp} />
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="text-2xs text-[var(--mute)]">Words on the link</span>
@@ -144,9 +148,9 @@ export function NewsletterCard({ postId, stored, article, publishedUrl, source, 
               {/* As it is pasted: white, whatever the app's theme. */}
               <div className={`min-w-0 ${editor ? "" : "@3xl:col-span-2"}`}>
                 <span className="block text-2xs text-[var(--mute)] mb-1">How it looks</span>
-                <div className="rounded-lg border border-[var(--line)] p-4 text-sm break-words" style={{ background: "white", color: "rgb(31 41 55)" }} data-newsletter-look>
+                <div dir="auto" className="rounded-lg border border-[var(--line)] p-4 text-sm break-words" style={{ background: "white", color: "rgb(31 41 55)" }} data-newsletter-look>
                   {blocksOf(text.body).map((b, i) => b.kind === "p" ? <p key={i} className="m-0 mb-3">{b.text}</p> : (
-                    <ul key={i} className="m-0 mb-3 pl-5 list-disc">{b.items.map((x, j) => <li key={j} className="mb-1">{x}</li>)}</ul>
+                    <ul key={i} className="m-0 mb-3 ps-5 list-disc">{b.items.map((x, j) => <li key={j} className="mb-1">{x}</li>)}</ul>
                   ))}
                   <span className="inline-block rounded-md px-4 py-2 font-bold" style={{ background: colors.bg, color: colors.ink }}>{text.button}</span>
                 </div>
@@ -155,8 +159,9 @@ export function NewsletterCard({ postId, stored, article, publishedUrl, source, 
             {link ? (
               <p className="m-0 text-2xs text-[var(--mute)] break-all" data-newsletter-link>The link goes to {link}, so Google Analytics counts these visits as email.</p>
             ) : (
-              <p className="m-0" style={{ color: "var(--amber-on)" }} data-newsletter-no-link>The article has no address yet, so the link would go nowhere. You can copy the email once the article is live.</p>
+              <p className="m-0" style={{ color: "var(--amber-on)" }} data-newsletter-no-link>{noLink}</p>
             )}
+            {link && revising && <p className="m-0" style={{ color: "var(--amber-on)" }} data-newsletter-revising>This article is being revised, and the live page still has the earlier text. Wait until the revision is published before you send this.</p>}
           </>
         )}
         <div className="flex flex-wrap items-center gap-2">

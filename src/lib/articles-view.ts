@@ -634,8 +634,11 @@ export function reviewGroup(i: { reviewer: string | null; openComments: number; 
   return { summary: parts.join(" · "), state: i.failing ? fix(i.failing) : "Optional", warn: i.failing > 0 };
 }
 
-export function resultsGroup(i: { status: string; publishedAt: Date | null; tz: string }): GroupState {
-  return i.status === "published" && i.publishedAt
+/** Is there a live page to have results? One being revised still has it (`url`), whatever step the revision is in. */
+export const hasLivePage = (i: { status: string; url: string | null }) => i.status === "published" || !!i.url;
+
+export function resultsGroup(i: { status: string; url: string | null; publishedAt: Date | null; tz: string }): GroupState {
+  return hasLivePage(i) && i.publishedAt
     ? { summary: `Live since ${shortDay(i.publishedAt, i.tz)}`, state: "Live", warn: false }
     : { summary: "Once it is published", state: "Later", warn: false };
 }

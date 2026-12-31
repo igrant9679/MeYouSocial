@@ -134,7 +134,7 @@ import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import { ArticleClientApproval } from "@/components/ArticleClientApproval";
 import {
   GROUPS, STEP_HUE, articleHref, editorButtons, failingIn, failingRequired, gateLine, goingGroup, groupForCheck, heldNotice,
-  openFromAddress, overrideCovers, passLine, picturesGroup, publishDayName, resultsGroup, reviewGroup, searchGroup, shareGroup, stateHue,
+  hasLivePage, openFromAddress, overrideCovers, passLine, picturesGroup, publishDayName, resultsGroup, reviewGroup, searchGroup, shareGroup, stateHue,
   trail, voiceGroup, wordsIn, writingGroup, type GroupKey, type GroupState, type PictureState,
 } from "@/lib/articles-view";
 
@@ -441,7 +441,7 @@ export default async function BlogPostPage({
     voice: voiceGroup({ own: postMotifs.length ? motifSummaryLabel(postMotifs) : null, inherited: effectiveMotifs.length ? motifSummaryLabel(effectiveMotifs) : null }),
     going: goingGroup({ status: post.status, mode: modes.publishing, day: publishDayName(publishDayRaw), site: !!wpConn, scheduled: post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null, sharing: shareMode !== "off" && share?.state !== "skipped", liveUrl: post.publishedUrl, held: stopped, hours: hoursWords }),
     review: reviewGroup({ reviewer: post.reviewerId ? (memberName.get(post.reviewerId) ?? "a former member") : null, openComments, citations: post.citations.length, unverified, failing: failingIn(checks, "review") }),
-    results: resultsGroup({ status: post.status, publishedAt: post.publishedAt, tz }),
+    results: resultsGroup({ status: post.status, url: post.publishedUrl, publishedAt: post.publishedAt, tz }),
   };
   const words = wordsIn(post.body);
   const newsletter = readNewsletter(post.newsletter);
@@ -789,6 +789,8 @@ export default async function BlogPostPage({
           {post.body && (editor || newsletter) && (
             <NewsletterCard
               postId={post.id} stored={newsletter} article={{ title: post.title, body: post.body }} publishedUrl={post.retiredAt ? null : post.publishedUrl}
+              noLink={post.retiredAt ? "This article was retired, so there is no page to link to and the email can't be copied." : post.status === "published" ? "This article is published, but Publisher has no address for it. An admin can add it under Going out; then you can copy the email." : "The article has no address yet, so the link would go nowhere. You can copy the email once the article is live."}
+              revising={post.status !== "published" && !!post.publishedUrl}
               source={bodyHash(post.body)} editor={editor} colors={{ bg: emailColor, ink: inkOn(emailColor) }}
             />
           )}
@@ -1794,7 +1796,7 @@ export default async function BlogPostPage({
                 ) : null}
               </div>
             )}
-            {post.status === "published" ? (
+            {hasLivePage({ status: post.status, url: post.publishedUrl }) ? (
               open === "results" ? (
                 // E-MEA-06: how it is doing — search by day, and the social posts that pointed here.
                 <ArticlePerformance postId={post.id} workspaceId={workspace.id} publishedUrl={post.publishedUrl} timeZone={tz} />

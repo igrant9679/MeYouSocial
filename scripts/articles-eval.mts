@@ -282,9 +282,10 @@ check("Going out: live at its address", goingGroup({ ...base, status: "published
 check("Going out: published without a link, amber", (() => { const g = goingGroup({ ...base, status: "published" }); return g.state === "Link missing" && g.warn; })());
 check("Review: reviewer, comments, citations; to fix", same(reviewGroup({ reviewer: "Sam", openComments: 2, citations: 3, unverified: 1, failing: 1 }), { summary: "Sam · 2 open comments · 2 of 3 citations verified", state: "1 to fix", warn: true }));
 check("Review: nobody, nothing", same(reviewGroup({ reviewer: null, openComments: 0, citations: 0, unverified: 0, failing: 0 }), { summary: "No reviewer · no comments", state: "Optional", warn: false }));
-check("Results: later, then live since", resultsGroup({ status: "draft_review", publishedAt: null, tz: TZ }).state === "Later" && resultsGroup({ status: "published", publishedAt: new Date("2026-11-25T15:00:00Z"), tz: TZ }).summary === "Live since 25 Nov");
+check("Results: later, then live since", resultsGroup({ status: "draft_review", url: null, publishedAt: null, tz: TZ }).state === "Later" && resultsGroup({ status: "published", url: null, publishedAt: new Date("2026-11-25T15:00:00Z"), tz: TZ }).summary === "Live since 25 Nov");
 check("a neutral state is neutral", stateHue({ summary: "", state: "Defaults", warn: false }) === "zebra");
-check("a live article's chip is green, like one in place", stateHue(resultsGroup({ status: "published", publishedAt: new Date("2026-11-25T15:00:00Z"), tz: "UTC" })) === "green" && stateHue(goingGroup({ status: "published", mode: "auto", day: null, site: true, scheduled: null, sharing: false, liveUrl: "https://example.com/a/" })) === "green");
+check("a live article being revised still has its results", resultsGroup({ status: "draft_review", url: "https://a.example/x", publishedAt: new Date("2026-11-25T15:00:00Z"), tz: TZ }).state === "Live");
+check("a live article's chip is green, like one in place", stateHue(resultsGroup({ status: "published", url: null, publishedAt: new Date("2026-11-25T15:00:00Z"), tz: "UTC" })) === "green" && stateHue(goingGroup({ status: "published", mode: "auto", day: null, site: true, scheduled: null, sharing: false, liveUrl: "https://example.com/a/" })) === "green");
 
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
