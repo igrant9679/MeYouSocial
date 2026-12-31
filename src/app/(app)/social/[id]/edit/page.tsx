@@ -80,7 +80,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   const extras = await composerExtras(workspace);
   // Media's record says which files are videos: a Drive key has no extension.
   const videos = await videosAmong(workspace.id, [post.mediaKeys, ...post.targets.map((t) => t.mediaKeys)].flatMap((raw) => readJson<string[]>(raw, [])));
-  const previewOf = (keys: string[]) => keys.slice(0, 4).map((k) => ({ url: storage.url(k), video: k in videos }));
+  const previewOf = (keys: string[]) => keys.slice(0, 10).map((k) => ({ url: storage.url(k), video: k in videos }));
 
   const variants: Record<string, string> = {};
   for (const t of post.targets) if (t.text) variants[t.provider.toUpperCase()] = t.text;

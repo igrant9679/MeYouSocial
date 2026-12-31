@@ -36,7 +36,7 @@ export async function previewPostsFor(post: PostForPreview): Promise<PreviewPost
     videosAmong(post.workspaceId, allKeys),
   ]);
   const byAccount = new Map(accounts.map((a) => [a.accountId, a]));
-  const media = (keys: string[]) => keys.slice(0, 4).map((k) => ({ url: storage.url(k), video: k in videos }));
+  const media = (keys: string[]) => keys.slice(0, 10).map((k) => ({ url: storage.url(k), video: k in videos }));
   const utm = post.campaign?.utmCampaign;
 
   const out: PreviewPost[] = [];

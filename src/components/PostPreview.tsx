@@ -301,8 +301,9 @@ function MediaBlock({ items, skin, radius = 0, border }: { items: PreviewMedia[]
   return (
     <div style={{ ...frame, display: "grid", gap: 2, gridTemplateColumns: "1fr 1fr", gridTemplateRows: shown.length > 2 ? "1fr 1fr" : "1fr", aspectRatio: shown.length === 2 ? "16 / 9" : "16 / 10" }}>
       {shown.map((m, i) => (
-        <div key={i} style={{ gridRow: shown.length === 3 && i === 0 ? "span 2" : undefined, overflow: "hidden", background: "black" }}>
+        <div key={i} style={{ position: "relative", gridRow: shown.length === 3 && i === 0 ? "span 2" : undefined, overflow: "hidden", background: "black" }}>
           <Shot m={m} skin={skin} fill />
+          {i === 3 && items.length > 4 && <span className="absolute inset-0 grid place-items-center text-xl font-semibold" style={{ background: "rgba(0,0,0,0.5)", color: "white" }}>+{items.length - 4}</span>}
         </div>
       ))}
     </div>
