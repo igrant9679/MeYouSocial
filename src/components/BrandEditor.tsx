@@ -9,6 +9,7 @@ import { AiAssist } from "@/components/AiAssist";
 import { richTextToPlainText } from "@/lib/richtext";
 import { IMAGE_STYLES } from "@/lib/social/image-styles";
 import { FRAME_LAYOUTS } from "@/lib/social/frame";
+import { factSource, type SiteFact } from "@/lib/site-fact";
 import { saveBrandAction, type BrandSaveState } from "@/app/actions/brand-hub";
 import {
   BRAND_GROUPS,
@@ -99,6 +100,7 @@ export function BrandEditor({
   const [open, setOpen] = useState<GroupKey | null>("colours");
   const [hint, setHint] = useState<{ text: string; group: GroupKey | null } | null>(null);
   const [shownNotice, setShownNotice] = useState<Notice>(notice);
+  const [look, setLook] = useState<Look>(NO_LOOK);
   const [state, formAction, pending] = useActionState<BrandSaveState, FormData>(saveBrandAction, { error: null, group: null, at: 0 });
 
   const changes = useMemo(() => brandChanges(saved, draft), [saved, draft]);
@@ -262,6 +264,7 @@ export function BrandEditor({
               {c.key === "images" && <Images draft={draft} set={set} can={admin} facts={facts} />}
               {c.key === "company" && <Company draft={draft} saved={saved} set={set} setDraft={setDraft} can={editor} />}
               {(c.key === "diffs" || c.key === "products") && <Facts list={c.key} draft={draft} setDraft={setDraft} can={admin} />}
+              {c.key === "diffs" && admin && <SiteFacts look={look} setLook={setLook} full={draft.diffs.length >= FACT_LIMITS.perList} onAdd={(f) => setDraft((d) => ({ ...d, diffs: [...d.diffs, { id: null, key: newKey(), subject: "", title: f.text, detail: factSource(f).slice(0, FACT_LIMITS.detail) }] }))} />}
               {c.key === "docs" && <Documents draft={draft} setDraft={setDraft} can={admin} fileRef={fileRef} accept={docAccept} maxBytes={docMaxBytes} />}
             </Group>
           ))}
@@ -615,6 +618,45 @@ function Facts({ list, draft, setDraft, can }: { list: ListKey; draft: BrandDraf
         </div>
       )}
     </>
+  );
+}
+
+// ── What the company's website already says ───────────────────────────────────
+
+type Look = { busy: boolean; line: string | null; ok: boolean; facts: SiteFact[]; added: number };
+const NO_LOOK: Look = { busy: false, line: null, ok: true, facts: [], added: 0 };
+
+/** Reads the website on a press and offers the figures on it in the site's own words. Each one is added by a person, then saved with the rest. */
+function SiteFacts({ look, setLook, full, onAdd }: { look: Look; setLook: React.Dispatch<React.SetStateAction<Look>>; full: boolean; onAdd: (f: SiteFact) => void }) {
+  const run = async () => {
+    setLook({ ...NO_LOOK, busy: true });
+    try {
+      const r = (await (await fetch("/api/brand/site-facts", { method: "POST" })).json()) as { ok: boolean; line: string; facts: SiteFact[] };
+      setLook({ ...NO_LOOK, ok: r.ok, line: r.line, facts: r.facts });
+    } catch {
+      setLook({ ...NO_LOOK, ok: false, line: "The website couldn't be read just now. Try again in a few minutes." });
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-3" data-site-facts>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={run} disabled={look.busy} className={`${SMALL_BTN} disabled:opacity-60`}>{look.busy ? "Reading your website…" : "Find figures on our website"}</button>
+        <span className="flex-1 basis-60 text-xs text-[var(--mute)]" role="status">
+          {look.busy ? "This can take a minute. You can keep editing." : look.line ?? "The writer may only use figures it was given. This looks for the ones your website already states."}
+        </span>
+      </div>
+      {look.facts.length > 0 && (
+        <ul className="m-0 p-0 list-none flex flex-col gap-2">
+          {look.facts.map((f) => (
+            <li key={f.text} className="flex flex-wrap items-center gap-2 text-sm" data-site-fact>
+              <span className="flex-1 basis-60 min-w-0 break-words">{f.text} <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-2xs">{f.page}</a></span>
+              <button type="button" disabled={full} onClick={() => { onAdd(f); setLook((l) => ({ ...l, facts: l.facts.filter((x) => x !== f), added: l.added + 1 })); }} aria-label={`Add “${f.text}”`} className={`${SMALL_BTN} disabled:opacity-50`}>Add</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {look.added > 0 && <p className="m-0 text-xs font-semibold" style={{ color: "var(--amber-on)" }}>{look.added} added to the list above. Press Save changes to keep {look.added === 1 ? "it" : "them"}.</p>}
+    </div>
   );
 }
 

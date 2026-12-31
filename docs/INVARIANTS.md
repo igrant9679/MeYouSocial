@@ -6673,3 +6673,19 @@ decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:
 - `restsOnInvented` drops a discovered idea whose title rests on a figure no discussion stated: the title becomes the headline.
 - `markerText` ends a list item's or a cell's sentence, so a claim there is searched for by itself; `hasRow` still knows the rows made before it. Use
   both wherever markers become rows.
+
+## Brand finds the company's figures on its own website — 2026-12-31, the owner's "How could this be better for the people who use it?"
+
+A new draft loses a figure nobody gave the writer, so the true ones have to reach Brand without typing. **Find figures on our website** (Brand → What
+makes us different, admins) reads the site's own pages and offers what they state (`lib/site-facts.ts` pure, `npm run eval:site-facts`;
+`lib/site-facts-run.ts`, `eval:site-facts-db` on a throwaway database with a stand-in for the web).
+
+- ⚠ The words are the page's, whole: no AI, no cutting (a sentence longer than an entry is left out), no rewording. Each comes with its page, kept as
+  the entry's second line ("Stated on …"), so an article can link there.
+- ⚠ Nothing is saved: a person adds each one to the page's draft, and Brand's one Save keeps it. There is no "Add all".
+- ⚠ A product page shows screens with sample data. A company rounds what it claims ("165M+", "more than 200"), a sample is exact: an exact figure is
+  offered only in a sentence that names the company or says "we". Loosen this and made-up numbers become the company's facts.
+- Pages come from `ownSite` / `knownPages` / `pagesFor` (lib/find-answers-run.ts): never posts, never another site, never words of an article Publisher
+  published. What Brand says already isn't offered (`says`, the same test the draft check uses).
+- It is a route (`POST /api/brand/site-facts`), not a server action: actions run one at a time, and Save would wait behind a minute of reading.
+- `lib/site-fact.ts` holds the little the browser needs; `lib/site-facts.ts` must not be imported by a client component.

@@ -251,6 +251,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `Every new or redrafted article is read before it is kept (since 31 December 2026). A figure, study, quotation or client story that nobody gave the writer is either marked [NEEDS SOURCE], when a published page could back it, or taken out, when only the company could know it. Advice and examples are left. What was taken out is listed on the article, in Review beside Citations, and the draft as the AI wrote it is under Versions. What the company says about itself on Brand or in an expert's profile counts as given, so a true figure of their own belongs there. Existing articles aren't changed, and the check can miss one, so people should still read an article before it goes out. An idea whose title rests on a made-up statistic isn't kept either. Social posts the engine writes, from an idea or by themselves, are checked the same way: rewritten once without the made-up part, else not saved, and the idea stays approved. A figure in an idea a person wrote, or in the article a post shares, counts as given.`,
   },
   {
+    id: "site-facts",
+    title: "Find the company's true figures on its website",
+    keywords: ["our figures", "true figures", "company figures", "our numbers", "find figures", "figures on our website", "statistics about us", "add facts to brand"],
+    body: `Brand, What makes us different, has a button "Find figures on our website" for admins (since 31 December 2026). It reads up to 12 of the site's own pages, never posts, and lists the figures they state that Brand doesn't have, word for word with the page's address. The person adds the ones that are still true and presses Save changes; nothing is saved before that. It uses no AI. The site must be connected under Settings, Connections. Exact numbers on product screenshots are left out as sample data. Elsie can't press it or add a figure to Brand.`,
+  },
+  {
     id: "take-out",
     title: "Taking out what nobody can back",
     keywords: ["nobody can back", "no source", "made up", "invented", "take it out", "remove the claim", "unsupported", "statistic", "false claim"],

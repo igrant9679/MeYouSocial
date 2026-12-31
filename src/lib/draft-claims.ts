@@ -61,7 +61,7 @@ export function sentencesOf(inner: string): string[] {
 
 const words = (s: string) => new Set(plain(s).match(/\p{L}{4,}/gu) ?? []);
 /** Whether one passage of `source` says it: the sentence's figures, and enough of its words. */
-function says(source: string, sentence: string): boolean {
+export function says(source: string, sentence: string): boolean {
   const figures = figuresIn(sentence), want = [...words(sentence)];
   const need = figures.length ? Math.min(2, want.length) : Math.max(3, Math.ceil(want.length * 0.6));
   return source.split(/(?<=[.!?])\s+|\n+/).some((p) => {
@@ -74,7 +74,7 @@ function says(source: string, sentence: string): boolean {
 const linksIn = (html: string) => [...html.matchAll(/<a\b[^>]*href\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi)].map((m) => m[1].replace(/&amp;/g, "&"));
 
 const hardIn = (t: string) => HARD.some((re) => re.test(t));
-const claimIn = (t: string) => hardIn(t) || SOFT.some((re) => re.test(t));
+export const claimIn = (t: string) => hardIn(t) || SOFT.some((re) => re.test(t));
 /** A sentence that states something, with no marker, no link the writer was given, and nobody having told it. */
 const open = (html: string, given: Given) => {
   const t = text(html);

@@ -1,0 +1,47 @@
+/** Figures from the company's website, against a THROWAWAY database: `DATABASE_URL=… npm run eval:site-facts-db`. The web is a stand-in: nothing leaves this machine. */
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { console.error("Refusing: point DATABASE_URL at a local throwaway database."); process.exit(1); }
+process.env.AUTH_SECRET ||= "eval-only-secret";
+
+const read: string[] = [];
+let ai = 0, down = false;
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  const u = String(input instanceof Request ? input.url : input);
+  if (/anthropic|googleapis/.test(u)) ai++;
+  if (down) return new Response("down", { status: 503 });
+  if (u.endsWith("/sitemap.xml")) return new Response(`<urlset>${["", "about", "features", "blog/ours", "blog/one"].map((p) => `<url><loc>https://www.example.com/${p}</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml" } });
+  if (u.includes("r.jina.ai")) {
+    read.push(u);
+    const says = u.includes("about") ? "165M+Applications processed\n\nMore than 200 organizations run on Example." : u.includes("features") ? "$2.48M awarded of $12.1M allocated.\n\nWe have paid out more than $569 million in awards." : "Welcome.\n\nWe answered over 9,000 letters last year.";
+    return new Response(`Title: A page\n\nURL Source: ${u}\n\nMarkdown Content:\n${says}\n\n${"We are here to help people every day of the week. ".repeat(4)}`);
+  }
+  return new Response("not in this test", { status: 503 });
+}) as typeof fetch;
+
+const { db } = await import("../src/lib/db");
+const { findSiteFacts } = await import("../src/lib/site-facts-run");
+let bad = 0, n = 0;
+const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
+const ws = await db.workspace.create({ data: { name: "Example Inc." } });
+try {
+  const none = await findSiteFacts(ws.id, ws.name, null);
+  check("no website: said", !none.ok && /doesn't know your website/.test(none.line) && !read.length, none);
+  await db.wordPressConnection.create({ data: { workspaceId: ws.id, baseUrl: "https://www.example.com", username: "u", encAppPassword: "p" } });
+  await db.blogPost.create({ data: { workspaceId: ws.id, title: "Ours", status: "published", publishedUrl: "https://example.com/blog/ours/", body: "<p>We answered over 9,000 letters last year.</p>" } });
+  await db.brandFact.create({ data: { workspaceId: ws.id, kind: "differentiator", title: "165M+ applications processed" } });
+  const r = await findSiteFacts(ws.id, ws.name, null);
+  check("the site's own figures, not what Brand has, nor sample data, nor our own article's words", JSON.stringify(r.facts.map((f) => f.text).sort()) === JSON.stringify(["More than 200 organizations run on Example.", "We have paid out more than $569 million in awards."]), r);
+  check("each with its page", r.facts.find((f) => f.text.includes("569"))?.url === "https://www.example.com/features", r.facts);
+  check("⚠ no post is read", read.length === 3 && !read.some((u) => u.includes("blog")), read);
+  check("⚠ nothing is saved, and no AI is asked", (await db.brandFact.count({ where: { workspaceId: ws.id } })) === 1 && ai === 0, ai);
+  check("the line and the audit row", /^Read 3 pages of example\.com: 2 figures/.test(r.line) && (await db.auditLog.count({ where: { workspaceId: ws.id, action: "brand.site_read" } })) === 1, r.line);
+  await db.brandFact.create({ data: { workspaceId: ws.id, kind: "differentiator", title: r.facts[0].text } });
+  check("one that was added isn't offered again", (await findSiteFacts(ws.id, ws.name, null)).facts.length === 1);
+  down = true;
+  const off = await findSiteFacts(ws.id, ws.name, null);
+  check("a site that can't be read: said", !off.ok && /could be read/.test(off.line) && !off.facts.length, off);
+} finally {
+  await db.workspace.delete({ where: { id: ws.id } });
+  await db.$disconnect();
+}
+console.log(bad ? `${bad} of ${n} failed` : `site-facts-db: all ${n} passed`);
+process.exit(bad ? 1 : 0);

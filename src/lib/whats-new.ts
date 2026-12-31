@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-site-facts",
+    date: "2026-12-31",
+    title: "Brand can find your figures on your own website",
+    body: "New drafts keep only the figures the writer was given. In Brand → What makes us different, an admin can press Find figures on our website: Publisher lists what your pages state, in their own words with a link, and you add the ones that are still true. No AI is used and nothing is saved until you press Save changes.",
+    href: "/brand#different",
+    cta: "Open Brand",
+  },
+  {
     id: "2026-12-31-draft-claims",
     date: "2026-12-31",
     title: "New drafts are checked for made-up figures",

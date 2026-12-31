@@ -1682,7 +1682,7 @@ export default async function BlogPostPage({
               <details className="text-xs" data-taken-out>
                 <summary className="cursor-pointer">{outLine(takenOut.length)}</summary>
                 <ul className="mt-1 mb-0 pl-4 flex flex-col gap-1">{takenOut.map((t, i) => <li key={i} className="break-words">{t}</li>)}</ul>
-                <p className="mt-1 mb-0 text-2xs text-[var(--mute)]">If one of them is true and you can show it, write it back in with its source. The draft as the AI wrote it is under Versions.</p>
+                <p className="mt-1 mb-0 text-2xs text-[var(--mute)]">If one of them is true and you can show it, write it back in with its source. A figure about your own company belongs on <Link href="/brand#different">Brand</Link>: new drafts keep what is there. The draft as the AI wrote it is under Versions.</p>
               </details>
             )}
             {post.citations.length === 0 ? (

@@ -8,16 +8,16 @@ import { normalizeUrl } from "@/lib/link-inventory";
 /** Read the company's own site, documents and experts for an article's open questions (lib/find-answers.ts). */
 
 // Jina alone may take 35 s; after it come Exa and our own fetch.
-const PAGE_MS = 50_000;
+export const PAGE_MS = 50_000;
 // What was read of a slow sitemap by then is used.
 const SITEMAP_MS = 20_000;
-const within = <T,>(p: Promise<T>, ms: number): Promise<T> => {
+export const within = <T,>(p: Promise<T>, ms: number): Promise<T> => {
   let t: ReturnType<typeof setTimeout>;
   return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error("it took too long")), ms); })]).finally(() => clearTimeout(t));
 };
 
 /** The company's own website: the one it publishes to, else its Search Console property. Never the last site audited, which can be anyone's. */
-async function ownSite(workspaceId: string): Promise<string | null> {
+export async function ownSite(workspaceId: string): Promise<string | null> {
   const wp = await db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } });
   const { getSetting } = await import("@/lib/settings");
   const gsc = wp?.baseUrl ? "" : (await getSetting("gsc:site_url", workspaceId).catch(() => "")).trim();
@@ -26,7 +26,7 @@ async function ownSite(workspaceId: string): Promise<string | null> {
 }
 
 /** The addresses that site is known to have: recorded or read from WordPress, the last audit's, else its sitemap's. */
-async function knownPages(workspaceId: string, home: string): Promise<PageRow[]> {
+export async function knownPages(workspaceId: string, home: string): Promise<PageRow[]> {
   const { crawlable, fetchFollow, liveDeps, siteOf } = await import("@/lib/site-audit/crawl");
   const site = siteOf(home);
   const [recorded, audits] = await Promise.all([
