@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "2026-12-31-slides",
     date: "2026-12-31",
     title: "Slides to swipe, made from an article",
-    body: "Open an article and unfold Slides to swipe under the text. Publisher writes its main points as slides and draws them with your logo and colours. Change any of them, then press Make a draft post: LinkedIn gets a PDF people swipe through, Instagram, Facebook and Threads get pictures. Nothing is sent until you choose when.",
+    body: "Open an article and unfold Slides to swipe under the text. Publisher writes its main points as a carousel and draws the slides with your logo and colours. Change any of them, then press Make a draft post: LinkedIn gets a PDF people swipe through, Instagram, Facebook and Threads get pictures. Nothing is sent until you choose when.",
     href: "/blog",
   },
   {
