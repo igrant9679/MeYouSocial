@@ -44,6 +44,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   "article.sources": "Finding sources for claims",
   "article.answers": "Finding answers in your own pages",
   "article.take_out": "Taking out what nobody can back",
+  "article.claims": "Checking a fresh draft for made-up claims",
   "article.translate": "Articles in another language",
   "article.newsletter": "Newsletter emails from articles",
   keywords: "Keywords",

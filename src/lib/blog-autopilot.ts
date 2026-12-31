@@ -57,7 +57,8 @@ import {
 import { articleCompanyLine } from "@/lib/brand-context-text";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { isFullyAutonomous } from "@/lib/autonomy";
-import { claimsFromMarkers } from "@/lib/citations-extract";
+import { claimsFromMarkers, markerText } from "@/lib/citations-extract";
+import { restsOnInvented } from "@/lib/draft-claims";
 import { keptOnRegenerate } from "@/lib/social/variant-share";
 import { variantShares } from "@/lib/social/variant-share-data";
 import { QUOTED_MATERIAL_RULE, quoteForPrompt } from "@/lib/reach/core";
@@ -169,7 +170,7 @@ export async function discoverIdeasCore(workspaceId: string, topicId?: string | 
     "URLs or omitted. motifs must use the supplied motif keys and sum to 100. seasonalHook only when the topic " +
     "genuinely rides a calendar moment — omit it otherwise. " +
     `${ideaDateRule(new Date(), await getPostingTimeZone(workspaceId))} ` +
-    "Never invent statistics or cite studies in the angle. " +
+    "Never put a statistic, a study or a client result in a title or an angle unless a numbered discussion below states it. " +
     (await sourcesRule(signals.length > 0));
   const heardText = await heardBlock(signals);
   const prompt = [
@@ -251,6 +252,8 @@ export async function discoverIdeasCore(workspaceId: string, topicId?: string | 
   };
   const rows = ideas
     .filter((i) => typeof i.title === "string" && cleanTitle(i.title, 200).length > 3)
+    // A made-up figure in a title becomes the article's headline, and everything under it.
+    .filter((i) => !restsOnInvented(i.title!, `${heardText ?? ""} ${org?.description ?? ""} ${focusTopic?.name ?? ""} ${focusTopic?.description ?? ""}`))
     .slice(0, want)
     .map((i) => {
       const tierNum = Number(i.tier);
@@ -514,6 +517,18 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
     return false;
   }
 
+  // The rule above is only a request: what the draft states and nobody gave the writer is taken out or marked before
+  // anyone reads it (lib/draft-claims.ts).
+  const { checkDraft } = await import("@/lib/draft-claims-run");
+  const checked = await checkDraft({
+    workspaceId, model: post.model, body: res.content,
+    given: {
+      facts: [articleCompanyLine(org), sme, guardrails, brief.refreshOf].filter(Boolean).join("\n"),
+      brief: [post.title, brief.angle, ...outline.flatMap((s) => [s.heading, ...s.points])].filter(Boolean).join("\n"),
+    },
+  });
+  const body = checked.body;
+
   // Version history: preserve what generation is about to overwrite.
   if (post.body) {
     await db.blogPostVersion.create({
@@ -523,15 +538,15 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
   // The expert the draft spoke as is recorded on it (E-IDE-14), so the
   // expert's page can list the drafts that quoted them and a rewrite keeps
   // the same voice.
-  await db.blogPost.update({ where: { id: post.id }, data: { body: res.content, ...(speaker && !post.smeProfileId ? { smeProfileId: speaker.id } : {}) } });
+  await db.blogPost.update({ where: { id: post.id }, data: { body, ...(speaker && !post.smeProfileId ? { smeProfileId: speaker.id } : {}) } });
   // …and the draft itself, so a stale editor tab can never make it unrecoverable (ART-01).
-  await db.blogPostVersion.create({ data: { postId: post.id, label: "AI draft", body: res.content, actorId: brief.actorId ?? null } });
+  if (checked.out.length) await db.blogPostVersion.create({ data: { postId: post.id, label: "AI draft, with what was taken out", body: res.content, actorId: brief.actorId ?? null } });
+  await db.blogPostVersion.create({ data: { postId: post.id, label: "AI draft", body, actorId: brief.actorId ?? null } });
   await db.blogCitation.deleteMany({ where: { postId: post.id, verified: false } });
-  const text = res.content.replace(/<[^>]+>/g, " ");
   // ⚠ Shared extractor (lib/citations-extract.ts): the old local regex dropped
   // any marker whose sentence ended in a closing quote, leaving a marker with
   // no row that held the article for good.
-  const claims = claimsFromMarkers(text, 20);
+  const claims = claimsFromMarkers(markerText(body), 20);
   if (claims.length) {
     await db.blogCitation.createMany({ data: claims.map((claim) => ({ postId: post.id, claim })) });
   }
@@ -544,7 +559,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
     // ⚠ provider, not just model: `model` is what was ASKED FOR. The 08-21
     // mock drafts audited as "claude-sonnet" while the mock had answered —
     // the ledger must record who actually replied.
-    meta: { model: res.model, provider: res.provider, claimsFlagged: claims.length },
+    meta: { model: res.model, provider: res.provider, claimsFlagged: claims.length, ...(checked.out.length ? { takenOut: checked.out.slice(0, 8).map((s) => s.slice(0, 240)) } : {}) },
   });
   return true;
 }

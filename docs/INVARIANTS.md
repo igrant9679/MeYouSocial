@@ -6652,3 +6652,21 @@ Dismiss and Drop both closed the item and left the invented figure for readers.
 - The body as it was is kept as a version; the audit log has `blog.take_out_looked` and `blog.taken_out`. A protected article is refused.
 - "No place found" and "couldn't read it" are different lines (`problem`). Never say nothing rests on a claim when no model answered.
 - Dismiss and Drop still leave the sentence, and their words say so.
+
+## ⚠ A fresh draft is read for made-up claims before it is kept (2026-12-31, the owner's "choose the improvement that is worth most and make it")
+
+"Never invent statistics" was only a request. `generateDraftCore` now passes what the model wrote through `checkDraft` (`lib/draft-claims-run.ts`; the
+decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:draft-claims-db` on a throwaway database with a stand-in for the AI).
+
+- `claimsIn` finds sentences with a figure, a study, a quotation or a client story, no marker and no link the writer was given, that `says` can't find
+  in what the company told it (company line, expert, Brand, and the live text of a refresh). ⚠ Motifs are never "given": their weights are percentages.
+- One AI call sorts them, only when there are some: fine (advice, an example), source (marked), out (taken out through take-out's `editsFrom`, so it can
+  only take away).
+- ⚠ The AI can't call a HARD one (a study, a quotation, a client's result) fine. ⚠ No answer = every one marked and nothing taken out.
+- ⚠ A figure that is also in the title, the outline or the angle is marked, never taken out: a person may have put it there.
+- Taking one claim out can't take another with it, and no section is left with only its heading. A heading is never marked.
+- The raw draft is kept as the version "AI draft, with what was taken out"; the sentences are in `blog.draft_generated`'s `takenOut`, shown in Review.
+- It runs on what the AI just wrote, never on a stored article: a marker a person dropped must not come back.
+- `restsOnInvented` drops a discovered idea whose title rests on a figure no discussion stated: the title becomes the headline.
+- `markerText` ends a list item's or a cell's sentence, so a claim there is searched for by itself; `hasRow` still knows the rows made before it. Use
+  both wherever markers become rows.

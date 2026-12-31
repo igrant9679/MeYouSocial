@@ -36,6 +36,17 @@ export function hasMarker(text: string): boolean {
   return new RegExp(MARKER_SOURCE, "i").test(text);
 }
 
+/** An article's HTML as text for `claimsFromMarkers`: a list item, a cell or a heading ends its sentence even with no full stop. */
+export const markerText = (html: string) =>
+  html.replace(/([^\s.!?。！？>])((?:\s*\[[^\]\n]{0,240}\])?\s*(?:<\/(?:strong|em|b|i|a|span|p)>\s*)*<\/(?:li|h[1-6]|td|th|dt|dd|p|figcaption|blockquote)>)/gi, "$1$2. ").replace(/<[^>]+>/g, " ");
+
+/** Whether a claim already has a row: the same sentence, or one kept with the words before it (rows made before `markerText`). */
+export function hasRow(rows: Array<{ claim: string }>, claim: string): boolean {
+  const tail = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(-60);
+  const t = tail(claim);
+  return rows.some((r) => { const k = tail(r.claim); return k === t || (t.length > 8 && k.endsWith(t)) || (k.length > 8 && t.endsWith(k)); });
+}
+
 export function claimsFromMarkers(plainText: string, max = 3): string[] {
   const out: string[] = [];
   const seen = new Set<string>();

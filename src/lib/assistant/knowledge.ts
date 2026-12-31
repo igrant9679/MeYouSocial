@@ -245,6 +245,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `An admin sets it under Settings → Workspace, "Language for articles and posts" (/admin/settings). New ideas, articles, search titles, posts and captions are written in it; English is the default. A text that exists keeps its own language. To have an article in another one, a person opens it, unfolds "Another language" under the text, picks the language and presses Make it (editors and admins; you can't press it for them). A few minutes later there is a new article with the same text, keywords, checked sources and pictures; the original doesn't change. The new one stays in Drafting, under full autonomy too, until someone presses Send to review, and lists figures to check. Each language once; if it can't keep the article whole nothing is made and the card says why. Video scripts, voices and thumbnails follow the channel's own language. The app's pages, the reviews and you stay as they are: answer a person in the language they write to you in. Reading ease is scored for English only.`,
   },
   {
+    id: "draft-claims",
+    title: "New drafts are checked for made-up figures",
+    keywords: ["made up", "invent", "invented", "hallucinate", "hallucination", "fake statistic", "accurate", "taken out of the draft", "statistics in drafts"],
+    body: `Every new or redrafted article is read before it is kept (since 31 December 2026). A figure, study, quotation or client story that nobody gave the writer is either marked [NEEDS SOURCE], when a published page could back it, or taken out, when only the company could know it. Advice and examples are left. What was taken out is listed on the article, in Review beside Citations, and the draft as the AI wrote it is under Versions. What the company says about itself on Brand or in an expert's profile counts as given, so a true figure of their own belongs there. Existing articles aren't changed, and the check can miss one, so people should still read an article before it goes out. An idea whose title rests on a made-up statistic isn't kept either.`,
+  },
+  {
     id: "take-out",
     title: "Taking out what nobody can back",
     keywords: ["nobody can back", "no source", "made up", "invented", "take it out", "remove the claim", "unsupported", "statistic", "false claim"],

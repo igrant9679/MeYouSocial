@@ -68,6 +68,9 @@ export function editsFrom(raw: string, parts: Part[], clean: (html: string) => s
   return [...out].sort((a, b) => a[0] - b[0]).slice(0, MAX_EDITS).map(([, e]) => e);
 }
 
+/** An item whose only paragraph went, then a list whose last item went, leave an empty shell behind. */
+export const tidyShells = (html: string) => html.replace(/<(li|blockquote)(?:\s[^>]*)?>\s*<\/\1>\s*/gi, "").replace(/<(ul|ol|dl)(?:\s[^>]*)?>\s*<\/\1>/gi, "").replace(/\n{3,}/g, "\n\n");
+
 /** The article with the changes made. Null when it no longer says exactly what the person was shown. */
 export function applyEdits(a: Article, edits: Edit[]): Article | null {
   const next: Article = { ...a };
@@ -80,8 +83,7 @@ export function applyEdits(a: Article, edits: Edit[]): Article | null {
     if (!next.body.includes(e.before)) return null;
     next.body = next.body.split(e.before).join(e.after);
   }
-  // An item whose only paragraph went, then a list whose last item went, leave an empty shell behind.
-  next.body = next.body.replace(/<(li|blockquote)(?:\s[^>]*)?>\s*<\/\1>\s*/gi, "").replace(/<(ul|ol|dl)(?:\s[^>]*)?>\s*<\/\1>/gi, "").replace(/\n{3,}/g, "\n\n");
+  next.body = tidyShells(next.body);
   return next;
 }
 

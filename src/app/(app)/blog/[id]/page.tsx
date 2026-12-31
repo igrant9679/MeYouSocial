@@ -5,6 +5,7 @@ import { inkOn, normHex } from "@/lib/images/social-frame";
 import { EMAIL_COLOR, readNewsletter } from "@/lib/newsletter-text";
 import { SourceFinder } from "@/components/SourceFinder";
 import { TakeOut } from "@/components/TakeOut";
+import { outLine, takenOutOf } from "@/lib/draft-claims";
 import Link from "next/link";
 import { DiffRows } from "@/components/DiffView";
 import { compareWithLive } from "@/lib/wp-update";
@@ -365,6 +366,9 @@ export default async function BlogPostPage({
   })();
   // E-ART-15: the article's text to quote from (no scripts) — only with Review opened by address, since it is the
   // whole article a second time —, the open comments' passages still in it, and who can be @mentioned.
+  // What the check of the fresh draft took out (lib/draft-claims.ts), until the article is drafted again.
+  const drafted = open === "review" ? await db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: "blog.draft_generated", entityId: post.id }, orderBy: { createdAt: "desc" }, select: { meta: true } }) : null;
+  const takenOut = takenOutOf(drafted?.meta);
   const commentHtml = open === "review" && post.body ? stripExecutableHtml(post.body) : null;
   const commentMarks = post.comments.filter((c) => !c.resolved && c.anchor && anchorPresent(post.body, c.anchor)).map((c) => ({ id: c.id, text: c.anchor! }));
   const mentionHandlesById = new Map(members.map((m) => [m.userId, mentionHandles({ userId: m.userId, name: m.user.name, email: m.user.email })]));
@@ -1674,6 +1678,13 @@ export default async function BlogPostPage({
             <h3 className="text-xs font-semibold m-0 border-t border-[var(--line)] pt-2">
               Citations <span className="font-mono font-normal text-[var(--mute)]">{post.citations.length - unverified}/{post.citations.length} verified</span>
             </h3>
+            {takenOut.length > 0 && (
+              <details className="text-xs" data-taken-out>
+                <summary className="cursor-pointer">{outLine(takenOut.length)}</summary>
+                <ul className="mt-1 mb-0 pl-4 flex flex-col gap-1">{takenOut.map((t, i) => <li key={i} className="break-words">{t}</li>)}</ul>
+                <p className="mt-1 mb-0 text-2xs text-[var(--mute)]">If one of them is true and you can show it, write it back in with its source. The draft as the AI wrote it is under Versions.</p>
+              </details>
+            )}
             {post.citations.length === 0 ? (
               <p className="text-xs text-[var(--mute)] m-0">No claims to verify. AI drafts add a row here for every <span className="font-code">[NEEDS SOURCE]</span> marker.</p>
             ) : (

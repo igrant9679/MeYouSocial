@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { claimsFromMarkers, hasMarker } from "@/lib/citations-extract";
+import { claimsFromMarkers, hasMarker, hasRow, markerText } from "@/lib/citations-extract";
 
 /**
  * Every [NEEDS SOURCE] marker in an article has a citation row — the row is
@@ -14,10 +14,8 @@ import { claimsFromMarkers, hasMarker } from "@/lib/citations-extract";
 export async function syncMarkerRows(postId: string): Promise<number> {
   const post = await db.blogPost.findUnique({ where: { id: postId }, select: { body: true } });
   if (!post?.body || !hasMarker(post.body)) return 0;
-  const tail = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(-60);
   const existing = await db.blogCitation.findMany({ where: { postId }, select: { claim: true } });
-  const known = new Set(existing.map((c) => tail(c.claim)));
-  const missing = claimsFromMarkers(post.body.replace(/<[^>]+>/g, " "), 20).filter((c) => !known.has(tail(c)));
+  const missing = claimsFromMarkers(markerText(post.body), 20).filter((c) => !hasRow(existing, c));
   if (missing.length) await db.blogCitation.createMany({ data: missing.map((claim) => ({ postId, claim })) });
   return missing.length;
 }

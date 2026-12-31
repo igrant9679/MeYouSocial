@@ -1,0 +1,68 @@
+/** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
+import { claimsIn, outLine, restsOnInvented, sentencesOf, settleDraft, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { partsOf } from "../src/lib/take-out";
+import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
+
+let bad = 0, n = 0;
+const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
+const none: Given = { facts: "", brief: "" };
+const id = (h: string) => h;
+const flags = (html: string, g = none) => claimsIn(partsOf({ body: html }), g);
+const is = (s: string, g = none) => flags(`<p>${s}</p>`, g).length === 1;
+
+for (const s of [
+  "About 40% of renewals are lost to paperwork.", "Roughly 40 percent of renewals are lost.", "One in three applicants gives up.", "4 out of 5 schools agree.", "Staff spend $12,000 a year on it.",
+  "Teams finish 3x faster.", "It costs 2.5 million a year.", "Studies show that reminders work.", "According to a recent industry survey, reminders work.", "A 2023 study by the Reporting Institute found that forms are too long.",
+  "Experts agree that forms are too long.", "One mid-sized foundation cut its review time in half.", "Our clients report fewer late forms.", "In our own data, renewals drop in March.", "We've analyzed thousands of forms.",
+  "“We stopped chasing people for papers every spring,” said a program director.", "Un 40 % de las becas se pierde.",
+]) check(`a claim: ${s}`, is(s));
+for (const s of ["Set a date for each renewal.", "The report shows who is late.".replace("shows", "lists"), "Send three reminders in two weeks.", "Your organization can cut the work.", "A form has five parts.", "In 2026 the rules change."]) check(`no claim: ${s}`, !is(s), flags(`<p>${s}</p>`));
+
+check("⚠ a report that shows something may be a feature: the AI may say it's fine", (() => { const r = settleDraft("<p>The report shows who is late.</p><p>Research shows that forms are long.</p>", none, JSON.stringify({ claims: [{ n: 1, is: "fine" }, { n: 2, is: "fine" }], changes: [] }), id); return r.marked === 1 && r.body.startsWith("<p>The report shows who is late.</p>"); })());
+check("your own data is yours", !is("Plan the next round according to your data."));
+check("a marker, before or after the full stop, is enough", !is("40% are lost [NEEDS SOURCE].") && !is("40% are lost. [NEEDS SOURCE]") && flags("<p>40% are lost. [NEEDS SOURCE] Then 60% leave.</p>").length === 1);
+const given: Given = { facts: "We are a grants firm. Our software cut review time by 40% for scholarship teams.\nGuide: https://example.org/guide", brief: "Why 1 in 3 renewals fail\nWhat late forms cost" };
+check("what the company told the writer is no made-up claim", !is("Review time fell by 40% for scholarship teams.", given));
+check("⚠ the same figure about something else is", is("Late forms cost 40% of the budget.", given));
+check("⚠ a link nobody gave proves nothing; one they gave does", is('As <a href="https://made.up/study">a study</a> found, 40% leave.', given) && !is('As <a href="https://example.org/guide">the guide</a> says, 70% leave.', given));
+check("a figure from the title or the outline is mentioned", flags("<p>1 in 3 renewals fail.</p>", given)[0]?.mentioned === true && flags("<p>70% of renewals fail.</p>", given)[0]?.mentioned === false);
+check("sentences keep their markup and their marker", sentencesOf("<strong>One.</strong> Two. [NEEDS SOURCE] Three.").join("|") === "<strong>One.</strong>|Two. [NEEDS SOURCE]|Three.", sentencesOf("<strong>One.</strong> Two. [NEEDS SOURCE] Three."));
+
+const body = '<h2>Why it matters</h2>\n<p>Forms are easy to miss. One foundation cut its late forms by 70% in a year. Send a reminder.</p>\n<h2>Costs</h2>\n<ul>\n<li>Keep 10% of the budget back</li>\n<li>The federal rate is 15%</li>\n</ul>\n<p>Studies show that short forms work.</p>';
+const c = flags(body);
+check("four sentences are asked about", c.length === 4, c);
+const reply = (claims: object[], changes: object[]) => JSON.stringify({ claims, changes });
+const good = settleDraft(body, none, reply([{ n: 1, is: "out" }, { n: 2, is: "fine" }, { n: 3, is: "source" }, { n: 4, is: "fine" }], [{ part: 2, text: "Forms are easy to miss. Send a reminder." }]), id);
+check("made up: gone; advice: left; a fact: marked", good.out.length === 1 && /70%/.test(good.out[0]) && good.body.includes("Forms are easy to miss. Send a reminder.") && good.body.includes("Keep 10% of the budget back</li>") && good.body.includes("The federal rate is 15% [NEEDS SOURCE]</li>"), good);
+check("⚠ the AI can't call a study fine", good.body.includes("short forms work. [NEEDS SOURCE]</p>") && good.marked === 2, good);
+check("everything else is as it was", good.body.startsWith("<h2>Why it matters</h2>\n<p>") && good.body.includes("</p>\n<h2>Costs</h2>\n<ul>\n<li>"));
+const silent = settleDraft(body, none, null, id);
+check("⚠ no answer from the AI: every one is marked, nothing goes", silent.marked === 4 && silent.out.length === 0 && countMarkers(silent.body) === 4, silent);
+check("⚠ an unreadable answer is no answer", settleDraft(body, none, "Sure! All fine.", id).marked === 4);
+const grown = settleDraft(body, none, reply([{ n: 1, is: "out" }], [{ part: 2, text: "Forms are easy to miss. One foundation cut its late forms by 90%. Send a reminder." }]), id);
+check("⚠ a new figure instead of the old one is refused, and the sentence marked", grown.out.length === 0 && !grown.body.includes("90%") && /by 70% in a year\. \[NEEDS SOURCE\]/.test(grown.body), grown);
+const two = "<p>One school saved $9,000. The state pays 15% of the cost. Plan early.</p>";
+const greedy = settleDraft(two, none, reply([{ n: 1, is: "out" }, { n: 2, is: "source" }], [{ part: 1, text: "Plan early." }]), id);
+check("⚠ taking out one claim can't take another with it", greedy.out.length === 0 && greedy.marked === 2 && greedy.body.includes("15%"), greedy);
+const brief: Given = { facts: "", brief: "Why 70% of late forms are lost" };
+check("⚠ a figure from the title is marked, never taken out", (() => { const r = settleDraft(body, brief, reply([{ n: 1, is: "out" }], [{ part: 2, text: "Forms are easy to miss. Send a reminder." }]), id); return r.out.length === 0 && r.body.includes("70% in a year. [NEEDS SOURCE]"); })());
+const sole = "<h2>One</h2>\n<p>One school saved $9,000.</p>\n<h2>Two</h2>\n<p>Plan early.</p>";
+const empty = settleDraft(sole, none, reply([{ n: 1, is: "out" }], [{ part: 2, text: "" }]), id);
+check("⚠ a section is never left with only its heading", empty.out.length === 0 && empty.marked === 1, empty);
+check("an item that goes takes its list along", !/<ul|<li/.test(settleDraft("<p>Plan.</p><ul><li>One school saved $9,000</li></ul>", none, reply([{ n: 1, is: "out" }], [{ part: 2, text: "" }]), id).body));
+check("a made-up link goes with its marker", settleDraft('<p>A <a href="https://made.up/x">study</a> of 40% of schools.</p>', none, null, id).body === "<p>A study of 40% of schools. [NEEDS SOURCE]</p>");
+check("a heading isn't marked", settleDraft("<h2>Why 40% leave</h2><p>They leave.</p>", none, null, id).marked === 0);
+check("a clean draft is untouched", settleDraft("<p>Plan  early.</p>\n\n\n\n<p>Go.</p>", none, null, id).body === "<p>Plan  early.</p>\n\n\n\n<p>Go.</p>");
+check("the same block twice: each is dealt with", settleDraft("<p>40% leave.</p><p>40% leave.</p>", none, null, id).marked === 2);
+check("running it again changes nothing", settleDraft(silent.body, none, null, id).body === silent.body);
+
+const li = "<ul><li>Keep receipts</li><li>40% of forms are late [NEEDS SOURCE]</li></ul><p>Send it. 15% is the rate. [NEEDS SOURCE] Go on.</p>";
+check("a list item's claim is the item alone", claimsFromMarkers(markerText(li), 9).join("|") === "40% of forms are late|15% is the rate.", claimsFromMarkers(markerText(li), 9));
+check("a row kept with the words before it is still that claim's", hasRow([{ claim: "Keep receipts 40% of forms are late" }], "40% of forms are late") && !hasRow([{ claim: "Keep receipts" }], "40% of forms are late"));
+
+check("an idea whose title rests on a made-up figure isn't kept", restsOnInvented("Why 40% of Renewals Are Lost", "") && restsOnInvented("What a New Study Found About Grants: study finds gaps", "") && !restsOnInvented("Why 40% of Renewals Are Lost", "People say 40% of renewals are lost to paperwork."));
+check("ordinary titles are", ["7 Ways to Plan a Budget", "Grants in 2027", "A 30-Day Plan"].every((t) => !restsOnInvented(t, "")));
+check("the line", outLine(0) === null && /^One statement was taken out/.test(outLine(1)!) && /^3 statements were/.test(outLine(3)!));
+check("what was taken out is read back", takenOutOf('{"takenOut":["a",3]}').join() === "a" && !takenOutOf("{}").length && !takenOutOf(null).length && !takenOutOf("x").length);
+console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);
+process.exit(bad ? 1 : 0);
