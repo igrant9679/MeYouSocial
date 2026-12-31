@@ -82,9 +82,14 @@ check("an info item is never the filled button", primaryFix([items[0]], admin) =
 check("no warning the role can act on: none (New post is filled)", primaryFix(items, none) === null);
 check("no items: none", primaryFix([], admin) === null);
 
-check("no replies: says none and the 24-hour rule", /^None waiting\./.test(repliesLine(0)) && /24 hours/.test(repliesLine(0)));
-check("one reply is singular", /^1 reply is waiting/.test(repliesLine(1)), repliesLine(1));
-check("several replies", /^3 replies are waiting/.test(repliesLine(3)), repliesLine(3));
+const at = new Date("2027-01-05T12:00:00Z");
+const comment = { kind: "comment", platform: "linkedin", receivedAt: new Date("2026-10-09T12:00:00Z") };
+const dm = (hours: number) => ({ kind: "message", platform: "instagram", receivedAt: new Date(at.getTime() - hours * 3_600_000) });
+check("no replies: says none and the 24-hour rule", /^None waiting\./.test(repliesLine([], at)) && /24 hours/.test(repliesLine([], at)));
+check("a comment has no 24-hour limit", /^1 new comment\. /.test(repliesLine([comment], at)) && !/24 hours/.test(repliesLine([comment], at)), repliesLine([comment], at));
+check("a fresh Instagram message has", /^1 new message and 1 new comment\. .*1 is a Facebook or Instagram message, which can be answered only within 24 hours/.test(repliesLine([comment, dm(2)], at)), repliesLine([comment, dm(2)], at));
+check("an old one can't be answered any more", /^2 new messages\. .*more than 24 hours old/.test(repliesLine([dm(30), dm(50)], at)), repliesLine([dm(30), dm(50)], at));
+check("a LinkedIn message isn't promised a limit", !/24 hours/.test(repliesLine([{ ...dm(2), platform: "linkedin" }], at)));
 
 // ── Captions ─────────────────────────────────────────────────────────────────
 check("the scenario keys are Caption Studio's", same([...SCENARIO_KEYS].sort(), Object.keys(SCENARIOS).sort()), [SCENARIO_KEYS, Object.keys(SCENARIOS)]);

@@ -3,6 +3,7 @@
 // mock-ups on the third canvas. Pure: no db, no React. A redesign moves functions; it adds and removes none, so
 // every control below carries the OLD page's condition (`*Controls`), and `npm run eval:social-more` checks it.
 
+import { repliesWaiting, type Unseen } from "./replies-waiting";
 import type { EvergreenState } from "./evergreen-rules";
 
 // ── Overview ────────────────────────────────────────────────────────────────
@@ -66,10 +67,9 @@ export function primaryFix<T extends { severity: string; href: string }>(items: 
 }
 
 /** The replies line beside the lists. */
-export function repliesLine(unread: number): string {
-  return unread === 0
-    ? "None waiting. Facebook and Instagram messages can be answered only within 24 hours."
-    : `${unread} ${unread === 1 ? "reply is" : "replies are"} waiting. Facebook and Instagram messages can be answered only within 24 hours of the person's message.`;
+export function repliesLine(unread: Unseen[], now: Date): string {
+  const r = repliesWaiting(unread, now);
+  return r ? `${r.title}. ${r.detail}` : "None waiting. Facebook and Instagram messages can be answered only within 24 hours.";
 }
 
 // ── Captions ────────────────────────────────────────────────────────────────

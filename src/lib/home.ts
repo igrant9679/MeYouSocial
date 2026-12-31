@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { stoppedIdeas } from "@/lib/idea-tries-run";
+import { repliesWaiting } from "@/lib/social/replies-waiting";
 import { getSocialOverview, type AttentionItem, type SocialOverview } from "@/lib/social/overview";
 import { readingsForWorkspace } from "@/lib/social/performance";
 import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
@@ -96,7 +97,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     db.socialIdea.count({ where: { workspaceId, status: "discovered" } }),
     db.socialIdea.count({ where: { workspaceId, status: "approved" } }),
     db.blogPost.count({ where: { workspaceId, status: { in: ["draft_review", "final_approval"] } } }),
-    db.socialInboxEvent.count({ where: { workspaceId, readAt: null } }),
+    db.socialInboxEvent.findMany({ where: { workspaceId, readAt: null }, select: { kind: true, platform: true, receivedAt: true } }),
     db.inboxReplyDraft.count({ where: { workspaceId } }),
     db.blogPost.count({ where: { workspaceId, status: "published", publishedAt: { gte: last7 } } }),
     db.socialPost.count({
@@ -204,15 +205,14 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     });
   }
 
-  if (unseenInbox > 0) {
-    // Warn, not info: Meta's 24-hour reply window makes an unread DM the one
-    // item on this page that genuinely expires.
+  const replies = repliesWaiting(unseenInbox, now);
+  if (replies) {
     decisions.push({
       module: "Engage",
       kind: "inbox-unseen",
       severity: "warn",
-      title: `${unseenInbox} new message${unseenInbox === 1 ? "" : "s"} or comment${unseenInbox === 1 ? "" : "s"}`,
-      detail: "Arrived since anyone last looked. DMs on Facebook and Instagram can only be answered within 24 hours of the person's message.",
+      title: replies.title,
+      detail: replies.detail,
       href: "/social/engage",
       cta: "Open Engage",
     });

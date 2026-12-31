@@ -36,7 +36,7 @@ export default async function DistributeStage({ searchParams }: { searchParams: 
     // The list shows the next few; the count is all of them (SOC-27).
     db.socialPost.count({ where: { workspaceId: workspace.id, status: "scheduled", scheduledAt: { gte: now } } }),
     db.socialPost.count({ where: { workspaceId: workspace.id, status: "draft" } }),
-    db.socialInboxEvent.count({ where: { workspaceId: workspace.id, readAt: null } }),
+    db.socialInboxEvent.findMany({ where: { workspaceId: workspace.id, readAt: null }, select: { kind: true, platform: true, receivedAt: true } }),
     getSocialOverview(workspace.id),
     db.socialPost.findMany({
       where: { workspaceId: workspace.id, status: { in: ["posted", "partial"] } },
@@ -57,7 +57,7 @@ export default async function DistributeStage({ searchParams }: { searchParams: 
   const figures = overviewFigures({
     scheduled: scheduledTotal,
     drafts,
-    unread,
+    unread: unread.length,
     posted30: overview.counts.postedLast30,
     freeSlots: overview.slotsConfigured ? overview.freeSlotsAhead : null,
   });
@@ -245,7 +245,7 @@ export default async function DistributeStage({ searchParams }: { searchParams: 
 
           <section className="card flex flex-wrap items-center gap-2" aria-labelledby="replies" data-replies>
             <h2 id="replies" className="font-mono text-base font-bold m-0">Replies</h2>
-            <p className="flex-[1_1_12rem] text-xs m-0">{unread > 0 ? <b>{repliesLine(unread)}</b> : repliesLine(unread)}</p>
+            <p className="flex-[1_1_12rem] text-xs m-0">{unread.length > 0 ? <b>{repliesLine(unread, now)}</b> : repliesLine(unread, now)}</p>
             {go("/social/engage") && <Link href="/social/engage" className="btn sm">Engage</Link>}
           </section>
         </div>
