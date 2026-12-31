@@ -6949,6 +6949,7 @@ words half typed when somebody pressed Mark read. `lib/social/reply-keep.ts` (pu
 
 - One entry per person answered (`keepAs`, the box's own `key`), in this browser tab only. A new `InboxReply` names both.
 - ⚠ Words that went out never come back: a press marks them `sent`, and an "ok" drops every entry so marked, also the one a submission for approval left under the box's earlier name. No answer at all brings them back with a line that says to look first.
+- ⚠ Which box a refusal belongs to travels in the address (`re`, beside `flashErr`): two presses close together, or another conversation opened meanwhile, put it under the wrong person's words. The address is tidied only once no press is waiting (`pressWaiting`).
 - ⚠ A refused answer to ONE comment comes back still answering it (`to` in `back`; `engageReturn` drops it on "ok" only). Without it the second try went out as a new comment on the post.
 
 ## ⚠ "Write a reply" in Engage suggests, a person sends (2026-12-31, the owner's "Fix what you find, then take the next step")
@@ -6969,6 +6970,18 @@ throwaway database); the button is `components/ReplyDraft.tsx`, inside `InboxRep
 - ⚠ Every `InboxReply` has a `key` that names who it answers. Without one React kept the box when another conversation was opened, and words typed for one person stood ready to
   send to the next (found and fixed here).
 - `zernioJson` throws on a 5xx that isn't JSON: a gateway's error page used to read as an empty inbox.
+
+## ⚠ Engage says what is really there, and marks only what was seen — 2026-12-31
+
+The owner's "Look for bugs, rough edges and missing cases". Checks: `npm run eval:engage`, `eval:message-notices-db`, `eval:reply-draft-db`.
+
+- A post's row carries its unread comments (`arrivedUnder`): the newest one's writer and words, its time, and the row moves up. It showed our own post's words, so a new comment looked like nothing.
+- ⚠ A thread or comments that couldn't be read are `null`, and the page says so (`data-thread-unread`). An empty list means the network answered with nothing.
+- ⚠ An item opened from a notice that isn't in the list kept for speed makes the page read the list once more. A first-time sender's thread was "not found".
+- ⚠ Mark all seen, Read and Set aside go up to when the page was DRAWN (`drawnAt`): what arrived since was marked seen by a press that never showed it.
+- ⚠ Approving or declining a waiting reply is refused when its words changed after the page was drawn (`changedSince`), and the correction stays aimed at the person it answers.
+- What a person typed as guidance, or in the box, is not something the company wrote down: `toCheck` still names it.
+- Deleting a comment, or answering it, settles its arrival. A second reply under the same post waiting for approval is its own notice (`again` in `notify`).
 
 ## The fonts are the app's own files — 2026-12-31
 

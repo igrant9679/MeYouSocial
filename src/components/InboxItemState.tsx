@@ -34,12 +34,15 @@ export function InboxItemState({
   reason,
   compact = false,
   asideBack,
+  under,
 }: {
   kind: "review" | "conversation" | "comment" | "postComment";
   targetId: string;
   back: string;
   /** Where Set aside lands, when not `back` — Engage's open item closes, as the mock-up's did (its row moves to Set aside). */
   asideBack?: string;
+  /** A single comment: the post it stands under and who wrote it, which is how its arrival is kept. */
+  under?: { postId: string; by: string | null };
   /** null = untouched, or the state already recorded. */
   state: "read" | "aside" | null;
   actorName?: string | null;
@@ -47,11 +50,16 @@ export function InboxItemState({
   /** Drop the reason field, for a dense row. */
   compact?: boolean;
 }) {
-  const hidden = (
+  // ⚠ What the press is about: what stood here when the page was drawn, never what came in since.
+  const drawnAt = new Date().toISOString();
+  const hiddenFor = (to: string) => (
     <>
+      <input type="hidden" name="drawnAt" value={drawnAt} />
+      {under && <input type="hidden" name="postId" value={under.postId} />}
+      {under?.by && <input type="hidden" name="commentBy" value={under.by} />}
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="targetId" value={targetId} />
-      <input type="hidden" name="back" value={back} />
+      <input type="hidden" name="back" value={to} />
     </>
   );
 
@@ -63,7 +71,7 @@ export function InboxItemState({
           {reason ? ` — “${reason}”` : ""}
         </span>
         <form action={restoreInboxItemAction}>
-          {hidden}
+          {hiddenFor(back)}
           <SubmitButton className="btn sm" pendingText="…" title="Put this back in the queue">
             <Undo2 className="w-3 h-3" /> Bring back
           </SubmitButton>
@@ -80,7 +88,7 @@ export function InboxItemState({
         </span>
       ) : (
         <form action={markInboxItemReadAction}>
-          {hidden}
+          {hiddenFor(back)}
           <SubmitButton className="btn sm" pendingText="…" title="You have seen it — it stays in the list">
             <Check className="w-3 h-3" /> Mark read
           </SubmitButton>
@@ -88,9 +96,7 @@ export function InboxItemState({
       )}
       {/* Siblings, never nested — see the note above. */}
       <form action={dismissInboxItemAction} className="flex items-center gap-1.5">
-        <input type="hidden" name="kind" value={kind} />
-        <input type="hidden" name="targetId" value={targetId} />
-        <input type="hidden" name="back" value={asideBack ?? back} />
+        {hiddenFor(asideBack ?? back)}
         {!compact && (
           <input
             name="reason"

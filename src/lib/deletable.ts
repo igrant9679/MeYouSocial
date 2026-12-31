@@ -537,8 +537,13 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
       });
       if (!account) throw new Error("That account isn't connected to this workspace.");
 
-      const { deleteInboxComment } = await import("@/lib/zernio/inbox");
+      const { deleteInboxComment, listInboxComments } = await import("@/lib/zernio/inbox");
+      const { sameComment } = await import("@/lib/zernio/v2-shapes");
+      const c = (await listInboxComments({ workspaceId, postId, accountId }).catch(() => [])).find((x) => sameComment(x.id, commentId));
       await deleteInboxComment({ workspaceId, postId, commentId, accountId });
+      // Gone from the post: its notice asks nobody any more.
+      const by = c?.authorName ?? c?.authorUsername;
+      if (by) await (await import("@/lib/social/message-notices-run")).markAnswered(workspaceId, postId, by);
       const { markInboxStale } = await import("@/lib/zernio/inbox-cache");
       await markInboxStale(workspaceId);
     },

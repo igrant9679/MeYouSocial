@@ -6,7 +6,7 @@ import { ReplyDraft } from "@/components/ReplyDraft";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatWindowLeft, WINDOW_WARN_MS, type SavedReply } from "@/lib/inbox-team-shared";
 import type { ReplyInput } from "@/lib/social/reply-draft-run";
-import { comesBack, overAfterOk, readKept, REPLY_PREFIX } from "@/lib/social/reply-keep";
+import { answerFor, comesBack, overAfter, readKept, REPLY_PREFIX, type Answer } from "@/lib/social/reply-keep";
 
 /**
  * The reply box in Engage.
@@ -79,7 +79,7 @@ export function InboxReply({
   /** Whose box this is: its words are kept in this browser tab under that name until they are sent (lib/social/reply-keep.ts). */
   keepAs: string;
   /** How the last press went, when the page came back with an answer. */
-  outcome: "ok" | "err" | null;
+  outcome: Answer;
 }) {
   const [text, setText] = useState(initialText ?? "");
   const [unsure, setUnsure] = useState(false);
@@ -91,9 +91,10 @@ export function InboxReply({
   useEffect(() => {
     let back: ReturnType<typeof comesBack> = null;
     try {
-      back = comesBack(readKept(sessionStorage.getItem(slot)), outcome);
+      back = comesBack(readKept(sessionStorage.getItem(slot)), answerFor(outcome, keepAs));
       if (!back) sessionStorage.removeItem(slot);
-      if (outcome === "ok") for (const k of overAfterOk(Object.keys(sessionStorage).map((k) => [k, sessionStorage.getItem(k)]))) sessionStorage.removeItem(k);
+      const over = overAfter(outcome);
+      if (over) sessionStorage.removeItem(over);
     } catch { /* a browser that keeps nothing */ }
     if (!back) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the server can't know what this browser kept
@@ -132,6 +133,7 @@ export function InboxReply({
   // action, so the DEFAULT must be the safe one when there is no Send button.
   return (
     <form action={action ?? draftAction} onSubmit={() => keep(text, true)} className="mt-3 pt-3 border-t border-[var(--line)]">
+      <input type="hidden" name="box" value={keepAs} />
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}

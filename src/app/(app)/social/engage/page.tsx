@@ -98,7 +98,8 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   const state = readState(sp);
   const ok = first(sp.ok);
   const err = first(sp.err);
-  const outcome = err ? "err" : first(sp.ok) ? "ok" : null;
+  // Which reply box that answer is about: another button's "ok" says nothing of words still on their way.
+  const outcome = err || ok ? { how: err ? "err" as const : "ok" as const, box: first(sp.re) ?? null } : null;
   const readNow = first(sp.fresh) === "1";
   const net = state.net ?? undefined;
   const open = state.open;
@@ -133,22 +134,34 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   // A network is asked only for what it has: YouTube and LinkedIn have comments and no direct messages.
   const read = listsToRead(net ? inboxSupportFor(net) : null);
 
-  // One thread at a time: a message list needs its conversation's accountId, and comments need their post's — Zernio
-  // 400s without them, it won't guess.
-  const [convoList, postList, thread, comments, unseen, unseenTotal, reviewList, reviewDrafts, dismissals, tz] = await Promise.all([
-    !read.conversations ? notAsked<InboxConversation>() : cachedInboxList<InboxConversation>({
-      workspaceId: workspace.id, list: "conversations", net, fresh: readNow,
+  const lists3 = {
+    conversations: (fresh: boolean) => cachedInboxList<InboxConversation>({
+      workspaceId: workspace.id, list: "conversations", net, fresh,
       load: () => listInboxConversations({ workspaceId: workspace.id, platform: net, limit: 50 }),
     }),
-    !read.posts ? notAsked<InboxCommentablePost>() : cachedInboxList<InboxCommentablePost>({
-      workspaceId: workspace.id, list: "posts", net, fresh: readNow,
+    posts: (fresh: boolean) => cachedInboxList<InboxCommentablePost>({
+      workspaceId: workspace.id, list: "posts", net, fresh,
       load: () => listCommentablePosts({ workspaceId: workspace.id, platform: net, limit: 100 }),
     }),
+    reviews: (fresh: boolean) => cachedInboxList<InboxReview>({
+      workspaceId: workspace.id, list: "reviews", fresh,
+      load: async () => {
+        const w = await db.workspace.findUnique({ where: { id: workspace.id }, select: { zernioProfileId: true } });
+        return listInboxReviews({ workspaceId: workspace.id, profileId: w?.zernioProfileId, limit: 25 });
+      },
+    }),
+  };
+
+  // One thread at a time: a message list needs its conversation's accountId, and comments need their post's — Zernio
+  // 400s without them, it won't guess.
+  const [convoCopy, postCopy, threadRead, commentsRead, unseen, unseenTotal, reviewCopy, reviewDrafts, dismissals, tz] = await Promise.all([
+    !read.conversations ? notAsked<InboxConversation>() : lists3.conversations(readNow),
+    !read.posts ? notAsked<InboxCommentablePost>() : lists3.posts(readNow),
     open?.kind === "dm"
-      ? listInboxMessages({ workspaceId: workspace.id, conversationId: open.id, accountId: open.acct, limit: 40 }).catch(() => [])
+      ? listInboxMessages({ workspaceId: workspace.id, conversationId: open.id, accountId: open.acct, limit: 40 }).catch(() => null)
       : Promise.resolve([]),
     open?.kind === "post"
-      ? listInboxComments({ workspaceId: workspace.id, postId: open.id, accountId: open.acct }).catch(() => [])
+      ? listInboxComments({ workspaceId: workspace.id, postId: open.id, accountId: open.acct }).catch(() => null)
       : Promise.resolve([]),
     db.socialInboxEvent.findMany({
       where: { workspaceId: workspace.id, readAt: null },
@@ -156,13 +169,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
       take: 8,
     }),
     db.socialInboxEvent.count({ where: { workspaceId: workspace.id, readAt: null } }),
-    cachedInboxList<InboxReview>({
-      workspaceId: workspace.id, list: "reviews", fresh: readNow,
-      load: async () => {
-        const w = await db.workspace.findUnique({ where: { id: workspace.id }, select: { zernioProfileId: true } });
-        return listInboxReviews({ workspaceId: workspace.id, profileId: w?.zernioProfileId, limit: 25 });
-      },
-    }),
+    lists3.reviews(readNow),
     // Answers written but not sent. Ours, not Zernio's — a draft exists only here, which is the whole point of it.
     db.inboxReplyDraft.findMany({ where: { workspaceId: workspace.id, kind: "review" } }),
     // Items this workspace decided not to answer. Also ours only: the review stays public and the API keeps returning
@@ -171,6 +178,17 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     getPostingTimeZone(workspace.id),
   ]);
 
+  // ⚠ A notice opens someone who has just written for the first time, and the kept copy is from before that: read once more
+  // now, or the page said that the conversation isn't there.
+  const lacks = (kind: string, l: { rows: { id: string }[]; refreshing: boolean }) => open?.kind === kind && l.refreshing && !l.rows.some((r) => r.id === open.id);
+  const [convoList, postList, reviewList] = await Promise.all([
+    lacks("dm", convoCopy) ? lists3.conversations(true) : convoCopy,
+    lacks("post", postCopy) ? lists3.posts(true) : postCopy,
+    lacks("review", reviewCopy) ? lists3.reviews(true) : reviewCopy,
+  ]);
+
+  // ⚠ Refused is not empty: a thread the network didn't send now says so, instead of looking like nobody wrote.
+  const thread = threadRead ?? [], comments = commentsRead ?? [];
   // The one comment being answered (`to` in the address, left behind by every other link): only one the network lets us answer.
   const toId = first(sp.to);
   const replyTo = toId ? comments.find((c) => sameComment(c.id, toId) && c.canReply && !c.authorIsOwner) ?? null : null;
@@ -201,7 +219,15 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   const myCount = assignments.filter((a) => a.assigneeId === membership.userId).length;
   const pendingOn = (postId: string) => commentDrafts.find((d) => d.targetId === postId) ?? null;
 
+  const under = new Map<string, { count: number; at: string; who: string | null; text: string | null }>();
+  for (const e of await db.socialInboxEvent.findMany({ where: { workspaceId: workspace.id, kind: "comment", readAt: null, threadId: { in: posts.map((p) => p.id) } }, orderBy: { receivedAt: "desc" }, take: 500, select: { threadId: true, receivedAt: true, authorName: true, preview: true } })) {
+    const had = under.get(e.threadId!);
+    if (had) had.count++;
+    else under.set(e.threadId!, { count: 1, at: e.receivedAt.toISOString(), who: e.authorName, text: e.preview });
+  }
+
   const rows = buildRows({ conversations, posts, reviews }, {
+    arrivedUnder: (id) => under.get(id) ?? null,
     stateOf: itemState,
     againOn,
     assigneeOf,
@@ -298,6 +324,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
             </details>
             <form action={markInboxEventsReadAction}>
               <input type="hidden" name="back" value={here} />
+              <input type="hidden" name="drawnAt" value={now.toISOString()} />
               <SubmitButton className="btn sm" pendingText="Marking…">Mark all seen</SubmitButton>
             </form>
           </>
@@ -418,7 +445,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
               states={stateButtons("dm", false).shown ? <InboxItemState kind="conversation" targetId={openConvo.id} back={here} asideBack={listHere} state={itemState("conversation", openConvo.id)} compact={!stateButtons("dm", false).reason} /> : null}
             />
             {thread.length === 0 ? (
-              <p className="text-xs text-[var(--mute)] m-0">No messages came back for this thread.</p>
+              <p className="text-xs text-[var(--mute)] m-0" data-thread-unread={threadRead ? undefined : ""}>{threadRead ? "No messages came back for this thread." : unreadable(netLabel(openConvo.platform), "this conversation")}</p>
             ) : (
               <div className="flex flex-col gap-2" data-messages={thread.length}>
                 {thread.map((m) => {
@@ -491,6 +518,8 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
               // the post unless an admin deletes it.
               const listed = comments.filter((c) => itemState("postComment", c.id) !== "aside");
               const asideHere = comments.filter((c) => itemState("postComment", c.id) === "aside");
+              // While one waits for an admin's yes, the box below holds that answer: words typed there for another person went to its.
+              const deciding = isAdmin && !!pendingOn(openPost.id) && requireApproval;
               const row = (c: (typeof comments)[number], isAside: boolean) => {
                 const del = deleteMode({ canDelete: c.canDelete, admin: isAdmin });
                 return (
@@ -513,13 +542,13 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                             {c.replyCount > c.replies.length && <li className="text-micro text-[var(--mute)]">{c.replyCount} answers in all, on {netLabel(openPost.platform)}</li>}
                           </ul>
                         )}
-                        {c.canReply && !c.authorIsOwner && replyTo?.id !== c.id && (
+                        {c.canReply && !c.authorIsOwner && replyTo?.id !== c.id && !deciding && (
                           <Link href={`${here}&to=${encodeURIComponent(c.id)}#answer`} scroll={false} className="text-2xs underline text-[var(--mute)] hover:text-[var(--ink)]" data-answer={c.id}>Answer</Link>
                         )}
                       </div>
                       {commentState(c.authorIsOwner) && (
                         <span className="flex-shrink-0">
-                          <InboxItemState kind="postComment" targetId={c.id} back={here} state={isAside ? "aside" : itemState("postComment", c.id)} compact />
+                          <InboxItemState kind="postComment" targetId={c.id} under={{ postId: openPost.id, by: c.authorName ?? c.authorUsername }} back={here} state={isAside ? "aside" : itemState("postComment", c.id)} compact />
                         </span>
                       )}
                       {/* ⚠ BOTH gates. `canDelete` is the NETWORK's verdict (our own comments, and others' on a page we
@@ -536,7 +565,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                 );
               };
               return comments.length === 0 ? (
-                <p className="text-xs text-[var(--mute)] m-0">No comments came back for this post.</p>
+                <p className="text-xs text-[var(--mute)] m-0" data-thread-unread={commentsRead ? undefined : ""}>{commentsRead ? "No comments came back for this post." : unreadable(netLabel(openPost.platform), "the comments on this post")}</p>
               ) : (
                 <div className="flex flex-col gap-2" data-comments={comments.length}>
                   {listed.map((c) => row(c, false))}
@@ -558,13 +587,17 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
               const as = openPost.accountUsername ?? netLabel(openPost.platform);
               // Refused, the page comes back still answering this person: a second try once went out as a new comment on the post.
               const backTo = replyTo ? `${here}${here.includes("?") ? "&" : "?"}to=${encodeURIComponent(replyTo.id)}` : here;
-              const answering: Record<string, string> = replyTo ? { commentId: replyTo.id, commentAuthor: replyTo.authorName ?? "" } : {};
+              // ⚠ A waiting answer stays an answer to that person when its words are corrected: sent without it, it went out as
+              // a new comment under the post. Under somebody else's name the box starts empty.
+              const corrects = !!pending && (!replyTo || (!!pending.commentId && sameComment(replyTo.id, pending.commentId)));
+              const answering: Record<string, string> = replyTo ? { commentId: replyTo.id, commentAuthor: replyTo.authorName ?? replyTo.authorUsername ?? "" }
+                : mode === "submit" && pending?.commentId ? { commentId: pending.commentId, commentAuthor: pending.commentAuthor ?? "" } : {};
               // The AI answers a person: a new comment on our own post has nobody to answer.
               const about = replyTo ? { kind: "comment" as const, id: openPost.id, accountId: openPost.accountId, commentId: replyTo.id } : undefined;
               const answerLine = replyTo && (
                 <p id="answer" className="text-xs m-0 scroll-mt-20" data-answering={replyTo.id}>
                   Answering <b>{replyTo.authorName ?? "this comment"}</b>: “{replyTo.message.slice(0, 90)}{replyTo.message.length > 90 ? "…" : ""}”{" "}
-                  <Link href={here} scroll={false} className="underline text-[var(--mute)]">Comment on the post instead</Link>
+                  <Link href={here} scroll={false} className="underline text-[var(--mute)]">{pending ? "Back to the waiting reply" : "Comment on the post instead"}</Link>
                 </p>
               );
               if (mode === "approve" && pending) {
@@ -575,8 +608,9 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       <b>{pending.authorName ?? "An editor"}</b>&apos;s{" "}{pending.commentId ? `answer to ${pending.commentAuthor ?? "a comment"}` : "reply"}, waiting for your approval
                       <span className="text-[var(--mute)]"> · {at(pending.updatedAt.toISOString())} · nothing is public yet</span>
                     </p>
-                    <form data-keep={`reply-approve:${pending.id}`} action={approveCommentReplyAction} className="flex flex-col gap-1.5" data-approve-reply="">
+                    <form data-keep={`reply-approve:${pending.id}:${pending.updatedAt.getTime()}`} action={approveCommentReplyAction} className="flex flex-col gap-1.5" data-approve-reply="">
                       <input type="hidden" name="draftId" value={pending.id} />
+                      <input type="hidden" name="version" value={pending.updatedAt.toISOString()} />
                       <input type="hidden" name="back" value={here} />
                       <textarea name="message" defaultValue={pending.message} rows={3} className="w-full text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5 resize-y" aria-label="The reply, as it will be posted" />
                       <div className="flex flex-wrap items-center gap-2">
@@ -586,6 +620,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                     </form>
                     <form action={declineCommentReplyAction} className="flex flex-wrap items-center gap-1.5" data-decline-reply="">
                       <input type="hidden" name="draftId" value={pending.id} />
+                      <input type="hidden" name="version" value={pending.updatedAt.toISOString()} />
                       <input type="hidden" name="back" value={here} />
                       <input name="reason" placeholder="Why not (optional — the author is told)" className="text-xs flex-1 min-w-48" aria-label="Why it's declined" />
                       <SubmitButton className="btn sm" pendingText="Declining…">Decline</SubmitButton>
@@ -598,7 +633,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                   <>
                     {pending && (
                       <p className="text-2xs pt-3 border-t border-[var(--line)] font-mono m-0" style={{ color: "var(--amber-on)" }} data-pending-reply="">
-                        Waiting for an admin&apos;s approval — {pending.authorName ?? "an editor"}&apos;s reply below. Change it and submit again to replace it.
+                        Waiting for an admin&apos;s approval — {pending.authorName ?? "an editor"}&apos;s {pending.commentId ? `answer to ${pending.commentAuthor ?? "a comment"}` : "comment on the post"}{corrects ? " below. Change it and submit again to replace it." : ". One can wait at a time: submitting this one takes its place."}
                       </p>
                     )}
                     <p className="text-2xs text-[var(--mute)] m-0">
@@ -613,11 +648,11 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       draftAction={submitCommentForApprovalAction}
                       draftLabel="Submit for approval"
                       draftTitle="An admin approves it before it's posted. Nothing is public yet."
-                      initialText={pending?.message}
+                      initialText={corrects ? pending?.message : undefined}
                       hidden={{ postId: openPost.id, accountId: openPost.accountId, back: backTo, ...answering }}
                       asLabel={as}
-                      placeholder={replyTo ? `Write an answer to ${replyTo.authorName ?? "them"} for an admin to approve…` : "Write a comment for an admin to approve…"}
-                      publicNote={replyTo ? "posts publicly once approved, as an answer to this comment" : "posts publicly once approved, as a new comment on the post"}
+                      placeholder={answering.commentId ? `Write an answer to ${answering.commentAuthor || "them"} for an admin to approve…` : "Write a comment for an admin to approve…"}
+                      publicNote={answering.commentId ? `posts publicly once approved, as an answer to ${answering.commentAuthor || "this comment"}` : "posts publicly once approved, as a new comment on the post"}
                       savedReplies={savedReplies}
                       about={about}
                     />
@@ -719,6 +754,9 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     </div>
   );
 }
+
+/** What was asked for and not sent, which is not the same as nothing there. */
+const unreadable = (net: string, what: string) => `${net} didn't send ${what} just now, so there may be more here than you see. Reload in a minute, or open it on ${net}.`;
 
 /** One row of the list: who, when, what, and its state — all one link that opens it beside the list. */
 function Row({ r, on, href, when, net, assignee }: { r: EngageRow; on: boolean; href: string; when: string; net: string; assignee: string | null }) {

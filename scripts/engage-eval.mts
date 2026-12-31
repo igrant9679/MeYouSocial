@@ -10,7 +10,7 @@
 
 // ENGAGE_VIEW_MODULE points the checks at another copy (a mutation test); nothing else sets it.
 const V: typeof import("../src/lib/social/engage-view") = await import(process.env.ENGAGE_VIEW_MODULE ?? "../src/lib/social/engage-view");
-const { comesBack, overAfterOk, readKept } = await import("../src/lib/social/reply-keep");
+const { answerFor, comesBack, overAfter, readKept } = await import("../src/lib/social/reply-keep");
 const {
   ENGAGE_PATH, NO_STATE, readState, engageHref, freshHref, engageReturn, STATE_KIND, buildRows, visibleRows, chipCounts,
   CHIP_LABEL, KIND_LABEL, isOpen, openRef, netOptions, coverage, listsToRead, listNotes, readLine, waitingLine, unseenLine, eventVerb,
@@ -76,7 +76,24 @@ check("⚠ a refused reply comes back into the box", comesBack(kept({ text: "Hi"
 check("⚠ one that went out never does", comesBack(kept({ text: "Hi", sent: true }), "ok") === null);
 check("words not sent stand through another button's answer", comesBack(kept({ text: "Hi" }), "ok")?.text === "Hi" && comesBack(kept({ text: "Hi" }), null)?.unsure === false);
 check("pressed, and the page never said: they come back with a warning", comesBack(kept({ text: "Hi", sent: true }), null)?.unsure === true);
-check("⚠ submitted for approval: its words are over with the ok, another reply half written stays", overAfterOk([["mys:reply:p1::no-pending", '{"text":"Hi","sent":true}'], ["mys:reply:t2", '{"text":"Half"}'], ["mys:keep:x", '{"text":"Hi","sent":true}'], ["mys:reply:t3", "{"]]).join() === "mys:reply:p1::no-pending");
+check("⚠ submitted for approval: its words are over with the ok, under the name the box had then", overAfter({ how: "ok", box: "p1::no-pending" }) === "mys:reply:p1::no-pending" && overAfter({ how: "err", box: "p1::no-pending" }) === null && overAfter(null) === null);
+check("⚠ another button's ok says nothing of words on their way: they come back with a warning", overAfter({ how: "ok", box: null }) === null && comesBack(kept({ text: "Hi", sent: true }), answerFor({ how: "ok", box: null }, "t1"))?.unsure === true && comesBack(kept({ text: "Hi", sent: true }), answerFor({ how: "ok", box: "t2" }, "t1"))?.text === "Hi" && comesBack(kept({ text: "Hi", sent: true }), answerFor({ how: "ok", box: "t1" }, "t1")) === null);
+check("the answer names its box, and the next one doesn't carry it on", engageReturn("/social/engage?dm=t1&acct=a&re=old", "ok", "Sent.", "a:t1") === "/social/engage?dm=t1&acct=a&ok=Sent.&re=a%3At1" && engageReturn("/social/engage?re=old", "ok", "Marked.") === "/social/engage?ok=Marked.");
+{
+  // Two presses in a row: the first one's answer takes both forms off the page (lib/press-pending.ts).
+  class Form { method = "post"; isConnected = true; getAttribute() { return ""; } }
+  const on: Record<string, (e: { target: unknown }) => void> = {};
+  Object.assign(globalThis, { HTMLFormElement: Form, document: { addEventListener: (k: string, f: (e: { target: unknown }) => void) => { on[k] = f; }, removeEventListener: () => {} } });
+  const { pressWaiting, watchPresses } = await import("../src/lib/press-pending");
+  watchPresses();
+  const [a, b] = [new Form(), new Form()];
+  on.submit({ target: a });
+  a.isConnected = false;
+  check("one press answered: nothing waits", !pressWaiting());
+  a.isConnected = true; on.submit({ target: a }); on.submit({ target: b });
+  a.isConnected = b.isConnected = false;
+  check("⚠ a second press still running is waited for, though its form is gone", pressWaiting() && !pressWaiting(Date.now() + 21_000));
+}
 check("nothing kept, or something else there: an empty box", [null, "", "{", "null", "[]", '{"text":5}', '{"text":""}'].every((r) => comesBack(readKept(r), null) === null));
 check("only a string", engageReturn(null, "ok", "x") === null && engageReturn(undefined, "ok", "x") === null && engageReturn(42, "ok", "x") === null);
 check("the answer is capped", (engageReturn("/social/engage", "err", "e".repeat(400)) ?? "").length === "/social/engage?err=".length + 300);
@@ -109,6 +126,11 @@ const facts = {
   draftedReviews: new Set(["r1"]),
 };
 const rows = buildRows(src, facts);
+const fresh = (o: object | null) => buildRows(src, { ...facts, arrivedUnder: (id) => (id === "p3" || id === "p2" ? (o as never) : null) });
+const news = fresh({ count: 2, at: "2026-12-08T18:00:00Z", who: "Lee", text: "Are you open on Sunday?" });
+check("⚠ a new comment under an old post puts it on top, marked, with its words", news[0].kind === "comment" && news.slice(0, 2).every((r) => r.unread === 2 && r.last === "Lee: Are you open on Sunday?" && r.at === "2026-12-08T18:00:00Z"), news[0]);
+check("…also where the kept list still counts none", news.some((r) => r.id === "p2") && !rows.some((r) => r.id === "p2"));
+check("an arrival with no words, older than the post: counted, not moved", fresh({ count: 1, at: "2026-11-01T00:00:00Z", who: null, text: null }).find((r) => r.id === "p3")!.last === "3 comments" && fresh({ count: 1, at: "2026-11-01T00:00:00Z", who: null, text: null }).find((r) => r.id === "p3")!.at === "2026-12-01T10:00:00Z");
 const keys = rows.map((r) => `${r.kind}:${r.id}`).join();
 check("one list, newest first; a tie by kind (message, comments, review); no date last", keys === "dm:c1,review:r1,comment:p1,dm:c2,comment:p3,review:r2,dm:c3", keys);
 check("a post with no comment isn't a row", !rows.some((r) => r.id === "p2"));
@@ -267,6 +289,15 @@ check("a comment's own buttons are on other people's comments only", commentStat
 const start = "Every award has conditions, and each one has to be met before the next payment goes out: reports, matching funds";
 check("a post the network cut off says that it goes on", wholeOrCut(`${start}, and`) === `${start}, and…` && wholeOrCut(`${start},`) === `${start}…`);
 check("…and a whole one stays as it is", [`${start}.`, start, `${start} #Grants`, "Come by for bread and"].every((s) => wholeOrCut(s) === s));
+
+// ── What a refusal says ──────────────────────────────────────────────────────────────────────────────────────
+const { explainInboxSendError: said } = await import("../src/lib/zernio/inbox");
+const token = said('Sending to /inbox/comments/p1 failed (HTTP 401): {"error":"Token expired, please reconnect"}');
+check("⚠ a refusal is read out in the network's words, without the address or the brackets", token === "The network refused this account. It may need reconnecting under Settings → Connections. It said: “Token expired, please reconnect.”", token);
+const gone = said(`Sending to /inbox/x failed (HTTP 400): ${JSON.stringify({ code: 7, message: 'The post "Bread" is gone' })}`);
+check("…any other one too", gone === 'The network answered: “The post "Bread" is gone.”', gone);
+check("a bare code is left out", !/[{}/]inbox|HTTP|invalid_grant/.test(said('Sending to /inbox/x failed (HTTP 403): {"error":"invalid_grant"}')), said('Sending to /inbox/x failed (HTTP 403): {"error":"invalid_grant"}'));
+check("⚠ no answer is not a refusal: it may have gone out", ["Sending to /x failed (HTTP 502): bad gateway", "Zernio is not answering", "fetch failed"].every((m) => /may or may not have gone out/.test(said(m))), said("Sending to /x failed (HTTP 502): bad gateway"));
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

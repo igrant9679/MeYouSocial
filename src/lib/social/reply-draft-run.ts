@@ -62,8 +62,9 @@ export async function draftReply(workspaceId: string, i: ReplyInput): Promise<Re
   const asked = askedNow(thread) || typed || guidance;
   const [sources, saved, facts] = await Promise.all([writtenDown(workspaceId, asked), savedRepliesFor(workspaceId), companyFacts(workspaceId)]);
   const answers = saved.slice(0, 40).map((s) => `${s.name}: ${s.body}`).join("\n\n");
-  // Everything the company itself said. ⚠ Never a word of the other person's.
-  const ours = [facts, ...sources.map((s) => s.text), answers, read.post ?? "", typed, guidance, ...read.thread.filter((t) => t.us).map((t) => t.text)].join("\n");
+  // Everything the company itself wrote down. ⚠ Never a word of the other person's; nor what is typed in the boxes here,
+  // since a price the AI made up, put in the box and improved, would vouch for itself.
+  const ours = [facts, ...sources.map((s) => s.text), answers, read.post ?? "", ...read.thread.filter((t) => t.us).map((t) => t.text)].join("\n");
 
   const res = await llm.complete({
     purpose: "social.reply", model: await resolveUsableModel("", workspaceId, "social.reply"), workspaceId, temperature: 0.4, timeoutMs: 45_000, maxTokens: 3000,

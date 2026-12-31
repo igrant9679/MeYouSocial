@@ -18,13 +18,17 @@ export function readKept(raw: string | null): KeptReply | null {
   }
 }
 
+/** What a press answered with, and the box it was pressed in (null: another button on the page). */
+export type Answer = { how: "ok" | "err"; box: string | null } | null;
+
+/** How it went for this box. ⚠ Another button's answer says nothing of it: "Marked as read." once emptied a box whose words were refused. */
+export const answerFor = (a: Answer, box: string) => (a && a.box === box ? a.how : null);
+
 /**
- * After a press that went through, every entry it was pressed on is over. ⚠ Not only the open box's: words submitted for
- * approval stand under the box as it was before, and came back once an admin had posted them.
+ * The entry that is over after a press that went through. ⚠ Not always the open box's: words submitted for approval stand
+ * under the box as it was before, and came back once an admin had posted them.
  */
-export function overAfterOk(entries: Array<[key: string, raw: string | null]>): string[] {
-  return entries.filter(([k, raw]) => k.startsWith(REPLY_PREFIX) && readKept(raw)?.sent).map(([k]) => k);
-}
+export const overAfter = (a: Answer): string | null => (a?.how === "ok" && a.box ? REPLY_PREFIX + a.box : null);
 
 /**
  * What goes back into the box as it opens. ⚠ Words that went out never do: Send would be one press away from sending

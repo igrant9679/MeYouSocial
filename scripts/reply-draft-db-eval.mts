@@ -66,6 +66,12 @@ try {
   const v = await draftReply(ws.id, { kind: "review", id: "r1", accountId: "acc" });
   check("a review is answered knowing its stars", v.ok && asked.includes("2 out of 5"), v);
 
+  answer = JSON.stringify({ reply: "Hello Jo, the loaf costs $15. We are happy to help.", missing: [] });
+  const priced = await draftReply(ws.id, { ...dm, guidance: "say it costs $15" });
+  check("⚠ a price only typed as a wish is listed to check", priced.ok && priced.check.some((x) => x.includes("$15")), priced);
+  const better = await draftReply(ws.id, { ...dm, typed: "Hello Jo, the loaf costs $15." });
+  check("⚠ …also once it stands in the box and is improved: it can't vouch for itself", better.ok && better.check.some((x) => x.includes("$15")), better);
+
   answer = "Hello Jo, shipping is $12.";
   const odd = await draftReply(ws.id, dm);
   check("⚠ an answer that isn't the protocol isn't shown", !odd.ok && /No AI model answered/.test(odd.error), odd);

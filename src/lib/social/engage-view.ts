@@ -81,15 +81,17 @@ export function freshHref(state: EngageState): string {
  * other value (another path, another origin, `/social/engage-x`) is refused and the action lands where it always did.
  * An old answer and a refresh are left behind, so a reload neither repeats one nor reads Zernio again.
  */
-export function engageReturn(raw: unknown, kind: "ok" | "err", msg: string): string | null {
+export function engageReturn(raw: unknown, kind: "ok" | "err", msg: string, box?: string): string | null {
   if (typeof raw !== "string" || !(raw === ENGAGE_PATH || raw.startsWith(`${ENGAGE_PATH}?`))) return null;
   let u: URL;
   try { u = new URL(raw, "http://engage.local"); } catch { return null; }
   if (u.origin !== "http://engage.local" || u.pathname !== ENGAGE_PATH) return null;
-  for (const k of ["ok", "err", "fresh"]) u.searchParams.delete(k);
+  for (const k of ["ok", "err", "fresh", "re"]) u.searchParams.delete(k);
   // Done answering that comment; refused, the next try is still an answer to it.
   if (kind === "ok") u.searchParams.delete("to");
   u.searchParams.set(kind, msg.slice(0, 300));
+  // The reply box it is about, so that no other box's words are taken for sent.
+  if (box) u.searchParams.set("re", box);
   return u.pathname + u.search;
 }
 
@@ -131,6 +133,8 @@ export type Facts = {
   assigneeOf: (kind: "conversation" | "comment", id: string) => string | null;
   /** Posts with an editor's public reply waiting for an admin. */
   pendingPosts: ReadonlySet<string>;
+  /** Comments nobody has looked at yet under this post, as they arrived, and the newest one's words. */
+  arrivedUnder?: (postId: string) => { count: number; at: string; who: string | null; text: string | null } | null;
   /** Marked read or set aside, and written to since. */
   againOn?: (kind: "conversation" | "comment" | "review", id: string) => boolean;
   /** Reviews with a saved, unsent answer. */
@@ -165,11 +169,13 @@ export function buildRows(src: Sources, f: Facts): EngageRow[] {
       unread: f.stateOf("conversation", c.id) === "read" ? 0 : Math.max(0, c.unreadCount || 0), again: f.againOn?.("conversation", c.id) ?? false, state: f.stateOf("conversation", c.id), assigneeId: f.assigneeOf("conversation", c.id),
       pending: false, drafted: false, replied: false, rating: null,
     })),
-    ...src.posts.filter((p) => p.commentCount > 0).map((p): EngageRow => ({
+    // ⚠ A comment that came today under last month's post is today's: the row stood where the post was made, unmarked.
+    ...src.posts.map((p) => ({ p, fresh: f.arrivedUnder?.(p.id) ?? null })).filter(({ p, fresh }) => p.commentCount > 0 || fresh).map(({ p, fresh }): EngageRow => ({
       kind: "comment", id: p.id, acct: p.accountId, net: p.platform.toLowerCase(),
       who: `Comments on “${clip(p.content || "a post", 70)}”`,
-      last: plural(p.commentCount, "comment") + (p.likeCount > 0 ? ` · ${plural(p.likeCount, "like")}` : ""),
-      at: p.createdTime, unread: 0, again: f.againOn?.("comment", p.id) ?? false, state: f.stateOf("comment", p.id), assigneeId: f.assigneeOf("comment", p.id),
+      last: fresh?.text ? `${fresh.who ?? "Someone"}: ${clip(fresh.text, 120)}`
+        : plural(Math.max(p.commentCount, fresh?.count ?? 0), "comment") + (p.likeCount > 0 ? ` · ${plural(p.likeCount, "like")}` : ""),
+      at: fresh && (time(fresh.at) ?? 0) > (time(p.createdTime) ?? 0) ? fresh.at : p.createdTime, unread: fresh?.count ?? 0, again: f.againOn?.("comment", p.id) ?? false, state: f.stateOf("comment", p.id), assigneeId: f.assigneeOf("comment", p.id),
       pending: f.pendingPosts.has(p.id), drafted: false, replied: false, rating: null,
     })),
     ...src.reviews.map((r): EngageRow => ({

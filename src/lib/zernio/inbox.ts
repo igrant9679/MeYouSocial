@@ -271,6 +271,14 @@ export function messagingWindow(
   return { applies: true, open: Date.now() - last.getTime() < WINDOW_MS, lastInboundAt: last };
 }
 
+/** The words inside a refusal, without the address, the code or the brackets around them. Null when it holds none. */
+function networkSaid(raw: string): string | null {
+  const quoted = raw.match(/"(?:message|error|error_description)"\s*:\s*"((?:[^"\\]|\\.)+)/)?.[1]?.replace(/\\n/g, " ").replace(/\\(.)/g, "$1");
+  const plain = quoted ?? raw.match(/failed \(HTTP 4\d\d\):\s*([^{}<>[\]]+)$/)?.[1];
+  const words = plain?.replace(/\s+/g, " ").trim();
+  return words && /\s/.test(words) ? words.slice(0, 180).replace(/[.\s]+$/, "") + "." : null;
+}
+
 /**
  * Turn a raw send failure into something a person can act on.
  *
@@ -280,16 +288,20 @@ export function messagingWindow(
  */
 export function explainInboxSendError(raw: string): string {
   const s = raw.toLowerCase();
+  const said = networkSaid(raw);
   if (s.includes("outside of allowed window") || s.includes("2534022")) {
     return "Instagram and Facebook only let you reply within 24 hours of someone's last message, and this thread is past that. They'd have to message again to reopen it — or reply from the network itself.";
   }
   if (s.includes("http 401") || s.includes("http 403")) {
-    return `The network refused this account. It may need reconnecting under Settings → Connections. (${raw.slice(0, 200)})`;
+    return `The network refused this account. It may need reconnecting under Settings → Connections.${said ? ` It said: “${said}”` : ""}`;
   }
   if (s.includes("http 429") || s.includes("rate limit")) {
     return "The network is rate-limiting this account right now — try again shortly.";
   }
-  return raw;
+  if (said) return `The network answered: “${said}”`;
+  // ⚠ It may have gone through all the same: said, so nobody sends it twice without looking.
+  if (/http 5\d\d|not answering|timed? ?out|aborted|fetch failed/.test(s)) return "It didn't answer, so your words may or may not have gone out. Look on the network before you send them again.";
+  return raw.replace(/^(?:Sending|Reading|Deleting)[^:]{0,120}failed(?: \(HTTP \d+\))?:\s*/, "").slice(0, 220);
 }
 
 /**

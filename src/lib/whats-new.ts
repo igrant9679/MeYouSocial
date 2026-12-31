@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-engage-new-comment",
+    on: ["/social/engage"],
+    date: "2026-12-31",
+    title: "New comments stand out in Engage",
+    body: "A post with a new comment now moves up the list and shows who wrote it and what they said. When a network can't be read, or a reply is refused, the page says so in plain words and keeps what you typed.",
+    href: "/social/engage",
+    cta: "Open Engage",
+  },
+  {
     id: "2026-12-31-seen-live",
     on: ["/publish"],
     date: "2026-12-31",

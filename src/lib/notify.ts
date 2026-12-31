@@ -175,6 +175,8 @@ type NotifyInput = {
   userIds?: string[];
   /** Never notify the person who caused the event. */
   excludeUserId?: string | null;
+  /** News of its own although it reads like the last one (another reply to approve on the same post): never dropped as said already. */
+  again?: boolean;
 };
 
 /** Who can actually act on a workspace event. */
@@ -229,7 +231,7 @@ export async function notify(input: NotifyInput): Promise<number> {
     }
 
     const dedupeHours = DEDUPE_HOURS[input.kind];
-    if (dedupeHours && input.entityId) {
+    if (dedupeHours && input.entityId && !input.again) {
       const same = {
         workspaceId: input.workspaceId, kind: input.kind, entityId: input.entityId,
         title: input.title.slice(0, 200), createdAt: { gte: new Date(Date.now() - dedupeHours * 3_600_000) },

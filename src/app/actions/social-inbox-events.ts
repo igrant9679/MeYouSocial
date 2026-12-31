@@ -5,6 +5,13 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
+import { markAnswered } from "@/lib/social/message-notices-run";
+
+/** When the pressed page was drawn: what came in after it was never seen. Nothing usable said = now. */
+async function drawnAt(formData: FormData): Promise<Date> {
+  const at = new Date(String(formData.get("drawnAt") ?? "")), now = new Date();
+  return Number.isNaN(at.getTime()) || at > now ? now : at;
+}
 
 /**
  * Marking inbox events as seen.
@@ -23,7 +30,7 @@ export async function markInboxEventsReadAction(formData: FormData) {
   const { count } = await db.socialInboxEvent.updateMany({
     // Tenancy in the WHERE, not just the lookup — a threadId from another
     // workspace must match nothing.
-    where: { workspaceId: workspace.id, readAt: null, ...(threadId ? { threadId } : {}) },
+    where: { workspaceId: workspace.id, readAt: null, receivedAt: { lte: await drawnAt(formData) }, ...(threadId ? { threadId } : {}) },
     data: { readAt: new Date() },
   });
 
@@ -67,11 +74,12 @@ async function setItemState(formData: FormData, state: "read" | "aside") {
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 300);
   const back = String(formData.get("back") ?? "/social/engage");
   if (!targetId) return { back, ok: null as string | null };
+  const seenAt = await drawnAt(formData);
 
   await db.socialInboxItemState.upsert({
     where: { workspaceId_kind_targetId: { workspaceId: workspace.id, kind, targetId } },
     // The date moves with the state: what arrives after it makes the item ask again (lib/social/item-state.ts).
-    update: { state, reason: reason || null, actorId: user.id, actorName: user.name ?? user.email, createdAt: new Date() },
+    update: { state, reason: reason || null, actorId: user.id, actorName: user.name ?? user.email, createdAt: seenAt },
     create: {
       workspaceId: workspace.id,
       kind,
@@ -80,14 +88,15 @@ async function setItemState(formData: FormData, state: "read" | "aside") {
       reason: reason || null,
       actorId: user.id,
       actorName: user.name ?? user.email,
+      createdAt: seenAt,
     },
   });
 
-  // The arrival that announced this item is no longer news.
-  await db.socialInboxEvent.updateMany({
-    where: { workspaceId: workspace.id, readAt: null, threadId: targetId },
-    data: { readAt: new Date() },
-  });
+  // The arrival that announced this item is no longer news. A comment's is kept under its post, by who wrote it.
+  if (kind === "postComment") {
+    const postId = String(formData.get("postId") ?? "").trim(), by = String(formData.get("commentBy") ?? "").trim();
+    if (postId && by) await markAnswered(workspace.id, postId, by, seenAt);
+  } else await markAnswered(workspace.id, targetId, undefined, seenAt);
 
   await writeAudit({
     workspaceId: workspace.id,

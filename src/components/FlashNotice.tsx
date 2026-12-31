@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
+import { pressWaiting } from "@/lib/press-pending";
 
 /**
  * A server action's answer (`ok=` / `err=` in the address), shown with Dismiss.
@@ -20,11 +21,19 @@ export function FlashNotice({ flash }: { flash: { kind: "ok" | "err"; text: stri
   }
   useEffect(() => {
     if (!flash) return;
-    const u = new URL(window.location.href);
-    if (!u.searchParams.has("ok") && !u.searchParams.has("err")) return;
-    u.searchParams.delete("ok");
-    u.searchParams.delete("err");
-    window.history.replaceState(null, "", `${u.pathname}${u.search}${u.hash}`);
+    // ⚠ Not while a second press is still running: its answer would be thrown away with the address (lib/press-pending.ts).
+    const tidy = () => {
+      if (pressWaiting()) return false;
+      const u = new URL(window.location.href);
+      if (u.searchParams.has("ok") || u.searchParams.has("err")) {
+        for (const k of ["ok", "err", "re"]) u.searchParams.delete(k);
+        window.history.replaceState(null, "", `${u.pathname}${u.search}${u.hash}`);
+      }
+      return true;
+    };
+    if (tidy()) return;
+    const t = setInterval(() => { if (tidy()) clearInterval(t); }, 500);
+    return () => clearInterval(t);
   }, [flash]);
 
   if (!shown) return null;

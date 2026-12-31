@@ -78,6 +78,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     blogReviewPosts,
     unseenInbox,
     replyDrafts,
+    repliesToApprove,
     publishedBlog7,
     publishedSocial7,
     readings,
@@ -97,7 +98,8 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     db.socialIdea.count({ where: { workspaceId, status: "approved" } }),
     db.blogPost.count({ where: { workspaceId, status: { in: ["draft_review", "final_approval"] } } }),
     db.socialInboxEvent.findMany({ where: { workspaceId, readAt: null }, select: { kind: true, platform: true, receivedAt: true } }),
-    db.inboxReplyDraft.count({ where: { workspaceId } }),
+    db.inboxReplyDraft.count({ where: { workspaceId, kind: "review" } }),
+    db.inboxReplyDraft.count({ where: { workspaceId, kind: "comment" } }),
     db.blogPost.count({ where: { workspaceId, status: "published", publishedAt: { gte: last7 } } }),
     db.socialPost.count({
       where: { workspaceId, status: { in: ["posted", "partial"] }, publishedAt: { gte: last7 } },
@@ -203,6 +205,18 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
       severity: "warn",
       title: replies.title,
       detail: replies.detail,
+      href: "/social/engage",
+      cta: "Open Engage",
+    });
+  }
+
+  if (repliesToApprove > 0) {
+    decisions.push({
+      module: "Engage",
+      kind: "reply-approvals",
+      severity: "info",
+      title: repliesToApprove === 1 ? "A public reply waits for an admin's approval" : `${repliesToApprove} public replies wait for an admin's approval`,
+      detail: "Written by an editor for a comment under one of your posts. Nothing is public until an admin approves it.",
       href: "/social/engage",
       cta: "Open Engage",
     });

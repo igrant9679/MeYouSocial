@@ -57,6 +57,18 @@ try {
   await settleNotices(ws.id);
   check("…and the notices close, with why", (await rows()).every((r) => r.readAt) && (await rows(ann.id))[0].settled === "Somebody answered it or marked it as read.");
 
+  // Marked at 10:05 on a page drawn at 10:00: what came at 10:04 was never seen.
+  await arrive({ threadId: "t_late" });
+  const drawn = new Date();
+  await db.socialInboxEvent.updateMany({ where: { workspaceId: ws.id, threadId: "t_late" }, data: { receivedAt: new Date(drawn.getTime() - 60_000) } });
+  await new Promise((r) => setTimeout(r, 20));
+  await arrive({ threadId: "t_late", preview: "One more thing" });
+  await markAnswered(ws.id, "t_late", undefined, drawn);
+  const unseen = await db.socialInboxEvent.findMany({ where: { workspaceId: ws.id, threadId: "t_late", readAt: null } });
+  check("⚠ a message that came after the page was drawn stays waiting", unseen.length === 1 && unseen[0].preview === "One more thing" && (await settleNotices(ws.id)) === 0, unseen);
+  await db.socialInboxEvent.deleteMany({ where: { workspaceId: ws.id, threadId: "t_late" } });
+  await db.notification.deleteMany({ where: { workspaceId: ws.id, entityId: "t_late" } });
+
   await arrive({ kind: "review", platform: "googlebusiness", threadId: "rev/1", preview: "★☆☆☆☆ 1/5 — Nobody came." });
   const rated = (await rows()).filter((r) => r.kind === "customer_review");
   check("a review tells who can answer, once each, and emails nobody", rated.length === 2 && rated[0].title === "New review from Jo Baker on Google" && rated[0].url === "/social/engage?review=rev%2F1" && !rated.some((r) => r.emailedAt), rated);
@@ -107,7 +119,10 @@ try {
   await db.engageAssignment.deleteMany({ where: { workspaceId: ws.id } });
   await Promise.all([1, 2, 3].map(() => tellAboutArrival(ws.id, { kind: "message", platform: "facebook", accountId: "acc", threadId: "t_3", authorName: "Sam", preview: "Hi" })));
   check("three at the same moment: one notice each", (await mine(ann.id, "t_3")).length === 1);
-  await Promise.all(["One", "Two"].map((preview) => tellAboutArrival(ws.id, { kind: "message", platform: "facebook", accountId: "acc", threadId: "t_4", authorName: "Sam", preview })));
+  const pair = ["One", "Two"].map((preview, i) => ({ kind: "message", platform: "facebook", accountId: "acc", threadId: "t_4", authorName: "Sam", preview, eventId: `two${tag}-${i}`, receivedAt: new Date(Date.now() - 50 + i * 20) }));
+  await db.socialInboxEvent.createMany({ data: pair.map((x) => ({ workspaceId: ws.id, ...x })) });
+  // The later one has its turn first.
+  for (const x of [...pair].reverse()) await tellAboutArrival(ws.id, x);
   check("⚠ of two at once the later one's words are kept", (await mine(ann.id, "t_4"))[0].body?.startsWith("“Two”") === true, (await mine(ann.id, "t_4"))[0]);
 
   // ── The last call ──
@@ -135,6 +150,9 @@ try {
   await db.workspace.update({ where: { id: ws.id }, data: { deletedAt: new Date() } });
   await db.webhookReceipt.deleteMany({ where: { source: "reply-reminder" } });
   check("a deleted workspace is told nothing", (await remindAboutMessages()) === 0);
+  const told = await db.notification.count({ where: { workspaceId: ws.id } });
+  await arrive({ threadId: "t_gone" });
+  check("⚠ …nor about what arrives in it, which is kept for a restore", (await db.notification.count({ where: { workspaceId: ws.id } })) === told && (await db.socialInboxEvent.count({ where: { workspaceId: ws.id, threadId: "t_gone" } })) === 1);
   check("nothing left this machine", out.length === 0, out);
 } finally {
   await db.webhookReceipt.deleteMany({ where: { source: "reply-reminder" } });

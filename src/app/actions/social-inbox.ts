@@ -9,6 +9,7 @@ import { writeAudit } from "@/lib/governance";
 import { sendInboxMessage, replyOnPost, replyToInboxReview, explainInboxSendError } from "@/lib/zernio/inbox";
 import { markInboxStale } from "@/lib/zernio/inbox-cache";
 import { net } from "@/lib/social/message-notices";
+import { SAID_AGAIN } from "@/lib/notice-settle";
 import { markAnswered } from "@/lib/social/message-notices-run";
 import { engageReturn } from "@/lib/social/engage-view";
 
@@ -44,9 +45,9 @@ function flashTo(to: string, msg: string, kind: "err" | "ok"): never {
  * as they were (2026-12-08, Engage as one screen). Without one it lands where it always did.
  */
 function flashOr(formData: FormData, to: string): Flash {
-  const raw = formData.get("back");
+  const raw = formData.get("back"), box = String(formData.get("box") ?? "").slice(0, 300);
   return (msg, kind = "err") => {
-    const there = engageReturn(raw, kind, msg);
+    const there = engageReturn(raw, kind, msg, box);
     if (there) redirect(there);
     return flashTo(to, msg, kind);
   };
@@ -385,6 +386,11 @@ export async function submitCommentForApprovalAction(formData: FormData) {
   const message = requireMessage(formData.get("message"), back);
   const to = answered(formData);
   const existing = await db.inboxReplyDraft.findUnique({ where: { workspaceId_kind_targetId: { workspaceId: workspace.id, kind: "comment", targetId: postId } }, select: { id: true } });
+  // ⚠ The notices of an earlier reply on this post: this one's words go into them while that reply still waits. Once it
+  // was decided, this is another reply, and the day's "said already" told no admin about it.
+  const about = { workspaceId: workspace.id, kind: "approval_needed", entityType: "zernio_post", entityId: postId, readAt: null };
+  if (existing) await db.notification.updateMany({ where: about, data: { body: message.slice(0, 140) } });
+  else await db.notification.updateMany({ where: about, data: { readAt: new Date(), settled: SAID_AGAIN } });
   await db.inboxReplyDraft.upsert({
     where: { workspaceId_kind_targetId: { workspaceId: workspace.id, kind: "comment", targetId: postId } },
     create: { workspaceId: workspace.id, kind: "comment", targetId: postId, accountId, message, ...to, authorId: membership.userId, authorName: user.name ?? user.email ?? null },
@@ -401,10 +407,15 @@ export async function submitCommentForApprovalAction(formData: FormData) {
     entityType: "zernio_post",
     entityId: postId,
     excludeUserId: membership.userId,
+    again: !existing,
   });
   revalidatePath("/social/engage");
   back(existing ? "Updated — the reply waiting for approval is now this text." : "Sent for approval — an admin will see it on this post. Nothing is public yet.", "ok");
 }
+
+/** ⚠ The one row holds whatever waits now: an admin's yes to the words on their screen once posted them under another person's comment. */
+const changedSince = (formData: FormData, updatedAt: Date) => String(formData.get("version") ?? "") !== updatedAt.toISOString();
+const CHANGED = "This reply was changed after you opened it, so nothing was done. Read it as it is now, then decide.";
 
 /** ADMIN: release an editor's waiting reply — the text as the admin leaves it. */
 export async function approveCommentReplyAction(formData: FormData) {
@@ -414,6 +425,7 @@ export async function approveCommentReplyAction(formData: FormData) {
   if (!draft) redirect("/social/engage?err=" + encodeURIComponent("That reply isn't waiting any more."));
   const here = threadPath("comment", draft.targetId, draft.accountId);
   const back = flashOr(formData, here);
+  if (changedSince(formData, draft.updatedAt)) back(CHANGED);
   // Re-resolved now: a waiting reply is not a licence to post as an account the workspace has since lost.
   const account = await requireOwnAccount(workspace.id, draft.accountId, back);
   const message = requireMessage(formData.get("message") ?? draft.message, back);
@@ -428,7 +440,8 @@ export async function approveCommentReplyAction(formData: FormData) {
     });
     back(`Couldn't post that comment — it's still waiting. ${explainInboxSendError(detail)}`);
   }
-  await db.inboxReplyDraft.deleteMany({ where: { id: draft.id, workspaceId: workspace.id } });
+  // Another reply written while this one was on its way stays waiting.
+  await db.inboxReplyDraft.deleteMany({ where: { id: draft.id, workspaceId: workspace.id, updatedAt: draft.updatedAt } });
   if (draft.commentId && draft.commentAuthor) await markAnswered(workspace.id, draft.targetId, draft.commentAuthor);
   await writeAudit({
     workspaceId: workspace.id, actorId: membership.userId,
@@ -452,6 +465,7 @@ export async function declineCommentReplyAction(formData: FormData) {
   const draft = await db.inboxReplyDraft.findFirst({ where: { id: draftId, workspaceId: workspace.id, kind: "comment" } });
   if (!draft) redirect("/social/engage?err=" + encodeURIComponent("That reply isn't waiting any more."));
   const here = threadPath("comment", draft.targetId, draft.accountId);
+  if (changedSince(formData, draft.updatedAt)) flashOr(formData, here)(CHANGED);
   await db.inboxReplyDraft.deleteMany({ where: { id: draft.id, workspaceId: workspace.id } });
   await writeAudit({ workspaceId: workspace.id, actorId: membership.userId, action: "social.comment_declined", entityType: "zernio_post", entityId: draft.targetId, meta: { author: draft.authorName, reason: reason || null } });
   if (draft.authorId && draft.authorId !== membership.userId) {

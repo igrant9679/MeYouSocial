@@ -28,9 +28,13 @@ const SAME_NOTICE_MS = 60 * 60_000;
 
 /** Something arrived. Someone whose notice of this thread is new and unread gets the newest words in it, not a second one. */
 export async function tellAboutArrival(workspaceId: string, e: Arrival): Promise<void> {
+  // Deleted and kept for 30 days: it is recorded, for a restore, and nobody's phone rings about it.
+  if (!(await db.workspace.count({ where: { id: workspaceId, deletedAt: null } }))) return;
   const kind = arrivalKind(e.kind), about = ARRIVAL[kind], key = threadKey(e);
   const tell = async () => {
-    let said = kind === "review" ? newReview(e) : newMessage(e);
+    // ⚠ Of two at once, whichever had its turn last put its words there: the newest one's are asked for instead.
+    const newest = kind === "message" && e.threadId ? await db.socialInboxEvent.findFirst({ where: { workspaceId, kind: "message", threadId: e.threadId, accountId: e.accountId, readAt: null }, orderBy: [{ receivedAt: "desc" }, { id: "desc" }] }) : null;
+    let said = kind === "review" ? newReview(e) : newMessage(newest ?? e);
     if (kind === "comment") {
       const waiting = await waitingComments(workspaceId, e);
       // Answered or marked while this waited its turn.
@@ -100,7 +104,7 @@ export async function unseenThreads(workspaceId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => `${arrivalKind(r.kind)}:${threadKey(r)}`));
 }
 
-/** A reply went out: what had arrived in that thread is no longer waiting. Under a post, only what the person answered wrote. */
-export async function markAnswered(workspaceId: string, threadId: string, commentBy?: string): Promise<void> {
-  await db.socialInboxEvent.updateMany({ where: { workspaceId, threadId, readAt: null, ...(commentBy ? { kind: "comment", authorName: commentBy } : {}) }, data: { readAt: new Date() } });
+/** A reply went out, or somebody marked it (`upTo`: what they could see): what had arrived in that thread is no longer waiting. Under a post, only what the person answered wrote. */
+export async function markAnswered(workspaceId: string, threadId: string, commentBy?: string, upTo?: Date): Promise<void> {
+  await db.socialInboxEvent.updateMany({ where: { workspaceId, threadId, readAt: null, ...(commentBy ? { kind: "comment", authorName: commentBy.slice(0, 120) } : {}), ...(upTo ? { receivedAt: { lte: upTo } } : {}) }, data: { readAt: new Date() } });
 }
