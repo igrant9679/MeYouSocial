@@ -1,5 +1,6 @@
 "use server";
 
+import { WENT } from "@/lib/typed-keep";
 import { advanceIfReadyCore } from "@/lib/blog-gates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -50,7 +51,7 @@ export async function answerFindingAction(formData: FormData) {
   revalidatePath(`/blog/${postId}`);
   revalidatePath("/inbox");
   revalidatePath("/publish");
-  if (r.ok && r.unread) redirect(`/blog/${postId}?open=improve&flashErr=${encodeURIComponent(`Saved. ${unreadLine(r.unread)}`)}#improve`);
+  if (r.ok && r.unread) redirect(`/blog/${postId}?open=improve&flashErr=${encodeURIComponent(`Saved. ${unreadLine(r.unread)}`)}&${WENT}=1#improve`);
 }
 
 /** Look for the answers in the company's own site, documents and experts' earlier answers. Fills empty boxes only; saves nothing. */

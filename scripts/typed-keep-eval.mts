@@ -4,7 +4,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { judge, mergeKept, namesLine, readDraft, readKey, readTyped, saysRefused, typedKey, withoutRefusal } from "../src/lib/typed-keep";
+import { judge, mergeKept, namesLine, readDraft, readKey, readTyped, saysRefused, typedKey, withoutRefusal, wordsLeft } from "../src/lib/typed-keep";
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -22,6 +22,9 @@ check("a box somebody emptied comes back empty", judge({ v: "", base: "old" }, {
 check("a refusal is read from the address", ["?err=No", "?tab=1&flashErr=No", "?error=invalid"].every(saysRefused) && !["", "?ok=Saved", "?flash=Saved", "?err="].some(saysRefused));
 check("⚠ pressing again takes the old refusal out, and nothing else", withoutRefusal("?tab=plan&flashErr=No&err=x") === "tab=plan" && withoutRefusal("?err=x") === "");
 
+check("⚠ a refusal of something else, the words saved: not refused", !saysRefused("?flashErr=Answered%2C%20no%20script&went=1") && withoutRefusal("?flashErr=x&went=1") === "");
+check("⚠ a text of two lines equals itself, whichever line end it was stored with", readTyped(JSON.stringify({ v: "a\nb", base: "a\r\nb\rc" }))?.base === "a\nb\nc");
+
 const k = typedKey("ws1", "finding:f1", "a0");
 check("a key names its form and box", JSON.stringify(readKey(k, "ws1")) === '{"form":"finding:f1","name":"a0"}');
 check("⚠ another workspace's words are not ours", readKey(k, "ws2") === null && readKey(k, "ws") === null);
@@ -37,6 +40,12 @@ const m2 = mergeKept({ base, draft: mine }, { ...base, name: "C", colour: "blue"
 check("⚠ a field saved since keeps that; the rest is back, and what they changed elsewhere stays", m2.draft.name === "C" && m2.draft.colour === "blue" && m2.draft.facts.length === 2 && m2.left.join() === "name", m2);
 check("the changes are what is stored now: nothing to put back, nothing to say", (({ back, left }) => !back.length && !left.length)(mergeKept({ base, draft: mine }, mine)));
 check("a field the page didn't have then is left as it is", mergeKept({ base: { name: "A" } as P, draft: { name: "B" } as P }, base).draft.colour === "red");
+type G = { sections: { pain: string; wish: string }; bio: string; bioHtml: string; on: boolean };
+const g: G = { sections: { pain: "p", wish: "w" }, bio: "b", bioHtml: "<p>b</p>", on: false };
+const gm: G = { sections: { pain: "mine", wish: "mine too" }, bio: "my bio", bioHtml: "<p>my bio</p>", on: true };
+const m3 = mergeKept({ base: g, draft: gm }, { ...g, sections: { pain: "theirs", wish: "w" }, bio: "their bio", bioHtml: "<p>their bio</p>" });
+check("⚠ in a group, one field saved since doesn't take the others with it", m3.draft.sections.pain === "theirs" && m3.draft.sections.wish === "mine too" && m3.draft.on && m3.left.join() === "sections.pain,bio,bioHtml", m3);
+check("the words that were left are shown, once", wordsLeft(gm, m3.left).join("|") === "mine|my bio" && !wordsLeft({ facts: [{ t: "1" }] }, ["facts"]).length);
 check("a broken draft: nothing", [null, "{", "[]", '{"base":{}}', '{"base":[],"draft":{}}'].every((r) => readDraft(r) === null) && !!readDraft('{"base":{},"draft":{}}'));
 check("names read as a sentence", namesLine(["A?"]) === "“A?”" && namesLine(["A", "B"]) === "“A” and “B”" && namesLine(["A", "B", "C", "D", "E"]) === "“A”, “B”, “C” and 2 more" && namesLine(["A", "A"]) === "“A”" && namesLine([]) === "");
 
@@ -67,6 +76,10 @@ const bare = boxed.filter((f) => !/data-keep(=|-own)/.test(readFileSync(f, "utf8
 check("⚠ every page with a large text box keeps its words, or says why not", !bare.length, bare);
 check("⚠ the Inbox draws new boxes for each item", /<InboxItem\s+key=\{item\.key\}/.test(readFileSync("src/app/(app)/inbox/page.tsx", "utf8")));
 check("nobody is excused for a file that is gone", Object.keys(EXCUSED).every((f) => all.includes(f)), Object.keys(EXCUSED).filter((f) => !all.includes(f)));
+const timed = readFileSync("src/components/FlashBanner.tsx", "utf8");
+check("⚠ the message that closes itself waits for a running press before it touches the address", /if \(pressWaiting\(\)\) return false;\s+router\.replace\(/.test(timed) && timed.split("router.replace(").length === 2);
+const keeper = readFileSync("src/components/TypedKeeper.tsx", "utf8");
+check("⚠ the keeper changes the address only while it holds the press back", keeper.split("replaceState(").length === 2 && /ev\.stopImmediatePropagation\(\);[\s\S]*replaceState\(/.test(keeper));
 const secret = all.filter((f) => /data-keep=/.test(readFileSync(f, "utf8")) && /type="password"|api_key|service_account/.test(readFileSync(f, "utf8")));
 check("⚠ no form with a password or a key keeps anything", !secret.length, secret);
 

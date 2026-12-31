@@ -6982,11 +6982,16 @@ Pressing a link threw away whatever stood in a box: nine changes on Brand, an an
   that keeps its own words says `data-keep-own`.
 - ⚠ **Words that were saved never come back**, or a comment would be posted twice. A submit marks the form's words as sent. They come back only when the page shows a refusal (`err`, `flashErr`,
   `error` or `failed` in the address, or a `role="alert"` in the form) or the press ended on the error page (`TYPED_FAILED`); any other answer drops them.
-- ⚠ **A press takes the old refusal out of the address** (`withoutRefusal`). Many actions only redraw the page, and an old refusal still standing there would call the new press refused.
+- ⚠ **An old refusal leaves the address BEFORE the next press goes** (`withoutRefusal`). Many actions only redraw the page, and a refusal still standing there would call the new press refused.
+  So the press is held, the address cleaned, and the press sent again (`held`). ⚠ Never change the address while a press runs: Next throws the press's answer away, its redirect and its
+  words with it. `lib/press-pending.ts` says whether one is running; `FlashBanner`, which clears its own message after 6 s, waits for it.
+- ⚠ **Bad news about something else is not a refusal**: an action that saved the words and says `flashErr` about another thing adds `went=1` (`WENT`), or the words come back and are sent twice.
+- ⚠ Texts are compared with one kind of line end (`oneEnding`): a form stores CRLF, a box answers LF, and a text of two lines never equalled itself, so it never came back.
+- An action that can't do what was asked says so (`flashErr`); a bare `return` reads as saved, and the words are let go.
 - ⚠ **Older words never go over what somebody saved since.** The box keeps what is stored; the words are shown at the top, and stay kept until the line is closed.
 - While the box holds anything but its stored text, nothing is decided: somebody is typing, or the press isn't answered.
 - `TypedKeeper` stands BEFORE the page in the layout: it first clears what another person left in the tab (`WHO_KEY`), and an effect of an earlier sibling runs first.
-- **A page with one draft and one Save** (Brand, a channel) calls `useKeptDraft`. `mergeKept` puts each changed field back where nobody saved since and counts the rest. ⚠ Call it before the
+- **A page with one draft and one Save** (Brand, a channel) calls `useKeptDraft`. `mergeKept` puts each changed field back where nobody saved since, a group's own fields one by one, and the rest are shown to copy (`wordsLeft`). ⚠ Call it before the
   effect that writes: the reading must come first. Brand's description editor is mounted anew when a change is put back (`seed`), since it reads its text once.
 - The client's approval page (`/a/<token>`) has a keeper of its own, under the link's id.
 - The eval reads the code: a file with a large text box says `data-keep`, or stands on its list with the reason; no form with a password or a key keeps anything.

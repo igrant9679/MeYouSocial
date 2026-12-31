@@ -1,5 +1,7 @@
 "use client";
 
+import { pressWaiting, watchPresses } from "@/lib/press-pending";
+import { WENT } from "@/lib/typed-keep";
 import { useEffect, useState } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { CheckCircle2, AlertTriangle, X } from "lucide-react";
@@ -40,6 +42,10 @@ export function FlashBanner() {
   // fresh message can never inherit the previous one's dismissed state.
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const dismissed = message !== null && dismissedFor === message;
+  // Out of the address, it is over: the next press may well say the same words, and has to be heard.
+  if (message === null && dismissedFor !== null) setDismissedFor(null);
+
+  useEffect(() => watchPresses(), []);
 
   useEffect(() => {
     if (!message || isError) return;
@@ -49,13 +55,22 @@ export function FlashBanner() {
 
   // Strip the param once dismissed. `replace` so it doesn't add a history
   // entry, `scroll: false` so the page doesn't jump under the user.
+  // ⚠ Not while a press waits for its answer, which Next would throw away.
   useEffect(() => {
     if (!dismissed || !message) return;
     const next = new URLSearchParams(params.toString());
     next.delete("flash");
     next.delete("flashErr");
+    next.delete(WENT);
     const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    const tidy = () => {
+      if (pressWaiting()) return false;
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      return true;
+    };
+    if (tidy()) return;
+    const t = setInterval(() => { if (tidy()) clearInterval(t); }, 500);
+    return () => clearInterval(t);
   }, [dismissed, message, params, pathname, router]);
 
   if (!message || dismissed) return null;

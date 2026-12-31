@@ -45,6 +45,12 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-answers-heard",
+    date: "2026-12-31",
+    title: "Every button's answer reaches you",
+    body: "When a button took a while, the message from the one before could close meanwhile and take the new answer with it: nothing said whether it had worked. That is fixed on every page. What you typed also comes back now when it has more than one line, and drafting an expert's answers from a page or a text says how it went.",
+  },
+  {
     id: "2026-12-31-typed-kept",
     on: ["/blog", "/ideas"],
     date: "2026-12-31",

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DRAFT_PREFIX, mergeKept, readDraft } from "@/lib/typed-keep";
+import { DRAFT_PREFIX, mergeKept, readDraft, wordsLeft } from "@/lib/typed-keep";
+
+/** What the page says of it: some changes are back; how many fields kept what was saved since, and the words typed there. */
+export type Kept = { back: boolean; left: number; words: string[] };
 
 /**
  * Keeps the unsaved changes of a page with one draft and one Save (Brand, a channel) in this browser tab, and puts them
@@ -10,8 +13,8 @@ import { DRAFT_PREFIX, mergeKept, readDraft } from "@/lib/typed-keep";
  */
 export function useKeptDraft<T extends object>({ slot, saved, draft, dirty, pending, ok, restore, strip }: {
   slot: string; saved: T; draft: T; dirty: boolean; pending: boolean; ok: boolean; restore: (d: T) => void; strip?: (d: T) => T;
-}): { kept: { back: boolean; left: number } | null; hide: () => void } {
-  const [kept, setKept] = useState<{ back: boolean; left: number } | null>(null);
+}): { kept: Kept | null; hide: () => void } {
+  const [kept, setKept] = useState<Kept | null>(null);
   const key = DRAFT_PREFIX + slot;
   const clean = useRef(strip);
   useEffect(() => {
@@ -21,7 +24,7 @@ export function useKeptDraft<T extends object>({ slot, saved, draft, dirty, pend
     const m = mergeKept(e, saved);
     if (m.back.length) restore(m.draft);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the server can't know what this browser kept
-    if (m.back.length || m.left.length) setKept({ back: m.back.length > 0, left: m.left.length });
+    if (m.back.length || m.left.length) setKept({ back: m.back.length > 0, left: m.left.filter((p) => !p.endsWith("Html")).length, words: wordsLeft(e.draft, m.left) });
     // Once, as the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

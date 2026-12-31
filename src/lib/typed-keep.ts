@@ -26,10 +26,16 @@ export function readKey(key: string, scope: string): { form: string; name: strin
   return at > 0 && at < rest.length - 1 ? { form: rest.slice(0, at), name: rest.slice(at + 1) } : null;
 }
 
+/**
+ * A box gives its text with one kind of line end; the same text is stored with the other (a form sends CRLF). Compared
+ * as they are, a text of two lines never equals itself.
+ */
+export const oneEnding = (s: string) => s.replace(/\r\n?/g, "\n");
+
 export function readTyped(raw: string | null): Typed | null {
   try {
     const e = raw ? (JSON.parse(raw) as Partial<Typed> | null) : null;
-    return e && typeof e.v === "string" && typeof e.base === "string" ? { v: e.v, base: e.base, ...(e.sent === true ? { sent: true } : {}) } : null;
+    return e && typeof e.v === "string" && typeof e.base === "string" ? { v: oneEnding(e.v), base: oneEnding(e.base), ...(e.sent === true ? { sent: true } : {}) } : null;
   } catch {
     return null;
   }
@@ -49,10 +55,12 @@ export function judge(e: Typed, box: { base: string; value: string }, refused: b
 }
 
 const REFUSALS = ["err", "flashErr", "error", "failed"] as const;
+/** An action that saved the words and has bad news about something else says so with this beside its `flashErr`. */
+export const WENT = "went";
 /** The page came back with a refusal: the parameters the app's actions say one with. */
 export function saysRefused(search: string): boolean {
   const q = new URLSearchParams(search);
-  return REFUSALS.some((k) => !!q.get(k));
+  return !q.has(WENT) && REFUSALS.some((k) => !!q.get(k));
 }
 
 /**
@@ -61,7 +69,7 @@ export function saysRefused(search: string): boolean {
  */
 export function withoutRefusal(search: string): string {
   const q = new URLSearchParams(search);
-  for (const k of REFUSALS) q.delete(k);
+  for (const k of [...REFUSALS, WENT]) q.delete(k);
   return q.toString();
 }
 
@@ -70,17 +78,34 @@ export type KeptDraft<T> = { base: T; draft: T; sent?: boolean };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const isGroup = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
 /**
- * The kept changes put onto the page as it is stored NOW, field by field. A field somebody saved since keeps what
- * they saved (`left`); one that already holds the change needs nothing.
+ * The kept changes put onto the page as it is stored NOW, field by field, a group's own fields one by one ("sections.pain").
+ * A field somebody saved since keeps what they saved (`left`); one that already holds the change needs nothing.
  */
-export function mergeKept<T extends object>(kept: KeptDraft<T>, now: T): { draft: T; back: Array<keyof T>; left: Array<keyof T> } {
-  const draft = { ...now }, back: Array<keyof T> = [], left: Array<keyof T> = [];
-  for (const k of Object.keys(now) as Array<keyof T>) {
-    if (!(k in kept.draft) || !(k in kept.base) || same(kept.draft[k], kept.base[k]) || same(kept.draft[k], now[k])) continue;
-    if (same(kept.base[k], now[k])) { draft[k] = kept.draft[k]; back.push(k); } else left.push(k);
-  }
-  return { draft, back, left };
+export function mergeKept<T extends object>(kept: KeptDraft<T>, now: T): { draft: T; back: string[]; left: string[] } {
+  const back: string[] = [], left: string[] = [];
+  const over = (base: Record<string, unknown>, mine: Record<string, unknown>, at: Record<string, unknown>, path: string) => {
+    const out = { ...at };
+    for (const k of Object.keys(at)) {
+      if (!(k in mine) || !(k in base) || same(mine[k], base[k]) || same(mine[k], at[k])) continue;
+      const [b, m, n] = [base[k], mine[k], at[k]];
+      if (same(b, n)) { out[k] = m; back.push(path + k); }
+      else if (isGroup(b) && isGroup(m) && isGroup(n)) out[k] = over(b, m, n, `${path}${k}.`);
+      else left.push(path + k);
+    }
+    return out;
+  };
+  type R = Record<string, unknown>;
+  return { draft: over(kept.base as R, kept.draft as R, now as R, "") as T, back, left };
+}
+
+/** The words of a field that was left, to copy. A list or a switch has none to show, and a text's HTML twin is skipped. */
+export function wordsLeft(draft: object, left: string[]): string[] {
+  return left.filter((p) => !p.endsWith("Html"))
+    .map((p) => p.split(".").reduce<unknown>((o, k) => (isGroup(o) ? o[k] : undefined), draft))
+    .filter((v): v is string => typeof v === "string" && !!v.trim());
 }
 
 export function readDraft<T extends object>(raw: string | null): KeptDraft<T> | null {

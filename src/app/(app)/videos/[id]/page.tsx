@@ -318,7 +318,7 @@ export default async function StoryboardPage({
                 {scenes.length > 1 && scene.outputUrl && (
                   <video src={scene.outputUrl} controls preload="none" className="w-full rounded-lg border border-[var(--line)]" />
                 )}
-                <form data-keep={`scene:${render.id}:${i}`} action={updateSceneAction} className="flex flex-col gap-2 flex-1">
+                <form data-keep={`scene:${render.id}:${scenes.length}.${i}`} action={updateSceneAction} className="flex flex-col gap-2 flex-1">
                   <input type="hidden" name="id" value={render.id} />
                   <input type="hidden" name="index" value={i} />
                   <textarea name="prompt" defaultValue={scene.prompt} rows={4} className="w-full text-2xs" aria-label={`Scene ${i + 1} prompt`} />

@@ -1,5 +1,6 @@
 "use server";
 
+import { WENT } from "@/lib/typed-keep";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -134,7 +135,7 @@ ${NOTHING_MADE_UP}`;
 
   if (turnIntoScript) {
     const limit = await softLimitProblem("script", workspace.id, user.id);
-    if (limit) redirect(`/chat/${chat.id}?flashErr=${encodeURIComponent(`Your message was answered; no script was made. ${limit}`)}`);
+    if (limit) redirect(`/chat/${chat.id}?flashErr=${encodeURIComponent(`Your message was answered; no script was made. ${limit}`)}&${WENT}=1`);
     // spin a Script project from the conversation so far and redirect.
     const synthesis = await llm.complete({
       purpose: "chat",
