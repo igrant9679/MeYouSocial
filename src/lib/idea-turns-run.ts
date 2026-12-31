@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
-import { DRAFT_ORDER, ideaChange } from "@/lib/idea-drafting";
+import { DRAFT_ORDER, ideaStops, linkRefreshTargets, type IdeaStop } from "@/lib/idea-drafting";
 import { draftingBlockers, isHeld, weeklyPace, type Blocker, type DraftingBlockers } from "@/lib/idea-blockers";
 import { notResting, stoppedIdeas } from "@/lib/idea-tries-run";
 import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
-import { stuckOf, turnTimes, type Line, type Stuck } from "@/lib/idea-turns";
+import { stuckOf, turnText, turnTimes, type Line, type Stuck } from "@/lib/idea-turns";
 
 /** The reads behind lib/idea-turns.ts: the same ideas, in the same order, that the engine takes from. */
 
@@ -21,24 +21,26 @@ function line(ids: string[], blocker: Blocker | null, perWeek: number | null, wr
   };
 }
 
-/** Both lines. An idea that rests after a failed try, or that only a person can carry out, has no place in them. */
-export async function ideaLines(workspaceId: string, blockers: DraftingBlockers, now = new Date()): Promise<{ article: Line; social: Line; /** Approved, but a change on the live site: a person's. */ siteChanges: string[] }> {
-  const [pace, rows, articles, posts] = await Promise.all([
+/** Both lines. An idea that rests after a failed try, or that can't be written as it stands (`stops`), has no place in them. */
+export async function ideaLines(workspaceId: string, blockers: DraftingBlockers, now = new Date()): Promise<{ article: Line; social: Line; stops: Map<string, IdeaStop> }> {
+  const [pace, rows, approved, posts] = await Promise.all([
     weeklyPace(workspaceId),
     db.auditLog.findMany({ where: { workspaceId, action: { in: Object.values(WRITTEN) }, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, select: { action: true, createdAt: true } }),
     db.blogIdea.findMany({ where: { workspaceId, status: "approved" }, orderBy: DRAFT_ORDER, select: { id: true, title: true, angle: true, source: true, refreshPostId: true } }),
     db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE }, orderBy: SOCIAL_ORDER, select: { id: true, hook: true, angle: true } }),
   ]);
-  const site = articles.filter((i) => ideaChange(i) === "site_change");
+  // The engine's own reading: a refresh a person typed finds its article by its title.
+  const articles = await linkRefreshTargets(workspaceId, approved, { write: false });
+  const stops = await ideaStops(workspaceId, articles);
   const [a, s] = await Promise.all([
-    notResting(workspaceId, articles.filter((i) => ideaChange(i) !== "site_change"), (i) => ({ id: i.id, title: i.title, why: i.angle }), now),
+    notResting(workspaceId, articles.filter((i) => !stops.has(i.id)), (i) => ({ id: i.id, title: i.title, why: i.angle }), now),
     notResting(workspaceId, posts, (i) => ({ id: i.id, title: i.hook, why: i.angle }), now),
   ]);
   const times = (f: keyof typeof WRITTEN) => rows.filter((r) => r.action === WRITTEN[f]).map((r) => r.createdAt);
   return {
     article: line(a.map((i) => i.id), blockers.article, pace.article, times("article"), now),
     social: line(s.map((i) => i.id), blockers.social, pace.social, times("social"), now),
-    siteChanges: site.map((i) => i.id),
+    stops,
   };
 }
 
@@ -62,6 +64,19 @@ export async function stuckIdeas(workspaceId: string, now = new Date()): Promise
     stopped,
     article: { n: count(oldArticles, lines.article), line: lines.article, why: why(blockers.article) },
     social: { n: count(oldPosts, lines.social), line: lines.social, why: why(blockers.social) },
-    siteChanges: oldArticles.filter((i) => lines.siteChanges.includes(i.id)).length,
+    person: oldArticles.filter((i) => lines.stops.get(i.id)?.waits === false).length,
   });
+}
+
+/** For a list in words (the assistant): " · #3 in line · written about 12 Jan 2027", or what holds the idea. */
+export async function turnWords(workspaceId: string, format: "article" | "social", now = new Date()): Promise<(id: string) => string> {
+  const [{ getPostingTimeZone }, { formatDay }] = await Promise.all([import("@/lib/social/slots"), import("@/lib/zoned-dates")]);
+  const blockers = await draftingBlockers(workspaceId);
+  const [lines, zone] = await Promise.all([ideaLines(workspaceId, blockers, now), getPostingTimeZone(workspaceId)]);
+  const line = lines[format], held = isHeld(blockers[format]) ? blockers[format]!.text : null;
+  return (id) => {
+    const turn = line.turns.get(id), stop = format === "article" ? lines.stops.get(id)?.line : undefined;
+    const says = stop ?? held ?? (turn ? turnText(turn, now, (d) => formatDay(d, zone)) : null);
+    return says ? ` · ${says}` : "";
+  };
 }

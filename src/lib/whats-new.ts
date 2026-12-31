@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-refresh-waits",
+    date: "2026-12-31",
+    title: "A refresh that can't be made no longer holds up other ideas",
+    body: "If an approved idea asks to refresh an article that is protected, retired or has no link in Publisher, its card says it waits for a person, and the engine goes on with the next idea.",
+    href: "/ideas",
+    cta: "Open Ideas",
+  },
+  {
     id: "2026-12-31-idea-turns",
     date: "2026-12-31",
     title: "See when each approved idea will be written",

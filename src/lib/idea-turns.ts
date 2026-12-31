@@ -66,26 +66,27 @@ export function lineText(format: keyof typeof NOUN, l: Line, day: (d: Date) => s
 export const isLong = (l: Line, now: Date): boolean => l.running && l.moving && !!l.last && l.last.getTime() - now.getTime() > LONG_LINE_DAYS * 86_400_000;
 
 /** What the Inbox says: null when every approved idea is only waiting for its turn. */
-export type Stuck = { n: number; why: string } | null;
+export type Stuck = { n: number; why: string; /** Among them, those the board's Stalled chip shows. */ flagged: number } | null;
 
 /**
  * What is really stuck: a format nothing is making (`why` says what holds it), one the engine should be writing and hasn't
- * for a week, a change on the live site, and ideas the engine gave up on.
+ * for a week, what waits for a person (`ideaStops`), and ideas the engine gave up on.
  */
 export function stuckOf(s: {
-  stopped: number; siteChanges?: number;
+  stopped: number; person?: number;
   article?: { n: number; line: Pick<Line, "moving">; why: string | null }; social?: { n: number; line: Pick<Line, "moving">; why: string | null };
 }): Stuck {
   const says: string[] = [];
-  let n = 0;
+  let n = 0, silent = 0;
   const add = (k: number, text: string) => { if (k > 0) { n += k; if (!says.includes(text)) says.push(text); } };
   for (const f of ["article", "social"] as const) {
     const it = s[f];
     if (!it || (!it.why && it.line.moving)) continue;
+    if (!it.why) silent += it.n;
     add(it.n, it.why ?? `The engine has written no ${f === "article" ? "article" : "post"} for a week, though nothing is switched off. Draft now shows what is wrong.`);
   }
-  const site = s.siteChanges ?? 0;
-  add(site, `${site} ${site === 1 ? "asks" : "ask"} for a change on your live website, which only a person can make.`);
+  const person = s.person ?? 0;
+  add(person, `${person} ${person === 1 ? "waits" : "wait"} for a person, as a change on your live website or a refresh of an article the app may not or can't rewrite: the card says which.`);
   add(s.stopped, `${s.stopped} couldn't be written after several tries, so the engine has stopped trying: the card says why.`);
-  return n ? { n, why: says.join(" ") } : null;
+  return n ? { n, why: says.join(" "), flagged: n - silent } : null;
 }

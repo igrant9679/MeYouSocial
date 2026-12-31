@@ -57,7 +57,7 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
             )}
             {drafting && drafting.waitingForPerson > 0 && (
               <p className="m-0 mt-0.5 text-[var(--mute)]">
-                {drafting.waitingForPerson} approved idea{s(drafting.waitingForPerson)} change{drafting.waitingForPerson === 1 ? "s" : ""} the live site (retire, merge, or a refresh with nothing here to revise) and wait{drafting.waitingForPerson === 1 ? "s" : ""} for a person.
+                {drafting.waitingForPerson} approved idea{s(drafting.waitingForPerson)} wait{drafting.waitingForPerson === 1 ? "s" : ""} for a person: a change on the live site, or a refresh of an article that is protected, retired or has no link here. Each card on Ideas says which.
               </p>
             )}
           </section>

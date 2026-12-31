@@ -6893,5 +6893,7 @@ is set, a day. The rule is pure in `lib/idea-turns.ts` (`npm run eval:idea-turns
 - `turnTimes` plays the engine's own rule forward: at most the weekly number in any rolling 7 days. No weekly number for articles means a place and no day. Never promise a day the engine doesn't keep to.
 - The line is the engine's own: `DRAFT_ORDER` for articles, `SOCIAL_LINE` / `SOCIAL_ORDER` for posts, both less what is resting (`notResting`). A new step or order changes there, never beside it.
 - The Inbox (`stuckIdeas`) counts: old ideas of a held format, old ideas of a format free to write that wrote nothing for a week (a fault), changes on the live site, and ideas the engine gave up on.
+- ⚠ What can't be written as it stands (`ideaStops` in `lib/idea-drafting.ts`: a site change, a refresh of an article that is protected, retired, without a link, or in review) has no place and is never taken. `draftIdeaCore` refuses with the same `refreshStop`. Two such refreshes at the front used to be taken at every sweep, and nothing behind them was ever written.
+- Its reads go through `linkRefreshTargets` (never saving), as the engine's do: a refresh a person typed by title is a refresh, not a site change.
 - The day is when the text is written, never when it goes out, and the words say "about".
 - What waits in Engage (`lib/social/replies-waiting.ts`) counts messages and comments apart. ⚠ The 24-hour limit is said only for Facebook and Instagram messages that still have time; a comment has none.

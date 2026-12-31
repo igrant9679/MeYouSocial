@@ -56,7 +56,8 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
   const engine = !!tried && !!blockers && !isHeld(blockers.article);
   // Its place in the engine's line, and about when it's written (lib/idea-turns.ts).
   const now = new Date(requestNow());
-  const line = blockers ? (await ideaLines(workspace.id, blockers, now)).article : null;
+  const lines = blockers ? await ideaLines(workspace.id, blockers, now) : null;
+  const line = lines?.article ?? null, stop = lines?.stops.get(idea.id);
   const place = line?.running ? line.turns.get(idea.id) : undefined;
   const held = blockers && isHeld(blockers.article) ? blockers.article : null;
   const post = linked.find((p) => p.id === idea.postId) ?? null;
@@ -104,7 +105,7 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
 
       <IdeaFacts facts={[
         { label: "Status", value: <>{idea.status}{idea.status === "rejected" && isRejectReason(idea.rejectReason) ? ` — ${REJECT_REASONS[idea.rejectReason]}` : ""}</> },
-        ...(place ? [{ label: "Its turn", value: <span data-idea-turn>{turnText(place, now, (d) => formatDay(d, tz))}</span> }] : held ? [{ label: "Its turn", value: <span data-idea-turn>{held.text}</span> }] : []),
+        ...(place ? [{ label: "Its turn", value: <span data-idea-turn>{turnText(place, now, (d) => formatDay(d, tz))}</span> }] : stop ? [{ label: "Its turn", value: <span data-idea-turn>{stop.message}{stop.postId && <>{" "}<Link href={`/blog/${stop.postId}`} className="underline">Open the article</Link></>}</span> }] : held ? [{ label: "Its turn", value: <span data-idea-turn>{held.text}</span> }] : []),
         { label: "Came from", value: <>{SOURCE_LABEL[idea.source] ?? idea.source}{idea.sourceVideo && <> — <Link href={`/intel/videos/${idea.sourceVideo.id}`} className="underline">{idea.sourceVideo.title}</Link></>}</> },
         { label: "Topic", value: idea.topic?.name ?? <span className="text-[var(--mute)]">none</span> },
         ...(idea.keyword ? [{ label: "Keyword", value: idea.keyword }] : []),

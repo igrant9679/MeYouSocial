@@ -3,7 +3,7 @@ import { apiCaller } from "@/lib/api-auth";
 import { articleItem, draftState, readListQuery, readStart } from "@/lib/articles-api";
 import { db } from "@/lib/db";
 import { isPauseSwitchOn, writeAudit } from "@/lib/governance";
-import { ideaChange, linkRefreshTargets, SITE_CHANGE_MESSAGE } from "@/lib/idea-drafting";
+import { ideaStops, linkRefreshTargets } from "@/lib/idea-drafting";
 import { jobs } from "@/lib/jobs";
 import { DRAFT_IDEA_JOB, registerBlogDraftJobs } from "@/lib/jobs/blog-draft";
 import { cleanTitle } from "@/lib/list-marker";
@@ -87,7 +87,9 @@ export async function POST(req: NextRequest) {
   if (idea?.status === "merged") return say("That idea was merged into another one.", 409);
 
   const [linked] = await linkRefreshTargets(workspaceId, [idea ?? { id: "", title: title!, source: "manual", refreshPostId: null }], { write: false });
-  if (ideaChange(linked) === "site_change") return say(SITE_CHANGE_MESSAGE, 409);
+  // What the writer would refuse is said now, not after "started". An idea already drafted is past this.
+  const stop = idea?.status === "drafted" ? null : (await ideaStops(workspaceId, [linked])).get(linked.id);
+  if (stop) return say(stop.message, 409);
 
   if (idea?.status !== "drafted") {
     idea ??= await db.blogIdea.create({

@@ -222,12 +222,14 @@ export async function draftFromIdeaAction(formData: FormData) {
 export async function autoDraftApprovedAction() {
   const { user, workspace } = await requireRole("EDITOR");
   if (await isGloballyPaused(workspace.id)) return;
-  const { draftIdeaCore, ideaChange, linkRefreshTargets, DRAFT_ORDER } = await import("@/lib/idea-drafting");
-  const approved = (await linkRefreshTargets(workspace.id, await db.blogIdea.findMany({
+  const { draftIdeaCore, ideaStops, linkRefreshTargets, DRAFT_ORDER } = await import("@/lib/idea-drafting");
+  const pool = await linkRefreshTargets(workspace.id, await db.blogIdea.findMany({
     where: { workspaceId: workspace.id, status: "approved" },
     orderBy: DRAFT_ORDER,
-    take: 50,
-  }))).filter((i) => ideaChange(i) !== "site_change").slice(0, 2);
+    take: 200,
+  }));
+  const stops = await ideaStops(workspace.id, pool);
+  const approved = pool.filter((i) => !stops.has(i.id)).slice(0, 2);
   for (const idea of approved) {
     await draftIdeaCore(workspace.id, idea.id, { from: ["approved"], actorId: user.id, finish: "job" });
   }

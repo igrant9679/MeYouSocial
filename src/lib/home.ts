@@ -190,7 +190,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
       severity: "warn",
       title: `${stuck.n} approved idea${stuck.n === 1 ? " isn't" : "s aren't"} being made`,
       detail: stuck.why,
-      href: "/ideas",
+      href: stuck.flagged > 0 ? "/ideas?stalled=1" : "/ideas",
       cta: "Open the board",
     });
   }

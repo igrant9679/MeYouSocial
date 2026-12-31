@@ -36,8 +36,9 @@ export async function intelToRefresh(workspaceId: string, now = new Date()) {
 
 /**
  * The approved ideas the drafting step takes next: highest priority, then the
- * longest-waiting (DRAFT_ORDER), skipping a change on the live site (retire /
- * merge, a refresh with nothing here to revise) — those wait for a person.
+ * longest-waiting (DRAFT_ORDER), skipping what can't be written as it stands
+ * (`ideaStops`: a change on the live site, a refresh of a protected article or
+ * of one in review) — those wait for a person, or for their article.
  * `autopilot:weekly_articles` caps a rolling 7 days.
  */
 export async function ideasToDraft(workspaceId: string, opts: { write?: boolean } = {}) {
@@ -52,14 +53,15 @@ export async function ideasToDraft(workspaceId: string, opts: { write?: boolean 
     });
     allowance = Math.min(DRAFTS_PER_SWEEP, Math.max(0, weekly - draftedThisWeek));
   }
-  const { ideaChange, linkRefreshTargets, DRAFT_ORDER } = await import("@/lib/idea-drafting");
+  const { ideaStops, linkRefreshTargets, DRAFT_ORDER } = await import("@/lib/idea-drafting");
   const pool = allowance > 0
-    ? await linkRefreshTargets(workspaceId, await db.blogIdea.findMany({ where: { workspaceId, status: "approved" }, orderBy: DRAFT_ORDER, take: 50 }), opts)
+    ? await linkRefreshTargets(workspaceId, await db.blogIdea.findMany({ where: { workspaceId, status: "approved" }, orderBy: DRAFT_ORDER, take: 200 }), opts)
     : [];
-  const draftable = pool.filter((i) => ideaChange(i) !== "site_change");
+  const stops = await ideaStops(workspaceId, pool);
+  const draftable = pool.filter((i) => !stops.has(i.id));
   // One whose draft failed rests first (lib/idea-tries.ts), so it can't keep the ones behind it waiting.
   const ready = await (await import("@/lib/idea-tries-run")).notResting(workspaceId, draftable, (i) => ({ id: i.id, title: i.title, why: i.angle }));
-  return { weekly, draftedThisWeek, allowance, ideas: ready.slice(0, allowance), resting: draftable.length - ready.length, waitingForPerson: pool.length - draftable.length };
+  return { weekly, draftedThisWeek, allowance, ideas: ready.slice(0, allowance), resting: draftable.length - ready.length, waitingForPerson: [...stops.values()].filter((s) => !s.waits).length };
 }
 
 /**

@@ -239,19 +239,20 @@ export const TOOLS: Tool[] = [
   // ── Reading ───────────────────────────────────────────────────────────────
   {
     name: "list_ideas",
-    description: "Ideas on the board with id, format, status, title and Topic. Default format is article; pass format=social for social post ideas (video ideas: list_video_ideas). Statuses: discovered → approved → drafted (or rejected). Filter by topicId to see one Topic's lane.",
+    description: "Ideas on the board with id, format, status, title and Topic; an approved one with its place in line and about when the engine writes it, or what holds it. Default format is article; pass format=social for social post ideas (video ideas: list_video_ideas). Statuses: discovered → approved → drafted (or rejected). Filter by topicId to see one Topic's lane.",
     args: { format: "optional: article (default) | social", status: "optional: discovered | approved | rejected | drafted", topicId: "optional: only this Topic (list_topics)", limit: "optional, default 20" },
     readOnly: true,
     outside: (o) => (/ · rss$/m.test(o) ? "ideas taken from a feed" : null),
     async run(a, ctx) {
       const status = str(a.status, 20);
       const topicId = str(a.topicId, 40) || undefined;
+      const turnOf = !status || status === "approved" ? await (await import("@/lib/idea-turns-run")).turnWords(ctx.workspaceId, str(a.format, 10) === "social" ? "social" : "article") : () => "";
       if (str(a.format, 10) === "social") {
         const rows = await db.socialIdea.findMany({ where: { workspaceId: ctx.workspaceId, ...(status ? { status } : {}), ...(topicId ? { topicId } : {}) }, orderBy: [{ priority: "desc" }, { createdAt: "desc" }], take: num(a.limit, 20, 50), select: { id: true, hook: true, status: true, source: true, topic: { select: { name: true } } } });
-        return rows.length ? rows.map((r) => `${r.id} [social ${r.status}] ${r.hook}${r.topic ? ` (topic: ${r.topic.name})` : " (no topic)"} · ${r.source}`).join("\n") : "no social ideas match";
+        return rows.length ? rows.map((r) => `${r.id} [social ${r.status}] ${r.hook}${r.topic ? ` (topic: ${r.topic.name})` : " (no topic)"}${r.status === "approved" ? turnOf(r.id) : ""} · ${r.source}`).join("\n") : "no social ideas match";
       }
       const rows = await db.blogIdea.findMany({ where: { workspaceId: ctx.workspaceId, ...(status ? { status } : {}), ...(topicId ? { topicId } : {}) }, orderBy: [{ priority: "desc" }, { createdAt: "desc" }], take: num(a.limit, 20, 50), select: { id: true, title: true, status: true, keyword: true, priority: true, topic: { select: { name: true } } } });
-      return rows.length ? rows.map((r) => `${r.id} [article ${r.status}${r.priority != null ? ` p${r.priority}` : ""}] ${r.title}${r.keyword ? ` (keyword: ${r.keyword})` : ""}${r.topic ? ` (topic: ${r.topic.name})` : " (no topic)"}`).join("\n") : "no ideas match";
+      return rows.length ? rows.map((r) => `${r.id} [article ${r.status}${r.priority != null ? ` p${r.priority}` : ""}] ${r.title}${r.keyword ? ` (keyword: ${r.keyword})` : ""}${r.topic ? ` (topic: ${r.topic.name})` : " (no topic)"}${r.status === "approved" ? turnOf(r.id) : ""}`).join("\n") : "no ideas match";
     },
   },
   {

@@ -1,6 +1,7 @@
 /** Whose turn it is, and about when (lib/idea-turns.ts): `npm run eval:idea-turns`. No database, no AI. */
 import { byTurn, isLong, lineText, stuckOf, turnText, turnTimes, type Line } from "../src/lib/idea-turns";
 import { isHeld } from "../src/lib/idea-blockers";
+import { refreshStop } from "../src/lib/idea-drafting";
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -42,10 +43,16 @@ const off = stuckOf({ stopped: 0, social: { n: 8, line: line(8, { running: false
 check("a dial that is off is said", off?.n === 8 && off.why === "Social is manual.", off);
 check("even when some were written this week", stuckOf({ stopped: 0, social: { n: 2, line: line(2), why: "Social is manual." } })?.n === 2);
 const silent = stuckOf({ stopped: 0, article: { n: 3, line: line(3, { moving: false }), why: null } });
-check("nothing off, nothing written for a week: a fault, and said", silent?.n === 3 && /no article for a week/.test(silent.why), silent);
-const mixed = stuckOf({ stopped: 1, siteChanges: 2, social: { n: 5, line: line(5), why: null } });
-check("given up on, and changes on the site, count without the ones in line", mixed?.n === 3 && /2 ask for a change on your live website/.test(mixed.why) && /1 couldn't be written/.test(mixed.why), mixed);
+check("nothing off, nothing written for a week: a fault, and said", silent?.n === 3 && /no article for a week/.test(silent.why) && silent.flagged === 0, silent);
+const mixed = stuckOf({ stopped: 1, person: 2, social: { n: 5, line: line(5), why: null } });
+check("given up on, and changes on the site, count without the ones in line", mixed?.n === 3 && /2 wait for a person/.test(mixed.why) && mixed.flagged === 3 && /1 couldn't be written/.test(mixed.why), mixed);
 check("one reason for both formats is said once", stuckOf({ stopped: 0, article: { n: 1, line: line(1), why: "Paused." }, social: { n: 2, line: line(2), why: "Paused." } })?.why === "Paused.");
+
+// ── A refresh the app can't make as it stands ──
+const live = { id: "p", status: "published", body: "<p>Rye</p>", protectedFromRewrite: false, wpPostId: 7, publishedUrl: null, retiredAt: null };
+check("a live article can be refreshed", refreshStop(live) === null && refreshStop({ ...live, wpPostId: null, publishedUrl: "https://example.com/rye" }) === null);
+check("protected, retired, gone and no link wait for a person", [{ ...live, protectedFromRewrite: true }, { ...live, retiredAt: now }, null, { ...live, wpPostId: null }].every((p) => refreshStop(p)?.waits === false));
+check("one in review waits for it, not for a person", refreshStop({ ...live, status: "drafting" })?.waits === true && refreshStop({ ...live, status: "draft_review" })?.reason === "taken");
 
 console.log(`${n - bad}/${n} passed`);
 if (bad) process.exit(1);

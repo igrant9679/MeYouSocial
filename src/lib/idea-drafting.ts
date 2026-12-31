@@ -103,6 +103,49 @@ export async function linkRefreshTargets<T extends Pick<BlogIdea, "id" | "title"
 export const SITE_CHANGE_MESSAGE =
   "This idea is a change to a page on the live site, not a new article — the app won't draft it. To retire or merge it, open the article's Retire or merge… checklist (under Going out): the 301 redirect to add, your own links to repoint, the old post to take down (never delete the URL). To rewrite it, regenerate the article instead. Then reject the idea here to clear it.";
 
+/** Why an approved idea can't be written as it stands. `line` is for its card; `waits`: it goes on by itself once its article is done. */
+export type IdeaStop = { reason: "site_change" | "protected" | "taken"; waits: boolean; line: string; message: string; postId?: string };
+
+const SITE_STOP: IdeaStop = { reason: "site_change", waits: false, line: "Waits for a person: it is a change on your live website, which the app can't make.", message: SITE_CHANGE_MESSAGE };
+
+type RefreshPost = { id: string; status: string; body: string | null; protectedFromRewrite: boolean; wpPostId: number | null; publishedUrl: string | null; retiredAt: Date | null };
+const REFRESH_POST = { id: true, status: true, body: true, protectedFromRewrite: true, wpPostId: true, publishedUrl: true, retiredAt: true } as const;
+
+/** What stops a refresh of this article. Pure. */
+export function refreshStop(post: RefreshPost | null | undefined): IdeaStop | null {
+  if (!post || !post.body) return SITE_STOP;
+  const stop = (reason: IdeaStop["reason"], line: string, message: string, waits = false): IdeaStop => ({ reason, waits, line, message, postId: post.id });
+  if (post.protectedFromRewrite) {
+    return stop("protected", "Waits for a person: the article it would refresh is protected from rewrites.", "The article this would refresh is protected from rewrites. Lift the protection on the article first, or reject the idea.");
+  }
+  if (post.retiredAt) {
+    return stop("site_change", "Waits for a person: the article it would refresh has been retired.", "The article this would refresh has been retired (it redirects elsewhere now). Reject the idea, or refresh the article it points to.");
+  }
+  if (post.status !== "published") {
+    return stop("taken", "Waits for its article, which is in review or being revised already.", "The article this would refresh isn't live (it is in review or being revised already). Let it finish first.", true);
+  }
+  if (!refreshableLive(post)) {
+    return stop("site_change", "Waits for a person: the article it would refresh has no live link here.", "The article this would refresh was marked published without its live link, so the app can't tell which page to update. Reject the idea, or start a new article.");
+  }
+  return null;
+}
+
+/**
+ * The ideas (already through `linkRefreshTargets`) that can't be written as they stand, by id. ⚠ Whatever takes ideas in turn
+ * leaves these out: one refresh of a protected article used to be taken first at every sweep, and nothing behind it was written.
+ */
+export async function ideaStops(workspaceId: string, ideas: Pick<BlogIdea, "id" | "title" | "source" | "refreshPostId">[]): Promise<Map<string, IdeaStop>> {
+  const wanted = [...new Set(ideas.flatMap((i) => (ideaChange(i) === "refresh" ? [i.refreshPostId!] : [])))];
+  const posts = wanted.length ? await db.blogPost.findMany({ where: { workspaceId, id: { in: wanted } }, select: REFRESH_POST }) : [];
+  const out = new Map<string, IdeaStop>();
+  for (const i of ideas) {
+    const change = ideaChange(i);
+    const stop = change === "site_change" ? SITE_STOP : change === "refresh" ? refreshStop(posts.find((p) => p.id === i.refreshPostId)) : null;
+    if (stop) out.set(i.id, stop);
+  }
+  return out;
+}
+
 export type IdeaDraftResult =
   | { ok: true; change: "new" | "refresh"; postId: string; finished: { imagesGenerated: number; seoOptimized: number } | null }
   | { ok: false; reason: "not_found" | "taken" | "site_change" | "protected" | "refused" | "error"; message: string; postId?: string };
@@ -133,21 +176,10 @@ export async function draftIdeaCore(
   if (change === "refresh") {
     const post = await db.blogPost.findFirst({
       where: { id: idea.refreshPostId!, workspaceId },
-      select: { id: true, status: true, body: true, protectedFromRewrite: true, wpPostId: true, publishedUrl: true, retiredAt: true },
+      select: REFRESH_POST,
     });
-    if (!post || !post.body) return { ok: false, reason: "site_change", message: SITE_CHANGE_MESSAGE };
-    if (post.protectedFromRewrite) {
-      return { ok: false, reason: "protected", message: "The article this would refresh is protected from rewrites. Lift the protection on the article first, or reject the idea.", postId: post.id };
-    }
-    if (post.retiredAt) {
-      return { ok: false, reason: "site_change", message: "The article this would refresh has been retired (it redirects elsewhere now). Reject the idea, or refresh the article it points to.", postId: post.id };
-    }
-    if (post.status !== "published") {
-      return { ok: false, reason: "taken", message: "The article this would refresh isn't live (it is in review or being revised already). Let it finish first.", postId: post.id };
-    }
-    if (!refreshableLive(post)) {
-      return { ok: false, reason: "site_change", message: "The article this would refresh was marked published without its live link, so the app can't tell which page to update. Reject the idea, or start a new article.", postId: post.id };
-    }
+    const stop = refreshStop(post);
+    if (stop) return { ok: false, reason: stop.reason, message: stop.message, ...(stop.postId ? { postId: stop.postId } : {}) };
     target = post;
   }
 
