@@ -14,6 +14,7 @@ import { visitsForPost, visitWindow } from "@/lib/social-visits";
 import { getGa4Config } from "@/lib/analytics/ga4";
 import { keyEventsReason, marksNone, readKeyEventSetup, shareText } from "@/lib/key-events";
 import { aiForPost, ASSISTANT_LABEL } from "@/lib/ai-search";
+import { emailVisitsForPost, sourceLabel } from "@/lib/email-visits";
 
 /**
  * One article's performance (E-MEA-06): its daily search numbers, the 28 days
@@ -49,9 +50,9 @@ export async function ArticlePerformance({ postId, workspaceId, publishedUrl, ti
   ]);
   const postIds = [...new Set([...fromIdeas.map((i) => i.socialPostId!), ...byLink.map((p) => p.id)])];
   const focus = await db.blogPost.findUnique({ where: { id: postId }, select: { focusKeyword: true } }).then((p) => (p?.focusKeyword ? normQuery(p.focusKeyword) : null));
-  const [queries, qWindow, visits, vWindow, ga4, setup, ai] = await Promise.all([
+  const [queries, qWindow, visits, vWindow, ga4, setup, ai, email] = await Promise.all([
     topQueriesForPost(postId, focus), queryWindow(workspaceId), visitsForPost(postId), visitWindow(workspaceId),
-    getGa4Config(workspaceId).catch(() => null), readKeyEventSetup(workspaceId), aiForPost(postId, workspaceId),
+    getGa4Config(workspaceId).catch(() => null), readKeyEventSetup(workspaceId), aiForPost(postId, workspaceId), emailVisitsForPost(postId, workspaceId),
   ]);
   const noKeyEvents = marksNone(setup);
   const visitTotal = visits.reduce((a, v) => a + v.sessions, 0);
@@ -239,6 +240,37 @@ export async function ArticlePerformance({ postId, workspaceId, publishedUrl, ti
             )}
           </div>
         </div>
+      </section>
+
+      <section className="card" data-perf-email>
+        <h2 className="text-sm font-semibold mb-0.5">Visits from email</h2>
+        {!email.read ? (
+          <p className="text-xs text-[var(--mute)] m-0">Not read yet — these arrive with the GA4 sync (Settings → Analytics), from the source GA4 records for each visit.</p>
+        ) : email.visits.length === 0 ? (
+          <p className="text-xs text-[var(--mute)] m-0">No visit from an email began on this article in {formatDay(new Date(email.read.start), "UTC")} – {formatDay(new Date(email.read.end), "UTC")}, as far as GA4 can tell. A link without tags counts as a direct visit.</p>
+        ) : (
+          <>
+            <p className="text-xs text-[var(--mute)] mt-0 mb-1.5">{formatDay(new Date(email.read.start), "UTC")} – {formatDay(new Date(email.read.end), "UTC")}, from GA4: every email that links here, whoever sent it.</p>
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="text-left text-micro uppercase tracking-wider font-mono text-[var(--mute)]">
+                  <th className="py-1 pr-3">Source</th>
+                  <th className="py-1 pr-3 text-right">Sessions</th>
+                  <th className="py-1 text-right">Key events</th>
+                </tr>
+              </thead>
+              <tbody>
+                {email.visits.map((v) => (
+                  <tr key={v.source} className="border-t border-[var(--line)]" data-email-visit={v.source}>
+                    <td className="py-1 pr-3 [overflow-wrap:anywhere]">{sourceLabel(v.source)}</td>
+                    <td className="py-1 pr-3 text-right font-mono tabular-nums">{v.sessions.toLocaleString()}</td>
+                    <td className="py-1 text-right font-mono tabular-nums" title={v.keyEvents == null ? keyReason || "Not read" : undefined}>{v.keyEvents == null ? "—" : `${v.keyEvents.toLocaleString()}${shareText(v.keySessions, v.sessions) ? ` · ${shareText(v.keySessions, v.sessions)}` : ""}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
       </section>
 
       <section className="card" data-perf-social>

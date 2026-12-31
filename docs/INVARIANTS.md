@@ -6560,6 +6560,11 @@ eval:newsletter`), `lib/newsletter.ts` the call and what is kept in `BlogPost.ne
   the earlier text.
 - Figures to check are listed as they are written ("3.5"), compared by their digits (`figuresIn`, shared with the translations).
 
+**What it brought** (`lib/email-visits.ts`, `npm run eval:email-visits`): `EmailVisit` is the third picker over the GA4 report the social and
+AI visits read, so it costs no request: rows whose source or medium is email (`isEmail`), replaced whole by a normal sync, the window kept
+under `analytics:email_visits` so "none" and "not read" differ. ⚠ Email tools put their own source over ours, so the figure is every
+email's: say "from email", never "from this email". Shown in the article's Results and on the card, once an email was written there.
+
 ## ⚠ Alerts go to a person's own devices, turned on by them (2026-12-30, the owner's "Choose the best improvement and make it")
 
 Notifications → **Alerts on your phone or computer** (`DeviceAlerts.tsx`). `lib/web-push.ts` is the protocol on node's crypto, checked

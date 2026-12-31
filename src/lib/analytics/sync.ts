@@ -353,6 +353,7 @@ export async function syncWorkspaceAnalytics(
         try {
           const { syncSocialVisits, visitDates, MAX_VISIT_ROWS } = await import("@/lib/social-visits");
           const { syncAiVisits } = await import("@/lib/ai-search");
+          const { syncEmailVisits } = await import("@/lib/email-visits");
           const dims = ["landingPage", "sessionSource", "sessionMedium", "sessionCampaignName"];
           const d = visitDates();
           let vRows;
@@ -366,9 +367,10 @@ export async function syncWorkspaceAnalytics(
           const ke = withKeys ? { scale: rateScale(vRows.map((r) => metricNum(r.metrics[3]))), none: marksNone(setup) } : undefined;
           const kept = await syncSocialVisits(workspaceId, index, urlKey, async () => vRows, ke);
           const ai = await syncAiVisits(workspaceId, index, urlKey, vRows, d, ke);
-          visits = `; ${kept} social visit row${kept === 1 ? "" : "s"} and ${ai} AI-assistant row${ai === 1 ? "" : "s"} kept`;
+          const mail = await syncEmailVisits(workspaceId, index, urlKey, vRows, d, ke);
+          visits = `; ${kept} social visit row${kept === 1 ? "" : "s"}, ${ai} AI-assistant row${ai === 1 ? "" : "s"} and ${mail} email row${mail === 1 ? "" : "s"} kept`;
         } catch (e) {
-          visits = `; social and AI visits not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
+          visits = `; social, AI and email visits not read (${(e instanceof Error ? e.message : String(e)).slice(0, 120)})`;
         }
       }
       outcome.ga4 = { ok: true, message: `${rows.length} path-day row${rows.length === 1 ? "" : "s"}, ${matched} matched a post${keyNote}${visits}`, rows: matched };

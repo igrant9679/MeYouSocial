@@ -44,7 +44,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "2026-12-30-newsletter",
     date: "2026-12-30",
     title: "An email to your subscribers from an article",
-    body: "Open an article, unfold Email to subscribers under the text and press Write the email. You get subject lines, a preview line and a short email to edit. Once the article is live, copy it into Mailchimp or whatever you send with. Publisher doesn't send it.",
+    body: "Open an article, unfold Email to subscribers under the text and press Write the email. You get subject lines, a preview line and a short email to edit. Once the article is live, copy it into Mailchimp or whatever you send with. Publisher doesn't send it, but the article's Results show the visits your emails brought.",
     href: "/blog",
     cta: "Open Articles",
   },

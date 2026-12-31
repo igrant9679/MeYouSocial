@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { restoreNewsletterAction, saveNewsletterAction, writeNewsletterAction } from "@/app/actions/blog-newsletter";
@@ -11,7 +12,7 @@ const textOf = (e: Newsletter): NewsletterText => ({ subject: e.subject, preview
 const same = (a: NewsletterText, b: NewsletterText) => a.subject === b.subject && a.preview === b.preview && a.body === b.body && a.button === b.button;
 
 /** An email about the article for the company's subscribers: written on a press, edited here, copied out. Publisher doesn't send it. */
-export function NewsletterCard({ postId, stored, article, publishedUrl, noLink, revising, source, editor, colors }: {
+export function NewsletterCard({ postId, stored, article, publishedUrl, noLink, revising, source, visits, editor, colors }: {
   postId: string;
   stored: Newsletter | null;
   article: { title: string; body: string | null };
@@ -22,6 +23,8 @@ export function NewsletterCard({ postId, stored, article, publishedUrl, noLink, 
   revising: boolean;
   /** The key of the article's text as it is now. */
   source: string;
+  /** What email brought, once GA4 has been read; null = nothing to say. */
+  visits: string | null;
   editor: boolean;
   colors: { bg: string; ink: string };
 }) {
@@ -164,6 +167,7 @@ export function NewsletterCard({ postId, stored, article, publishedUrl, noLink, 
             {link && revising && <p className="m-0" style={{ color: "var(--amber-on)" }} data-newsletter-revising>This article is being revised, and the live page still has the earlier text. Wait until the revision is published before you send this.</p>}
           </>
         )}
+        {visits && <p className="m-0" data-newsletter-visits>{visits} <Link href={`/blog/${postId}?open=results`} className="underline">Results</Link></p>}
         <div className="flex flex-wrap items-center gap-2">
           {email && text && link && copyButton("email", "Copy the email", asText(text, link), asHtml(text, link, colors))}
           {editor && (

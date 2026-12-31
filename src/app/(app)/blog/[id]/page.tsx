@@ -1,5 +1,6 @@
 import { LanguageVersions, TranslationNotice } from "./LanguageVersions";
 import { NewsletterCard } from "./NewsletterCard";
+import { emailSentence, emailVisitsForPost } from "@/lib/email-visits";
 import { inkOn, normHex } from "@/lib/images/social-frame";
 import { EMAIL_COLOR, readNewsletter } from "@/lib/newsletter-text";
 import { SourceFinder } from "@/components/SourceFinder";
@@ -445,6 +446,7 @@ export default async function BlogPostPage({
   };
   const words = wordsIn(post.body);
   const newsletter = readNewsletter(post.newsletter);
+  const fromEmail = newsletter && post.publishedUrl ? emailSentence(await emailVisitsForPost(post.id, workspace.id)) : null;
   const emailColor = normHex(brand.primaryColor) ?? EMAIL_COLOR;
   // Download HTML in Going out at final approval, unless the head already offers it with the by-hand publish.
   const downloadInGoing = post.status === "final_approval" && !buttons.byHand;
@@ -791,7 +793,7 @@ export default async function BlogPostPage({
               postId={post.id} stored={newsletter} article={{ title: post.title, body: post.body }} publishedUrl={post.retiredAt ? null : post.publishedUrl}
               noLink={post.retiredAt ? "This article was retired, so there is no page to link to and the email can't be copied." : post.status === "published" ? "This article is published, but Publisher has no address for it. An admin can add it under Going out; then you can copy the email." : "The article has no address yet, so the link would go nowhere. You can copy the email once the article is live."}
               revising={post.status !== "published" && !!post.publishedUrl}
-              source={bodyHash(post.body)} editor={editor} colors={{ bg: emailColor, ink: inkOn(emailColor) }}
+              source={bodyHash(post.body)} visits={fromEmail} editor={editor} colors={{ bg: emailColor, ink: inkOn(emailColor) }}
             />
           )}
 

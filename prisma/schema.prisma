@@ -97,6 +97,7 @@ model Workspace {
   searchQueries   SearchQuery[]
   socialVisits    SocialVisit[]
   aiVisits        AiVisit[]
+  emailVisits     EmailVisit[]
   searchPages     SearchPage[]
   keywordWeeks    KeywordWeek[]
   reportSchedules ReportSchedule[]
@@ -347,6 +348,7 @@ model BlogPost {
   searchQueries SearchQuery[]
   socialVisits  SocialVisit[]
   aiVisits      AiVisit[]
+  emailVisits   EmailVisit[]
   searchPages   SearchPage[]
   versions  BlogPostVersion[]
 
@@ -916,6 +918,29 @@ model AiVisit {
   postId      String?  // the article landed on, when it is one
   page        String
   assistant   String   // chatgpt | perplexity | gemini | copilot | claude | …
+  sessions    Int
+  engaged     Int
+  keyEvents   Int?
+  keySessions Int?
+  windowStart DateTime
+  windowEnd   DateTime
+  syncedAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  post      BlogPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([postId])
+}
+
+// The visits emails brought (2026-12-30): the same GA4 report as the social and AI visits, its email rows, replaced whole
+// by each sync (lib/email-visits.ts).
+model EmailVisit {
+  id          String   @id @default(cuid())
+  workspaceId String
+  postId      String?  // the article landed on, when it is one
+  page        String
+  source      String   // GA4's session source: "newsletter" is the link Publisher tags
   sessions    Int
   engaged     Int
   keyEvents   Int?
