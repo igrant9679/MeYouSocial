@@ -10,6 +10,7 @@ import { isGloballyPaused } from "@/lib/governance";
 import { hrefs, linkPhrase, normalizeUrl } from "@/lib/link-inventory";
 import { returnToReviewAfterEdit } from "@/lib/blog-gates";
 import { placeholderProblem } from "@/lib/studio-ai";
+import { PAUSED_SAYS } from "@/lib/press-says";
 
 /**
  * Wave B′ differentiators: E-E-A-T review, featured-snippet blocks, internal
@@ -26,7 +27,7 @@ import { placeholderProblem } from "@/lib/studio-ai";
 function backToOptimize(id: string, message: string, kind: "ok" | "err" = "ok"): never {
   redirect(`/blog/${encodeURIComponent(id)}?open=improve&${kind === "ok" ? "flash" : "flashErr"}=${encodeURIComponent(message)}`);
 }
-const PAUSED = "Everything is paused (Settings → Automation), so the AI isn't run — resume to use this.";
+const PAUSED = PAUSED_SAYS;
 const PROTECTED = "This article is protected from rewrites, so nothing was added — turn the protection off first.";
 
 // ---- Featured-snippet blocks -------------------------------------------------

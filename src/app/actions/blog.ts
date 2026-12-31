@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { runBlogChecks } from "@/lib/blog-checks";
 import { advanceIfReadyCore, bodyHash, CLEAR_APPROVAL, clearGateOverrideCore, gatesSatisfied, overrideGateCore, overrideHolds, returnToReviewAfterEdit, stopsPublishing } from "@/lib/blog-gates";
-import { writeAudit } from "@/lib/governance";
+import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { linkMarkerForClaim, removeMarkerForClaim, webUrl } from "@/lib/blog-autoreview";
 import { generateDraftCore } from "@/lib/blog-autopilot";
 import { unwrapBlockParagraphs } from "@/lib/richtext";
@@ -20,6 +20,7 @@ import { articleReturn, cantOverrideLine, openFromAddress } from "@/lib/articles
 import { notify } from "@/lib/notify";
 import { autoTaskForAssets, autoTaskForReview } from "@/lib/auto-tasks";
 import { cleanTitle } from "@/lib/list-marker";
+import { noAnswerSays, PAUSED_SAYS, pressSays } from "@/lib/press-says";
 import { modelChoiceProblem } from "@/lib/llm";
 import { formatInZone, getPostingTimeZone, parseZonedInput } from "@/lib/social/slots";
 
@@ -177,7 +178,7 @@ export async function advanceBlogStatusAction(formData: FormData) {
   const idx = STATUS_FLOW.indexOf(post.status);
   const next = STATUS_FLOW[idx + dir];
   if (!next) return;
-  if (next === "published" && membership.role !== "ADMIN") return; // human gate
+  if (next === "published" && membership.role !== "ADMIN") pressSays(inboxReturn(formData.get("back")) ?? `/blog/${post.id}`, "err", "Only an admin can publish an article."); // human gate
   if (dir > 0 && (next === "final_approval" || next === "published")) {
     // Spark gate: checks must pass and citations must be verified to advance
     // into approval/publish. Server-enforced — the UI banner is advisory only.
@@ -204,7 +205,8 @@ export async function advanceBlogStatusAction(formData: FormData) {
       // From the Inbox's queue (lib/inbox-queue.ts `inboxReturn`) the refusal is said, not silent.
       const held = inboxReturn(formData.get("back"), "err", "It no longer passes every required check, so it stayed where it was.");
       if (held) redirect(held);
-      return;
+      const failing = checks.filter((c) => c.required && !c.pass).map((c) => c.label);
+      pressSays(`/blog/${post.id}`, "err", `It stayed where it was: ${failing.length === 1 ? "one required check doesn't pass" : `${failing.length} required checks don't pass`} (${failing.join("; ")}).`);
     }
   }
 
@@ -375,7 +377,7 @@ export async function generateBlogDraftAction(formData: FormData) {
   const { workspace, user } = await requireRole("EDITOR");
   const post = await db.blogPost.findFirst({
     where: { id, workspaceId: workspace.id },
-    select: { id: true, status: true, body: true, wpPostId: true, publishedUrl: true, scheduledAt: true },
+    select: { id: true, status: true, body: true, wpPostId: true, publishedUrl: true, scheduledAt: true, protectedFromRewrite: true },
   });
   if (!post) return;
   // ⚠ Regenerating an approved or live article used to rewrite it in place
@@ -395,6 +397,8 @@ export async function generateBlogDraftAction(formData: FormData) {
   const { ownKeyStop } = await import("@/lib/own-key");
   const noKey = await ownKeyStop(workspace.id);
   if (noKey) redirect(`/blog/${id}?flashErr=${encodeURIComponent(noKey)}`);
+  if (await isGloballyPaused(workspace.id)) pressSays(`/blog/${id}`, "err", PAUSED_SAYS);
+  if (post.protectedFromRewrite) pressSays(`/blog/${id}`, "err", "This article is protected from rewrites, so no draft was written. Turn the protection off first.");
   const restore: { status: string; scheduledAt?: Date | null; refreshStartedAt?: null } | null =
     post.status === "final_approval" ? { status: "final_approval", scheduledAt: post.scheduledAt }
       : post.status === "published" ? { status: "published", refreshStartedAt: null }
@@ -407,7 +411,8 @@ export async function generateBlogDraftAction(formData: FormData) {
       where: { id, workspaceId: workspace.id, status: post.status },
       data: post.status === "published" ? { status: "drafting", refreshStartedAt: new Date() } : { status: "drafting", scheduledAt: null },
     });
-    if (!moved.count) return; // it changed state just now — leave it to whoever moved it
+    // It changed state just now — leave it to whoever moved it.
+    if (!moved.count) pressSays(`/blog/${id}`, "err", "The article changed state a moment ago, so no draft was written. Look at it again first.");
   }
   // Guardrails (global pause, protect-from-rewrite), grounding, and citation
   // extraction live in the core — shared with the autopilot scheduler.
@@ -415,7 +420,7 @@ export async function generateBlogDraftAction(formData: FormData) {
   if (!ok) {
     if (restore) await db.blogPost.updateMany({ where: { id, workspaceId: workspace.id, status: "drafting" }, data: restore });
     revalidatePath(`/blog/${id}`);
-    return;
+    pressSays(`/blog/${id}`, "err", await noAnswerSays(workspace.id, `No draft was written${post.body ? ", and the article is as it was" : ""}.`));
   }
   if (restore) {
     // The new body isn't the one any override was given for; drop it outright.
@@ -430,6 +435,7 @@ export async function generateBlogDraftAction(formData: FormData) {
   // meta. In a job so the editor's button returns as soon as the prose exists.
   await jobs.enqueue("blog.finishdraft", { workspaceId: workspace.id, postId: id }, { refId: id, workspaceId: workspace.id });
   revalidatePath(`/blog/${id}`);
+  pressSays(`/blog/${id}`, "ok", "The draft is written. Its pictures and search texts follow by themselves in a few minutes.");
 }
 
 /** An admin takes back their "Advance anyway" (ART-09). */

@@ -11,6 +11,7 @@ import { readJson, writeJson } from "@/lib/db/json";
 import { stripListMarker } from "@/lib/list-marker";
 import { monthStartUtc, softLimitProblem } from "@/lib/soft-limits";
 import { placeholderProblem } from "@/lib/studio-ai";
+import { failureSays, pressSays } from "@/lib/press-says";
 
 /** The channel's thumbnail brand settings as one prompt line (VID-13), or "". */
 function brandLine(config: string | null): string {
@@ -71,6 +72,7 @@ LABELs should cover 4 proven formats: 1) Face + reaction, 2) Object + tight crop
 
   // 2) For each concept, render a thumbnail via the image provider (mocked).
   const concepts: Concept[] = [];
+  let failed: unknown = null;
   for (const line of lines) {
     const [labelRaw, briefRaw] = line.split("—").map((s) => s.trim());
     const label = labelRaw || "Concept";
@@ -79,7 +81,9 @@ LABELs should cover 4 proven formats: 1) Face + reaction, 2) Object + tight crop
       prompt: `YouTube thumbnail, 1280x720. Concept: ${label}. Visual brief: ${brief}. Video title: ${title}.${brand ? ` ${brand}` : ""}`,
       aspectRatio: "16:9",
       workspaceId: workspace.id,
-    });
+    }).catch((e: unknown) => { failed = e; return null; });
+    // The ones already drawn are paid for: they are kept, and the rest isn't tried against a provider that refuses.
+    if (!img) break;
     concepts.push({
       id: Math.random().toString(36).slice(2, 10),
       label,
@@ -87,6 +91,8 @@ LABELs should cover 4 proven formats: 1) Face + reaction, 2) Object + tight crop
       url: img.url,
     });
   }
+
+  if (!concepts.length) return pressSays("/thumbnails", "err", failed ? failureSays("No concept was drawn.", failed) : "The AI's answer held no concepts, so nothing was drawn. Try again.");
 
   const thumb = await db.thumbnail.create({
     data: {
@@ -102,6 +108,7 @@ LABELs should cover 4 proven formats: 1) Face + reaction, 2) Object + tight crop
   });
 
   revalidatePath(`/thumbnails`);
+  if (failed) pressSays(`/thumbnails/${thumb.id}`, "err", failureSays(`${concepts.length} of ${lines.length} concepts were drawn, then it stopped.`, failed));
   const { redirect } = await import("next/navigation");
   redirect(`/thumbnails/${thumb.id}`);
 }
@@ -119,13 +126,15 @@ export async function renderThumbnailAction(formData: FormData) {
 
   const concepts = readJson<Concept[]>(thumb.concepts, []);
   const concept = concepts.find((c) => c.id === conceptId);
-  if (!concept) return;
+  if (!concept) return pressSays(`/thumbnails/${thumb.id}`, "err", "That concept isn't on this thumbnail any more.");
 
+  let failed: unknown = null;
   const img = await images.generate({
     prompt: `Final-quality YouTube thumbnail, 1280x720, high contrast. ${concept.label} — ${concept.description}. Title: ${thumb.title}.`,
     aspectRatio: "16:9",
     workspaceId: workspace.id,
-  });
+  }).catch((e: unknown) => { failed = e; return null; });
+  if (!img) return pressSays(`/thumbnails/${thumb.id}`, "err", failureSays("The thumbnail wasn't rendered.", failed));
 
   await db.thumbnail.update({
     where: { id: thumb.id },
@@ -180,12 +189,14 @@ export async function cloneThumbnailAction(formData: FormData) {
     : `Render a bold, high-contrast YouTube thumbnail for the video title: ${parsed.data.title}.`;
   const brand = brandLine(channel.thumbnailConfig);
 
+  let failed: unknown = null;
   const img = await images.generate({
     prompt: brand ? `${prompt}\n${brand}` : prompt,
     aspectRatio: "16:9",
     referenceUrl: parsed.data.referenceUrl,
     workspaceId: workspace.id,
-  });
+  }).catch((e: unknown) => { failed = e; return null; });
+  if (!img) return pressSays("/thumbnails", "err", failureSays("The thumbnail wasn't made.", failed));
 
   // Recorded so the UI can distinguish a real style match from a title-only
   // render. Without this the two are indistinguishable on screen, which is how

@@ -6997,3 +6997,14 @@ Pressing a link threw away whatever stood in a box: nine changes on Brand, an an
 - The eval reads the code: a file with a large text box says `data-keep`, or stands on its list with the reason; no form with a password or a key keeps anything.
 - ⚠ The Inbox gives its open item a `key`: without one React kept the boxes from one item to the next, and an address or a note typed for one stood under another.
 - Every kept box has a name a person can read (`aria-label`, its label, else its placeholder): the line at the top is written with it.
+
+## A pressed button says what it made, or why it made nothing — 2026-12-31
+
+`lib/press-says.ts`, `npm run eval:press-says`. An article's Improve menu, a section's rewrite, the findings, the picture
+briefs, the draft button, the voiceover and others ended in a bare `return;`: paused, refused, protected and done all looked alike.
+
+- `pressSays(to, "ok" | "err", text)` ends a press; `PAUSED_SAYS` and `noAnswerSays(workspaceId, outcome)` hold the words, and the second names the provider that refuses.
+- ⚠ The eval reads every action: one that asks an AI has no bare `return;` after asking, none returns silently because everything is paused, and each tells the stand-in's text from an answer. The voice sample kept the stand-in's prose and showed it as the channel's voice.
+- ⚠ A picture or a voice that fails THROWS: catch it and say it, or the person gets the error page. A brainstorm that stops halfway keeps the concepts already drawn.
+- Title ideas are written from `backedBody` / `backedTitle`, and one that states a figure nobody gave is dropped.
+- An article that can't move on names the required checks that fail.

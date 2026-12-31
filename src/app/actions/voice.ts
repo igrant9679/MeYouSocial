@@ -323,6 +323,9 @@ export async function generateVoicePreviewAction(formData: FormData) {
     workspaceId: workspace.id,
   });
 
+  // ⚠ The stand-in's prose was kept here and shown as this channel's voice.
+  if (sample.provider === "mock" || !sample.content.trim()) voiceBack(channelId, profile.id, "No AI provider this workspace can use answered — the sample is unchanged.");
+
   await db.voiceProfile.update({
     where: { id: profile.id },
     data: { data: writeJson({ ...current, _preview: sample.content.slice(0, 1500) }) },

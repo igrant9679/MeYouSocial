@@ -60,6 +60,7 @@
     "eval:notice-settle-db": "tsx scripts/notice-settle-db-eval.mts",
     "eval:search-text": "tsx scripts/search-text-eval.mts",
     "eval:typed-keep": "tsx scripts/typed-keep-eval.mts",
+    "eval:press-says": "tsx scripts/press-says-eval.mts",
     "eval:search-text-db": "tsx scripts/search-text-db-eval.mts",
     "eval:unsourced-db": "tsx scripts/unsourced-db-eval.mts",
     "eval:idea-claims": "tsx scripts/idea-claims-eval.mts",

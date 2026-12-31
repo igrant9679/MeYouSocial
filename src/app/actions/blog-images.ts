@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { inboxReturn } from "@/lib/inbox-queue";
-import { writeAudit } from "@/lib/governance";
+import { articleHref } from "@/lib/articles-view";
+import { noAnswerSays, PAUSED_SAYS, pressSays } from "@/lib/press-says";
+import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import {
   attachImageCore,
   generateImageBriefsCore,
@@ -26,8 +28,11 @@ import {
 export async function generateImageBriefsAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { workspace } = await requireRole("EDITOR");
-  await generateImageBriefsCore(workspace.id, id);
+  if (await isGloballyPaused(workspace.id)) pressSays(articleHref(id, "pictures"), "err", PAUSED_SAYS);
+  const made = await generateImageBriefsCore(workspace.id, id);
+  if (!made) pressSays(articleHref(id, "pictures"), "err", await noAnswerSays(workspace.id, "The briefs weren't written."));
   revalidatePath(`/blog/${id}`);
+  pressSays(articleHref(id, "pictures"), "ok", "The briefs are written. The next picture is made from them.");
 }
 
 export async function attachBlogImageAction(formData: FormData) {

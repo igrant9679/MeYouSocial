@@ -1,6 +1,9 @@
 "use server";
 
 import { WENT } from "@/lib/typed-keep";
+import { articleHref } from "@/lib/articles-view";
+import { isGloballyPaused } from "@/lib/governance";
+import { noAnswerSays, PAUSED_SAYS, pressSays } from "@/lib/press-says";
 import { advanceIfReadyCore } from "@/lib/blog-gates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -27,8 +30,12 @@ async function findingPost(workspaceId: string, findingId: string): Promise<stri
 export async function generateFindingsAction(formData: FormData) {
   const postId = String(formData.get("postId"));
   const { workspace } = await requireRole("EDITOR");
-  await generateFindingsCore(workspace.id, postId, { via: "editor" });
+  const to = articleHref(postId, "improve");
+  if (await isGloballyPaused(workspace.id)) pressSays(to, "err", PAUSED_SAYS);
+  const r = await generateFindingsCore(workspace.id, postId, { via: "editor" });
   revalidatePath(`/blog/${postId}`);
+  if (!r.ran.length) pressSays(to, "err", r.skipped.length ? await noAnswerSays(workspace.id, "The article wasn't read.") : "This article has no text yet, so there is nothing to improve.");
+  pressSays(to, "ok", r.created ? `${r.created} new thing${r.created === 1 ? "" : "s"} to improve, below.` : "Read again. Nothing new to improve was found.");
 }
 
 export async function applyFindingAction(formData: FormData) {
@@ -36,8 +43,10 @@ export async function applyFindingAction(formData: FormData) {
   const { workspace, user } = await requireRole("EDITOR");
   const postId = await findingPost(workspace.id, id);
   if (!postId) return;
-  await applyFindingCore(workspace.id, id, { actorId: user.id, via: "editor" });
+  const r = await applyFindingCore(workspace.id, id, { actorId: user.id, via: "editor" });
   revalidatePath(`/blog/${postId}`);
+  if (!r.ok) pressSays(articleHref(postId, "improve"), "err", `Nothing was changed: ${r.reason ?? "it is no longer open"}.`);
+  pressSays(articleHref(postId, "improve"), "ok", "It is in the article now. The text before it is kept as a version.");
 }
 
 export async function answerFindingAction(formData: FormData) {
@@ -134,8 +143,10 @@ export async function weaveFindingAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const postId = await findingPost(workspace.id, id);
   if (!postId) return;
-  await weaveFindingCore(workspace.id, id);
+  const woven = await weaveFindingCore(workspace.id, id);
   revalidatePath(`/blog/${postId}`);
+  if (!woven) pressSays(articleHref(postId, "improve"), "err", await noAnswerSays(workspace.id, "The passage wasn't written; the answers are kept."));
+  pressSays(articleHref(postId, "improve"), "ok", "The passage is written. Read it, then Apply puts it in the article.");
 }
 
 export async function dismissFindingAction(formData: FormData) {
@@ -162,7 +173,8 @@ export async function addFindingToIdeasAction(formData: FormData) {
   const { workspace, user } = await requireRole("EDITOR");
   const postId = await findingPost(workspace.id, id);
   if (!postId) return;
-  await addFindingToIdeasCore(workspace.id, id, user.id);
+  const idea = await addFindingToIdeasCore(workspace.id, id, user.id);
   revalidatePath(`/blog/${postId}`);
   revalidatePath("/ideas");
+  pressSays(articleHref(postId, "improve"), idea ? "ok" : "err", idea ? "Added to the Ideas board, where it waits as discovered." : "Nothing was added: it had already been settled.");
 }

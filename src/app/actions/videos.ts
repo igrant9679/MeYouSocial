@@ -10,6 +10,8 @@ import { readJson } from "@/lib/db/json";
 import { parseScenes, scenesToNarration, scenesToSrt, scriptToNarration, snapSceneSeconds, wordsToSrt, type StoryScene, type TimedWord } from "@/lib/captions";
 import { getTtsProvider } from "@/lib/tts";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
+import { failureSays, noAnswerSays, PAUSED_SAYS, pressSays } from "@/lib/press-says";
+import { articleHref } from "@/lib/articles-view";
 import { jobs } from "@/lib/jobs";
 import { registerVideoRenderJobs, VIDEO_EXTEND_JOB, VIDEO_RENDER_JOB } from "@/lib/jobs/video-render";
 
@@ -22,9 +24,13 @@ import { registerVideoRenderJobs, VIDEO_EXTEND_JOB, VIDEO_RENDER_JOB } from "@/l
 export async function createVideoPackageAction(formData: FormData) {
   const blogPostId = String(formData.get("blogPostId"));
   const { workspace } = await requireRole("EDITOR");
-  await packageVideoCore(workspace.id, blogPostId);
+  const to = articleHref(blogPostId, "going");
+  if (await isGloballyPaused(workspace.id)) pressSays(to, "err", PAUSED_SAYS);
+  const made = await packageVideoCore(workspace.id, blogPostId);
+  if (!made) pressSays(to, "err", await noAnswerSays(workspace.id, "No storyboard was written."));
   revalidatePath("/videos");
   revalidatePath(`/blog/${blogPostId}`);
+  pressSays(to, "ok", "The storyboard is written and waits under Video → Renders.");
 }
 
 /**
@@ -410,7 +416,7 @@ function parseWords(raw: string | null | undefined): TimedWord[] {
 export async function generateVoiceoverAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { user, workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
+  if (await isGloballyPaused(workspace.id)) pressSays(`/videos/${id}`, "err", PAUSED_SAYS);
   const render = await db.videoRender.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!render) return;
   const scenes = parseScenes(render.scenes);
@@ -422,9 +428,11 @@ export async function generateVoiceoverAction(formData: FormData) {
     : null;
   const fromScript = String(formData.get("source") ?? "") === "script" && !!script?.body?.trim();
   const narration = fromScript ? scriptToNarration(script!.body!) : scenesToNarration(render.title, scenes);
-  if (narration.trim().length < 10) return;
+  if (narration.trim().length < 10) pressSays(`/videos/${id}`, "err", "There are no words to speak yet. Give the scenes an on-screen text or a prompt first.");
   const tts = await getTtsProvider(workspace.id);
-  const out = await tts.speak(narration, { voiceId: script?.channel.voiceId ?? null });
+  let failed: unknown = null;
+  const out = await tts.speak(narration, { voiceId: script?.channel.voiceId ?? null }).catch((e: unknown) => { failed = e; return null; });
+  if (!out) return pressSays(`/videos/${id}`, "err", failureSays("The voiceover wasn't made.", failed));
   await db.videoRender.update({
     where: { id: render.id },
     data: {

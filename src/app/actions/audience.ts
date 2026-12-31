@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { jobs } from "@/lib/jobs";
 import { registerOnboardingJobs } from "@/lib/jobs/onboarding";
 import { images } from "@/lib/images";
+import { failureSays, pressSays } from "@/lib/press-says";
 
 registerOnboardingJobs();
 
@@ -34,13 +35,17 @@ export async function generateAudiencePhotoAction(formData: FormData) {
     where: { id: channelId, workspaceId: workspace.id },
     include: { audience: true },
   });
-  if (!channel || !channel.audience) return;
+  if (!channel) return;
+  const to = `/channels/${channelId}/audience`;
+  if (!channel.audience) return pressSays(to, "err", "Describe the audience first; the picture is made from it.");
+  let failed: unknown = null;
 
   const result = await images.generate({
     prompt: `Editorial portrait of the ideal viewer of a ${channel.nicheDescription} channel — natural lighting, warm tones.`,
     aspectRatio: "1:1",
     workspaceId: workspace.id,
-  });
+  }).catch((e: unknown) => { failed = e; return null; });
+  if (!result) return pressSays(to, "err", failureSays("The picture wasn't made.", failed));
   await db.audienceAvatar.update({
     where: { channelId },
     data: { photoUrl: result.url },

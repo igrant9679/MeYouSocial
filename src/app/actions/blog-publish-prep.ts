@@ -8,6 +8,7 @@ import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { trackLabel, trackWordTarget } from "@/lib/blog-templates";
 import { applySlugConvention, parseSlugRules } from "@/lib/seo-plugins";
 import { getBrandKit } from "@/lib/motifs";
+import { PAUSED_SAYS, pressSays } from "@/lib/press-says";
 
 /**
  * FR-7 publish preparation: the canonical slug rule, an external-source
@@ -40,18 +41,20 @@ export async function applySlugConventionAction(formData: FormData) {
 export async function suggestExternalLinkAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
+  if (await isGloballyPaused(workspace.id)) pressSays(`/blog/${id}`, "err", PAUSED_SAYS);
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post) return;
 
   const { provider, real, vendor } = await getSearchProvider(workspace.id);
   const query = [post.focusKeyword || post.title, "research OR standard OR guidance"].join(" ");
   let results: Array<{ title: string; url: string; snippet: string }> = [];
+  let failed = false;
   try {
     results = await provider.search(query, 6);
   } catch {
-    results = [];
+    failed = true;
   }
+  if (failed) pressSays(`/blog/${id}`, "err", "The search didn't answer, so no source is suggested. Try again in a minute.");
   // Never suggest linking to the workspace's own site — that's an internal link.
   const conn = await db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id } });
   const ownHost = (() => {
@@ -85,6 +88,8 @@ export async function suggestExternalLinkAction(formData: FormData) {
     meta: { vendor, real, count: filtered.length },
   });
   revalidatePath(`/blog/${id}`);
+  if (!filtered.length) pressSays(`/blog/${id}`, "err", `The search found no outside page about “${(post.focusKeyword || post.title).slice(0, 80)}”.`);
+  pressSays(`/blog/${id}`, "ok", `${filtered.length} outside page${filtered.length === 1 ? "" : "s"} to look at, under the text. ${real ? "Read one before you link to it." : "They are examples: no search key is set (Settings → Keys)."}`);
 }
 
 /** Assemble the publisher notes from what we actually know about this post. */
@@ -152,4 +157,5 @@ export async function generatePublisherNotesAction(formData: FormData) {
     data: { publisherNotes: lines.join("\n") },
   });
   revalidatePath(`/blog/${id}`);
+  pressSays(`/blog/${id}`, "ok", "The notes for the publisher are under the text.");
 }

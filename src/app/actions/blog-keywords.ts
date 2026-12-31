@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { whyNoAiReply } from "@/lib/llm/provider-health";
+import { PAUSED_SAYS } from "@/lib/press-says";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { isSearchDataCountry, searchDataVendorLabel } from "@/lib/search-data";
@@ -112,12 +113,12 @@ export async function discoverKeywordsAction() {
  */
 export async function classifyIntentsAction() {
   const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
+  if (await isGloballyPaused(workspace.id)) redirect(`/blog/keywords?err=${encodeURIComponent(PAUSED_SAYS)}`);
   const missing = await db.keyword.findMany({
     where: { workspaceId: workspace.id, OR: [{ intent: null }, { cluster: null }] },
     take: 40,
   });
-  if (!missing.length) return;
+  if (!missing.length) redirect(`/blog/keywords?ok=${encodeURIComponent("Every keyword already has an intent and a cluster.")}`);
   const remaining = await db.keyword.count({
     where: { workspaceId: workspace.id, OR: [{ intent: null }, { cluster: null }] },
   });

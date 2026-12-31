@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { isGloballyPaused } from "@/lib/governance";
 import { runContentAuditCore } from "@/lib/content-audit";
 import { auditReturn } from "@/lib/articles-tabs-view";
+import { PAUSED_SAYS, pressSays } from "@/lib/press-says";
 
 /**
  * FR-15 actions. Nothing here changes the live site — the strongest action is
@@ -21,9 +22,11 @@ function backTo(formData: FormData): void {
 
 export async function runContentAuditAction() {
   const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
-  await runContentAuditCore(workspace.id);
+  if (await isGloballyPaused(workspace.id)) pressSays("/blog/audit", "err", PAUSED_SAYS);
+  const r = await runContentAuditCore(workspace.id);
   revalidatePath("/blog/audit");
+  if (!r.scanned) pressSays("/blog/audit", "err", r.note ?? "No live post was found to read.");
+  pressSays("/blog/audit", "ok", `${r.scanned} live post${r.scanned === 1 ? "" : "s"} read.${r.note ? ` ${r.note}` : ""}`);
 }
 
 export async function setAuditItemStatusAction(formData: FormData) {

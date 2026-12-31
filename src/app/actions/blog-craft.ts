@@ -10,6 +10,9 @@ import { generateOutlineCore } from "@/lib/blog-autopilot";
 import { returnToReviewAfterEdit } from "@/lib/blog-gates";
 import { motifPromptFor } from "@/lib/motifs";
 import { settleTitle } from "@/lib/search-text";
+import { noAnswerSays, PAUSED_SAYS, pressSays } from "@/lib/press-says";
+import { articleHref } from "@/lib/articles-view";
+import { inventedIn } from "@/lib/draft-claims";
 
 /**
  * Craft actions (Wave A′): outline, per-section regenerate, A/B titles,
@@ -20,8 +23,11 @@ import { settleTitle } from "@/lib/search-text";
 export async function generateOutlineAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { workspace } = await requireRole("EDITOR");
-  await generateOutlineCore(workspace.id, id);
+  if (await isGloballyPaused(workspace.id)) pressSays(`/blog/${id}`, "err", PAUSED_SAYS);
+  const made = await generateOutlineCore(workspace.id, id);
+  if (!made) pressSays(`/blog/${id}`, "err", await noAnswerSays(workspace.id, "No outline was written."));
   revalidatePath(`/blog/${id}`);
+  pressSays(`/blog/${id}`, "ok", "The outline is written. It stands under the text.");
 }
 
 export async function saveOutlineAction(formData: FormData) {
@@ -54,9 +60,10 @@ export async function regenerateSectionAction(formData: FormData) {
   const id = String(formData.get("id"));
   const heading = String(formData.get("heading") ?? "").trim();
   const { workspace, user } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
+  if (await isGloballyPaused(workspace.id)) pressSays(`/blog/${id}`, "err", PAUSED_SAYS);
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
-  if (!post?.body || !heading || post.protectedFromRewrite) return;
+  if (!post?.body || !heading) return pressSays(`/blog/${id}`, "err", "This article has no text yet, so there is no section to rewrite.");
+  if (post.protectedFromRewrite) pressSays(`/blog/${id}`, "err", "This article is protected from rewrites, so nothing was changed. Turn the protection off first.");
 
   // Split body into h2 sections; find the target by heading text.
   const parts = post.body.split(/(?=<h2[^>]*>)/i);
@@ -64,7 +71,7 @@ export async function regenerateSectionAction(formData: FormData) {
     const m = p.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
     return m && m[1].replace(/<[^>]+>/g, "").trim().toLowerCase() === heading.toLowerCase();
   });
-  if (idx < 0) return;
+  if (idx < 0) pressSays(`/blog/${id}`, "err", `The text has no section with the heading “${heading.slice(0, 80)}”, so there was nothing to rewrite. The outline and the text have grown apart: change the heading in one of them.`);
 
   const res = await llm.complete({
     purpose: "article.craft",
@@ -82,54 +89,63 @@ export async function regenerateSectionAction(formData: FormData) {
     maxTokens: 1500,
     workspaceId: workspace.id,
   });
-  const replacement = res.content.trim();
-  if (!/^<h2/i.test(replacement)) return; // model went off-format — do nothing
+  if (res.provider === "mock") pressSays(`/blog/${id}`, "err", await noAnswerSays(workspace.id, "The section wasn't rewritten."));
+  const written = res.content.trim().replace(/^```(?:html)?\s*|\s*```$/g, "");
+  if (!/^<h2/i.test(written)) pressSays(`/blog/${id}`, "err", "The AI's answer wasn't a section, so the text is unchanged. Try again.");
 
   await db.blogPostVersion.create({ data: { postId: post.id, label: `before section rewrite: ${heading.slice(0, 40)}`, body: post.body, actorId: user.id } });
-  parts[idx] = replacement + "\n";
+  parts[idx] = written + "\n";
   await db.blogPost.update({ where: { id: post.id }, data: { body: parts.join("") } });
   await returnToReviewAfterEdit(workspace.id, post.id, "section rewrite");
   await writeAudit({ workspaceId: workspace.id, action: "blog.section_regenerated", entityType: "blog_post", entityId: post.id, meta: { heading } });
   revalidatePath(`/blog/${id}`);
+  pressSays(`/blog/${id}`, "ok", `“${heading.slice(0, 80)}” is rewritten. The text before it is kept as a version.`);
 }
 
 export async function generateTitlesAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
+  if (await isGloballyPaused(workspace.id)) pressSays(`/blog/${id}`, "err", PAUSED_SAYS);
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!post) return;
   const motifs = await motifPromptFor(workspace.id, post, "short");
+  // Without what nobody has a source for: a title would carry it further than anything (lib/unsourced.ts).
+  const { backedBody, backedTitle, companyFacts } = await import("@/lib/unsourced");
+  const [body, title, company] = await Promise.all([backedBody(workspace.id, post), backedTitle(workspace.id, post), companyFacts(workspace.id)]);
   const res = await llm.complete({
     purpose: "article.craft",
     language: post.language,
     model: post.model ?? "",
     system:
-      'Generate 5 SEO title variants optimized for click-through. Respond ONLY with a JSON array of strings, each ≤60 characters. No clickbait lies — titles must match the content.',
+      'Generate 5 SEO title variants optimized for click-through. Respond ONLY with a JSON array of strings, each ≤60 characters. No clickbait lies — titles must match the content. State no figure, study or result that is not in it.',
     messages: [
       {
         role: "user",
-        content: `Current title: "${post.title}"${motifs ? `\n${motifs}` : ""}${post.focusKeyword ? `\nFocus keyword (include naturally): ${post.focusKeyword}` : ""}${post.body ? `\nContent summary: ${post.body.replace(/<[^>]+>/g, " ").slice(0, 600)}` : ""}`,
+        content: `Current title: "${post.title}"${motifs ? `\n${motifs}` : ""}${post.focusKeyword ? `\nFocus keyword (include naturally): ${post.focusKeyword}` : ""}${body.trim() ? `\nContent summary: ${body.replace(/<[^>]+>/g, " ").slice(0, 600)}` : ""}`,
       },
     ],
     maxTokens: 500,
     workspaceId: workspace.id,
   });
+  if (res.provider === "mock") pressSays(`/blog/${id}`, "err", await noAnswerSays(workspace.id, "No titles were written."));
   let titles: string[] = [];
   try {
     const m = res.content.match(/\[[\s\S]*\]/);
-    titles = (m ? (JSON.parse(m[0]) as unknown[]) : []).filter((t): t is string => typeof t === "string").slice(0, 5);
+    titles = (m ? (JSON.parse(m[0]) as unknown[]) : []).filter((t): t is string => typeof t === "string" && !!t.trim()).slice(0, 5);
   } catch {
     titles = [];
   }
-  if (titles.length) {
-    await db.setting.upsert({
-      where: { key: `blog:titles:${post.id}` },
-      update: { value: JSON.stringify(titles) },
-      create: { key: `blog:titles:${post.id}`, value: JSON.stringify(titles) },
-    });
-  }
+  if (!titles.length) pressSays(`/blog/${id}`, "err", "The AI's answer held no titles, so nothing was changed. Try again.");
+  const given = [title, company, body].join("\n");
+  const sound = titles.filter((t) => !inventedIn(t, given).length);
+  if (!sound.length) pressSays(`/blog/${id}`, "err", "Every title the AI wrote stated a figure or a result the article has no source for, so none is shown. Try again, or write your own.");
+  await db.setting.upsert({
+    where: { key: `blog:titles:${post.id}` },
+    update: { value: JSON.stringify(sound) },
+    create: { key: `blog:titles:${post.id}`, value: JSON.stringify(sound) },
+  });
   revalidatePath(`/blog/${id}`);
+  pressSays(`/blog/${id}`, "ok", `${sound.length} title idea${sound.length === 1 ? "" : "s"} under the text. Use puts one on the article.`);
 }
 
 export async function applyTitleAction(formData: FormData) {
@@ -144,6 +160,7 @@ export async function applyTitleAction(formData: FormData) {
   });
   if (title !== post.title) await returnToReviewAfterEdit(workspace.id, post.id, "title");
   revalidatePath(`/blog/${id}`);
+  pressSays(`/blog/${id}`, "ok", `The title is now “${title}”.`);
 }
 
 /** AI meta title / description / slug from the content. */
@@ -155,19 +172,28 @@ export async function generateMetaAction(formData: FormData) {
   // empty fields. Both refuse the router's silent mock fallback — mock meta
   // would sail through the publish gate onto a real site.
   const { generateSeoMetaCore } = await import("@/lib/blog-seo");
-  await generateSeoMetaCore(workspace.id, id);
+  const r = await generateSeoMetaCore(workspace.id, id);
+  if (!r.ok) {
+    pressSays(`/blog/${id}`, "err",
+      r.reason === "paused" ? PAUSED_SAYS
+        : r.reason === "mock" ? await noAnswerSays(workspace.id, "The search texts weren't written.")
+          : "The AI's answer had no usable search texts, so nothing was changed. Try again.");
+  }
   revalidatePath(`/blog/${id}`);
+  const NAMES: Record<string, string> = { metaTitle: "search title", metaDescription: "search description", slug: "address" };
+  const wrote = (r.ok ? r.wrote : []).map((w) => NAMES[w] ?? w);
+  pressSays(articleHref(id, "search"), "ok", `Written: the ${wrote.length > 1 ? `${wrote.slice(0, -1).join(", ")} and ${wrote.at(-1)}` : wrote[0]}. Read them under Search.`);
 }
 
 /** Generate alt text for every <img> in the body that lacks it. */
 export async function generateAltTextAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
+  if (await isGloballyPaused(workspace.id)) pressSays(`/blog/${id}`, "err", PAUSED_SAYS);
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
-  if (!post?.body) return;
+  if (!post?.body) return pressSays(`/blog/${id}`, "err", "This article has no text yet, so it has no pictures to describe.");
   const imgs = [...post.body.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).filter((t) => !/\balt\s*=\s*"[^"]+"/i.test(t));
-  if (!imgs.length) return;
+  if (!imgs.length) pressSays(`/blog/${id}`, "ok", /<img\b/i.test(post.body) ? "Every picture in the text already has a description." : "There is no picture in the text. The featured picture's description is under Pictures.");
   const srcs = imgs.map((t) => t.match(/src\s*=\s*"([^"]*)"/i)?.[1] ?? "").slice(0, 10);
   const res = await llm.complete({
     purpose: "article.craft",
@@ -181,6 +207,7 @@ export async function generateAltTextAction(formData: FormData) {
     maxTokens: 500,
     workspaceId: workspace.id,
   });
+  if (res.provider === "mock") pressSays(`/blog/${id}`, "err", await noAnswerSays(workspace.id, "No picture was described."));
   let alts: string[] = [];
   try {
     const m = res.content.match(/\[[\s\S]*\]/);
@@ -188,7 +215,7 @@ export async function generateAltTextAction(formData: FormData) {
   } catch {
     alts = [];
   }
-  if (!alts.length) return;
+  if (!alts.length) pressSays(`/blog/${id}`, "err", "The AI's answer held no descriptions, so nothing was changed. Try again.");
   let i = 0;
   const newBody = post.body.replace(/<img\b[^>]*>/gi, (tag) => {
     if (/\balt\s*=\s*"[^"]+"/i.test(tag)) return tag;
@@ -199,4 +226,6 @@ export async function generateAltTextAction(formData: FormData) {
   await db.blogPost.update({ where: { id: post.id }, data: { body: newBody } });
   await returnToReviewAfterEdit(workspace.id, post.id, "alt text");
   revalidatePath(`/blog/${id}`);
+  const done = Math.min(alts.filter(Boolean).length, imgs.length), left = imgs.length - done;
+  pressSays(`/blog/${id}`, "ok", `${done} picture${done === 1 ? "" : "s"} described from the article and the file's name, so read ${done === 1 ? "it" : "them"} over.${left ? ` ${left} still without: press again.` : ""}`);
 }
