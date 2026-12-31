@@ -6661,7 +6661,7 @@ Dismiss and Drop both closed the item and left the invented figure for readers.
 - `partsOf` reads the innermost blocks, a bare `<div>`, and an item's own words before a list inside it (`keep`: its tags stay when the words go). A part
   closes with `p.close`, never with `</tag>` of your own, and one whose words go becomes `emptied(p)`.
 - It reads the title, search and share texts as well as the body: an invented figure is usually in the title too.
-- The body as it was is kept as a version; the audit log has `blog.take_out_looked` and `blog.taken_out`. A protected article is refused.
+- The body as it was is kept as a version, and a title or search text that changed is quoted in the version's name; the audit log has `blog.take_out_looked` and `blog.taken_out`. A protected article is refused.
 - "No place found" and "couldn't read it" are different lines (`problem`). Never say nothing rests on a claim when no model answered.
 - Dismiss and Drop still leave the sentence, and their words say so.
 

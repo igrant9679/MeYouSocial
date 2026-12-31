@@ -56,6 +56,8 @@ try {
   check("taken out of the text and the description; the rest stays", done.ok && !/40%|NEEDS SOURCE/.test(after.body + after.metaDescription!) && after.body!.includes("Send a reminder.") && after.metaDescription === "A checklist." && after.title === "Renewals", after.body);
   check("the text as it was is a version", (await db.blogPostVersion.findFirst({ where: { postId: post.id } }))?.body === body);
   const closed = await db.blogFinding.findUniqueOrThrow({ where: { id: f.id } });
+  const kept = await db.blogPostVersion.findFirst({ where: { postId: post.id } });
+  check("⚠ a version holds only the text, so its name quotes the description as it was", !!kept?.label.includes("Search description was “") && kept.label.includes("40%"), kept?.label);
   check("the question is closed, saying why, and pressing twice does nothing", closed.status === "applied" && /taken out/.test(closed.reason ?? "") && !(await applyTakeOut(ws.id, ref, seen.at, user.id)).ok);
 
   const two = await make();

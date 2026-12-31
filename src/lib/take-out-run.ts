@@ -66,11 +66,13 @@ export async function applyTakeOut(workspaceId: string, ref: Ref, at: string, ac
 
   const { unwrapBlockParagraphs } = await import("@/lib/richtext");
   const fields = Object.fromEntries(t.edits.flatMap((e) => (e.where === "body" ? [] : [[e.where, next[e.where] ?? null]]))) as Partial<Record<Field, string>>;
+  // A version holds the text only, so what a title or a search text said before stands in its name.
+  const said = t.edits.flatMap((e) => (e.where === "body" ? [] : [`${FIELDS[e.where]} was “${e.before}”`])).join("; ");
   const done = await db.$transaction(async (tx) => {
     // Only over the text that was read a moment ago: someone may be saving.
     const { count } = await tx.blogPost.updateMany({ where: { id: post.id, body: post.body, title: post.title }, data: { body: unwrapBlockParagraphs(next.body), ...fields } });
     if (!count) return false;
-    await tx.blogPostVersion.create({ data: { postId: post.id, label: `before taking out: ${it.about.replace(/\s+/g, " ").slice(0, 60)}`, body: post.body!, actorId } });
+    await tx.blogPostVersion.create({ data: { postId: post.id, label: `before taking out: ${it.about.replace(/\s+/g, " ").slice(0, 60)}${said ? `. ${said}` : ""}`, body: post.body!, actorId } });
     // A claim whose sentence just went holds the article for nothing.
     const was = claimKey(post.body!), now = claimKey(next.body);
     const open = await tx.blogCitation.findMany({ where: { postId: post.id, verified: false }, select: { id: true, claim: true } });
@@ -83,6 +85,6 @@ export async function applyTakeOut(workspaceId: string, ref: Ref, at: string, ac
   if (!done) return { ok: false, postId: post.id, reason: "The article was saved by someone just now, so nothing was taken out. Press Look again." };
   // A marker left on words that stayed would mint the claim again on the next sweep.
   if (ref.kind === "claim") await (await import("@/lib/blog-autoreview")).removeMarkerForClaim(post.id, it.about);
-  await writeAudit({ workspaceId, actorId, action: "blog.taken_out", entityType: "blog_post", entityId: post.id, meta: { about: it.about.slice(0, 200), places: t.edits.length, fields: Object.keys(fields) } });
+  await writeAudit({ workspaceId, actorId, action: "blog.taken_out", entityType: "blog_post", entityId: post.id, meta: { about: it.about.slice(0, 200), places: t.edits.length, fields: Object.keys(fields), ...(said ? { was: said } : {}) } });
   return { ok: true, postId: post.id, places: t.edits.length, left: t.left?.length ?? 0, live: post.status === "published" && !!post.publishedUrl };
 }
