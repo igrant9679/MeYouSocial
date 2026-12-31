@@ -32,6 +32,9 @@
 }
 
 .min-h-screen { min-height: calc(100vh / var(--ui-zoom)); }
+/* A page outside the app shell (a link for a client, a colleague, the website) may be longer than the window. The body is
+   one viewport tall, so as a flex item it shrank back to that, and its background stopped above the last lines. */
+body > main.min-h-screen { flex-shrink: 0; }
 
 /* CreateUp design tokens — pulled from CreateUp_Mockups.html */
 :root {

@@ -1,0 +1,71 @@
+import { Globe } from "lucide-react";
+import { createHandoffAction, revokeHandoffAction } from "@/app/actions/web-handoff";
+import { AskMessage } from "@/components/AskMessage";
+import { SubmitButton } from "@/components/SubmitButton";
+import { NAME_MAX } from "@/lib/ask-expert";
+import { shareToken } from "@/lib/share-links";
+import { HANDOFF_DAYS, handoffLine, handoffMessage, type Handoff } from "@/lib/web-handoff";
+import { formatDay } from "@/lib/zoned-dates";
+
+/**
+ * On a finished article a person has to put on the site (the Inbox, and the article's Going out group): send it to
+ * whoever runs the website, through a link that needs no account. An admin makes it and sends the message themselves.
+ */
+export function SendToWebsite({ postId, title, replaces, handoff, admin, origin, back, timeZone }: {
+  postId: string; title: string; /** The page a new version replaces. */ replaces: string | null; handoff: Handoff | null;
+  admin: boolean; origin: string; back?: string; timeZone: string;
+}) {
+  const until = handoff ? formatDay(handoff.until, timeZone) : "";
+  const to = back ? <input type="hidden" name="back" value={back} /> : null;
+  const live = handoff?.live ?? null;
+  if (live) {
+    return (
+      <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-1.5" data-send-website="live" aria-label="Where it went live">
+        <p className="text-sm m-0 break-words"><b>{handoff!.name}</b> says it is live at <a href={live.url} target="_blank" rel="noopener noreferrer" className="underline break-all">{live.url}</a> ({formatDay(live.at, timeZone)}).</p>
+        <p className="text-xs text-[var(--mute)] m-0">Open the page and check it{admin ? <>, then press <b>{replaces ? "Mark as refreshed" : "Mark as published"}</b></> : ""}. Until then Publisher doesn&apos;t count it as published.</p>
+        {live.changed && <p className="text-xs m-0 font-semibold" style={{ color: "var(--amber-on)" }} data-send-website-changed>The article was changed here after {handoff!.name} copied it, so the page may have the older text.</p>}
+        {admin && <MakeLink postId={postId} to={to} summary="Something wrong on the page? Make a new link" />}
+      </section>
+    );
+  }
+  if (!admin) return handoff ? <p className="text-xs m-0" data-send-website="sent">{handoffLine(handoff, until)}</p> : null;
+  if (!handoff) return <MakeLink postId={postId} to={to} summary="Someone else runs the website? Send it to them" />;
+  // The signature may end in "_" or "-", which some chats leave out of a link; the slash after it keeps it whole.
+  const url = `${origin.replace(/\/+$/, "")}/w/${shareToken(handoff.id)}/`;
+  return (
+    <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-send-website="sent" aria-label="Who has the link">
+      <p className="text-xs m-0 flex items-start gap-1.5"><Globe className="w-4 h-4 shrink-0" aria-hidden /> <span>{handoffLine(handoff, until)}</span></p>
+      <AskMessage key={handoff.id} message={handoffMessage({ name: handoff.name, title, url, until, replaces })} url={url} />
+      <form action={revokeHandoffAction} className="flex justify-end">
+        <input type="hidden" name="id" value={handoff.id} />
+        {to}
+        <SubmitButton className="btn sm" pendingText="Turning off…">Turn off the link</SubmitButton>
+      </form>
+      <p className="text-2xs text-[var(--mute)] m-0">Publisher sends nothing: paste it into your own email or chat.</p>
+    </section>
+  );
+}
+
+function MakeLink({ postId, to, summary }: { postId: string; to: React.ReactNode; summary: string }) {
+  return (
+    <details className="rounded-lg border border-[var(--line)] p-3" data-send-website="none">
+      <summary className="cursor-pointer text-sm font-semibold">{summary}</summary>
+      <form action={createHandoffAction} className="flex flex-wrap items-end gap-2 mt-2">
+        <input type="hidden" name="postId" value={postId} />
+        {to}
+        <label className="text-xs flex flex-col gap-1 flex-1 min-w-40">
+          Their name
+          <input name="name" required maxLength={NAME_MAX} autoComplete="off" className="w-full text-sm" />
+        </label>
+        <select name="days" defaultValue="14" className="text-sm" aria-label="How long the link stays open">
+          {HANDOFF_DAYS.map((d) => <option key={d} value={d}>Open {d} days</option>)}
+        </select>
+        <SubmitButton className="btn" pendingText="Making the link…">Make a link</SubmitButton>
+      </form>
+      <p className="text-2xs text-[var(--mute)] mt-2 mb-0">
+        They need no account. Their page has the text to copy, the picture, and the title and description for Google, and asks where it went live.
+        You send the link yourself, and their answer comes back here.
+      </p>
+    </details>
+  );
+}

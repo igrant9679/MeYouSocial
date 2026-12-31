@@ -79,10 +79,10 @@ export async function openShare(token: string): Promise<OpenShare | null> {
 }
 
 /**
- * One approval link for a post or an article (or a link for an article's questions, lib/ask-expert.ts), for a client's page or for a single person. Any older open link for the
+ * One approval link for a post or an article (or a link for an article's questions, lib/ask-expert.ts, or to put it on the website, lib/web-handoff.ts), for a client's page or for a single person. Any older open link for the
  * same thing is turned off first, so one answer counts. The caller has checked that it waits and who may send it.
  */
-export async function makeApprovalLink(i: { workspaceId: string; kind: "post-approval" | "article-approval" | "article-questions"; targetKey: string; label: string | null; days: number; userId: string; clientId?: string | null }) {
+export async function makeApprovalLink(i: { workspaceId: string; kind: "post-approval" | "article-approval" | "article-questions" | "article-handoff"; targetKey: string; label: string | null; days: number; userId: string; clientId?: string | null }) {
   const [, link] = await db.$transaction([
     db.shareLink.updateMany({ where: { workspaceId: i.workspaceId, kind: i.kind, targetKey: i.targetKey, revokedAt: null }, data: { revokedAt: new Date() } }),
     db.shareLink.create({ data: { workspaceId: i.workspaceId, kind: i.kind, targetKey: i.targetKey, label: i.label, expiresAt: new Date(Date.now() + i.days * 86_400_000), createdById: i.userId, clientId: i.clientId ?? null } }),

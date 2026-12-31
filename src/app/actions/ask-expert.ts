@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { inboxReturn } from "@/lib/inbox-queue";
 import { makeApprovalLink, openShare } from "@/lib/share-links";
+import { HANDOFF_KIND } from "@/lib/web-handoff";
 
 /**
  * Ask someone who knows (lib/ask-expert.ts): an ADMIN makes the link, the same bar as every link that opens without an
@@ -49,7 +50,7 @@ export async function revokeAskLinkAction(formData: FormData) {
 /** The page is open in someone's browser. A chat that fetches the link to show a preview runs no script, so it isn't counted. */
 export async function openedLinkAction(token: string): Promise<void> {
   const share = await openShare(String(token).slice(0, 200));
-  if (share?.kind === ASK_KIND) await db.shareLink.updateMany({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
+  if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND) await db.shareLink.updateMany({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
 }
 
 /**

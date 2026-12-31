@@ -1,4 +1,4 @@
-import type { InboxArticle, InboxCitation, InboxData, InboxImage, InboxInvitation, InboxQuestion, InboxSocialPost } from "@/lib/inbox";
+import type { InboxArticle, InboxCitation, InboxData, InboxImage, InboxInvitation, InboxQuestion, InboxSocialPost, InboxWebsite } from "@/lib/inbox";
 
 /**
  * The Inbox's queue (2026-12-06, the owner's "Build Inbox" after the mock-up):
@@ -19,11 +19,11 @@ const KEY = /^(post|article|image|citation|invite):[A-Za-z0-9_-]{6,64}$/;
 export const isInboxKey = (v: unknown): v is string => typeof v === "string" && KEY.test(v);
 
 /** The kinds the chips narrow to, in the order they are listed. */
-export const INBOX_GROUPS = ["posts", "questions", "claims", "images", "articles", "invitations"] as const;
+export const INBOX_GROUPS = ["posts", "questions", "claims", "images", "articles", "website", "invitations"] as const;
 export type InboxGroup = (typeof INBOX_GROUPS)[number];
 export const isInboxGroup = (v: unknown): v is InboxGroup => typeof v === "string" && (INBOX_GROUPS as readonly string[]).includes(v);
 export const GROUP_LABEL: Record<InboxGroup, string> = {
-  posts: "Posts", questions: "Questions", claims: "Claims", images: "Images", articles: "Articles held", invitations: "Invitations",
+  posts: "Posts", questions: "Questions", claims: "Claims", images: "Images", articles: "Articles held", website: "For your website", invitations: "Invitations",
 };
 
 /**
@@ -42,10 +42,12 @@ export type QueueItem = Base & (
   | { kind: "claim"; citation: InboxCitation }
   | { kind: "image"; image: InboxImage }
   | { kind: "article"; article: InboxArticle; findings: InboxQuestion[] }
+  /** Finished, for a person to put on the site; its open questions, if any, ride with it. */
+  | { kind: "website"; article: InboxWebsite; findings: InboxQuestion[] }
   | { kind: "invite"; invitation: InboxInvitation }
 );
 
-type Lists = Pick<InboxData, "socialPosts" | "articles" | "questions" | "images" | "citations" | "invitations" | "autonomous">;
+type Lists = Pick<InboxData, "socialPosts" | "articles" | "questions" | "images" | "citations" | "invitations" | "website" | "autonomous">;
 
 /**
  * The lists as one queue: what this person can decide first, oldest first;
@@ -68,6 +70,13 @@ export function buildQueue(inbox: Lists, who: { admin: boolean; editor: boolean 
     // Passing, with nothing to answer, under full autonomy: the engine's, not a person's.
     const engine = inbox.autonomous && article.failing.length === 0 && findings.length === 0;
     out.push({ kind: "article", key: `article:${article.id}`, group: "articles", since: article.updatedAt.getTime(), lane: engine ? "engine" : mine(who.editor), article, findings });
+  }
+
+  // Finished articles nothing but a person can put on the site: publishing is an admin's, answering an editor's.
+  for (const article of inbox.website) {
+    const findings = inbox.questions.filter((q) => q.postId === article.id);
+    held.add(article.id);
+    out.push({ kind: "website", key: `article:${article.id}`, group: "website", since: article.updatedAt.getTime(), lane: mine(who.admin || (who.editor && findings.length > 0)), article, findings });
   }
 
   const loose = new Map<string, InboxQuestion[]>();
@@ -120,11 +129,11 @@ export function pickQuestionArticles(rows: ReadonlyArray<{ postId: string; oldes
 /**
  * What the lists left out, by kind, in ITEMS: the counts are true totals and
  * the lists the first few (SHL-05). Articles are never cut, so they are never
- * here; a held article's questions ride on its own item, so the questions row
- * counts only the articles that are not held.
+ * here; a held or finished article's questions ride on its own item, so the questions row
+ * counts only the others.
  */
-export function behindLists(inbox: Pick<InboxData, "counts" | "socialPosts" | "articles" | "questions" | "citations" | "images" | "invitations">): [InboxGroup, number][] {
-  const held = new Set(inbox.articles.map((a) => a.id));
+export function behindLists(inbox: Pick<InboxData, "counts" | "socialPosts" | "articles" | "questions" | "citations" | "images" | "invitations" | "website">): [InboxGroup, number][] {
+  const held = new Set([...inbox.articles, ...inbox.website].map((a) => a.id));
   const listed = new Set(inbox.questions.filter((q) => !held.has(q.postId)).map((q) => q.postId));
   const rows: [InboxGroup, number][] = [
     ["posts", inbox.counts.socialPosts - inbox.socialPosts.length],
@@ -139,7 +148,7 @@ export function behindLists(inbox: Pick<InboxData, "counts" | "socialPosts" | "a
 /** One more of a kind, as the list's foot says it. An item of the questions kind is an article. */
 const BEHIND_NOUN: Record<InboxGroup, [string, string]> = {
   posts: ["post", "posts"], questions: ["article with questions", "articles with questions"], claims: ["claim", "claims"],
-  images: ["image", "images"], articles: ["article", "articles"], invitations: ["invitation", "invitations"],
+  images: ["image", "images"], articles: ["article", "articles"], website: ["article for your website", "articles for your website"], invitations: ["invitation", "invitations"],
 };
 export const behindWords = (g: InboxGroup, n: number): string => `${n} more ${BEHIND_NOUN[g][n === 1 ? 0 : 1]}`;
 

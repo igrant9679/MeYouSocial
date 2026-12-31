@@ -11,6 +11,9 @@ import { isFullyAutonomous } from "@/lib/autonomy";
 import { getHomeData, type HomeData, type HomeDecision } from "@/lib/home";
 import { pickQuestionArticles } from "@/lib/inbox-queue";
 import type { FindingQuestion } from "@/lib/blog-findings";
+import { waitingForClient } from "@/lib/client-article";
+import { byHand, type Handoff } from "@/lib/web-handoff";
+import { handoffsFor } from "@/lib/web-handoff-data";
 
 /**
  * The Inbox (One-Loop redesign, step 2): every item waiting on a PERSON, as
@@ -65,6 +68,19 @@ export type InboxArticle = {
   updatedAt: Date;
 };
 
+/** A finished article that only a person can put on the website (lib/web-handoff.ts). */
+export type InboxWebsite = {
+  id: string;
+  title: string;
+  /** No website is connected; false = a new version of a page that was put there by hand. */
+  noSite: boolean;
+  /** The live page a new version replaces. */
+  replaces: string | null;
+  /** Who was sent a link to put it up, and what they said. */
+  handoff: Handoff | null;
+  updatedAt: Date;
+};
+
 export type InboxQuestion = {
   findingId: string;
   postId: string;
@@ -114,14 +130,16 @@ export type InboxData = {
   images: InboxImage[];
   citations: InboxCitation[];
   invitations: InboxInvitation[];
+  /** Finished articles for a person to put on the website. */
+  website: InboxWebsite[];
   /** Category-level conditions the item cards don't replace (connections, slots, analytics…). */
   conditions: HomeDecision[];
   /**
    * True counts per group — the lists hold the first few (SHL-05). `questions`
    * counts every open question; `questionArticles` the articles that carry them
-   * and are not held — the Inbox's items of that kind (lib/inbox-queue.ts).
+   * and are neither held nor in `website` — the Inbox's items of that kind (lib/inbox-queue.ts).
    */
-  counts: { socialPosts: number; articles: number; questions: number; questionArticles: number; images: number; citations: number; invitations: number };
+  counts: { socialPosts: number; articles: number; questions: number; questionArticles: number; images: number; citations: number; invitations: number; website: number };
   /** Items a person can act on right now, across every group. */
   total: number;
   /** Full autonomy is on: articles that pass every check move on by themselves. */
@@ -220,14 +238,22 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const finals = await db.blogPost.findMany({
     where: { workspaceId, status: "final_approval" },
     orderBy: { updatedAt: "asc" },
-    take: 10,
-    select: { id: true, title: true, status: true, updatedAt: true },
+    take: 20,
+    select: { id: true, title: true, status: true, updatedAt: true, refreshStartedAt: true, wpPostId: true, publishedUrl: true },
   });
+  const [site, withClient] = finals.length
+    ? await Promise.all([db.wordPressConnection.count({ where: { workspaceId } }).then((n) => n > 0), waitingForClient(workspaceId)])
+    : [true, []];
+  // Finished, and nothing can put it on the site but a person: until 2026-12-31 only the Articles page said so.
+  const byHands: typeof finals = [];
   /** At final approval with a marker in the text, or a claim nobody has sourced yet: its claims are listed below, where a person can source or drop each. */
   const heldByMarker: string[] = [];
   for (const post of finals) {
     const hold = await publishHold(workspaceId, post.id);
-    if (!hold?.stops.length) continue;
+    if (!hold?.stops.length) {
+      if (hold && byHand({ site, refreshStartedAt: post.refreshStartedAt, wpPostId: post.wpPostId }) && !withClient.includes(post.id)) byHands.push(post);
+      continue;
+    }
     const failing = hold.stops.map((c) => c.label);
     if (hold.stops.some((c) => c.id === "needs-source" || c.id === "citations")) heldByMarker.push(post.id);
     const [unverified, openQuestions] = await Promise.all([
@@ -236,6 +262,11 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     ]);
     articles.push({ id: post.id, title: post.title, status: post.status, failing, cantOverride: hold.cantOverride.map((c) => c.label), cantOverrideLine: cantOverrideLine(hold.cantOverride), overridden: hold.overridden, checks: [], openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
   }
+
+  const handoffs = await handoffsFor(workspaceId, byHands.map((p) => p.id));
+  const website: InboxWebsite[] = byHands.map((p) => ({
+    id: p.id, title: p.title, noSite: !site, replaces: p.refreshStartedAt ? p.publishedUrl : null, handoff: handoffs.get(p.id) ?? null, updatedAt: p.updatedAt,
+  }));
 
   // ── Snoozed and taken (E-SHL-03) ─────────────────────────────────────────
   // A person can set an item aside until later — their own Inbox only — and
@@ -265,7 +296,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   });
   const picked = pickQuestionArticles(
     asked.map((r) => ({ postId: r.postId, oldest: r._min.createdAt?.getTime() ?? 0 })),
-    new Set(articles.map((a) => a.id)),
+    new Set([...articles, ...website].map((a) => a.id)),
   );
   const openFindings = picked.load.length
     ? await db.blogFinding.findMany({
@@ -353,6 +384,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   for (const x of sleepers) labels.set(inboxKey.article(x.id), `Article: ${x.title}`);
   for (const x of socialPosts) labels.set(inboxKey.post(x.id), `Post: ${x.text.replace(/\s+/g, " ").slice(0, 70)}`);
   for (const x of articles) labels.set(inboxKey.article(x.id), `Article: ${x.title}`);
+  for (const x of website) labels.set(inboxKey.article(x.id), `Article: ${x.title}`);
   for (const x of questions) labels.set(inboxKey.article(x.postId), `Article: ${x.postTitle}`);
   for (const x of allImages) labels.set(inboxKey.image(x.id), `Image for ${x.postTitle}`);
   for (const x of allCitations) labels.set(inboxKey.citation(x.id), `Claim: ${x.claim.slice(0, 70)}`);
@@ -365,6 +397,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const assignees: InboxData["assignees"] = Object.fromEntries(assignRows.map((a) => [a.itemKey, { userId: a.userId, name: nameOf.get(a.userId) ?? "someone who left" }]));
   const awakePosts = socialPosts.filter((x) => !asleep.has(inboxKey.post(x.id)));
   const awakeArticles = articles.filter((x) => !asleep.has(inboxKey.article(x.id)));
+  const awakeWebsite = website.filter((x) => !asleep.has(inboxKey.article(x.id)));
   const awakeQuestions = questions.filter((x) => !asleep.has(inboxKey.article(x.postId)));
   const awakeImages = allImages.filter((x) => !asleep.has(inboxKey.image(x.id)));
   const awakeCitations = allCitations.filter((x) => !asleep.has(inboxKey.citation(x.id)));
@@ -391,13 +424,14 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     images: awakeImages.length,
     citations: awakeCitations.length,
     invitations: inviteCount,
+    website: awakeWebsite.length,
   };
-  const total = (opts.admin ? counts.socialPosts + counts.invitations : 0)
+  const total = (opts.admin ? counts.socialPosts + counts.invitations + counts.website : 0)
     + (editor ? articlesNeedingYou + counts.questions + counts.images + counts.citations : 0);
 
   return {
     socialPosts: awakePosts, articles: awakeArticles, questions: awakeQuestions, images: awakeImages.slice(0, 12),
-    citations: awakeCitations.slice(0, 12), invitations: awakeInvitations, counts, total, autonomous, snoozed, assignees,
+    citations: awakeCitations.slice(0, 12), invitations: awakeInvitations, website: awakeWebsite, counts, total, autonomous, snoozed, assignees,
   };
 }
 

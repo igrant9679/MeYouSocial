@@ -1,0 +1,107 @@
+/** Put it on the website, against a THROWAWAY database: `DATABASE_URL=… npm run eval:web-handoff-db`. */
+if (!/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL ?? "")) { console.error("Refusing: point DATABASE_URL at a local throwaway database."); process.exit(1); }
+process.env.AUTH_SECRET ||= "eval-only-secret";
+
+const { db } = await import("../src/lib/db");
+const { shareToken, makeApprovalLink } = await import("../src/lib/share-links");
+const { bodyHash } = await import("../src/lib/blog-gates");
+const { cantHandOff, handedPage, handoffPage, handoffsFor, takeLive, textOf } = await import("../src/lib/web-handoff-data");
+const { HANDOFF_KIND } = await import("../src/lib/web-handoff");
+const { getInboxLists } = await import("../src/lib/inbox");
+const { askedPage } = await import("../src/lib/ask-expert-data");
+const { articleFile } = await import("../src/lib/article-file");
+const { NextRequest } = await import("next/server");
+const files = await import("../src/app/api/article-handoff/[token]/route");
+
+let bad = 0, n = 0;
+const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
+const tag = Date.now();
+const user = await db.user.create({ data: { email: `hand-${tag}@example.com`, name: "Ana Admin" } });
+const second = await db.user.create({ data: { email: `hand2-${tag}@example.com`, name: "Eddie Editor" } });
+const ws = await db.workspace.create({ data: { name: `Hand ${tag}`, memberships: { create: [{ userId: user.id, role: "ADMIN" }, { userId: second.id, role: "EDITOR" }] } } });
+const other = await db.workspace.create({ data: { name: `Hand other ${tag}` } });
+const BODY = "<h1>Grant forms</h1><h2>Forms</h2><p>Text for the site.</p><script>alert(1)</script>";
+// An admin's override covers this text, so nothing holds it.
+const finished = (title: string, body = BODY, workspaceId = ws.id) =>
+  db.blogPost.create({ data: { workspaceId, title, slug: "Grant Forms!", status: "final_approval", body, metaDescription: "About forms", gateOverrideAt: new Date(), gateOverrideHash: bodyHash(body) } });
+const again = (id: string) => db.blogPost.findUniqueOrThrow({ where: { id } });
+try {
+  const post = await finished("Grant forms");
+  const held = await finished("Held", "<p>Forty percent [NEEDS SOURCE].</p>");
+  const review = await db.blogPost.create({ data: { workspaceId: ws.id, title: "In review", status: "draft_review", body: BODY } });
+  const live = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Older", status: "published", body: BODY, publishedUrl: "https://example.org/blog/older" } });
+  const theirs = await finished("Not yours", BODY, other.id);
+  const make = (postId = post.id, days = 14, kind: "article-handoff" | "article-questions" = HANDOFF_KIND) => makeApprovalLink({ workspaceId: ws.id, kind, targetKey: postId, label: "Kira", days, userId: user.id });
+  const get = async (token: string, as: string) => files.GET(new NextRequest(`http://localhost/api/article-handoff/x?as=${as}`), { params: Promise.resolve({ token }) });
+
+  check("a finished article can be handed over", (await cantHandOff(ws.id, await again(post.id))) === null, await cantHandOff(ws.id, await again(post.id)));
+  for (const [what, p, why] of [["one held by a marker", held, /can't go out yet/], ["one in review", review, /isn't at final approval/], ["a live one", live, /already published/]] as const) {
+    const said = await cantHandOff(ws.id, await again(p.id));
+    check(`…${what} can't, and says why`, !!said && why.test(said), said);
+  }
+
+  const lists = () => getInboxLists(ws.id, { admin: true, editor: true, userId: user.id });
+  let inbox = await lists();
+  check("the Inbox lists the finished article, not the held one, and counts it", inbox.website.map((w) => w.id).join() === post.id && inbox.articles.some((a) => a.id === held.id) && inbox.counts.website === 1, inbox.website);
+  await db.inboxSnooze.createMany({ data: [user.id, second.id].map((userId) => ({ workspaceId: ws.id, userId, itemKey: `article:${post.id}`, until: new Date(Date.now() + 86_400_000) })) });
+  inbox = await lists();
+  check("set aside, it leaves the list and the count", inbox.website.length === 0 && inbox.counts.website === 0 && inbox.snoozed[0]?.label === "Article: Grant forms");
+
+  const first = await make();
+  const token = shareToken((await make()).id);
+  check("a new link turns the older off", (await handoffPage(shareToken(first.id))) === null);
+  check("who has it shows, and not to another workspace", (await handoffsFor(ws.id, [post.id])).get(post.id)?.name === "Kira" && (await handoffsFor(other.id, [post.id])).size === 0);
+  const page = await handoffPage(token);
+  check("the page is ready, and says who asks", page?.state === "ready" && page.senderName === "Ana Admin" && page.post.id === post.id);
+  check("another signature opens nothing", (await handoffPage(`${token.split(".")[0]}.${token.split(".")[1].split("").reverse().join("")}`)) === null);
+  const ask = shareToken((await make(post.id, 14, "article-questions")).id);
+  check("another kind of link opens nothing here, nor this one there", (await handoffPage(ask)) === null && (await askedPage(token)) === null && (await get(ask, "body")).status === 404);
+  check("an expired link opens nothing", (await handoffPage(shareToken((await make(live.id, -1)).id))) === null);
+
+  const body = await get(token, "body");
+  const text = await body.text();
+  check("the text to paste: no title, no script, and nothing of it runs on our address", body.status === 200 && text.includes("Text for the site.") && !/<h1|<script/.test(text) && body.headers.get("content-type")!.startsWith("text/plain"), text);
+  const file = await get(token, "file");
+  check("the file: title, description and a safe name", file.headers.get("content-disposition") === 'attachment; filename="grant-forms.html"' && /<h1>Grant forms<\/h1>/.test(await file.text()) && (await articleFile(ws, post.id))!.html.includes('content="About forms"'));
+  check("no picture, or an unknown ask: nothing", (await get(token, "picture")).status === 404 && (await get(token, "all")).status === 404);
+  check("another workspace's article never comes out of this one", (await articleFile(ws, theirs.id)) === null);
+
+  // The team takes the article back while the link is out.
+  await db.blogPost.update({ where: { id: post.id }, data: { status: "draft_review" } });
+  check("changed again: the page waits and gives no text", (await handoffPage(token))?.state === "wait" && (await get(token, "body")).status === 404 && (await get(token, "file")).status === 404);
+  await db.blogPost.update({ where: { id: post.id }, data: { status: "final_approval" } });
+
+  check("a wrong address is refused and the link stays open", !(await takeLive(token, "https://example.org/", "")).ok && !(await takeLive(token, "https://www.example.org/blog/older/", "")).ok && !(await takeLive(token, "javascript:alert(1)", "")).ok && (await handoffPage(token)) !== null);
+  const shown = textOf(await again(post.id));
+  const race = await Promise.all([takeLive(token, "https://example.org/blog/forms", shown), takeLive(token, "https://example.org/blog/forms", shown)]);
+  check("two presses give one answer", race.filter((r) => r.ok).length === 1, race);
+  const after = await again(post.id);
+  check("⚠ it publishes nothing by itself", after.status === "final_approval" && after.publishedUrl === null && after.publishedAt === null && (await db.job.count({ where: { workspaceId: ws.id } })) === 0);
+  check("the link is spent, and says it was sent", (await handoffPage(token)) === null && (await handedPage(token))?.url === "https://example.org/blog/forms" && (await handedPage(ask)) === null);
+  const told = await db.notification.findMany({ where: { workspaceId: ws.id } });
+  check("the admin who sent it is told, once, and nobody else", told.length === 1 && told[0].userId === user.id && told[0].title.startsWith("Kira says") && /example\.org\/blog\/forms/.test(told[0].body ?? ""), told);
+  check("…and gets it back from Set aside, nobody else's is touched", JSON.stringify((await db.inboxSnooze.findMany({ where: { workspaceId: ws.id } })).map((r) => r.userId)) === JSON.stringify([second.id]));
+  inbox = await lists();
+  check("the Inbox brings it back with the address", inbox.website[0]?.handoff?.live?.url === "https://example.org/blog/forms" && inbox.website[0].handoff.live.changed === false);
+
+  const edited = BODY.replace("Text for", "New text for");
+  await db.blogPost.update({ where: { id: post.id }, data: { body: edited, gateOverrideHash: bodyHash(edited) } });
+  check("changed after they copied it: said", (await handoffsFor(ws.id, [post.id])).get(post.id)?.live?.changed === true);
+  await db.blogPost.update({ where: { id: post.id }, data: { status: "published", publishedUrl: "https://example.org/blog/forms", publishedAt: new Date() } });
+  check("published: out of the Inbox", (await lists()).website.length === 0);
+  const over = shareToken((await make()).id);
+  check("…and a link still out says there is nothing left to do", (await handoffPage(over))?.state === "live" && !(await takeLive(over, "https://example.org/x", "")).ok);
+
+  await db.blogPost.update({ where: { id: post.id }, data: { status: "final_approval", refreshStartedAt: new Date(Date.now() + 1000) } });
+  await db.shareLink.updateMany({ where: { workspaceId: ws.id, targetKey: post.id }, data: { revokedAt: new Date(), answeredAt: new Date(), answerNote: '{"url":"https://example.org/blog/forms","text":""}' } });
+  check("a new version: an old answer says nothing about it, and the page it replaces is named", (await handoffsFor(ws.id, [post.id])).size === 0 && (await lists()).website[0]?.replaces === "https://example.org/blog/forms");
+
+  await db.wordPressConnection.create({ data: { workspaceId: ws.id, baseUrl: "https://example.org", username: "u", encAppPassword: "x", status: "connected" } });
+  const fresh = await finished("Goes by itself");
+  check("a website is connected: only the by-hand page's new version stays a person's", (await lists()).website.map((w) => w.id).join() === post.id && /connected/.test((await cantHandOff(ws.id, await again(fresh.id))) ?? ""), (await lists()).website);
+} finally {
+  await db.workspace.deleteMany({ where: { id: { in: [ws.id, other.id] } } });
+  await db.user.deleteMany({ where: { id: { in: [user.id, second.id] } } });
+}
+console.log(bad ? `✗ ${bad} of ${n} failed` : `✓ ${n} checks`);
+process.exit(bad ? 1 : 0);

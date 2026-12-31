@@ -27,7 +27,7 @@ const id = (s: string) => `c${s.padEnd(23, s)}`;
 check("the five prefixes are keys", ["post", "article", "image", "citation", "invite"].every((p) => isInboxKey(`${p}:${id("a")}`)));
 check("a seeded id with a dash is a key", isInboxKey("post:demo-post-1"));
 check("other prefixes, short ids and junk are not", !isInboxKey("idea:cabcdefgh") && !isInboxKey("post:abc") && !isInboxKey("post:") && !isInboxKey("post:a b c d e f") && !isInboxKey(`post:${id("a")},post:${id("b")}`) && !isInboxKey(null) && !isInboxKey(7));
-check("six kinds, each with a name", INBOX_GROUPS.length === 6 && INBOX_GROUPS.every((g) => isInboxGroup(g) && GROUP_LABEL[g].length > 0));
+check("seven kinds, each with a name", INBOX_GROUPS.length === 7 && INBOX_GROUPS.every((g) => isInboxGroup(g) && GROUP_LABEL[g].length > 0));
 check("an unknown kind is not one", !isInboxGroup("drafts") && !isInboxGroup("") && !isInboxGroup(undefined));
 
 // ── The queue ────────────────────────────────────────────────────────────────
@@ -46,6 +46,7 @@ const lists = {
   images: [image("j", day(8))],
   citations: [claim("k", day(4))],
   invitations: [invite("n", day(9))],
+  website: [] as Parameters<typeof buildQueue>[0]["website"],
   autonomous: false,
 };
 const admin = { admin: true, editor: true };
@@ -85,11 +86,20 @@ check("the engine's lane holds for a viewer too", buildQueue({ ...lists, autonom
 
 const same = buildQueue({ ...lists, socialPosts: [post("y", day(1)), post("x", day(1))], articles: [], questions: [], images: [], citations: [], invitations: [] }, admin);
 check("the same moment falls back to the key, so the order never flips between two reads", order(same) === "post:x post:y");
-check("an empty Inbox is an empty queue", buildQueue({ socialPosts: [], articles: [], questions: [], images: [], citations: [], invitations: [], autonomous: false }, admin).length === 0);
+check("an empty Inbox is an empty queue", buildQueue({ socialPosts: [], articles: [], questions: [], images: [], citations: [], invitations: [], website: [], autonomous: false }, admin).length === 0);
+
+// ── Finished articles for a person to put on the website (2026-12-31) ─────────
+const site = (n: string, at: Date) => ({ id: id(n), title: `Finished ${n}`, noSite: true, replaces: null, handoff: null, updatedAt: at });
+const withSite = { ...lists, website: [site("m", day(1)), site("w", day(2))] };
+const qw = buildQueue(withSite, admin);
+const wm = qw.find((i) => i.key === `article:${id("m")}`);
+check("a finished article is one item, and its questions ride with it", wm?.kind === "website" && wm.findings.length === 2 && qw.filter((i) => i.key === wm.key).length === 1 && qw.length === 9);
+check("…an admin's to put up; an editor's only while there is a question to answer", wm?.lane === "you" && buildQueue(withSite, editor).filter((i) => i.kind === "website").map((i) => i.lane).sort().join() === "others,you");
+check("…and never a viewer's", buildQueue(withSite, viewer).every((i) => i.lane === "others"));
 
 // ── The page's one number ────────────────────────────────────────────────────
 // `questions` is every open question; `questionArticles` the articles that carry them and are not held (m, here).
-const counted = (c: Record<string, number> = {}) => ({ ...lists, counts: { socialPosts: 2, articles: 2, questions: 4, questionArticles: 1, images: 1, citations: 1, invitations: 1, ...c } });
+const counted = (c: Record<string, number> = {}) => ({ ...lists, counts: { socialPosts: 2, articles: 2, questions: 4, questionArticles: 1, images: 1, citations: 1, invitations: 1, website: 0, ...c } });
 check("lists that hold everything leave nothing behind", behindLists(counted()).length === 0);
 const more = behindLists(counted({ socialPosts: 9, questionArticles: 3, invitations: 3 }));
 check("what the lists left out, by kind", JSON.stringify(more) === '[["posts",7],["questions",2],["invitations",2]]', more);
@@ -99,6 +109,8 @@ check("a held article's questions are its own item, so they take nothing off wha
 check("two questions of one article are one article listed", JSON.stringify(behindLists(counted({ questionArticles: 2 }))) === '[["questions",1]]');
 check("the foot names one more of each kind", behindWords("posts", 1) === "1 more post" && behindWords("posts", 7) === "7 more posts" && behindWords("invitations", 2) === "2 more invitations");
 check("…and an item of the questions kind is an article", behindWords("questions", 1) === "1 more article with questions" && behindWords("questions", 2) === "2 more articles with questions");
+
+check("a finished article's questions aren't behind the list", behindLists({ ...withSite, counts: { ...counted().counts, questionArticles: 0, website: 2 } }).length === 0);
 
 // ── Which articles' questions are loaded ─────────────────────────────────────
 const asked = [

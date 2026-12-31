@@ -282,9 +282,10 @@ function withBar(html: string, note: string): string {
  * Build the preview. `templates` are site pages to try in order (the newest
  * live articles there, then the home page); the first that reads is used.
  */
-export async function buildSitePreview(a: PreviewArticle, site: string | null, templates: string[]): Promise<SitePreview> {
+/** `outsider`: the reader has no account (a client, whoever runs the website), so nothing tells them to change a setting. */
+export async function buildSitePreview(a: PreviewArticle, site: string | null, templates: string[], outsider = false): Promise<SitePreview> {
   if (!site) {
-    const note = "No site is connected, so this is a plain readable page — connect WordPress on the Website page to preview in your theme.";
+    const note = outsider ? "A plain readable page: your website's own design isn't shown here." : "No site is connected, so this is a plain readable page — connect WordPress on the Website page to preview in your theme.";
     return { html: withBar(plainDocument(a), note), mode: "plain", from: null, note };
   }
   let lastError = "";

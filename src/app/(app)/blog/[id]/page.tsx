@@ -79,6 +79,8 @@ import {
 } from "@/app/actions/blog-optimize";
 import { FindingCards } from "@/components/FindingCards";
 import { askedFor } from "@/lib/ask-expert-data";
+import { SendToWebsite } from "@/components/SendToWebsite";
+import { handoffsFor } from "@/lib/web-handoff-data";
 import { getPublicUrl } from "@/lib/public-url";
 import { getSearchProvider } from "@/lib/search";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -436,6 +438,7 @@ export default async function BlogPostPage({
   ]);
 
   // The head, the held notice and the groups' one-line summaries.
+  const handoff = !wpConn || handRefresh ? (await handoffsFor(workspace.id, [post.id])).get(post.id) ?? null : null;
   const buttons = editorButtons({ status: post.status, editor, admin, site: !!wpConn, handRefresh });
   const held = heldNotice({ status: post.status, checks, cant: cantOverride, overridden: overrideHolds(post), admin });
   const pictureState = (role: string): PictureState => {
@@ -503,7 +506,7 @@ export default async function BlogPostPage({
               <form action={markPublishedManuallyAction} className="flex items-center gap-1.5">
                 <input type="hidden" name="id" value={post.id} />
                 <input type="hidden" name="back" value="editor" />
-                <input name="url" type="url" required defaultValue={handRefresh ? post.publishedUrl ?? undefined : undefined} placeholder="https://… live link" className="text-xs min-w-52" aria-label="Live URL" />
+                <input name="url" type="url" required key={handoff?.live?.url ?? ""} defaultValue={handoff?.live?.url ?? (handRefresh ? post.publishedUrl ?? undefined : undefined)} placeholder="https://… live link" className="text-xs min-w-52" aria-label="Live URL" />
                 <SubmitButton className="btn sm" pendingText="Recording…" title={handRefresh ? "Record that the live page now has this revision" : "Record this article as published at that link — social posts and analytics key off it"}>{handRefresh ? "Mark as refreshed" : "Mark as published"}</SubmitButton>
               </form>
             </div>
@@ -1240,6 +1243,12 @@ export default async function BlogPostPage({
             {/* Ask a client (roadmap step 2a) — a link they answer without an account; the engine waits for it. */}
             {post.status === "final_approval" && admin && (
               <ArticleClientApproval workspaceId={workspace.id} postId={post.id} scheduled={!!post.scheduledAt} mode={modes.publishing} publishDayRaw={publishDayRaw} tz={tz} />
+            )}
+
+            {/* No website connected: whoever runs the site gets the article through a link (lib/web-handoff.ts). Kept while
+                the article is changed again, so an address they already sent is still seen. */}
+            {(handoff ? post.status !== "published" : buttons.byHand && !stopped) && (
+              <SendToWebsite postId={post.id} title={post.title} replaces={post.refreshStartedAt ? post.publishedUrl : null} handoff={handoff} admin={admin} origin={await getPublicUrl()} timeZone={tz} />
             )}
 
             {/* WordPress publish (FR-11) — from final approval onward */}

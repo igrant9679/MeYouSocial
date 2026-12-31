@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
+import { inboxReturn } from "@/lib/inbox-queue";
 import { isHomePage, parseLiveLink, sameLivePage } from "@/lib/live-link";
+import { liveAddress } from "@/lib/web-handoff";
 
 /**
  * The manual half of the no-WordPress fallback: after an article's HTML was
@@ -19,20 +21,20 @@ export async function markPublishedManuallyAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id }, select: { id: true, title: true, status: true, refreshStartedAt: true, publishedAt: true, publishedUrl: true } });
   if (!post) return;
-  // From the editor or from Publish — each flashes back where it was used.
+  // From the Inbox, the editor or Publish — each flashes back where it was used.
+  const inbox = (kind: "ok" | "err", msg: string) => inboxReturn(formData.get("back"), kind, msg);
   const fromEditor = String(formData.get("back") ?? "") === "editor";
-  const fail = (msg: string) => redirect(fromEditor ? `/blog/${post.id}?flashErr=${encodeURIComponent(msg)}` : `/publish?err=${encodeURIComponent(msg)}`);
+  const fail = (msg: string) => redirect(inbox("err", msg) ?? (fromEditor ? `/blog/${post.id}?flashErr=${encodeURIComponent(msg)}` : `/publish?err=${encodeURIComponent(msg)}`));
   if (post.status !== "final_approval") {
     fail(`"${post.title.slice(0, 60)}" is at ${post.status}, not final approval — only articles that passed every check can be marked published.`);
   }
   // ⚠ The live link is required (ART-12): "published" with no URL sent social
   // posts out with no link and gave analytics nothing to match.
-  let publishedUrl: string | null = null;
-  try {
-    const u = new URL(rawUrl);
-    if (u.protocol === "http:" || u.protocol === "https:") publishedUrl = u.toString();
-  } catch { /* not a URL */ }
-  if (!publishedUrl) fail("Paste the article's live link (the full https:// address) — social posts and analytics key off it.");
+  // Its own page's address: the site's home page, or another article's page, would share that page's numbers.
+  const others = await db.blogPost.findMany({ where: { workspaceId: workspace.id, id: { not: post.id }, publishedUrl: { not: null } }, select: { title: true, publishedUrl: true } });
+  const said = liveAddress(rawUrl, others);
+  if (!said.ok) return fail(said.message);
+  const publishedUrl = said.url;
   // A refresh (lib/idea-drafting.ts) replaced the page it was already live on:
   // it keeps the date it first went live, and is no longer being revised.
   const refresh = post.refreshStartedAt != null;
@@ -60,7 +62,7 @@ export async function markPublishedManuallyAction(formData: FormData) {
   revalidatePath(`/blog/${post.id}`);
   revalidatePath("/inbox");
   const done = `"${post.title.slice(0, 60)}" recorded as ${refresh ? "refreshed" : "published"} at ${publishedUrl}.`;
-  redirect(fromEditor ? `/blog/${post.id}?flash=${encodeURIComponent(done)}` : `/publish?ok=${encodeURIComponent(done)}`);
+  redirect(inbox("ok", done) ?? (fromEditor ? `/blog/${post.id}?flash=${encodeURIComponent(done)}` : `/publish?ok=${encodeURIComponent(done)}`));
 }
 
 /**

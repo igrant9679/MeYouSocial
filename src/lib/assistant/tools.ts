@@ -167,6 +167,7 @@ export const TOOLS: Tool[] = [
       if (inbox.counts.questions > 8) push(`${inbox.counts.questions - 8} more open question(s) wait behind these — inbox_items lists more of them. Page /inbox?only=questions`);
       for (const c of inbox.citations) push(`Source or drop the claim "${c.claim.slice(0, 70)}…" in "${c.postTitle}" (citation ${c.id}) — verify_claim with a URL, or drop_claim. Page /blog/${c.postId}`);
       for (const i of inbox.images) push(`Approve or replace the ${i.role} image for "${i.postTitle}" (image ${i.id}) — approve_image. Page /blog/${i.postId}`);
+      for (const a of inbox.website) push(`Article "${a.title}" (${a.id}) is finished; ${a.handoff?.live ? `${a.handoff.name} says it is live at ${a.handoff.live.url}: an admin opens that page, checks it, and presses Mark as published` : a.handoff ? `${a.handoff.name} has a link to put it on the website` : `a person puts it on the website${a.noSite ? ", since none is connected" : ""}: Download the article, or send a link to whoever runs the site`}. Only a person does this. Page /inbox?at=article:${a.id}`);
       for (const a of inbox.articles) push(a.failing.length ? `Article "${a.title}" (${a.id}) is held by: ${a.failing.join("; ")} — ${a.failing.every((f) => a.cantOverride.includes(f)) ? "an override can't cover that: verify_claim with a source, or drop_claim" : "fix it, or advance_article / override_gate (admin)"}. Page /blog/${a.id}` : `Article "${a.title}" (${a.id}) passes every check — advance_article moves it to final approval now.`);
       const approved = n(ideas, "approved"), discovered = n(ideas, "discovered");
       if (approved === 0) push(discovered > 0 ? `The Approved pool is empty but ${discovered} idea(s) are discovered — approve the best (list_ideas, approve_idea) or nothing new gets drafted.` : "No ideas at all — discover_ideas, or add_idea from something the person knows.");
@@ -205,7 +206,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "inbox_items",
-    description: "Everything waiting on a person, one line each with the id a tool needs: posts awaiting approval, questions, unsourced claims, held images, held articles, pending invitations.",
+    description: "Everything waiting on a person, one line each with the id a tool needs: posts awaiting approval, questions, unsourced claims, held images, held articles, finished articles to put on the website, pending invitations.",
     args: {},
     readOnly: true,
     async run(_a, ctx) {
@@ -217,6 +218,7 @@ export const TOOLS: Tool[] = [
         ...i.citations.map((c) => `claim (citation ${c.id}) in article ${c.postId}: "${c.claim.slice(0, 100)}"${c.unsourceable ? " — live search found no support" : ""}`),
         ...i.images.map((m) => `image ${m.id} (${m.role}) for article ${m.postId} pending, ${m.rejections} rejection(s)`),
         ...i.articles.map((a) => `article ${a.id} "${a.title}" held by: ${a.failing.join("; ") || "nothing — advances next cycle"}`),
+        ...i.website.map((a) => `article ${a.id} "${a.title}" is finished and waits for a person to put it on the website${a.handoff?.live ? `: ${a.handoff.name} says it is live at ${a.handoff.live.url}, an admin checks that page and presses Mark as published` : a.handoff ? `: ${a.handoff.name} has a link to do it` : " (no website is connected)"}`),
         ...i.invitations.map((v) => `invitation ${v.id} to ${v.email} (${v.role}) not accepted`),
       ];
       return out.length ? out.join("\n") : "nothing is waiting on a person";

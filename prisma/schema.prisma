@@ -1043,7 +1043,7 @@ model ReportSchedule {
 model ShareLink {
   id           String    @id @default(cuid())
   workspaceId  String
-  kind         String    // report | post-approval | article-approval | article-questions
+  kind         String    // report | post-approval | article-approval | article-questions | article-handoff
   targetKey    String    // the report's key, or the post's or article's id
   label        String?   // who it's for, in the admin's words
   expiresAt    DateTime
@@ -1059,6 +1059,8 @@ model ShareLink {
   answeredAt    DateTime?
   // The title the client saw when they answered; the post or article may be edited afterwards.
   answeredTitle String?
+  // An article hand-off: where they say it went live, and the text they had (lib/web-handoff.ts HandoffNote, JSON).
+  answerNote    String?
   // When its client was emailed about it, and reminded (2026-12-30): claimed before the email goes, so each goes once.
   noticeAt      DateTime?
   remindAt      DateTime?

@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-web-handoff",
+    date: "2026-12-31",
+    title: "Finished articles wait in the Inbox until they're on your website",
+    body: "With no website connected, a finished article is now in your Inbox instead of only on Articles. Put it on the site yourself, or make a link for whoever runs the site: they copy the text, the picture and the Google texts without an account, and tell you where it went live. You check the page and mark it as published.",
+    href: "/inbox?only=website",
+    cta: "Open the Inbox",
+    admin: true,
+  },
+  {
     id: "2026-12-31-script-claims",
     date: "2026-12-31",
     title: "Check a video script's figures before you film it",

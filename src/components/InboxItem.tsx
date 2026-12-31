@@ -6,6 +6,9 @@ import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
+import { SendToWebsite } from "@/components/SendToWebsite";
+import { handoffStatus } from "@/lib/web-handoff";
+import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { answeredBy, lastSent, wasAsked, type Asked } from "@/lib/ask-expert";
 import { CopyButton } from "@/components/CopyButton";
 import { Tag } from "@/components/IdeaChips";
@@ -72,8 +75,8 @@ type Props = Who & {
   stayBack: string;
 };
 
-const HUE: Record<QueueItem["kind"], string> = { post: "violet", questions: "amber", claim: "rose", image: "blue", article: "rose", invite: "teal" };
-const KIND: Record<QueueItem["kind"], string> = { post: "Post", questions: "Question", claim: "Claim", image: "Image", article: "Article held", invite: "Invitation" };
+const HUE: Record<QueueItem["kind"], string> = { post: "violet", questions: "amber", claim: "rose", image: "blue", article: "rose", website: "green", invite: "teal" };
+const KIND: Record<QueueItem["kind"], string> = { post: "Post", questions: "Question", claim: "Claim", image: "Image", article: "Article held", website: "Finished article", invite: "Invitation" };
 
 const networks = (providers: string[]) => providers.map((x) => networkFor(x)?.label ?? x);
 const oneLine = (s: string, max: number) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > max ? `${t.slice(0, max)}…` : t; };
@@ -92,7 +95,7 @@ export function itemTitle(item: QueueItem): string {
     case "questions": return item.postTitle;
     case "claim": return `“${oneLine(item.citation.claim, 90)}”`;
     case "image": return item.image.postTitle;
-    case "article": return item.article.title;
+    case "article": case "website": return item.article.title;
     case "invite": return item.invitation.email;
   }
 }
@@ -117,6 +120,7 @@ export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | nul
       return item.article.failing.length
         ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(item.findings.length, "question", "questions")}` : ""}${others(item.findings)}`
         : item.findings.length ? `${plural(item.findings.length, "question", "questions")}${others(item.findings)}` : "passes every check";
+    case "website": return `${handoffStatus(item.article.handoff)}${item.findings.length ? ` · ${plural(item.findings.length, "question", "questions")}` : ""}${others(item.findings)}`;
     case "invite": return `expires ${formatShortDay(item.invitation.expiresAt, timeZone)}`;
   }
 }
@@ -397,6 +401,65 @@ function partsFor(p: Props): Parts {
       };
     }
 
+    case "website": {
+      const a = item.article;
+      const done = a.replaces ? "Mark as refreshed" : "Mark as published";
+      const live = a.handoff?.live ?? null;
+      const canAnswer = editor && item.findings.length > 0;
+      const send = <SendToWebsite postId={a.id} title={a.title} replaces={a.replaces} handoff={a.handoff} admin={admin} origin={p.origin} back={p.stayBack} timeZone={timeZone} />;
+      const file = <a href={`/blog/${a.id}/export`} className={admin && !live ? "btn primary" : "btn"} title="A file with the article, its title and description for Google, and its pictures" {...(admin && !live ? { "data-inbox-key": "a" } : {})}>Download the article{admin && !live ? <> <BtnKey>A</BtnKey></> : null}</a>;
+      return {
+        where: ["At final approval"],
+        origin: `last changed ${formatDay(a.updatedAt, timeZone)}`,
+        title: a.title,
+        bar: (
+          <>
+            {admin && !live && file}
+            {admin && (
+              <form id={SECOND} action={markPublishedManuallyAction}>
+                <input type="hidden" name="id" value={a.id} />
+                <Back to={decideBack} />
+                {/* ⚠ A asks first: this press may announce the article on the social accounts, and has no undo here. */}
+                <SubmitButton className={live ? "btn primary group/ask" : "btn"} pendingText="Recording…" title="Records the address under the text as this article's live page" {...(live ? { "data-inbox-key": "a", "data-inbox-confirm": `Press A again: ${done}` } : {})}>
+                  <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">{done}{live ? <> <BtnKey>A</BtnKey></> : null}</span>
+                  {live && <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again: {done}</span>}
+                </SubmitButton>
+              </form>
+            )}
+            {canAnswer && <AnswerForm findings={item.findings} back={decideBack} primary={!admin} />}
+            {editor && (!admin || live) && file}
+            {!admin && !canAnswer && <p className={READ_ONLY} data-read-only>An admin marks it as published once it is on the website.</p>}
+          </>
+        ),
+        body: (
+          <>
+            {live && send}
+            <Panel label={live ? admin ? "If the address is right" : "What happens next" : "What to do"}>
+              <p className="text-sm m-0" data-inbox-website>
+                {live ? admin ? <>Press <b>{done}</b>. If it isn&apos;t, change it here first.</> : "An admin marks it as published once the page is checked." : a.replaces
+                  ? <>This is a new version of an article that was put on your site by hand. Replace the page at <a href={a.replaces} target="_blank" rel="noopener noreferrer" className="underline break-all">{a.replaces}</a> with it.</>
+                  : "It passes every required check, but no website is connected, so Publisher can't put it there. Download it and add it to your site, or send it to whoever runs the site."}
+              </p>
+              {admin && (
+                <label className="text-xs flex flex-col gap-1 mt-1">
+                  <span className="font-semibold">Where it went live</span>
+                  <input key={live?.url ?? ""} name="url" type="url" required form={SECOND} defaultValue={live?.url ?? a.replaces ?? undefined} className="w-full text-sm" placeholder="https://… the article's own page" />
+                </label>
+              )}
+            </Panel>
+            {!live && send}
+            {item.findings.length > 0 && (
+              <>
+                <p className="text-xs text-[var(--mute)] m-0">It can go out as it is. Answering {item.findings.length === 1 ? "this question" : "these questions"} first would make it stronger.</p>
+                <Questions findings={item.findings} {...ask} />
+              </>
+            )}
+          </>
+        ),
+        links: <><Link href={`/blog/${a.id}`} className="underline">Open the article</Link>{a.noSite && <Link href="/website" className="underline">Connect WordPress, and Publisher does this itself</Link>}</>,
+      };
+    }
+
     case "invite": {
       const i = item.invitation;
       const link = `${p.origin}/invitations/${i.token}`;
@@ -439,8 +502,8 @@ function AnswerForm({ findings, back, primary }: { findings: InboxQuestion[]; ba
       <input type="hidden" name="ids" value={findings.map((f) => f.findingId).join(",")} />
       {findings.map((f) => <input key={f.findingId} type="hidden" name={`seen_${f.findingId}`} value={lastSent(f.suggested)} />)}
       <Back to={back} />
-      <SubmitButton className={(primary ? "btn primary" : "btn") + " group/ask"} pendingText="Saving and writing…" title="Saved to the Experts profile — asked once. Anything left blank is skipped" data-inbox-key="a" data-inbox-confirm={sent ? `Press A again to save ${waitingWords}` : undefined}>
-        <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">{findings.length > 1 ? "Save the answers and write" : "Save the answer and write"} <BtnKey>A</BtnKey></span>
+      <SubmitButton className={(primary ? "btn primary" : "btn") + " group/ask"} pendingText="Saving and writing…" title="Saved to the Experts profile — asked once. Anything left blank is skipped" data-inbox-key={primary ? "a" : undefined} data-inbox-confirm={sent ? `Press A again to save ${waitingWords}` : undefined}>
+        <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">{findings.length > 1 ? "Save the answers and write" : "Save the answer and write"}{primary && <> <BtnKey>A</BtnKey></>}</span>
         {sent && <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again to save {waitingWords}</span>}
       </SubmitButton>
     </form>
@@ -591,6 +654,13 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
         : {
             why: "Every required check passes.",
             left: autonomous ? "Nothing to do: the next engine cycle moves it to final approval." : "Nothing moves it on by itself while full autonomy is off.",
+          };
+    case "website":
+      return item.article.handoff?.live
+        ? { why: `${item.article.handoff.name} says it is on the website. Open the address and check that it is the right page and the right text.`, left: "Until an admin marks it as published, Publisher doesn't count it: no social post is made from it and its visits aren't measured." }
+        : {
+            why: item.article.noSite ? "It is finished, and only a person can put it on the website while none is connected to Publisher." : "It is finished, and it replaces a page that was put on the website by hand.",
+            left: "It waits here until it is on your site and marked as published. Until then no social post is made from it.",
           };
     case "invite":
       return {

@@ -131,6 +131,6 @@ export async function articlePreview(workspaceId: string, postId: string, opts: 
     }
     bodyHtml = await inlineOwnFiles(bodyHtml, ownHost, budget);
   }
-  const pv = await buildSitePreview({ title: post.title, bodyHtml, featured }, site, templates);
+  const pv = await buildSitePreview({ title: post.title, bodyHtml, featured }, site, templates, !!opts.inlineFiles);
   return { html: pv.html, mode: pv.mode };
 }

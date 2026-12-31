@@ -6742,3 +6742,24 @@ them, each time the script is opened; `lib/script-claims-run.ts` has the data (`
 - Every script prompt carries `NOTHING_MADE_UP`, or, for a pass over finished text, "Add no figure, study, quotation, customer or result".
 - A suggestion that states one isn't offered: video ideas (`onboarding.ideas`: a title drops the idea, a strategy is left empty), remixed titles, the
   builder's titles and hooks. ⚠ A competitor's title never vouches for its own figure. A person's own words are never dropped.
+
+## ⚠ A finished article waits in the Inbox until it is on the website (2026-12-31, the owner's "How could this be better for the people who use it? Choose the best improvement and make it")
+
+With no website connected an article reached final approval and stopped, said only on the Articles overview. `byHand` (`lib/web-handoff.ts`, pure,
+`npm run eval:web-handoff`) says when a person has to put it up: no connection, or a new version of a page that was put up by hand. Those are the Inbox's
+`website` kind, "For your website"; the data is `lib/web-handoff-data.ts` (`npm run eval:web-handoff-db`, a throwaway database).
+
+- One article is one item. Its open questions ride with it, as with a held one, and `pickQuestionArticles` loads them. Held articles and ones with an
+  open client link are not listed here; a set-aside one leaves the list and the count.
+- It is an admin's to do. An editor's only while there is a question to answer.
+- The link is a `ShareLink` of kind `article-handoff`, opened at `/w/<token>` without an account. ⚠ It shows the article only while it could go out now:
+  taken back to review, or held again, the page says to wait and `/api/article-handoff` answers 404. Another kind of link opens nothing there.
+- ⚠ What they send publishes nothing. `takeLive` spends the link once, keeps `{url, text}` in `answerNote`, tells the admin who made it and brings the
+  item back from Set aside. The article becomes published only by an admin's Mark as published.
+- `text` is a print of what the page showed: a later edit reads "changed since". An answer from before the current refresh says nothing about it.
+- ⚠ `liveAddress` checks every address typed by hand, theirs and ours: a full web address, not a home page, not another article's page.
+- ⚠ The article's text is served as `text/plain` or as a download, never as a page of ours: it is somebody's HTML.
+- The file has one maker, `articleFile` (`lib/article-file.ts`): Download HTML and the link give the same one.
+- What a reader without an account sees never names a setting (`buildSitePreview`'s `outsider`).
+- A page outside the shell (`body > main.min-h-screen`) doesn't shrink: on a page longer than the window the background stopped short.
+- Publisher sends nothing: the admin copies the message.
