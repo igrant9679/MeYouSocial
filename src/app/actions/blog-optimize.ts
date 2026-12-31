@@ -6,8 +6,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
-import { getSearchProvider } from "@/lib/search";
-import { isGloballyPaused, writeAudit } from "@/lib/governance";
+import { isGloballyPaused } from "@/lib/governance";
 import { hrefs, linkPhrase, normalizeUrl } from "@/lib/link-inventory";
 import { returnToReviewAfterEdit } from "@/lib/blog-gates";
 import { placeholderProblem } from "@/lib/studio-ai";
@@ -18,51 +17,6 @@ import { placeholderProblem } from "@/lib/studio-ai";
  * needs-a-search-key state while the SearchProvider is mocked).
  */
 
-// ---- E-E-A-T -----------------------------------------------------------------
-
-export async function eeatReviewAction(formData: FormData) {
-  const id = String(formData.get("id"));
-  const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
-  const post = await db.blogPost.findFirst({
-    where: { id, workspaceId: workspace.id },
-    include: { citations: true },
-  });
-  if (!post?.body) return;
-  const org = await db.orgProfile.findUnique({ where: { workspaceId: workspace.id } });
-
-  const res = await llm.complete({
-    purpose: "article.optimize",
-    model: post.model ?? "",
-    system:
-      "You review blog content against Google's E-E-A-T (experience, expertise, authoritativeness, trust). " +
-      'Respond ONLY with JSON: {"summary": string, "findings": [{"dimension": "experience"|"expertise"|"authority"|"trust", "finding": string, "suggestion": string}]} — max 8 findings, concrete and actionable.',
-    messages: [
-      {
-        role: "user",
-        content: [
-          `Article: "${post.title}"`,
-          org?.description ? `Publisher: ${org.description.slice(0, 300)}` : null,
-          `Citations: ${post.citations.filter((c) => c.verified).length} verified, ${post.citations.filter((c) => !c.verified).length} unverified.`,
-          `Content: ${post.body.replace(/<[^>]+>/g, " ").slice(0, 3000)}`,
-        ].filter(Boolean).join("\n"),
-      },
-    ],
-    maxTokens: 1200,
-    workspaceId: workspace.id,
-  });
-  let review: unknown = null;
-  try {
-    const m = res.content.match(/\{[\s\S]*\}/);
-    review = m ? JSON.parse(m[0]) : null;
-  } catch {
-    review = null;
-  }
-  if (!review) return;
-  await db.blogPost.update({ where: { id: post.id }, data: { eeatReview: JSON.stringify(review) } });
-  await writeAudit({ workspaceId: workspace.id, action: "blog.eeat_reviewed", entityType: "blog_post", entityId: post.id });
-  revalidatePath(`/blog/${id}`);
-}
 
 /**
  * Back to the article's Improve it, saying what happened (E-ART-19: the Quick
@@ -274,94 +228,4 @@ export async function applyInternalLinkAction(formData: FormData) {
   await returnToReviewAfterEdit(workspace.id, post.id, "internal link");
   revalidatePath(`/blog/${id}`);
   backToOptimize(id, `Linked “${original}” to ${url}.`);
-}
-
-// ---- Entity coverage (Wave C′; LLM-derived, labeled as such) -----------------
-
-export async function entityCoverageAction(formData: FormData) {
-  const id = String(formData.get("id"));
-  const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
-  const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
-  if (!post?.body) return;
-
-  const res = await llm.complete({
-    purpose: "article.optimize",
-    model: post.model ?? "",
-    system:
-      "Analyze topical entity coverage for SEO. List key entities (concepts, tools, standards, named things — not statistics) an authoritative article on this topic should mention. " +
-      'Respond ONLY with JSON: {"covered": string[], "missing": string[]} — max 10 each, based on the article text vs the topic.',
-    messages: [
-      { role: "user", content: `Topic: ${post.focusKeyword ?? post.title}\n\nArticle:\n${post.body.replace(/<[^>]+>/g, " ").slice(0, 3000)}` },
-    ],
-    maxTokens: 600,
-    workspaceId: workspace.id,
-  });
-  let entities: unknown = null;
-  try {
-    const m = res.content.match(/\{[\s\S]*\}/);
-    entities = m ? JSON.parse(m[0]) : null;
-  } catch {
-    entities = null;
-  }
-  if (!entities) return;
-  await db.setting.upsert({
-    where: { key: `blog:entities:${post.id}` },
-    update: { value: JSON.stringify(entities) },
-    create: { key: `blog:entities:${post.id}`, value: JSON.stringify(entities) },
-  });
-  revalidatePath(`/blog/${id}`);
-}
-
-// ---- Content gap (search-data-gated) ----------------------------------------
-
-export async function contentGapAction(formData: FormData) {
-  const id = String(formData.get("id"));
-  const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
-  const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
-  if (!post) return;
-
-  const { provider, real, vendor } = await getSearchProvider(workspace.id);
-  if (!real) {
-    // Honesty: no real SERP data — say so instead of inventing competitors.
-    await db.setting.upsert({
-      where: { key: `blog:gaps:${post.id}` },
-      update: { value: JSON.stringify({ needsKey: true }) },
-      create: { key: `blog:gaps:${post.id}`, value: JSON.stringify({ needsKey: true }) },
-    });
-    revalidatePath(`/blog/${id}`);
-    return;
-  }
-
-  const query = post.focusKeyword ?? post.title;
-  const results = await provider.search(query, 6);
-  const res = await llm.complete({
-    purpose: "article.optimize",
-    model: post.model ?? "",
-    system:
-      'Compare an article against search results for its target query. Respond ONLY with JSON: {"missing": [{"subtopic": string, "why": string}]} — up to 6 subtopics competitors cover that the article does not.',
-    messages: [
-      {
-        role: "user",
-        content: `Query: ${query}\n\nArticle:\n${(post.body ?? "").replace(/<[^>]+>/g, " ").slice(0, 2500)}\n\nTop results:\n${results.map((r) => `${r.title} — ${r.snippet ?? ""}`).join("\n")}`,
-      },
-    ],
-    maxTokens: 800,
-    workspaceId: workspace.id,
-  });
-  let gaps: unknown = { missing: [] };
-  try {
-    const m = res.content.match(/\{[\s\S]*\}/);
-    gaps = m ? JSON.parse(m[0]) : { missing: [] };
-  } catch {
-    gaps = { missing: [] };
-  }
-  await db.setting.upsert({
-    where: { key: `blog:gaps:${post.id}` },
-    update: { value: JSON.stringify(gaps) },
-    create: { key: `blog:gaps:${post.id}`, value: JSON.stringify(gaps) },
-  });
-  await writeAudit({ workspaceId: workspace.id, action: "blog.content_gap_analyzed", entityType: "blog_post", entityId: post.id, meta: { vendor } });
-  revalidatePath(`/blog/${id}`);
 }

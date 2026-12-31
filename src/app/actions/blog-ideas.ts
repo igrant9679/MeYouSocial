@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
-import { isGloballyPaused, writeAudit } from "@/lib/governance";
+import { writeAudit } from "@/lib/governance";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { readMotifWeights, serializeMotifs } from "@/lib/motifs";
 import { cleanTitle } from "@/lib/list-marker";
@@ -219,19 +219,3 @@ export async function draftFromIdeaAction(formData: FormData) {
 }
 
 /** Auto-draft up to 2 approved ideas per run (Spark's pipeline cap). */
-export async function autoDraftApprovedAction() {
-  const { user, workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
-  const { draftIdeaCore, ideaStops, linkRefreshTargets, DRAFT_ORDER } = await import("@/lib/idea-drafting");
-  const pool = await linkRefreshTargets(workspace.id, await db.blogIdea.findMany({
-    where: { workspaceId: workspace.id, status: "approved" },
-    orderBy: DRAFT_ORDER,
-    take: 200,
-  }));
-  const stops = await ideaStops(workspace.id, pool);
-  const approved = pool.filter((i) => !stops.has(i.id)).slice(0, 2);
-  for (const idea of approved) {
-    await draftIdeaCore(workspace.id, idea.id, { from: ["approved"], actorId: user.id, finish: "job" });
-  }
-  revalidatePath("/blog");
-}
