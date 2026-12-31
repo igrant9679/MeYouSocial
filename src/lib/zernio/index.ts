@@ -133,7 +133,11 @@ export async function zernioJson(
   workspaceId?: string | null,
 ): Promise<Record<string, unknown> | null> {
   const res = await zernioFetch(path, { workspaceId });
-  if (!(res.headers.get("content-type") ?? "").includes("json")) return null;
+  if (!(res.headers.get("content-type") ?? "").includes("json")) {
+    // ⚠ A gateway's error page is a failure, not an empty inbox.
+    if (res.status >= 500) throw new ZernioError(`Zernio is not answering just now (HTTP ${res.status}).`, res.status);
+    return null;
+  }
   return (await readJsonOrThrow(res, `Reading ${path.split("?")[0]}`)) as Record<string, unknown>;
 }
 
