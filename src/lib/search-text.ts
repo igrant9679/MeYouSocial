@@ -13,12 +13,16 @@ export const DESC_MAX = 155;
 const NEAR = 135;
 /** Whole sentences shorter than this say too little to stand alone. */
 const LEAST = 50;
+/** The old cut left 155, less a space at the end. Shorter without a full stop is somebody's own phrase, and there is no way to say so: not listed. */
+export const CUT_NEAR = 150;
 const ENDED = /[.!?…。！？؟।]["'”’»)\]*]*$/u;
+/** Emoji closing a text: it ends there on purpose. */
+const EMOJI_END = /(?:\s*\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Emoji_Modifier}]*)+$/u;
 
 /** Does it stop in the middle of a sentence? Thai marks no sentence ends, so nothing is said about it. */
-export const breaksOff = (text: string | null | undefined): boolean => {
+export const breaksOff = (text: string | null | undefined, near = NEAR): boolean => {
   const t = (text ?? "").trim();
-  return t.length >= NEAR && !ENDED.test(t) && !/\p{Script=Thai}/u.test(t);
+  return t.length >= near && !ENDED.test(t) && !EMOJI_END.test(t) && !/\p{Script=Thai}/u.test(t);
 };
 
 /** Its first whole sentences that fit, exactly as written; null when none says enough alone. */
@@ -46,7 +50,9 @@ const DANGLING = /(?:\s+(?:a|an|the|and|or|of|for|to|in|on|at|by|with|from|your|
 export const settleTitle = (text: string, max = TITLE_MAX): string => {
   const t = text.trim();
   if (t.length <= max) return t;
-  const cut = cutAtWord(t, max);
+  const whole = cutAtWord(t, max);
+  // A bracket that lost its other half goes with what stands in it.
+  const cut = whole.lastIndexOf("(") > whole.lastIndexOf(")") ? whole.slice(0, whole.lastIndexOf("(")).trim() || whole : whole;
   return cut.replace(DANGLING, "") || cut;
 };
 

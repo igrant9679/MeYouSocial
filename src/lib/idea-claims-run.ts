@@ -5,6 +5,7 @@ import { ideaSays, RETITLE_SYSTEM, saysAny, whyWithout, type IdeaSays } from "@/
 import { parseEvidence } from "@/lib/idea-evidence";
 import type { BoardCard, IdeaFormat } from "@/lib/ideas-board";
 import { cleanTitle } from "@/lib/list-marker";
+import { sameWords } from "@/lib/sentences";
 import { companyFacts, fineOnIdeas } from "@/lib/unsourced";
 
 /** Reading ideas against what the company really said, and a person's answers (`lib/idea-claims.ts` decides). `npm run eval:idea-claims-db`. */
@@ -121,7 +122,7 @@ async function write(workspaceId: string, was: Row, next: { title: string; why: 
 /** A person's own words. `seen` = the title on the screen they typed over. */
 export async function changeIdea(workspaceId: string, format: IdeaFormat, id: string, seen: string, text: { title: string; why: string }, actorId: string): Promise<Settled> {
   const was = await load(workspaceId, format, id);
-  if (!was || was.title !== seen) return { ok: false, said: GONE };
+  if (!was || !sameWords(was.title, seen)) return { ok: false, said: GONE };
   const max = LONGEST[format], title = cleanTitle(text.title, max.title), why = text.why.trim().slice(0, max.why) || null;
   if (!title) return { ok: false, said: "The title is empty, so nothing was changed." };
   if (title === was.title && why === was.why) return { ok: false, said: "Nothing was changed: the words are the same." };

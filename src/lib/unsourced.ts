@@ -5,6 +5,7 @@ import { ownSite } from "@/lib/find-answers-run";
 import { takenOutOf, unsourcedFields, unsourcedIn, withoutClaims } from "@/lib/draft-claims";
 import type { Field } from "@/lib/take-out";
 import { writeAudit } from "@/lib/governance";
+import { sameWords } from "@/lib/sentences";
 import { parseAnswers } from "@/lib/sme";
 
 /**
@@ -115,7 +116,7 @@ export async function backedTitle(workspaceId: string, post: { id: string; title
 /** A person's word on some of them: `asked` lists each as a claim to source, else they are fine as they are. Only what is still on the list. */
 export async function settleUnsourced(workspaceId: string, postId: string, claims: string[], asked: boolean, actorId: string): Promise<number> {
   const [now] = await unsourcedArticles(workspaceId, postId);
-  const mine = now?.claims.filter((c) => claims.includes(c)) ?? [];
+  const mine = now?.claims.filter((c) => claims.some((x) => sameWords(x, c))) ?? [];
   if (!mine.length) return 0;
   if (asked) await db.blogCitation.createMany({ data: mine.map((claim) => ({ postId, claim })) });
   await writeAudit({ workspaceId, actorId, action: asked ? ASK : FINE, entityType: "blog_post", entityId: postId, meta: asked ? { claims: mine.map((c) => c.slice(0, 240)) } : { fineClaims: mine.map((c) => c.slice(-240)) } });

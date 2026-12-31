@@ -9,6 +9,7 @@ import { spokenWords } from "@/lib/script-outline";
 import { snapshotScript } from "@/lib/script-versions";
 import { placeholderProblem, STUDIO_TIMEOUT_MS } from "@/lib/studio-ai";
 import { parseEvidence } from "@/lib/idea-evidence";
+import { sameWords } from "@/lib/sentences";
 import { companyFacts, fineOnIdeas } from "@/lib/unsourced";
 
 /** Reading a script's statements against what people really gave it, and a person's two answers (`lib/script-claims.ts` decides). `npm run eval:script-claims-db`. */
@@ -84,7 +85,7 @@ export async function backedScript(workspaceId: string, scriptId: string): Promi
 /** A person's word that it is right as it is. Only what is still listed. */
 export async function callFine(workspaceId: string, scriptId: string, claim: string, actorId: string): Promise<boolean> {
   const now = await scriptSays(workspaceId, scriptId);
-  if (now.title !== claim && !now.claims.includes(claim)) return false;
+  if (![now.title, ...now.claims].some((c) => c !== null && sameWords(c, claim))) return false;
   await writeAudit({ workspaceId, actorId, action: FINE, entityType: "script", entityId: scriptId, meta: { fineClaims: [claim.slice(-240)] } });
   return true;
 }

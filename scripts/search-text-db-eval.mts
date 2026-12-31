@@ -48,7 +48,7 @@ try {
   check("a person's own is never written over", fill.p.metaDescription === "Mine." && fill.p.slug === "renewals-on-time");
   await db.blogPost.deleteMany({ where: { workspaceId: ws.id } });
 
-  const last = await make({ status: "final_approval", metaDescription: cut }), endless = await make({ metaDescription: "word ".repeat(30).trim() });
+  const last = await make({ status: "final_approval", metaDescription: cut }), endless = await make({ metaDescription: "word ".repeat(31).trim() });
   const wp = await make({ status: "published", wpPostId: 7, metaDescription: cut }), byHand = await make({ status: "published", metaDescription: cut });
   await make({ status: "drafting", metaDescription: cut }); await make({ metaDescription: long.slice(0, 88) });
   const list = await brokenDescriptions(ws.id);
@@ -63,6 +63,10 @@ try {
   replies = [meta("Plan early, and get your evenings back.", { metaTitle: "Other", slug: "other" })];
   check("a new one is written, and nothing else", (await writeDescription(ws.id, endless.id, endless.metaDescription!, user.id)) === null && (await get(endless.id)).metaDescription === "Plan early, and get your evenings back." && (await get(endless.id)).metaTitle === null && (await get(endless.id)).slug === null);
   replies = [];
+  const lines = await make({ metaDescription: cut.replace(" ", "\n") });
+  check("⚠ a line break comes back from the browser as another one: still the same text", (await keepWhole(ws.id, [{ id: lines.id, was: lines.metaDescription!.replace(/\n/g, "\r\n") }], user.id)) === 1);
+  await make({ metaDescription: "word ".repeat(28).trim() });
+  check("somebody's own phrase without a full stop isn't listed", !(await brokenDescriptions(ws.id)).some((b) => b.now.length < 150));
   const no = await writeDescription(ws.id, wp.id, cut, user.id);
   check("⚠ no AI: said, and the text stays", !!no && no.includes("as it was") && (await get(wp.id)).metaDescription === cut, no);
   replies = [meta("Plan early.")];

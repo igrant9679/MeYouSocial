@@ -1,4 +1,4 @@
-// Where sentences end. ⚠ Import-free: the browser loads it with the translation card (through lib/search-text.ts).
+// Where sentences end, and whether two texts say the same. ⚠ Import-free: the browser loads it with the translation card (through lib/search-text.ts).
 
 const STARTER = /^(?:The|An?|In|We|It|This|That|These|Those|Our|But|And|They|You|If|For|One|Some|Most|Many|Its|Then|Here|Now|So|When|As|At|On|To|There|He|She|His|Her|Their|Your)\b/;
 /** Whether a full stop, question or exclamation mark ends the sentence, or only an abbreviation ("the U.S. Department", "Dr. Lee", "Acme Inc. cut …"). `before` runs up to it, HTML or text. */
@@ -12,6 +12,9 @@ export function endsSentence(before: string, after: string): boolean {
   // "U.S. Department", "J. Lee"; but "… in the U.S. The rate …" is two sentences.
   return !/(?:^|[^\p{L}])(?:\p{Lu}\.)+$/u.test(last) || !next || STARTER.test(next) || !/^\p{L}/u.test(next);
 }
+
+/** The same words, whatever the line breaks: a browser sends "\n" back as "\r\n", so a text with one never equalled the stored one. */
+export const sameWords = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 /** A block's sentences with their markup. A marker written after the full stop stays with the sentence it is about. */
 export function sentencesOf(inner: string): string[] {

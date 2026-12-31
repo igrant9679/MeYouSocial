@@ -6725,6 +6725,7 @@ sentence. Every 3 minutes for everybody (`instrumentation.ts`, paused or not) an
 - A task's notice names the task by id (`entityId`): a renamed task is still open. Notices from before 31 December 2026 are matched by title.
 - One lost connection is one notice: `send-alerts.ts` sorts the networks, since the legs come back in any order and the id is what `notify` compares.
 - ⚠ An approval notice links `approvalsHref(post.id)`, never `/social`: it opens the post it is about.
+- Text a form carries back to be compared with what is stored goes through `sameWords` (`lib/sentences.ts`): a browser turns "\n" into "\r\n".
 - Said again: same person, kind, matter and title, the newest stays (`replaced`). Two comments are two comments.
 - Asked for again within the day (`notify`'s dedupe): the closed notice opens again, without a second email. One a person read stays read.
 - A new notice kind that asks for something gets its rule here; without one it waits for the person, as before.

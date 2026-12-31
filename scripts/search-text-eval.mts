@@ -21,6 +21,8 @@ const one = settleDescription("word ".repeat(60).trim());
 check("one endless sentence: a cut that says so, within the limit", one.length <= DESC_MAX && one.endsWith("word…") && !breaksOff(one), one);
 check("one that fits and breaks off says so too", settleDescription("word ".repeat(30).trim()).endsWith("word…"));
 check("a title loses the word left hanging", settleTitle("Milestone Tracking and Reporting Software for Small and Large Foundations") === "Milestone Tracking and Reporting Software for Small", settleTitle("Milestone Tracking and Reporting Software for Small and Large Foundations"));
+check("…and a bracket that lost its other half", settleTitle("How to Plan a Grant Budget for Nonprofits (Free Template Included)") === "How to Plan a Grant Budget for Nonprofits" && settleTitle("Grant Budgets (Free) for Every Small Nonprofit and Foundation Team Here").includes("(Free)"));
+check("a text that ends in an emoji ends there", !breaksOff(`${"word ".repeat(28)}today 😀`) && !breaksOff(`${"word ".repeat(28)}today ❤️🙏🏽`));
 check("a title that fits is left alone", settleTitle("What to Look For") === "What to Look For");
 check("nothing to put right", metaRequest({ metaTitle: "A", metaDescription: "Plan early." }, []) === null && metaRequest({}, []) === null);
 const r = metaRequest({ metaTitle: "x".repeat(70), metaDescription: long }, ["About 40% are late."]) ?? "";
