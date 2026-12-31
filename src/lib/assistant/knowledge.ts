@@ -257,6 +257,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `Brand, What makes us different, has a button "Find figures on our website" for admins (since 31 December 2026). It reads up to 12 of the site's own pages, never posts, and lists the figures they state that Brand doesn't have, word for word with the page's address. The person adds the ones that are still true and presses Save changes; nothing is saved before that. It uses no AI. It reads the site connected under Settings, Connections, or else the address in Brand, Post images, Website on the frame. Exact numbers on product screenshots are left out as sample data. Elsie can't press it or add a figure to Brand.`,
   },
   {
+    id: "script-claims",
+    title: "Statements with no source in a video script",
+    keywords: ["script figure", "script statistics", "made-up script", "script no source", "check my script", "before filming", "script claims", "video figure", "say it without this"],
+    body: `A script's page (Script part) lists what the script states and nobody gave its writer: a figure, a study, a quotation or a customer's result. What counts as given: Brand, its documents, the experts' answers, the channel's description and memory, the script's plan, the builder's own fields and the attached sources. The title and the outline don't count, because the AI often wrote them. An editor picks one for each: "It's fine" (true and may be said; it isn't listed again) or "Say it without this" (the AI rewrites that one sentence, one short call; the script as it was stays under Versions). A true figure of the company's own belongs on Brand, which clears it from every script. Until somebody decides, the promotion posts, the description, the blog version and the Shorts made from the script leave the statement out; the exports and the teleprompter show the script as it is, and the Publish page says how many are open. New video ideas, remixed titles and the builder's title and hook suggestions that state a made-up figure are left out. Listing uses no AI. It can name a harmless sentence or miss a claim without a figure. Elsie can't press either button.`,
+  },
+  {
     id: "unsourced",
     title: "Statements with no source in existing articles",
     keywords: ["no source", "unsourced", "old articles", "existing articles", "published articles", "which articles", "statistics in our articles", "check our articles", "statements with no source"],

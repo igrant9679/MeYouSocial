@@ -54,8 +54,10 @@ export async function cutShortCore(workspaceId: string, scriptId: string, actorI
     select: { id: true, title: true, body: true, model: true, channelId: true, channel: { select: { defaultModel: true } } },
   });
   if (!long) return { ok: false, error: "That script isn't in this workspace." };
-  const text = scriptPlainText(long.body ?? "");
-  if (text.split(/\s+/).filter(Boolean).length < 150) return { ok: false, error: "The script is too short to cut a Short from — it needs at least 150 words." };
+  // Without what the long script states and nobody has backed (lib/script-claims.ts).
+  const backed = await (await import("@/lib/script-claims-run")).backedScript(workspaceId, long.id);
+  const text = scriptPlainText(backed.body);
+  if (text.split(/\s+/).filter(Boolean).length < 150) return { ok: false, error: "The script is too short to cut a Short from — it needs at least 150 words, not counting statements with no source." };
 
   const system =
     "You cut a long video script into a 30–60 second vertical Short (YouTube Shorts, Reels, TikTok). " +
@@ -68,7 +70,7 @@ export async function cutShortCore(workspaceId: string, scriptId: string, actorI
     purpose: "script.short",
     model: long.model ?? long.channel.defaultModel ?? "",
     system,
-    messages: [{ role: "user", content: `Long script title: "${long.title}"\n\nLong script:\n${text.slice(0, 12000)}` }],
+    messages: [{ role: "user", content: `Long script title: "${backed.title}"\n\nLong script:\n${text.slice(0, 12000)}` }],
     maxTokens: 1600,
     workspaceId,
   });

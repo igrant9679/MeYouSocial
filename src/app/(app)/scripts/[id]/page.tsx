@@ -18,6 +18,8 @@ import { bodyHash } from "@/lib/blog-gates";
 import { StartOverButton } from "./StartOverButton";
 import { AgentPanel } from "./AgentPanel";
 import { StreamButton } from "./StreamButton";
+import { ScriptClaims } from "@/components/ScriptClaims";
+import { scriptSays } from "@/lib/script-claims-run";
 import { ProvenanceChip } from "@/components/ProvenanceChip";
 import { launchAgentAction } from "@/app/actions/agent";
 import { promoteScriptAction } from "@/app/actions/production";
@@ -117,10 +119,14 @@ export default async function CanvasPage({
     </nav>
   );
 
+  // What the words state and nobody gave their writer (2026-12-31): read here, whoever wrote them; not while a run is writing them.
+  const says = activeTab === "script" && hasBody && !inFlight ? await scriptSays(workspace.id, script.id) : null;
+
   // Over the words: the agent's progress, and who last wrote this part (E-VID-13; nothing for text written before stamps existed).
   const above = (
     <>
       {latest && <AgentPanel scriptId={script.id} runId={latest.id} initialStatus={latest.status} />}
+      {says && <ScriptClaims scriptId={script.id} says={says} editor={editor} />}
       {activeTab !== "shots" && (activeTab === "plan" ? script.outlineBy : script.bodyBy) && (
         <div className="flex justify-end" data-provenance-row>
           <ProvenanceChip stamp={activeTab === "plan" ? script.outlineBy : script.bodyBy} what={activeTab === "plan" ? "outline" : "script"} timeZone={tz} />

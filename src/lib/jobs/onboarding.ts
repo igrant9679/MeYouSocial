@@ -1,3 +1,4 @@
+import { inventedIn } from "@/lib/draft-claims";
 import { jobs } from "@/lib/jobs";
 import { keptReply } from "@/lib/jobs/kept-reply";
 import { db } from "@/lib/db";
@@ -381,7 +382,8 @@ export function registerOnboardingJobs() {
         // See the note in onboarding.voice — a model this workspace can reach.
         model: channel.defaultModel ?? "",
         system:
-          "You convert outlier video titles into 10 fresh idea titles for a creator in a related niche, preserving each one's hook structure." +
+          "You convert outlier video titles into 10 fresh idea titles for a creator in a related niche, preserving each one's hook structure. " +
+          "A seed's own figures and results belong to its maker: never carry one over, and never put a figure, a study, a customer's name or a result in a title or a strategy unless the niche, the differentiation or a numbered discussion states it." +
           (heard.signals.length ? " Ideas may also answer the numbered discussions supplied — the questions and complaints people are posting about the niche. " : " ") +
           (await sourcesRule(heard.signals.length > 0)),
         messages: [
@@ -401,6 +403,8 @@ export function registerOnboardingJobs() {
       // seed's outlier figure whichever seed it came from, and a model
       // preamble ("Here are 10 ideas:") became an idea (IDE-04).
       if (completion.provider === "mock") throw new Error("no AI provider this workspace can use answered");
+      const { channelGiven } = await import("@/lib/script-claims-run");
+      const given = `${await channelGiven(channel.workspaceId, channel)}\n${heardText ?? ""}`;
       const items = (() => {
         try {
           const m = completion.content.match(/\[[\s\S]*\]/);
@@ -422,8 +426,11 @@ export function registerOnboardingJobs() {
           evidence: evidenceFor(x.sources, heard.signals),
         }))
         .filter((x) => x.title)
+        // A title that states a figure nobody gave would become the script's.
+        .filter((x) => !inventedIn(x.title, given).length)
+        .map((x) => (x.strategy && inventedIn(x.strategy, given).length ? { ...x, strategy: null } : x))
         .slice(0, 10);
-      if (!lines.length) throw new Error("the model's answer held no ideas in the JSON asked for");
+      if (!lines.length) throw new Error("the model's answer held no ideas in the JSON asked for, or only ones that state a figure nobody gave it");
 
       // Every engine-written idea carries a Topic (Topics as the spine,
       // 2026-09-21): matched by keyword against the workspace's active Topics,

@@ -6724,3 +6724,20 @@ same patterns; `lib/unsourced.ts` runs it over articles at review, final approva
 - On a live article all this changes Publisher's copy; the site changes through Update on WordPress… (the note in Review says so).
 - A claim holds an article that isn't out. At final approval it is in the Inbox too (`heldByMarker` counts the `citations` check).
 - The overview streams it: it reads every body, at most `READ_AT_MOST`.
+
+## ⚠ A script's made-up figures are listed, and never travel on (2026-12-31, the owner's "What's next?")
+
+About ten places write scripts and none was told not to invent. An idea with a made-up budget in its title became a script that repeated
+the figure. `scriptClaims` (`lib/script-claims.ts`, pure, `npm run eval:script-claims`) reads the words with the articles' patterns, whoever wrote
+them, each time the script is opened; `lib/script-claims-run.ts` has the data (`npm run eval:script-claims-db`, a throwaway database). No AI, nothing stored.
+
+- ⚠ The title and the outline vouch for nothing: the AI wrote most of them. What does: Brand, documents, experts, the channel's niche, difference and
+  memory, the plan's answers, the builder's frame, payoffs and sources, attached research.
+- ⚠ Everything written FROM a script reads `backedScript`, never `body`: promotion posts, the blog version, the builder's description, a Short. The
+  exports, the teleprompter and Compose's saved texts are the script as it is; the Publish page says how many statements are open.
+- "It's fine" is `script.claim_fine` (`fineClaims`) in the audit log; a Short keeps what was said of its long script. Only what is listed can be settled.
+- "Say it without this" is a person's press: one sentence, read back, refused when it states another made-up thing; the old text is a version first, and
+  the write is only over the text that was read. Not while an agent run is writing.
+- Every script prompt carries `NOTHING_MADE_UP`, or, for a pass over finished text, "Add no figure, study, quotation, customer or result".
+- A suggestion that states one isn't offered: video ideas (`onboarding.ideas`: a title drops the idea, a strategy is left empty), remixed titles, the
+  builder's titles and hooks. ⚠ A competitor's title never vouches for its own figure. A person's own words are never dropped.

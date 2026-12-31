@@ -22,7 +22,7 @@ const DROPPED = "blog.citation_dropped";
 export type Unsourced = { id: string; title: string; status: string; claims: string[] };
 
 /** What the company says about itself: Brand, its documents, and its experts' answers. */
-async function companyFacts(workspaceId: string): Promise<string> {
+export async function companyFacts(workspaceId: string): Promise<string> {
   const [org, facts, docs, experts] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     db.brandFact.findMany({ where: { workspaceId }, select: { title: true, detail: true } }),

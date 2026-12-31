@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-script-claims",
+    date: "2026-12-31",
+    title: "Check a video script's figures before you film it",
+    body: "A script now lists what it states and nobody gave its writer: a figure, a study, a quotation or a customer's result. Say it's fine, or let the AI rewrite that one sentence without it. Until then the posts, the description and the Shorts made from the script leave it out, and new video ideas no longer arrive with made-up figures.",
+    href: "/studio",
+    cta: "Open Video",
+  },
+  {
     id: "2026-12-31-backed-posts",
     date: "2026-12-31",
     title: "Posts no longer repeat an article's unsourced figures",

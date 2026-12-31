@@ -71,12 +71,15 @@ export async function generatePromoAction(formData: FormData) {
   });
   if (!script) return;
 
+  // Without what the script states and nobody has backed: a promotion post would carry it further.
+  const backed = await (await import("@/lib/script-claims-run")).backedScript(workspace.id, script.id);
   const result = await llm.complete({
     purpose: "script.publish",
     model: script.model ?? script.channel.defaultModel ?? "",
     system: `You produce YouTube publishing assets for the channel "${script.channel.name}" (niche: ${script.channel.nicheDescription}).
-Follow the user instruction below and return ONLY the requested asset, no preamble.`,
-    messages: [{ role: "user", content: `Instruction: ${PROMPTS[kind]}\n\nVideo title: ${script.title}\n\nScript:\n${(script.body ?? "").slice(0, 6000)}` }],
+Follow the user instruction below and return ONLY the requested asset, no preamble.
+State no figure, study, quotation or customer's result that isn't in the script.`,
+    messages: [{ role: "user", content: `Instruction: ${PROMPTS[kind]}\n\nVideo title: ${backed.title}\n\nScript:\n${backed.body.slice(0, 6000)}` }],
     workspaceId: workspace.id,
     timeoutMs: STUDIO_TIMEOUT_MS.rewrite,
   });

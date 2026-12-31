@@ -9,6 +9,7 @@ import { articleFromPromoAction, generatePromoAction } from "@/app/actions/publi
 import { PROMO_POSTS, promoHref } from "@/lib/script-promo";
 import { generateChapterMarkersAction } from "@/app/actions/growth";
 import { CopyButton } from "@/components/CopyButton";
+import { scriptSays } from "@/lib/script-claims-run";
 
 // MU (publish surface) — Export, Teleprompter, Promo, Titles/Tags.
 
@@ -45,6 +46,8 @@ export default async function PublishPage({ params }: { params: Promise<{ id: st
   });
   if (!script) return elsewhereOr404(`/scripts/${id}/publish`);
 
+  const says = script.body ? await scriptSays(workspace.id, script.id) : null;
+  const unbacked = says ? says.claims.length + (says.title ? 1 : 0) : 0;
   const publish = readJson<{ publish?: Record<string, string> }>(script.outline ?? null, {}).publish ?? {};
 
   return (
@@ -60,6 +63,12 @@ export default async function PublishPage({ params }: { params: Promise<{ id: st
           <p className="text-xs text-[var(--mute)]">{script.title}</p>
         </div>
       </div>
+
+      {unbacked > 0 && (
+        <p className="card mb-5 text-sm m-0" data-script-unbacked={unbacked}>
+          <b>{unbacked === 1 ? "One statement in this script has no source." : `${unbacked} statements in this script have no source.`}</b> What you generate here leaves {unbacked === 1 ? "it" : "them"} out; the exports and the teleprompter don&apos;t. <Link href={`/scripts/${id}?tab=script`} className="underline font-semibold">Look at {unbacked === 1 ? "it" : "them"} before filming</Link>
+        </p>
+      )}
 
       {/* Export & Teleprompter row */}
       <section className="card mb-5">

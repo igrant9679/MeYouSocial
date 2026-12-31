@@ -1,12 +1,13 @@
 import { llm } from "@/lib/llm";
 import { placeholderProblem } from "@/lib/studio-ai";
 import { cleanTitle } from "@/lib/list-marker";
+import { inventedIn } from "@/lib/draft-claims";
 
 /**
  * Titles that keep a competitor's hook but change the subject (E-IDE-21).
  * Research turned an outlier into an idea by storing the competitor's own
  * title — their video, not ours. Two or three remixes keep what made it work
- * (the structure, the promise, any number, the tension) and move it onto the
+ * (the structure, the promise, a count of tips, the tension) and move it onto the
  * Topic; the person picks one or keeps the original.
  */
 
@@ -31,12 +32,13 @@ export async function remixTitles(input: { title: string; subject: string; works
   const res = await llm.complete({
     purpose: "ideas.remix",
     model: "",
-    system: "You rewrite video titles for a different subject. Keep the hook — the structure, the promise, any number and the tension — and change what the title is about. Reply with exactly three titles, one per line: no numbering, no quotes, nothing else.",
+    system: "You rewrite video titles for a different subject. Keep the hook — the structure, the promise, a count such as \"7 ways\", and the tension — and change what the title is about. Any other figure, study or result in the title is its maker's own: leave it out, and don't put another in its place. Reply with exactly three titles, one per line: no numbering, no quotes, nothing else.",
     messages: [{ role: "user", content: `Title: ${input.title}\nNew subject: ${input.subject}` }],
     workspaceId: input.workspaceId,
   });
   const problem = placeholderProblem(res, "no titles were suggested");
   if (problem) return { error: problem };
-  const titles = parseRemixes(res.content, input.title);
-  return titles.length ? { titles } : { error: "The AI's answer had no usable titles — keep the original or try again." };
+  // The other channel's own figure isn't ours to state; only what the Topic itself says may stay.
+  const titles = parseRemixes(res.content, input.title).filter((t) => !inventedIn(t, input.subject).length);
+  return titles.length ? { titles } : { error: "The AI's answer had no usable titles: none, or only ones that state a figure nobody gave it. Write your own, or try again." };
 }

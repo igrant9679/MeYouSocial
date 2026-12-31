@@ -107,7 +107,11 @@ export const EXTRA_TOOLS: ExtraTool[] = [
       if (!s) return "no such script (list_scripts)";
       const head = `"${s.title}" [${s.status}] ${s.id}\nChannel: ${s.channel.name} · language ${s.language} · ${s.wordCount} words`;
       const body = (s.body ?? "").trim();
-      if (body) return `${head}\n\n${piece(body, a.from)}`;
+      if (body) {
+        const { claims } = await (await import("@/lib/script-claims-run")).scriptSays(ctx.workspaceId, s.id);
+        const open = claims.length ? `\nStatements with no source (nobody at the company has backed them; don't repeat them as facts):\n${claims.slice(0, 20).map((c) => `- ${c}`).join("\n")}` : "";
+        return `${head}${open}\n\n${piece(body, a.from)}`;
+      }
       return s.outline ? `${head}\n\nNo words yet. Its outline:\n${piece(s.outline, a.from)}` : `${head}\n\n(no words and no outline yet)`;
     },
   },

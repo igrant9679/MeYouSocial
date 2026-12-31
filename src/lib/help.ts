@@ -510,6 +510,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["promo", "description", "tags", "social"],
       },
       {
+        q: "Why does my script say a statement has no source?",
+        a: "Because the script states a figure, a study, a quotation or a customer's result, and nobody gave its writer that. Publisher looks on **Brand**, in your experts' answers, in the channel's description and memory, and in the script's plan and sources. The title and the outline don't count: the AI often wrote those. For each one, press **It's fine** when it's true and may be said, or **Say it without this** and the AI rewrites that one sentence. The script as it was stays under **Versions**. A true figure about your own company belongs on **Brand**: no script lists it then. Until you decide, the posts, the description, the blog version and the Shorts made from the script leave the statement out. The exports and the teleprompter show the script as it is.",
+        links: [{ label: "Open Video", href: "/studio" }, { label: "Open Brand", href: "/brand#different" }],
+        tags: ["script", "figure", "number", "source", "made up", "claim", "statement", "film"],
+      },
+      {
         q: "How do I get YouTube chapter timestamps?",
         a: "Publish page → **YouTube chapter markers** section → **Generate chapters**. Returns `MM:SS Title` lines you can paste into your YouTube description.",
         tags: ["chapters", "timestamps"],

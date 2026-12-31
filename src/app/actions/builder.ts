@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { readJson, writeJson } from "@/lib/db/json";
-import { systemForScript } from "@/lib/canvas/prompts";
+import { NOTHING_MADE_UP, systemForScript } from "@/lib/canvas/prompts";
 import { pickWriterVoice, voiceForWriter } from "@/lib/voice-brief";
 import { countWords, durationSeconds, MAX_WORDS } from "@/lib/canvas/duration";
 import { spokenWords } from "@/lib/script-outline";
@@ -14,6 +14,16 @@ import { cleanTitle } from "@/lib/list-marker";
 import { STUDIO_TIMEOUT_MS, placeholderProblem, templateBlock } from "@/lib/studio-ai";
 import { passStamp } from "@/lib/provenance";
 import type { LLMResponse } from "@/lib/llm";
+import { inventedIn } from "@/lib/draft-claims";
+import { backedScript, scriptGiven } from "@/lib/script-claims-run";
+
+/** Suggestions that state nothing made up; with none left, back to the builder, saying so. */
+async function onlyBacked(workspaceId: string, scriptId: string, list: string[], what: string): Promise<string[]> {
+  const given = await scriptGiven(workspaceId, scriptId);
+  const kept = list.filter((s) => !inventedIn(s, given).length);
+  if (list.length && !kept.length) (await import("next/navigation")).redirect(`/scripts/${scriptId}/builder?flashErr=${encodeURIComponent(`Every ${what} the AI suggested stated a figure or a result nobody gave it, so none is shown. Try again, or write your own.`)}`);
+  return kept;
+}
 
 /** Stop before writing a placeholder (VID-05): back to the builder, saying why. */
 async function refusePlaceholder(scriptId: string, res: LLMResponse, what: string): Promise<void> {
@@ -129,7 +139,7 @@ export async function suggestBuilderTitlesAction(formData: FormData) {
   const completion = await llm.complete({
     purpose: "script.builder",
     model: script.model ?? script.channel.defaultModel ?? "",
-    system: "Produce 6 YouTube title candidates. Each <= 70 chars, distinct angle. One per line.",
+    system: `Produce 6 YouTube title candidates. Each <= 70 chars, distinct angle. One per line. ${NOTHING_MADE_UP}`,
     messages: [{ role: "user", content: `Niche: ${script.channel.nicheDescription}\nFraming: ${JSON.stringify(state.frame)}\nResearch summary: ${state.research.items.map((i) => i.title).join("; ")}\nCurrent working title: ${script.title}` }],
     workspaceId: script.channel.workspaceId,
   });
@@ -137,7 +147,7 @@ export async function suggestBuilderTitlesAction(formData: FormData) {
   // cleanTitle, not /^[*\-\d.\s]+/: the greedy class also ate the sign off a
   // title that opens with one ("-40% in 30 days" → "40% in 30 days"), and left
   // wrapping quotes and ** alone (audit A3).
-  state.titleVariants = completion.content.split("\n").map((s) => cleanTitle(s, 200)).filter(Boolean).slice(0, 6);
+  state.titleVariants = await onlyBacked(script.channel.workspaceId, scriptId, completion.content.split("\n").map((s) => cleanTitle(s, 200)).filter(Boolean).slice(0, 6), "title");
   await save(scriptId, state);
 }
 
@@ -159,12 +169,12 @@ export async function suggestBuilderHooksAction(formData: FormData) {
   const completion = await llm.complete({
     purpose: "script.builder",
     model: script.model ?? script.channel.defaultModel ?? "",
-    system: "Produce 5 distinct opening-hook variations (first 10-15s, spoken). 2-3 sentences each. No preamble. Separated by ---",
+    system: `Produce 5 distinct opening-hook variations (first 10-15s, spoken). 2-3 sentences each. No preamble. Separated by ---. ${NOTHING_MADE_UP}`,
     messages: [{ role: "user", content: `Title: ${state.title || script.title}\nNiche: ${script.channel.nicheDescription}\nFraming: ${JSON.stringify(state.frame)}` }],
     workspaceId: script.channel.workspaceId,
   });
   await refusePlaceholder(scriptId, completion, "no hooks were suggested");
-  state.hookVariants = completion.content.split(/---+/).map((s) => s.trim()).filter(Boolean).slice(0, 5);
+  state.hookVariants = await onlyBacked(script.channel.workspaceId, scriptId, completion.content.split(/---+/).map((s) => s.trim()).filter(Boolean).slice(0, 5), "hook");
   await save(scriptId, state);
 }
 
@@ -297,12 +307,13 @@ export async function regenerateBuilderSectionAction(formData: FormData) {
 export async function generateBuilderPublishAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script, state } = await load(scriptId);
+  const backed = await backedScript(script.channel.workspaceId, scriptId);
 
   const completion = await llm.complete({
     purpose: "script.builder",
     model: script.model ?? script.channel.defaultModel ?? "",
     system: "Return JSON with three fields: description (plain text, 200-300 words), tags (one comma-separated line), metadata (key:value list of 3-5 lines).",
-    messages: [{ role: "user", content: `Title: ${state.title || script.title}\nScript:\n${(script.body ?? "").slice(0, 6000)}` }],
+    messages: [{ role: "user", content: `Title: ${backed.title}\nScript:\n${backed.body.slice(0, 6000)}` }],
     workspaceId: script.channel.workspaceId,
   });
   await refusePlaceholder(scriptId, completion, "the publishing copy was not written");

@@ -178,7 +178,7 @@ export function registerAgentJobs() {
       const retention = await keptReply(ctx, "agent:retention", () => llm.complete({
         purpose: "script.agent",
         ...call,
-        system: "Pass over a YouTube script and improve retention: punch up the hook, add curiosity gaps between sections, ensure every 30s makes a promise or pays one off. PRESERVE voice and structure. Return ONLY the rewritten script.",
+        system: "Pass over a YouTube script and improve retention: punch up the hook, add curiosity gaps between sections, ensure every 30s makes a promise or pays one off. PRESERVE voice and structure. Add no figure, study, quotation, customer or result that the script doesn't have. Return ONLY the rewritten script.",
         messages: [{ role: "user", content: body }],
       }));
       body = real(retention, "retention");

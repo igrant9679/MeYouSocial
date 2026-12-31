@@ -194,6 +194,8 @@ ChatGPT, Claude (web, app, Claude Code) and other AI apps that take an MCP addre
 
 **Clean up older articles.** Articles → Statements with no source → Look at them → **It needs a source** (it becomes a claim: find a source or take it out) or **It's fine**. A true figure of the company's own goes on Brand, which clears it everywhere.
 
+**Check a script before filming.** Open the script → "N statements have no source" → **It's fine** or **Say it without this** (one short AI call; the old text is a version). Posts, descriptions and Shorts made from the script leave unsettled ones out; exports and the teleprompter don't.
+
 **Answer a knowledge question.** Inbox or the article's **Improve it** (under its text) → answer in your own words → it is woven into the article and banked in the Experts profile so it is asked once.
 
 **Telling a client by email.** Settings → Clients → the client → tick Email them when you send them something (off by default; needs their email). One email about five minutes after a send, one reminder in the last day. The client shows whether the last one went; a failed one is not retried.
