@@ -14,7 +14,7 @@ const { comesBack, overAfterOk, readKept } = await import("../src/lib/social/rep
 const {
   ENGAGE_PATH, NO_STATE, readState, engageHref, freshHref, engageReturn, STATE_KIND, buildRows, visibleRows, chipCounts,
   CHIP_LABEL, KIND_LABEL, isOpen, openRef, netOptions, coverage, listsToRead, listNotes, readLine, waitingLine, unseenLine, eventVerb,
-  reviewLine, shortWhen, replyMode, canAssign, stateButtons, deleteMode, commentState,
+  reviewLine, shortWhen, replyMode, canAssign, wholeOrCut, stateButtons, deleteMode, commentState,
 } = V;
 const { stillStands } = await import("../src/lib/social/item-state");
 type EngageState = import("../src/lib/social/engage-view").EngageState;
@@ -263,6 +263,10 @@ check("a review's Set aside takes a reason; a thread's doesn't", stateButtons("r
 check("delete: only where the network allows, and only an admin", deleteMode({ canDelete: true, admin: true }) === "delete" && deleteMode({ canDelete: true, admin: false }) === "admin-removes"
   && deleteMode({ canDelete: false, admin: true }) === null && deleteMode({ canDelete: false, admin: false }) === null);
 check("a comment's own buttons are on other people's comments only", commentState(false) && !commentState(true));
+
+const start = "Every award has conditions, and each one has to be met before the next payment goes out: reports, matching funds";
+check("a post the network cut off says that it goes on", wholeOrCut(`${start}, and`) === `${start}, and…` && wholeOrCut(`${start},`) === `${start}…`);
+check("…and a whole one stays as it is", [`${start}.`, start, `${start} #Grants`, "Come by for bread and"].every((s) => wholeOrCut(s) === s));
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

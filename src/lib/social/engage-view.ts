@@ -142,6 +142,11 @@ const clip = (s: string, n: number) => {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
 };
+/** A network may hand over only the start of a post: one that stops at a comma or a small word shows that it goes on. */
+export const wholeOrCut = (s: string) => {
+  const t = s.trim();
+  return t.length > 80 && /(?:\s(?:and|or|but|the|an?|of|to|for|with|in|on|at|by|from|our|your|their|that|is|are|as)|[,;–—-])$/i.test(t) ? `${t.replace(/[\s,;–—-]+$/, "")}…` : s;
+};
 const time = (iso: string | null) => {
   const t = iso ? new Date(iso).getTime() : NaN;
   return Number.isNaN(t) ? null : t;

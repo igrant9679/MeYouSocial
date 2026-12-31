@@ -45,7 +45,7 @@ import { assignableMembers, savedRepliesFor, windowClosesAt } from "@/lib/inbox-
 import {
   ENGAGE_PATH, SHOWS, CHIP_LABEL, KIND_LABEL, STATE_KIND, readState, engageHref, freshHref, buildRows, visibleRows, chipCounts,
   isOpen, openRef, netOptions, coverage, listsToRead, listNotes, readLine, waitingLine, unseenLine, eventVerb, reviewLine, shortWhen,
-  replyMode, canAssign, stateButtons, deleteMode, commentState, type EngageRow, type NetInfo,
+  replyMode, canAssign, stateButtons, deleteMode, commentState, wholeOrCut, type EngageRow, type NetInfo,
 } from "@/lib/social/engage-view";
 
 /**
@@ -485,7 +485,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
               assign={canAssign("comment") ? <AssignControl kind="comment" targetId={openPost.id} accountId={openPost.accountId} current={assigneeOf("comment", openPost.id)} members={team} back={here} /> : null}
               states={stateButtons("comment", false).shown ? <InboxItemState kind="comment" targetId={openPost.id} back={here} asideBack={listHere} state={itemState("comment", openPost.id)} compact={!stateButtons("comment", false).reason} /> : null}
             />
-            <p className="m-0 rounded-lg px-3 py-2 text-xs text-[var(--slate)] whitespace-pre-wrap line-clamp-3" style={{ background: "var(--zebra)" }} data-open-post-text>{openPost.content}</p>
+            <p className="m-0 rounded-lg px-3 py-2 text-xs text-[var(--slate)] whitespace-pre-wrap line-clamp-3" style={{ background: "var(--zebra)" }} data-open-post-text>{wholeOrCut(openPost.content)}</p>
             {(() => {
               // E-SOC-17: a single comment can be set aside here (spam, or nothing to say) — our memory only; it stays on
               // the post unless an admin deletes it.
