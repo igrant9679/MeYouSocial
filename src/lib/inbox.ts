@@ -223,13 +223,13 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     take: 10,
     select: { id: true, title: true, status: true, updatedAt: true },
   });
-  /** At final approval with a marker in the text: its claims are listed below, where a person can source or drop each. */
+  /** At final approval with a marker in the text, or a claim nobody has sourced yet: its claims are listed below, where a person can source or drop each. */
   const heldByMarker: string[] = [];
   for (const post of finals) {
     const hold = await publishHold(workspaceId, post.id);
     if (!hold?.stops.length) continue;
     const failing = hold.stops.map((c) => c.label);
-    if (hold.stops.some((c) => c.id === "needs-source")) heldByMarker.push(post.id);
+    if (hold.stops.some((c) => c.id === "needs-source" || c.id === "citations")) heldByMarker.push(post.id);
     const [unverified, openQuestions] = await Promise.all([
       db.blogCitation.count({ where: { postId: post.id, verified: false } }),
       db.blogFinding.count({ where: { postId: post.id, kind: "knowledge", status: "open" } }),
