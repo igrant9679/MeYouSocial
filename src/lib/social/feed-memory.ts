@@ -1,5 +1,5 @@
 import { cleanReply } from "@/lib/social/fit-post";
-import { sameWords } from "@/lib/sentences";
+import { sameWords, sentencesOf } from "@/lib/sentences";
 
 /**
  * What the post writer knows about the company's own feed (31 December 2026): the posts that did well, and the latest
@@ -45,7 +45,17 @@ export const examplesFor = (examples: Example[], topicId: string | null): Exampl
 
 /** A post's own words: no links, no hashtags, one line. */
 export const bare = (text: string): string => text.replace(/https?:\/\/\S+/gi, " ").replace(/(^|\s)#[\p{L}\p{N}_]+/gu, " ").replace(/\s+/g, " ").trim();
-const quoted = (t: string) => `"${bare(t).slice(0, 280).replace(/"/g, "'")}"`;
+
+/** A post's whole sentences, up to `max` characters: before 24 November 2026 posts went out cut in half, and nobody should learn that from them. */
+export function wholeSentences(text: string, max = 280): string {
+  let out = "";
+  for (const s of sentencesOf(bare(text))) {
+    if (out && (!/(?:[.!?…。！？]["'”’)\]]*|\p{Extended_Pictographic}\uFE0F?)$/u.test(s.trim()) || out.length + s.length >= max)) break;
+    out = `${out} ${s.trim()}`.trim();
+  }
+  return out.slice(0, max);
+}
+const quoted = (t: string) => `"${wholeSentences(t).replace(/"/g, "'")}"`;
 
 export function workedBlock(examples: Example[], usual: number | null): string | null {
   if (!examples.length) return null;

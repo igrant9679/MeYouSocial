@@ -6850,5 +6850,6 @@ Each post was written as if it were the first: a feed closed on the same sentenc
 - A repeated phrase costs one more call at most and stops no post; nearly the same post twice is not stored, and the idea stays approved.
 - Not a repeat: a name, small words, hashtags, a link, words across two sentences, and what the idea itself says (`brief`).
 - ⚠ Did well needs evidence: 12 measured posts, twice the median AND 5 engagements, three days old. A best of a handful is chance.
+- What the writer is shown ends on a whole sentence (`wholeSentences`): posts from before 24 November 2026 went out cut in half.
 - What a person left out is `social:examples_left_out` (ids, `BOOKKEEPING` in `setting-history.ts`; the audit log has its own two lines).
 - A read that fails costs the writer this, never the post.
