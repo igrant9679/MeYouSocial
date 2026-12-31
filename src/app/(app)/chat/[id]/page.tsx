@@ -8,12 +8,15 @@ import { postMessageAction, addChatContextAction } from "@/app/actions/chat";
 import { UploadButton } from "@/components/UploadButton";
 import { PromptLibrary } from "@/components/PromptLibrary";
 import { MarkdownMessage } from "@/components/MarkdownMessage";
+import { DeleteButton } from "@/components/DeleteButton";
+import { contextName } from "@/lib/chat-attach";
 
 // Chat thread (MU-07)./11 — messages with channel context.
 
 export default async function ChatThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { workspace } = await requireMembership();
+  const { workspace, membership } = await requireMembership();
+  const editor = membership.role !== "VIEWER";
   const chat = await db.chat.findFirst({
     where: { id, channel: { workspaceId: workspace.id } },
     include: {
@@ -120,20 +123,16 @@ export default async function ChatThreadPage({ params }: { params: Promise<{ id:
             {chat.contextItems.map((c) => (
               <li key={c.id} className="border-t border-[var(--line)] first:border-t-0 py-2 text-xs flex items-center gap-2">
                 <span className="font-mono uppercase text-micro tracking-wider px-1.5 py-0.5 rounded" style={{ background: "var(--accent-soft)", color: "var(--accent-on)" }}>{c.kind.replace("_", " ")}</span>
-                <span className="flex-1 truncate font-mono" title={c.ref}>{c.ref}</span>
+                <span className="flex-1 min-w-0 truncate font-mono" title={c.ref.slice(0, 600)}>{contextName(c)}</span>
+                {editor && <DeleteButton kind="chatContext" id={c.id} name={contextName(c)} returnTo={`/chat/${chat.id}`} label="Take off" iconOnly warning={c.kind === "upload" ? "The AI no longer reads it in this chat. The file stays under the channel's Research." : "The AI no longer reads it in this chat."} />}
               </li>
             ))}
           </ul>
 
-          <form action={addChatContextAction} className="flex flex-col gap-2">
+          <form data-keep={`chat-context:${chat.id}`} action={addChatContextAction} className="flex flex-col gap-2">
             <input type="hidden" name="chatId" value={chat.id} />
-            <select name="kind" className="border border-[var(--line-2)] rounded-md p-1.5 text-xs">
-              <option value="youtube_url">YouTube URL</option>
-              <option value="web_url">Web URL</option>
-              <option value="text">Pasted text</option>
-            </select>
-            <input name="ref" required placeholder="paste URL or text" className="border border-[var(--line-2)] rounded-md p-2 text-xs" />
-            <button type="submit" className="btn sm self-end">Add</button>
+            <textarea name="ref" required rows={3} aria-label="A link or text to attach" placeholder="Paste a YouTube link, a page's address, or text" className="border border-[var(--line-2)] rounded-md p-2 text-xs" />
+            <SubmitButton className="btn sm self-end" pendingText="Adding…">Add</SubmitButton>
           </form>
 
           <div className="border-t border-[var(--line)] mt-3 pt-3">

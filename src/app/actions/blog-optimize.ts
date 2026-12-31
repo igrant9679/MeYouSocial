@@ -122,8 +122,8 @@ export async function addKeyTakeawaysAction(formData: FormData) {
 export async function addSitePageAction(formData: FormData) {
   const url = String(formData.get("url") ?? "").trim();
   const title = String(formData.get("title") ?? "").trim();
-  if (!/^https?:\/\//.test(url) || !title) return;
   const { workspace } = await requireRole("EDITOR");
+  if (!/^https?:\/\//i.test(url) || !title) redirect(`/website?open=pages&err=${encodeURIComponent("The page wasn't added: give its whole address, starting with https://, and its title.")}`);
   await db.sitePage.upsert({
     where: { workspaceId_url: { workspaceId: workspace.id, url } },
     update: { title, topic: String(formData.get("topic") ?? "").trim() || null },

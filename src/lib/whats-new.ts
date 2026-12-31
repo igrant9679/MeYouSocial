@@ -45,6 +45,13 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-forms-answer",
+    date: "2026-12-31",
+    title: "A form that refuses your words says why",
+    body: "A chat message or pasted text that was too long, a WordPress address without https and a few others were dropped without a word. Each now says what was wrong and how long it may be, and your words stay in the box. In a script's chat you paste a link or text in one box, and can take an attached item off again. A mistyped WordPress password no longer replaces a connection that works.",
+    href: "/website?open=connection",
+  },
+  {
     id: "2026-12-31-buttons-say",
     on: ["/blog"],
     date: "2026-12-31",

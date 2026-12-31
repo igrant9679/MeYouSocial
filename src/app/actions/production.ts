@@ -42,6 +42,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeJson } from "@/lib/db/json";
+import { pressSays } from "@/lib/press-says";
 import { isUploadStep, readChecklist } from "@/lib/upload-checklist";
 
 // All Phase 5 actions: ContentProject lifecycle, Tasks, Calendar, Assets, Swipes, Wiki.
@@ -267,7 +268,7 @@ export async function createTaskAction(formData: FormData) {
     dueDate: formData.get("dueDate") || undefined,
     contentProjectId: formData.get("contentProjectId") || undefined,
   });
-  if (!parsed.success) return;
+  if (!parsed.success) return pressSays("/production/tasks?add=1", "err", "The task wasn't added: its title can be 200 characters and its description 2,000.");
   // The project and the assignee are this workspace's, or the task isn't made
   // (audit SEC-18: both were taken on trust from the form).
   if (parsed.data.contentProjectId && !(await db.contentProject.findFirst({ where: { id: parsed.data.contentProjectId, channel: { workspaceId: workspace.id } }, select: { id: true } }))) return;

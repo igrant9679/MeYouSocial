@@ -7009,3 +7009,7 @@ briefs, the draft button, the voiceover and others ended in a bare `return;`: pa
 - A section's rewrite replaced the whole section, pictures included. `keepFromSection` puts back what the answer left out and counts the links that went.
 - Title ideas are written from `backedBody` / `backedTitle`, and one that states a figure nobody gave is dropped.
 - An article that can't move on names the required checks that fail.
+- ⚠ **A form that refuses what was typed says so**: no action ends a failed `safeParse` with a bare `return;` (the eval reads for it). A chat message over 10,000 characters and pasted text over 4,000 vanished.
+- What is attached to a script's chat is read from what was typed (`readAttached`, `lib/chat-attach.ts`): a link, else words with their lines kept. An item comes off through the delete registry (`chatContext`), which leaves the uploaded file under Research.
+- ⚠ Saving a WordPress connection that fails its test never replaces one that works (`connectWordPressAction`), and says why in words (`refusedLine`, `lib/wordpress.ts`).
+- The script chat and Elsie's channel brief are told the voice by `voiceForWriter`, never the stored JSON; the chat is told the date (`todayRule`).

@@ -453,4 +453,5 @@ export async function generateVoiceoverAction(formData: FormData) {
     meta: { provider: out.provider, isAudio: out.isAudio, voice: out.voice ?? null, source: fromScript ? "script" : "scenes", timedWords: out.words?.length ?? 0 },
   });
   revalidatePath(`/videos/${id}`);
+  pressSays(`/videos/${id}`, "ok", out.isAudio ? "The voiceover is ready. Listen to it under Voiceover, then render or assemble the video with it." : "No voice provider is set, so the words were kept as text and nothing was spoken. Settings → Keys turns one on.");
 }

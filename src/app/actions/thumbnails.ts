@@ -156,7 +156,7 @@ export async function cloneThumbnailAction(formData: FormData) {
     title: formData.get("title"),
     referenceUrl: formData.get("referenceUrl"),
   });
-  if (!parsed.success) return;
+  if (!parsed.success) return pressSays("/thumbnails?mode=clone", "err", "Nothing was drawn: give the thumbnail to copy (a link of up to 2,000 characters) and a title of up to 200.");
   const { workspace, user } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: parsed.data.channelId, workspaceId: workspace.id } });
   if (!channel) return;

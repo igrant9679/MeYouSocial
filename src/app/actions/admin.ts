@@ -28,7 +28,7 @@ export async function updateWorkspaceSettingsAction(formData: FormData) {
     defaultModel: formData.get("defaultModel") || undefined,
     defaultLanguage: formData.get("defaultLanguage") || undefined,
   });
-  if (!parsed.success) return;
+  if (!parsed.success) return redirect(`/admin/settings?flashErr=${encodeURIComponent("Nothing was saved: the workspace's name can be 1 to 120 characters.")}`);
   // Only a model that can write here (audit SET-01); the stored one may stay.
   const problem = await modelChoiceProblem(parsed.data.defaultModel, workspace.id, workspace.defaultModel);
   if (problem) redirect(`/admin/settings?flashErr=${encodeURIComponent(`Nothing was saved. ${problem}`)}`);
@@ -83,7 +83,7 @@ export async function updateSoftLimitsAction(formData: FormData) {
     agentRunsPerUserMonth:  formData.get("agentRunsPerUserMonth")  || undefined,
     channels:               formData.get("channels")               || undefined,
   });
-  if (!parsed.success) return;
+  if (!parsed.success) return redirect(`/admin/limits?flashErr=${encodeURIComponent("Nothing was saved: each limit is a whole number, 0 or more.")}`);
   await db.workspace.update({
     where: { id: workspace.id },
     data: {

@@ -5,6 +5,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { failureSays, pressSays } from "../src/lib/press-says";
 import { keepFromSection } from "../src/lib/richtext";
+import { contextName, PASTED_MAX, readAttached, tooLongMessage } from "../src/lib/chat-attach";
+import { refusedLine } from "../src/lib/wordpress";
 
 let n = 0, bad = 0;
 const check = (what: string, ok: boolean, got?: unknown) => { n++; if (!ok) { bad++; console.error(`  ✗ ${what}`, got ?? ""); } };
@@ -26,6 +28,16 @@ const same = keepFromSection(WAS, WAS.replace("Use", "Take"));
 check("what the answer kept is not doubled", same.pictures === 0 && same.linksGone === 0 && same.html === WAS.replace("Use", "Take"), same);
 check("a section without a paragraph gets its picture at the end", keepFromSection(WAS, "<h2>Flour</h2>").html.endsWith('<img src="/x/oven.jpg">'));
 
+const kind = (t: string) => { const r = readAttached(t); return "kind" in r ? `${r.kind} ${r.ref}` : "problem"; };
+check("a chat's link is told by its address", kind(" https://youtu.be/abc ") === "youtube_url https://youtu.be/abc" && kind("https://www.youtube.com/watch?v=1") === "youtube_url https://www.youtube.com/watch?v=1" && kind("https://example.com/a") === "web_url https://example.com/a");
+check("an address without https is still a link; one that only sounds like YouTube is a page", kind("example.com/a") === "web_url https://example.com/a" && kind("https://notyoutube.com/x").startsWith("web_url"));
+check("⚠ words stay words, lines and all, a link among them too", kind("First line.\r\nSee https://youtu.be/abc") === "text First line.\nSee https://youtu.be/abc" && kind("Hello") === "text Hello" && kind("e.g.") === "text e.g.");
+const long = readAttached("a b".repeat(5000));
+check("⚠ text that is too long is refused with both numbers, never dropped", "problem" in long && long.problem.includes("15,000") && long.problem.includes(PASTED_MAX.toLocaleString("en-US")) && tooLongMessage(10_500).includes("10,500"), long);
+check("nothing typed is said", "problem" in readAttached("  "));
+check("an attached item has a name", contextName({ kind: "upload", ref: "r1", metadata: '{"title":"Plan.pdf"}' }) === "Plan.pdf" && contextName({ kind: "upload", ref: "r1", metadata: "{" }) === "An uploaded file" && contextName({ kind: "text", ref: "One\ntwo" }) === "One two");
+check("why a site refused is said in words", /application password/.test(refusedLine("HTTP 401 from /users/me")) && /403/.test(refusedLine("HTTP 403 from /users/me")) && /404/.test(refusedLine("HTTP 404 from /users/me")) && /500/.test(refusedLine("HTTP 500 from /users/me")) && /15 seconds/.test(refusedLine("The operation was aborted due to timeout")) && /couldn't be reached/.test(refusedLine("fetch failed")));
+
 const DIR = "src/app/actions/";
 const ASKS = /\bllm\.complete\(|\bimages\.generate\(|\.speak\(|\baskAboutImage\(/;
 const SPEAKS = /redirect|pressSays\(|voiceBack\(|refusePlaceholder\(|backToOptimize\(|return \{|return [a-z"`]/;
@@ -37,8 +49,12 @@ const asking = actions.filter((a) => ASKS.test(a.body));
 check("the actions are found", actions.length > 300 && asking.length > 20, [actions.length, asking.length]);
 const paused = actions.filter((a) => /isGloballyPaused\([^\n]*\)\) return;/.test(a.body)).map((a) => a.name);
 check("⚠ a press refused because everything is paused says so", !paused.length, paused);
+/** Its only rule is that the fields are there: nothing a person types is refused. */
+const UNTYPED = ["onboarding.ts saveCompetitorsAction"];
 /** Says it in the conversation itself: the answer that stands there is "No answer: …". */
 const IN_ITS_OWN_WAY = ["chat.ts postMessageAction"];
+const swallowed = actions.filter((a) => /\.success\) return;/.test(a.body)).map((a) => a.name).filter((x) => !UNTYPED.includes(x));
+check("⚠ words a form refuses are answered, never swallowed", !swallowed.length, swallowed);
 const quiet = asking.filter((a) => !IN_ITS_OWN_WAY.includes(a.name)).filter((a) => /^\s*(?:if \([^\n]*\) )?return;/m.test(a.body.slice(a.body.search(ASKS)))).map((a) => a.name);
 check("⚠ no press ends without a word once the AI was asked", !quiet.length, quiet);
 const mute = asking.filter((a) => !SPEAKS.test(a.body)).map((a) => a.name);

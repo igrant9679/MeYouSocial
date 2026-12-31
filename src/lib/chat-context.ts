@@ -1,3 +1,4 @@
+import { PASTED_MAX } from "@/lib/chat-attach";
 import { db } from "@/lib/db";
 
 const UPLOAD_CONTEXT_CHARS = 12_000;
@@ -8,7 +9,7 @@ const UPLOAD_CONTEXT_CHARS = 12_000;
  * nothing to read, so it wrote as if it had (ENG-14).
  */
 export async function contextText(c: { kind: string; ref: string }, workspaceId: string): Promise<string> {
-  if (c.kind === "text") return `[pasted text]\n${c.ref.slice(0, 4000)}`;
+  if (c.kind === "text") return `[pasted text]\n${c.ref.slice(0, PASTED_MAX)}`;
   if (c.kind === "upload") {
     const src = await db.researchSource.findFirst({ where: { id: c.ref, channel: { workspaceId } }, select: { title: true, content: true, readState: true } });
     if (!src) return "[upload] (no longer available)";

@@ -1,3 +1,4 @@
+import { contextName } from "@/lib/chat-attach";
 import { db } from "@/lib/db";
 import type { Role } from "@prisma/client";
 import { withdrawInvitationsFor } from "@/lib/invitations";
@@ -30,7 +31,7 @@ export type DeletableKind =
   | "task" | "asset" | "wikiDoc" | "audienceSubmission" | "audienceAvatar"
   | "invitation" | "membership" | "zernioAccount" | "workspace" | "campaign"
   | "zernioComment" | "brandFact" | "brandDocument" | "socialIdea"
-  | "specialDay" | "captionBatch" | "rssFeed" | "mediaItem" | "socialPost" | "topic" | "socialTemplate" | "chartNote" | "reportSchedule" | "clientPage";
+  | "specialDay" | "captionBatch" | "rssFeed" | "mediaItem" | "socialPost" | "topic" | "socialTemplate" | "chartNote" | "reportSchedule" | "clientPage" | "chatContext";
 
 export type DeletableTarget = { id: string; name: string };
 
@@ -119,6 +120,23 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
     },
     redirectTo: () => "/admin/channels",
     revalidate: ["/admin/channels", "/channels", "/"],
+  },
+
+  // Something attached to a script's chat: every reply read it, and nothing could take a wrong one off (2026-12-31).
+  // The file behind an upload is the channel's research, and stays.
+  chatContext: {
+    label: "attached item",
+    role: "EDITOR",
+    async find(id, workspaceId) {
+      const c = await db.chatContext.findFirst({ where: { id, chat: { channel: { workspaceId } } }, select: { id: true, kind: true, ref: true, metadata: true } });
+      return c ? { id: c.id, name: contextName(c) } : null;
+    },
+    async remove(id, workspaceId) {
+      const c = await db.chatContext.findFirst({ where: { id, chat: { channel: { workspaceId } } }, select: { kind: true, ref: true, metadata: true } });
+      await db.chatContext.deleteMany({ where: { id, chat: { channel: { workspaceId } } } });
+      return `Taken off the chat: “${c ? contextName(c) : "the item"}”. The AI no longer reads it here.`;
+    },
+    revalidate: [],
   },
 
   // A workspace Topic (E-IDE-06). Deleting it takes the TAG off everything that

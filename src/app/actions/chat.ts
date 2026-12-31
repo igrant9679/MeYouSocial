@@ -3,7 +3,6 @@
 import { WENT } from "@/lib/typed-keep";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
@@ -11,30 +10,28 @@ import { llm, resolveUsableModel } from "@/lib/llm";
 import { cleanTitle } from "@/lib/list-marker";
 import { softLimitProblem } from "@/lib/soft-limits";
 import { NOTHING_MADE_UP } from "@/lib/canvas/prompts";
+import { MESSAGE_MAX, readAttached, tooLongMessage } from "@/lib/chat-attach";
+import { noAnswerSays, pressSays } from "@/lib/press-says";
+import { todayRule } from "@/lib/prompt-date";
+import { endAtSentence } from "@/lib/sentence-cut";
+import { getPostingTimeZone } from "@/lib/social/slots";
+import { pickWriterVoice, VOICE_CHARS, voiceForWriter } from "@/lib/voice-brief";
 
 // createChatAction retired 2026-09-09: the ideation chat is the assistant now.
 // What remains serves the canvas chat that belongs to a script (/chat/<id>).
 
-const postSchema = z.object({
-  chatId: z.string(),
-  content: z.string().min(1).max(10_000),
-});
-
 /** Post a message, gather context, get an LLM response with conversation history. */
 export async function postMessageAction(formData: FormData) {
-  const parsed = postSchema.safeParse({
-    chatId: formData.get("chatId"),
-    content: formData.get("content"),
-  });
-  if (!parsed.success) return;
+  const chatId = String(formData.get("chatId"));
+  const content = String(formData.get("content") ?? "").replace(/\r\n/g, "\n");
   const { user, workspace } = await requireRole("EDITOR");
 
   const chat = await db.chat.findFirst({
-    where: { id: parsed.data.chatId, channel: { workspaceId: workspace.id } },
+    where: { id: chatId, channel: { workspaceId: workspace.id } },
     include: {
       channel: {
         include: {
-          voiceProfiles: { where: { isDefault: true } },
+          voiceProfiles: { orderBy: { createdAt: "asc" } },
           audience: true,
           memory: { orderBy: { createdAt: "asc" } },
           research: { where: { starred: true }, take: 6, orderBy: { createdAt: "desc" } },
@@ -43,22 +40,25 @@ export async function postMessageAction(formData: FormData) {
       // The latest thirty (ENG-11); put back in order where the history is built.
       messages: { orderBy: { createdAt: "desc" }, take: 30 },
       contextItems: true,
+      script: { select: { voiceProfileId: true } },
     },
   });
   if (!chat) return;
+  if (!content.trim()) pressSays(`/chat/${chat.id}`, "err", "Your message was empty, so nothing was sent.");
+  if (content.length > MESSAGE_MAX) pressSays(`/chat/${chat.id}`, "err", tooLongMessage(content.length));
 
   // Persist user message
   await db.chatMessage.create({
-    data: { chatId: chat.id, role: "user", content: parsed.data.content },
+    data: { chatId: chat.id, role: "user", content: content },
   });
 
   // Detect intent ( — "turn this into a script" creates a Script + opens Canvas)
-  const turnIntoScript = /turn (this|that|it) into (a |the )?script|make (this|that|it) a script|write (this|that) (as|into) a script/i.test(parsed.data.content);
+  const turnIntoScript = /turn (this|that|it) into (a |the )?script|make (this|that|it) a script|write (this|that) (as|into) a script/i.test(content);
 
   // answer in-chat outlier requests via Intel data
   // quick web search
   let extraContext = "";
-  if (/outlier|outliers|long-form outlier|top \d+ about/i.test(parsed.data.content)) {
+  if (/outlier|outliers|long-form outlier|top \d+ about/i.test(content)) {
     const { db } = await import("@/lib/db");
     const top = await db.intelVideo.findMany({
       where: { outlierScore: { gte: 2 }, intelChannel: { workspaceId: workspace.id } },
@@ -68,7 +68,7 @@ export async function postMessageAction(formData: FormData) {
     });
     extraContext += "\n[ outliers from indexed Intel]\n" + top.map((v) => `- ${v.outlierScore?.toFixed(1)}x ${v.title} (${v.intelChannel.name})`).join("\n");
   }
-  const webMatch = parsed.data.content.match(/\/(search|web)\s+(.+)/i);
+  const webMatch = content.match(/\/(search|web)\s+(.+)/i);
   if (webMatch) {
     const { getSearchProvider } = await import("@/lib/search");
     const { provider: webSearch, real } = await getSearchProvider(workspace.id);
@@ -83,7 +83,9 @@ export async function postMessageAction(formData: FormData) {
   }
 
   // Build system + context preamble ( — audience injected into chat)
-  const voice = chat.channel.voiceProfiles[0];
+  // The voice in plain words, the script's own choice first, as every other script path is told it (lib/voice-brief.ts):
+  // this pasted the stored JSON, whose first 600 characters are the setup's starting settings.
+  const voice = endAtSentence(voiceForWriter(pickWriterVoice(chat.channel.voiceProfiles, chat.script?.voiceProfileId)?.data), VOICE_CHARS.outline);
   const audienceKQ = readJson<string[]>(chat.channel.audience?.keyQuestions ?? null, []);
   // What each attached item actually SAYS — a bare URL or a research id gave
   // the model nothing to read, so it wrote as if it had (ENG-14).
@@ -97,7 +99,8 @@ export async function postMessageAction(formData: FormData) {
   const system = `You are an editor for the YouTube channel "${chat.channel.name}" (niche: ${chat.channel.nicheDescription}).
 Differentiation: ${chat.channel.differentiation ?? "—"}
 Audience key questions: ${audienceKQ.slice(0, 5).join(" · ")}
-Voice profile (truncated): ${(voice?.data ?? "").slice(0, 600)}
+Voice profile (truncated): ${voice}
+${todayRule(new Date(), await getPostingTimeZone(workspace.id))}
 ${memoryLines ? `\nChannel Memory (durable facts — ALWAYS respect these):\n${memoryLines}\n` : ""}
 ${starredResearch ? `\nStarred research (persisted across all scripts,):\n${starredResearch}\n` : ""}${extraContext}
 Attached context items:
@@ -115,7 +118,7 @@ ${NOTHING_MADE_UP}`;
     purpose: "chat",
     model,
     system,
-    messages: [...history, { role: "user", content: parsed.data.content }],
+    messages: [...history, { role: "user", content: content }],
     workspaceId: workspace.id,
   });
 
@@ -123,7 +126,7 @@ ${NOTHING_MADE_UP}`;
   // the assistant's answer.
   if (reply.provider === "mock") {
     await db.chatMessage.create({
-      data: { chatId: chat.id, role: "assistant", content: "(No answer: no AI provider this workspace can use replied — a key is missing under Settings → Keys, or the provider is down. Nothing was written.)", model: null },
+      data: { chatId: chat.id, role: "assistant", content: `(${await noAnswerSays(workspace.id, "No answer.")})`, model: null },
     });
     revalidatePath(`/chat/${chat.id}`);
     return;
@@ -141,7 +144,7 @@ ${NOTHING_MADE_UP}`;
       purpose: "chat",
       model,
       system: "Synthesize the discussion into a working script title.",
-      messages: history.concat([{ role: "user", content: parsed.data.content }]),
+      messages: history.concat([{ role: "user", content: content }]),
       workspaceId: workspace.id,
     });
     // The model's first line is routinely "**Title**" or "- Title" (audit A3).
@@ -163,25 +166,13 @@ ${NOTHING_MADE_UP}`;
   revalidatePath(`/chat/${chat.id}`);
 }
 
-const contextSchema = z.object({
-  chatId: z.string(),
-  kind: z.enum(["youtube_url", "web_url", "text"]),
-  ref: z.string().min(1).max(4000),
-});
-
-/** Attach a YouTube URL / web URL / pasted text as conversation context. */
+/** Attach a link or pasted text as conversation context: what it is, is read from what was typed (lib/chat-attach.ts). */
 export async function addChatContextAction(formData: FormData) {
-  const parsed = contextSchema.safeParse({
-    chatId: formData.get("chatId"),
-    kind: formData.get("kind"),
-    ref: formData.get("ref"),
-  });
-  if (!parsed.success) return;
   const { workspace } = await requireRole("EDITOR");
-  const chat = await db.chat.findFirst({ where: { id: parsed.data.chatId, channel: { workspaceId: workspace.id } } });
+  const chat = await db.chat.findFirst({ where: { id: String(formData.get("chatId")), channel: { workspaceId: workspace.id } }, select: { id: true } });
   if (!chat) return;
-  await db.chatContext.create({
-    data: { chatId: chat.id, kind: parsed.data.kind, ref: parsed.data.ref },
-  });
+  const said = readAttached(String(formData.get("ref") ?? ""));
+  if ("problem" in said) return pressSays(`/chat/${chat.id}`, "err", said.problem);
+  await db.chatContext.create({ data: { chatId: chat.id, kind: said.kind, ref: said.ref } });
   revalidatePath(`/chat/${chat.id}`);
 }
