@@ -6169,6 +6169,8 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
   came back with `?err=` (`keep.failed`), when it comes back ("didn't go out"). In the editor a kept post carries the
   post's `updatedAt` (`version`): changes come back only onto that same version; a newer post lets them go — quietly
   after our own save, with `STALE_LINE` otherwise. ⚠ Never put kept words over a post that changed since.
+- ⚠ **A refused save stays in the editor** (2026-12-31, `updateSocialPostAction`): `backTo` there is the editor with `flashErr`, over the words as they stand; only `done`
+  (saved, or a post that can't be edited any more) goes to the list. It used to land on Drafts, away from what had to be changed.
 - **Compose opened to start from something** (a template, `?media=`) never has a kept post put over it: it is offered
   (`offerLine`, Open it instead) and replaced once the new one is changed.
 - **The send menu and a kept choice ask the same rule**: `whenAllowed` / `WHEN_ORDER` build `sendChoices`.

@@ -653,11 +653,14 @@ async function loadEditablePost(workspaceId: string, id: string) {
 
 export async function updateSocialPostAction(formData: FormData) {
   // Back to the list the editor was opened from (Queue, Drafts…), else the Calendar.
-  const backTo: Flash = safeListBack(formData.get("back")) ? listBack(formData) : tabFlash("/social/calendar");
+  const list = safeListBack(formData.get("back"));
+  const done: Flash = list ? listBack(formData) : tabFlash("/social/calendar");
+  // A refusal stays in the editor, over the words as they stand: it says what to change there.
+  const backTo: Flash = (msg) => redirect(`/social/${encodeURIComponent(id)}/edit?${list ? `back=${encodeURIComponent(list)}&` : ""}flashErr=${encodeURIComponent(msg)}`);
   const id = String(formData.get("id") ?? "");
   const { workspace, user, membership } = await requireRole("EDITOR");
   const post = await loadEditablePost(workspace.id, id);
-  if (!post) backTo("That post can't be edited — it has already been sent or doesn't exist.");
+  if (!post) done("That post can't be edited — it has already been sent or doesn't exist.");
   const before = reviewedContent(post!);
 
   const text = String(formData.get("text") ?? "").trim();
@@ -901,7 +904,7 @@ export async function updateSocialPostAction(formData: FormData) {
   }
 
   revalidatePath("/social", "layout");
-  backTo(
+  done(
     approval === "pending"
       ? "Saved — it's waiting for approval before it can go out."
       : when === "queue"
