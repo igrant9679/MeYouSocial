@@ -86,6 +86,8 @@ export function SlidesCard({ postId, stored, article, live, source, editor, made
   const n = text?.slides.length ?? 0;
   // The pictures are of the slides as they were kept; one added since has none yet.
   const drawn = kept?.slides.length ?? 0;
+  // A new slide goes in before the last, so the last one keeps the last picture. 0 = not drawn yet.
+  const pictureOf = (i: number) => (i === n - 1 ? drawn : i < drawn - 1 ? i + 1 : 0);
   return (
     <details id="slides" className="card group/s scroll-mt-24 !py-2.5" data-slides={kept ? "written" : "none"}>
       <summary className="cursor-pointer list-none flex items-center gap-2 text-sm">
@@ -104,18 +106,18 @@ export function SlidesCard({ postId, stored, article, live, source, editor, made
             <ol className="m-0 p-0 list-none grid grid-cols-1 @3xl:grid-cols-2 gap-3">
               {text.slides.map((s, i) => (
                 <li key={i} className="flex gap-3 min-w-0" data-slide={i + 1}>
-                  {i < drawn ? (
-                    <a href={`/api/blog/${postId}/slides/${i + 1}.jpg?v=${kept.at}`} target="_blank" rel="noreferrer" title="See it full size" className="shrink-0 self-start">
+                  {pictureOf(i) ? (
+                    <a href={`/api/blog/${postId}/slides/${pictureOf(i)}.jpg?v=${kept.at}`} target="_blank" rel="noreferrer" title="See it full size" className="shrink-0 self-start">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/blog/${postId}/slides/${i + 1}.jpg?v=${kept.at}`} alt={`Slide ${i + 1}, full size`} loading="lazy" width={1080} height={1350} className="w-32 h-40 rounded-lg border border-[var(--line)]" />
+                      <img src={`/api/blog/${postId}/slides/${pictureOf(i)}.jpg?v=${kept.at}`} alt={`Slide ${i + 1}, full size`} loading="lazy" width={1080} height={1350} className="w-32 h-40 rounded-lg border border-[var(--line)]" />
                     </a>
                   ) : <span className="w-32 h-40 shrink-0 rounded-lg border border-dashed border-[var(--line)] grid place-items-center text-2xs text-[var(--mute)] text-center p-2">Drawn once it has a heading</span>}
                   <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                     {editor ? (
                       <>
-                        <input value={s.heading} maxLength={HEADING_MAX} readOnly={locked} aria-label={`Heading of slide ${i + 1}`} placeholder="Heading" className="w-full text-xs font-semibold"
-                          onChange={(e) => put(text.slides.map((x, j) => (j === i ? { ...x, heading: e.target.value } : x)))} onBlur={() => !locked && text.slides.every((x) => x.heading.trim()) && save(text)} />
-                        <textarea dir="auto" value={s.text} maxLength={TEXT_MAX} rows={4} readOnly={locked} aria-label={`Text of slide ${i + 1}`} placeholder="Text (can be empty)" className="w-full text-xs"
+                        <textarea dir="auto" value={s.heading} maxLength={HEADING_MAX} rows={2} readOnly={locked} aria-label={`Heading of slide ${i + 1}`} placeholder="Heading" className="w-full text-xs font-semibold field-sizing-content resize-none"
+                          onChange={(e) => put(text.slides.map((x, j) => (j === i ? { ...x, heading: e.target.value.replace(/\s*\n\s*/g, " ") } : x)))} onBlur={() => !locked && text.slides.every((x) => x.heading.trim()) && save(text)} />
+                        <textarea dir="auto" value={s.text} maxLength={TEXT_MAX} rows={4} readOnly={locked} aria-label={`Text of slide ${i + 1}`} placeholder="Text (can be empty)" className="w-full text-xs field-sizing-content min-h-16"
                           onChange={(e) => put(text.slides.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} onBlur={() => !locked && text.slides.every((x) => x.heading.trim()) && save(text)} />
                         <div className="flex items-center gap-1">
                           <span className="text-2xs text-[var(--mute)] flex-1">{i === 0 ? "Cover" : i === n - 1 ? "Last slide" : `Slide ${i + 1}`}</span>
