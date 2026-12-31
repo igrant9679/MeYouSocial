@@ -23,7 +23,7 @@ import { indexedCount, isIndexed } from "@/lib/get-found";
 import { followerSources, summarise } from "@/lib/social/followers";
 import { followerSeries, growthChip, readingDay } from "@/lib/social/follower-growth";
 import {
-  METRICS, barsFor, bucketSpans, buildRows, channelRows, chartAlt, chartNote, chartPlan, chipCounts, emptyRowsLine, figuresFor, filterRows,
+  METRICS, barsFor, bucketSpans, buildRows, channelRows, chartAlt, chartNote, chartPlan, chipCounts, emptyRowsLine, figuresFor, filterRows, openingMetric,
   goalsTitle, lettersFor, madeHref, madeNotice, measureHref, parseMade, parseView, productionLine, rangeLine, seriesEnd, shortDay, unmeasuredBars,
   type FigureInput, type MetricKey,
 } from "@/lib/measure-summary";
@@ -105,6 +105,8 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
     },
     views: { value: yt.headline.value, previous: yt.headline.previous, note: ytReason },
   };
+  // Nobody picked a figure: open on one that has something to draw.
+  if (!view.chosen) view.show = openingMetric(input);
   const figures = figuresFor(input, view.show);
 
   // The chart: the picked figure over 12 or more bars, each series ending where its data does.

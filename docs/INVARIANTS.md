@@ -4640,7 +4640,8 @@ gone; every tab and page under Measure is unchanged.
   over a window (`within(range)`), a post's engagement as each leg's LATEST pullback (never summed across snapshots),
   YouTube from the stored audit only (`cachedYoutubeAudit`, never live). The figures come from `channelOverview`, so
   the Summary can't disagree with the tabs under it.
-- **The view is the address** (`parseView` / `measureHref`): `show` (the figure the chart draws; default clicks),
+- **The view is the address** (`parseView` / `measureHref`): `show` (the figure the chart draws; with none picked the page
+  opens on search clicks, else on the first figure that was measured, `openingMetric`, and leaves the address alone),
   `only` (the table's chip), `more` (a row's open title box), `goals=change`, `made` (the notice), plus the range's
   own params. `measureHref` drops defaults, keeps the range, and **leaves `made` behind** — the notice is said once.
 - **One period for all of Measure** (unchanged rule, `lib/measure-range.ts`): four preset buttons (7 days, 28 days,

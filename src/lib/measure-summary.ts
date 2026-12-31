@@ -114,6 +114,10 @@ export function median(values: Array<number | null>): number | null {
 export type FigureInput = { value: number | null; previous: number | null; note: string | null; chip?: Chip; source?: string };
 export type Figure = { key: MetricKey; label: string; value: string; chip: Chip; source: string; on: boolean };
 
+/** Which figure the page opens on when nobody picked one: search clicks, else the first that was measured. */
+const OPENS_ON: MetricKey[] = [DEFAULT_METRIC, "engagement", "followers", "views", "impressions", "keyEvents"];
+export const openingMetric = (input: Record<MetricKey, Pick<FigureInput, "value">>): MetricKey => OPENS_ON.find((k) => input[k].value !== null) ?? DEFAULT_METRIC;
+
 /** The six buttons. A dash's source line is its reason; a measured figure names where it came from. */
 export function figuresFor(input: Record<MetricKey, FigureInput>, show: MetricKey): Figure[] {
   return METRIC_KEYS.map((key) => {
@@ -575,6 +579,8 @@ export function productionLine(made: { articles: number; social: number; videos:
 
 export type MeasureView = {
   show: MetricKey;
+  /** A person picked `show` (it is in the address); without it the page opens on a figure that has something to draw. */
+  chosen: boolean;
   only: RowFilter;
   /** The row whose "More like this" title box is open: "article:<id>" | "social:<id>". */
   more: string | null;
@@ -605,6 +611,7 @@ export function parseView(sp: Params): MeasureView {
   const only = one(sp.only);
   return {
     show: isMetric(show) ? show : DEFAULT_METRIC,
+    chosen: isMetric(show),
     only: isFilter(only) ? only : "all",
     more: typeof more === "string" && ROW_KEY.test(more) ? more : null,
     goals: one(sp.goals) === "change",
@@ -621,7 +628,7 @@ export function measureHref(view: MeasureView, patch: Partial<Omit<MeasureView, 
   const v = { ...view, ...patch };
   const q = new URLSearchParams();
   for (const k of RANGE_KEYS) if (v.range[k]) q.set(k, v.range[k]);
-  if (v.show !== DEFAULT_METRIC) q.set("show", v.show);
+  if (patch.show || v.chosen) q.set("show", v.show);
   if (v.only !== "all") q.set("only", v.only);
   if (v.more) q.set("more", v.more);
   if (v.goals) q.set("goals", "change");

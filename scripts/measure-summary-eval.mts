@@ -13,7 +13,7 @@ const {
   changeChip, ratioChip, median, figuresFor, rangeLine, periodSpan, chartPlan, seriesEnd, bucketSpans, sumIntoSpans, lettersFor, barsFor,
   unmeasuredBars, chartAlt, chartNote, buildRows, filterRows, chipCounts, emptyRowsLine, moreLikeAngle, goalName, goalLine, goalPct,
   goalsTitle, periodEndWords, channelRows, productionLine, parseView, measureHref, parseMade, madeNotice, madeHref, measureReturn, postLine,
-  TOP_PER_FORMAT, MIN_BARS, MAX_BARS, BAR_MAX_PX,
+  TOP_PER_FORMAT, MIN_BARS, MAX_BARS, BAR_MAX_PX, openingMetric,
 } = M;
 
 let failed = 0;
@@ -235,7 +235,12 @@ const v = parseView({ show: "views", only: "slipping", range: "90", compare: "1"
 check("the view is read from the address", v.show === "views" && v.only === "slipping" && v.more === "article:abc123" && v.goals && v.made === "social:xyz" && v.range.range === "90" && v.range.compare === "1");
 check("bad values fall back", parseView({ show: "revenue", only: "best", more: "video:1", made: "x:1", goals: "yes" }).show === "clicks" && parseView({ only: "best" }).only === "all" && parseView({ more: "video:1" }).more === null && parseView({ made: "x:1" }).made === null && !parseView({ goals: "yes" }).goals);
 check("a row key can't carry anything odd", parseView({ more: "article:a b<script>" }).more === null && parseView({ more: `article:${"a".repeat(65)}` }).more === null);
-check("links keep the range and drop defaults", measureHref(v, { show: "clicks", only: "all", more: null, goals: false, made: null }) === "/measure?range=90&compare=1");
+check("links keep the range and drop defaults", measureHref(v, { show: "clicks", only: "all", more: null, goals: false, made: null }) === "/measure?range=90&compare=1&show=clicks");
+const none = { value: null }, some = { value: 0 };
+check("nobody picked: opens on search clicks when measured, a 0 too", openingMetric({ impressions: some, clicks: some, keyEvents: none, engagement: some, followers: some, views: some }) === "clicks");
+check("else on the first figure with something to draw", openingMetric({ impressions: none, clicks: none, keyEvents: none, engagement: some, followers: some, views: none }) === "engagement" && openingMetric({ impressions: none, clicks: none, keyEvents: none, engagement: none, followers: none, views: some }) === "views");
+check("nothing measured: search clicks, whose empty chart says why", openingMetric({ impressions: none, clicks: none, keyEvents: none, engagement: none, followers: none, views: none }) === "clicks");
+check("a picked figure stays picked, one that opened by itself isn't put in the address", parseView({ show: "clicks" }).chosen && !parseView({}).chosen && measureHref({ ...v0, show: "engagement" }, { only: "social" }) === "/measure?only=social");
 check("links change one part", measureHref(v0, { show: "engagement" }) === "/measure?show=engagement" && measureHref(v0, { only: "social" }, "#what-worked") === "/measure?only=social#what-worked");
 check("a link leaves the made notice behind", measureHref({ ...v0, made: "article:abc123" }, { show: "engagement" }) === "/measure?show=engagement" && measureHref(v0, { made: "refresh:abc123" }) === "/measure?made=refresh%3Aabc123");
 check("an array param takes its first", parseView({ show: ["impressions", "views"] }).show === "impressions");
