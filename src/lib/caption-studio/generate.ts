@@ -4,6 +4,8 @@ import { brandContextBlock, motifPromptFor } from "@/lib/motifs";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { buildPrompt, expectedItems, type ScenarioInput } from "@/lib/caption-studio/prompts";
 import { checkBatch, parseReply, type CaptionItem, type Flag } from "@/lib/caption-studio/checks";
+import { claimFlag, openClaims, typedFor, type Checked } from "@/lib/caption-studio/claims";
+import { companyFacts } from "@/lib/unsourced";
 
 /**
  * Run one Caption Studio scenario for a workspace. The client is the
@@ -19,17 +21,27 @@ export type GenerateResult =
   | { ok: true; items: CaptionItem[]; flags: Flag[][]; provider: string; model: string }
   | { ok: false; error: string };
 
+/** Every caption's flags: the house rules, and first of all what it states that nobody gave the AI (claims.ts). */
+export function flagBatch(input: ScenarioInput | null, items: Checked[], company: string): Flag[][] {
+  const previous = input && (input.scenario === "campaign" || input.scenario === "images") ? input.previous : [];
+  return checkBatch(items, previous).map((flags, i) => {
+    const said = input ? openClaims(items[i], typedFor(input, i), company) : [];
+    return said.length ? [claimFlag(said), ...flags] : flags;
+  });
+}
+
 export async function generateCaptions(workspaceId: string, input: ScenarioInput, actorId: string | null): Promise<GenerateResult> {
   if (await isGloballyPaused(workspaceId)) return { ok: false, error: "AI is paused for this workspace (Settings → Automation), so nothing was generated." };
   const expected = expectedItems(input);
   if (expected.length === 0) return { ok: false, error: "Nothing to write — pick at least one item." };
   if (expected.length > 20) return { ok: false, error: "At most 20 captions in one go — split it into two batches." };
 
-  const [workspace, org, guardrails, tone] = await Promise.all([
+  const [workspace, org, guardrails, tone, company] = await Promise.all([
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     brandContextBlock(workspaceId).catch(() => null),
     motifPromptFor(workspaceId, {}, "short").catch(() => null),
+    companyFacts(workspaceId),
   ]);
   if (!workspace) return { ok: false, error: "Workspace not found." };
 
@@ -63,7 +75,7 @@ export async function generateCaptions(workspaceId: string, input: ScenarioInput
     await writeAudit({ workspaceId, actorId, action: "captions.failed", entityType: "workspace", meta: { scenario: input.scenario, provider: res.provider, got: items.length, wanted: expected.length } });
     return { ok: false, error: `The model returned ${items.filter((i) => i.body).length} usable caption${items.length === 1 ? "" : "s"} of the ${expected.length} asked for. Try again.` };
   }
-  const previous = input.scenario === "campaign" || input.scenario === "images" ? input.previous : [];
-  await writeAudit({ workspaceId, actorId, action: "captions.generated", entityType: "workspace", meta: { scenario: input.scenario, count: items.length, provider: res.provider } });
-  return { ok: true, items, flags: checkBatch(items, previous), provider: String(res.provider ?? "unknown"), model: String(model ?? "") };
+  const flags = flagBatch(input, items, company);
+  await writeAudit({ workspaceId, actorId, action: "captions.generated", entityType: "workspace", meta: { scenario: input.scenario, count: items.length, provider: res.provider, claims: flags.filter((f) => f.some((x) => x.code === "claim")).length } });
+  return { ok: true, items, flags, provider: String(res.provider ?? "unknown"), model: String(model ?? "") };
 }

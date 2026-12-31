@@ -5,6 +5,8 @@ import { postLength } from "@/lib/social/text-length";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
 import { networkFor } from "@/lib/social/networks";
+import { claimsOf } from "@/lib/caption-studio/claims";
+import { companyFacts } from "@/lib/unsourced";
 
 /**
  * Rewrite one base post into per-network variants.
@@ -27,7 +29,7 @@ import { networkFor } from "@/lib/social/networks";
  */
 
 export type TailorResult =
-  | { ok: true; variants: Record<string, string>; skipped: string[]; provider: string; stillOver: string[] }
+  | { ok: true; variants: Record<string, string>; skipped: string[]; provider: string; stillOver: string[]; /** What a version states that the post doesn't, by network. */ added: Record<string, string[]> }
   | { ok: false; error: string };
 
 /** House style per network — facts about the medium, not opinions about the brand. */
@@ -80,12 +82,13 @@ export async function tailorPostForNetworksAction(input: {
   });
   const skipped = providers.filter((p) => !needsWork.includes(p));
   if (needsWork.length === 0) {
-    return { ok: true, variants: {}, skipped, provider: "none", stillOver: [] };
+    return { ok: true, variants: {}, skipped, provider: "none", stillOver: [], added: {} };
   }
 
-  const [motifs, guardrails] = await Promise.all([
+  const [motifs, guardrails, company] = await Promise.all([
     motifPromptFor(workspace.id, {}, "short").catch(() => null),
     brandContextBlock(workspace.id).catch(() => null),
+    companyFacts(workspace.id),
   ]);
   const guidance = String(input.guidance ?? "").trim().slice(0, 300);
 
@@ -142,7 +145,13 @@ export async function tailorPostForNetworksAction(input: {
       .filter(([p, v]) => postLength(p, v) > (networkFor(p)?.charLimit ?? 3000))
       .map(([p]) => p);
 
-    return { ok: true, variants: parsed, skipped, provider, stillOver };
+    // The same for a figure or a study the base post doesn't state: named beside the version, which a person accepts or not.
+    const said = claimsOf(text, "", "");
+    const added = Object.fromEntries(Object.entries(parsed)
+      .map(([p, v]) => [p, claimsOf(v, `${text}\n${guidance}`, company).filter((s) => !said.includes(s))] as const)
+      .filter(([, s]) => s.length));
+
+    return { ok: true, variants: parsed, skipped, provider, stillOver, added };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : "Tailoring failed." };
   }

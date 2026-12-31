@@ -6868,3 +6868,17 @@ rule is pure in `lib/idea-tries.ts` (`npm run eval:idea-tries`); the reads are i
 - The engine and its preview pick through the same `notResting` (`draftSocialIdeasForWorkspace`, `ideasToDraft`). A new step that takes ideas uses it too.
 - Discovery that kept nothing had the same fault, and used up the day's 20 runs: `dryCells` leaves that Topic alone for a day, `articlesToAsk` an article. A person's press always runs.
 - An example that is also a recent post is listed once in the writer's prompt, as the example; the finished post is still read against it.
+
+## ⚠ A caption's figures are vouched for by a person (2026-12-31, the owner's "What's next?")
+
+Articles, posts, ideas and scripts were read for made-up claims; captions were not, and a batch of twenty goes out at one press, often about a special day, which
+invites a statistic from memory. Now `flagBatch` (`lib/caption-studio/generate.ts`) puts what each caption states without a source first among its flags, and
+`saveBatchAction` leaves that caption in the batch whatever the button. The rule is pure in `lib/caption-studio/claims.ts` (`npm run eval:caption-claims`).
+
+- What it was given: what was typed for THIS caption (`typedFor`: its day and note, its image, the event), and `companyFacts`. Never another caption's note, and never an earlier caption: that is a style to follow.
+- A figure typed for the caption counts whatever words stand around it (event details are notes). A study or a customer's story doesn't: its words must be there.
+- `fine` on the item holds the sentences a person has settled: by the tick, or by typing them. ⚠ Saving alone settles nothing.
+- Rewrite this one names the sentence as one to leave out (`leaveOut`), or the fresh caption states it again.
+- When a caption stays behind, the person lands on the batch, not on the list the others went to.
+- The draft buttons (`draftFieldAction`) and Tailor per network return the same (`adds`, `added`) and only show it: a person accepts each proposal. ⚠ A made-up figure accepted into Brand is worse than one in a post, since every later check then takes it for what the company says.
+- A new button that proposes AI text calls `claimsOf` on it.

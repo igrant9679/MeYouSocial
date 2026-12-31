@@ -1,5 +1,7 @@
 "use server";
 
+import { claimsOf } from "@/lib/caption-studio/claims";
+import { companyFacts } from "@/lib/unsourced";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { llm, resolveUsableModel } from "@/lib/llm";
@@ -20,7 +22,7 @@ import { ASSIST_FIELDS, isAssistField, type AssistField } from "@/lib/assist/fie
  */
 
 export type AssistResult =
-  | { ok: true; text: string; provider: string; mock: boolean; thin: boolean }
+  | { ok: true; text: string; provider: string; mock: boolean; thin: boolean; /** What it states that nobody gave it. */ adds: string[] }
   | { ok: false; error: string };
 
 export async function draftFieldAction(input: {
@@ -207,7 +209,10 @@ export async function draftFieldAction(input: {
     // One grounding fact is enough to beat a tautology but not enough to trust
     // unread. Say so rather than letting a thin draft look as considered as a
     // well-grounded one.
-    return { ok: true, text, provider, mock: provider === "mock", thin: grounding <= 1 };
+    // ⚠ A made-up figure accepted into Brand is worse than one in a post: from then on it counts as what the company says
+    // about itself, and every later check lets it through. So it's named before anyone presses Use it.
+    const adds = claimsOf(text, [...facts, current, guidance].join("\n"), await companyFacts(workspace.id));
+    return { ok: true, text, provider, mock: provider === "mock", thin: grounding <= 1, adds };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : "Generation failed." };
   }

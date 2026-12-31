@@ -43,6 +43,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
   const defaultCategory = scenario === "special_days" ? "Holiday/Special Days" : "";
   const open = items.filter((it) => !it.postId);
   const flagged = open.filter((it) => it.flags?.length).length;
+  const waits = open.filter((it) => it.include && it.flags?.some((f) => f.code === "claim")).length;
   const formId = "batch-form";
 
   return (
@@ -57,7 +58,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
       <p className="text-xs text-[var(--mute)] mb-3">
         {open.length === 0
           ? "Every caption in this batch is already a post — edit them on the Queue or Drafts list."
-          : `Edit anything, untick what you don't want, then schedule, queue or save as drafts. ${flagged ? `${flagged} caption${flagged === 1 ? " has" : "s have"} a flag worth a look.` : "No flags — nothing broke the house rules the app can check."}`}
+          : `Edit anything, untick what you don't want, then schedule, queue or save as drafts. ${flagged ? `${flagged} caption${flagged === 1 ? " has" : "s have"} a flag worth a look.` : "No flags — nothing broke the house rules the app can check."}${waits ? ` ${waits === 1 ? "One states" : `${waits} state`} something nobody gave the AI, and ${waits === 1 ? "waits" : "wait"} here until you say it's true.` : ""}`}
       </p>
       {sp.ok && <Banner kind="ok" text={sp.ok} />}
       {sp.err && <Banner kind="err" text={sp.err} />}
@@ -91,14 +92,21 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
                 </div>
                 {it.flags?.length > 0 && !it.postId && (
                   <ul className="m-0 mb-2 p-2 rounded-lg text-2xs flex flex-col gap-0.5 list-none" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>
-                    {it.flags.map((f, j) => <li key={j} className="flex items-start gap-1"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {f.text}</li>)}
+                    {it.flags.map((f, j) => <li key={j} className="flex items-start gap-1"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{f.text}</span></li>)}
+                    {editor && it.flags.some((f) => f.code === "claim") && (
+                      <li className="mt-1">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                          <input type="checkbox" name={`ok_${i}`} data-vouch={i} />{" "}It&apos;s true, keep it
+                        </label>
+                      </li>
+                    )}
                   </ul>
                 )}
                 {it.postId || !editor ? (
                   <p className="text-xs whitespace-pre-wrap m-0">{text}</p>
                 ) : (
-                  <div className="grid gap-2 lg:grid-cols-[1fr_260px]">
-                    <div className="flex flex-col gap-1.5">
+                  <div className="grid gap-2 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px]">
+                    <div className="flex flex-col gap-1.5 min-w-0">
                       <input name={`h_${i}`} defaultValue={it.header} maxLength={200} placeholder="Header / tagline" className={`${inputCls} font-semibold`} />
                       <textarea name={`b_${i}`} defaultValue={it.body} rows={4} maxLength={2000} className={inputCls} />
                       <input name={`t_${i}`} defaultValue={it.hashtags.join(" ")} maxLength={200} placeholder="#Two #Hashtags" className={`${inputCls} font-mono`} />
@@ -106,7 +114,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
                         <textarea name={`x_${i}`} defaultValue={it.x} rows={2} maxLength={400} className={`${inputCls} w-full mt-0.5`} />
                       </label>
                     </div>
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 min-w-0">
                       {dated || scenario === "campaign" || scenario === "images" ? (
                         <div className="flex flex-wrap items-end gap-1.5">
                           <label className="text-micro text-[var(--mute)]">Day<input type="date" name={`d_${i}`} defaultValue={it.day ?? ""} className={`${inputCls} block mt-0.5`} /></label>
@@ -122,7 +130,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
                         <span className="text-micro text-[var(--mute)]">No image — Instagram and other image-only networks are left off this one{scenario !== "images" ? ", and the workspace's auto-image may add one" : ""}.</span>
                       )}
                       <label className="text-micro text-[var(--mute)]">{it.mediaKey ? "Replace the image" : "Attach an image"}
-                        <input type="file" name={`m_${i}`} accept="image/png,image/jpeg,image/gif,image/webp" className="block text-2xs mt-0.5" />
+                        <input type="file" name={`m_${i}`} accept="image/png,image/jpeg,image/gif,image/webp" className="block w-full text-2xs mt-0.5" />
                       </label>
                     </div>
                   </div>
@@ -133,7 +141,8 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
         </ol>
 
         {editor && open.length > 0 && (
-          <div className="card mt-4 flex flex-col gap-3 sticky bottom-2" style={{ background: "var(--panel)" }}>
+          // On a phone the bar is half the screen, and stuck there it covered the caption, its flag and its tick.
+          <div className="card mt-4 flex flex-col gap-3 md:sticky md:bottom-2" style={{ background: "var(--panel)" }}>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Post to</span>
               {accounts.length === 0 && <span className="text-[var(--mute)]">No connected accounts — you can still save these as drafts.</span>}

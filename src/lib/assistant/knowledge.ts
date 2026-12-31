@@ -183,6 +183,13 @@ Beside the table: Goals (admins press Change; counts read "1 of 4 so far this mo
 A count is of the whole account, whoever the followers came through. Growth is the latest count less the one at the start of the period; an account first counted part way through says from which day, and its existing followers are never growth. The total counts a person once per account they follow. No count is a dash with why, never 0. Publisher doesn't say WHY followers came or went, and can't list who they are.`,
   },
   {
+    id: "caption-claims",
+    title: "Captions and drafts that state something nobody gave the AI",
+    keywords: ["caption", "captions", "caption studio", "batch", "figure", "statistic", "made up", "invented", "it's true", "stays in the batch", "nobody gave the ai", "tailor", "draft this post"],
+    body: `Since 2026-12-31. Caption Studio (Social posts → More → Captions) shows, above a caption, each sentence stating a figure, study, quotation or customer result that is neither in what the person typed for it nor on Brand. That caption stays in its batch whichever button is pressed, and the others go on, until a person ticks "It's true, keep it", changes the sentence, or presses Rewrite this one (the AI is told to leave it out). What a person types is never asked about.
+In Compose, Draft this post and Tailor per network with AI name such sentences beside the proposed text, as do the draft buttons elsewhere; they hold nothing back. A true figure that keeps coming back belongs on Brand. You can't tick it for them.`,
+  },
+  {
     id: "feed-memory",
     title: "The post writer reads the company's own feed",
     keywords: ["learn", "learns", "did well", "best posts", "repeat", "repeats", "repetitive", "same words", "same sentence", "examples", "leave it out"],

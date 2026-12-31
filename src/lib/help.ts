@@ -1067,6 +1067,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["caption", "captions", "holiday", "special days", "campaign", "countdown", "ai writer"],
       },
       {
+        q: "Why does a caption stay in its batch and say nobody gave the AI this?",
+        a: "Because it states a figure, a study, a quotation or a customer's result that is neither in what you typed for it nor on **Brand**. An AI often adds one from memory, and a batch goes out at one press.\n\nThe sentence is shown above the caption. You can:\n\n· tick **It's true, keep it**, if you know it is\n· change or remove the sentence; what you type yourself is yours and isn't asked about\n· press **Rewrite this one**; the AI is told to leave it out\n\nUntil then that caption stays in the batch, whichever button you press, and the others go on. Dates and times of an event, and figures from its details or a day's note, are not asked about. If a figure comes back in many captions and is true, put it on **Brand**.\n\n**Draft this post**, the other draft buttons and **Tailor per network with AI** in Compose name such sentences too, beside the text, before you press Use it. They hold nothing back.",
+        links: [{ label: "Open Captions →", href: "/social/captions" }, { label: "Open Brand →", href: "/brand" }],
+        tags: ["caption", "captions", "figure", "statistic", "made up", "invented", "true", "source", "batch", "stays", "draft this post", "tailor"],
+      },
+      {
         q: "Why do Caption Studio drafts keep a date?",
         a: "Because a holiday post has to go out on the holiday. Under full autonomy the engine gives every draft *without* a time the next free slot — which would send Halloween's post on whichever day had room. A draft that keeps its proposed time is never queued that way; schedule it, or open it and change the time, when you're ready.",
         links: [{ label: "Social posts → Drafts →", href: "/social/drafts" }],

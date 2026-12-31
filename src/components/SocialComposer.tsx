@@ -377,6 +377,8 @@ function ComposerForm({
   const [tailorBusy, setTailorBusy] = useState(false);
   const [tailorError, setTailorError] = useState<string | null>(null);
   const [proposed, setProposed] = useState<Record<string, string>>({});
+  // What a proposed version states that the post itself doesn't, by network.
+  const [proposedAdds, setProposedAdds] = useState<Record<string, string[]>>({});
   const [tailorNote, setTailorNote] = useState<string | null>(null);
 
   const baseInput = useRef<HTMLInputElement>(null);
@@ -439,6 +441,7 @@ function ComposerForm({
         return;
       }
       setProposed(res.variants);
+      setProposedAdds(res.added);
       const notes: string[] = [];
       if (Object.keys(res.variants).length === 0) {
         notes.push("Nothing needed rewriting — the base post already suits every selected network.");
@@ -1662,6 +1665,11 @@ function ComposerForm({
                       </button>
                     </div>
                     <p className="text-xs whitespace-pre-wrap">{proposed[p.toLowerCase()]}</p>
+                    {proposedAdds[p.toLowerCase()]?.length > 0 && (
+                      <p className="text-2xs mt-1.5 mb-0 p-1.5 rounded-lg break-words" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-version-adds={p}>
+                        Your post doesn&apos;t say this: {proposedAdds[p.toLowerCase()].map((s) => `“${s}”`).join(" ")}{" "}Check it&apos;s true before you use this version.
+                      </p>
+                    )}
                   </div>
                 )}
                 {isCustom && (

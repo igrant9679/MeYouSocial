@@ -51,6 +51,7 @@ export function AiAssist({
   const [draft, setDraft] = useState<string | null>(null);
   const [isMock, setIsMock] = useState(false);
   const [isThin, setIsThin] = useState(false);
+  const [adds, setAdds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [guidance, setGuidance] = useState("");
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -84,6 +85,7 @@ export function AiAssist({
         setDraft(res.text);
         setIsMock(res.mock);
         setIsThin(res.thin);
+        setAdds(res.adds);
       } else {
         setError(res.error);
       }
@@ -193,6 +195,11 @@ export function AiAssist({
             </div>
           )}
           <p className="text-sm whitespace-pre-wrap leading-relaxed">{draft}</p>
+          {!isMock && adds.length > 0 && (
+            <p className="text-2xs mt-2 mb-0 px-2 py-1.5 rounded-lg leading-snug break-words" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-draft-adds>
+              Nobody gave the AI this: {adds.map((s) => `“${s}”`).join(" ")}{" "}Check it&apos;s true before you use this draft.
+            </p>
+          )}
           <div className="flex items-center gap-2 mt-2">
             <button type="button" onClick={accept} className="btn primary sm">
               <Check className="w-3.5 h-3.5" /> Use it

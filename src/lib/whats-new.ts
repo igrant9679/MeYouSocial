@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-caption-claims",
+    date: "2026-12-31",
+    title: "A caption that states a figure nobody gave waits for you",
+    body: "Caption Studio now shows you the figures, studies and customer stories the AI wrote without a source. That caption stays in its batch until you tick \"It's true, keep it\", change it, or have it written again. The draft buttons and Tailor per network name such sentences too, before you use the text.",
+    href: "/social/captions",
+    cta: "Open Captions",
+  },
+  {
     id: "2026-12-31-idea-tries",
     date: "2026-12-31",
     title: "An approved idea that can't be written says why",

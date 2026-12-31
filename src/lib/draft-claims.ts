@@ -129,7 +129,7 @@ const sourcesIn = (facts: string) => new Set([...facts.replace(/\bStated on \S+/
 const address = (u: string) => u.replace(/[.,;:]+$/, "").replace(/\/$/, "");
 const linksIn = (html: string) => [...html.matchAll(/<a\b[^>]*href\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi)].map((m) => m[1].replace(/&amp;/g, "&"));
 
-const hardIn = (t: string) => HARD.some((re) => re.test(t)) || (OF_OURS.test(t) && FIGURE.some((re) => re.test(t)));
+export const hardIn = (t: string) => HARD.some((re) => re.test(t)) || (OF_OURS.test(t) && FIGURE.some((re) => re.test(t)));
 export const claimIn = (t: string) => hardIn(t) || SOFT.some((re) => re.test(t));
 /** A sentence that states something, with no marker, no link the writer was given, and nobody having told it. */
 const open = (html: string, given: Given) => {

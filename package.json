@@ -59,6 +59,8 @@
     "eval:unsourced-db": "tsx scripts/unsourced-db-eval.mts",
     "eval:idea-claims": "tsx scripts/idea-claims-eval.mts",
     "eval:idea-claims-db": "tsx scripts/idea-claims-db-eval.mts",
+    "eval:caption-claims": "tsx scripts/caption-claims-eval.mts",
+    "eval:caption-claims-db": "tsx scripts/caption-claims-db-eval.mts",
     "eval:idea-tries": "tsx scripts/idea-tries-eval.mts",
     "eval:idea-tries-db": "tsx scripts/idea-tries-db-eval.mts",
     "eval:script-claims": "tsx scripts/script-claims-eval.mts",

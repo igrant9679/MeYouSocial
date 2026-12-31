@@ -10,8 +10,10 @@ import { writeAudit } from "@/lib/governance";
 import { networkFor } from "@/lib/social/networks";
 import { addCategory } from "@/lib/social/categories";
 import { claimNextFreeSlot, getPostingTimeZone, queueFailureMessage } from "@/lib/social/slots";
-import { generateCaptions } from "@/lib/caption-studio/generate";
-import { assemble, checkBatch, type CaptionItem, type Flag } from "@/lib/caption-studio/checks";
+import { flagBatch, generateCaptions } from "@/lib/caption-studio/generate";
+import { assemble, type Flag } from "@/lib/caption-studio/checks";
+import { fineAfter, leaveOut, openClaims, typedFor, type Checked } from "@/lib/caption-studio/claims";
+import { companyFacts } from "@/lib/unsourced";
 import { SCENARIOS, type Scenario, type ScenarioInput } from "@/lib/caption-studio/prompts";
 import { countdownDays, dayAt, parsePostAt, COUNTDOWN_STAGES, type StageKey } from "@/lib/caption-studio/timing";
 import { isValidDay, monthRange, nextYearDay, parsePastedDays } from "@/lib/caption-studio/special-days";
@@ -21,7 +23,7 @@ import { HOLIDAY_COUNTRIES, holidaysIn, isHolidayCountry } from "@/lib/caption-s
 // in the app (Socialmonials parity, phase 3, 2026-10-17). Nothing generated
 // here reaches a network until a person reviews the batch and saves it.
 
-export type BatchItem = CaptionItem & {
+export type BatchItem = Checked & {
   flags: Flag[];
   /** Calendar day in the posting timezone, or null (campaign / images). */
   day: string | null;
@@ -333,7 +335,7 @@ export async function regenerateBatchAction(formData: FormData) {
  * the fresh one stays different from its neighbours. Day, time, image and
  * Include stay; the whole batch's flags are re-run. Mutates `items`.
  */
-async function rewriteOne(workspaceId: string, userId: string, stored: ScenarioInput | null, items: BatchItem[], n: number): Promise<{ ok?: string; err?: string }> {
+async function rewriteOne(workspaceId: string, userId: string, stored: ScenarioInput | null, items: BatchItem[], n: number, company: string): Promise<{ ok?: string; err?: string }> {
   const it = items[n];
   if (!stored || !it || !Number.isInteger(n)) return { err: "That caption isn't in this batch." };
   if (it.postId) return { err: "That caption is already a post — edit it there." };
@@ -341,28 +343,30 @@ async function rewriteOne(workspaceId: string, userId: string, stored: ScenarioI
   const avoid = others.length
     ? `The other captions in this batch — make this one clearly different: don't echo their openings, phrases, emojis or hashtags.\n${others.map((o, j) => `--- other ${j + 1} ---\n${o}`).join("\n")}`
     : "";
-  const notes = (extra: string) => [stored.notes, extra, avoid].filter(Boolean).join("\n\n") || null;
+  // ⚠ What it stated without a source is named, or the fresh caption states it again.
+  const without = leaveOut(openClaims(it, typedFor(stored, n), company));
+  const notes = (...extra: string[]) => [stored.notes, ...extra, without].filter(Boolean).join("\n\n") || null;
   let one: ScenarioInput;
   switch (stored.scenario) {
     case "special_days": {
       const day = stored.days[n];
       if (!day) return { err: "That caption isn't in this batch." };
-      one = { ...stored, days: [day], notes: notes("") };
+      one = { ...stored, days: [day], notes: notes(avoid) };
       break;
     }
     case "campaign":
-      one = { ...stored, count: 1, previous: [...stored.previous, ...others].slice(-12) };
+      one = { ...stored, count: 1, previous: [...stored.previous, ...others].slice(-12), notes: notes() };
       break;
     case "images": {
       const image = stored.images[n];
       if (!image) return { err: "That caption isn't in this batch." };
-      one = { ...stored, images: [image], previous: [...stored.previous, ...others].slice(-12) };
+      one = { ...stored, images: [image], previous: [...stored.previous, ...others].slice(-12), notes: notes() };
       break;
     }
     case "countdown": {
       const stage = stored.stages[n];
       if (!stage) return { err: "That caption isn't in this batch." };
-      one = { ...stored, stages: [stage], notes: notes("This rewrites one post of a connected series; it must still read as part of it.") };
+      one = { ...stored, stages: [stage], notes: notes("This rewrites one post of a connected series; it must still read as part of it.", avoid) };
       break;
     }
   }
@@ -370,8 +374,7 @@ async function rewriteOne(workspaceId: string, userId: string, stored: ScenarioI
   if (!res.ok) return { err: res.error };
   const fresh = res.items[0];
   items[n] = { ...it, header: fresh.header, body: fresh.body, hashtags: fresh.hashtags, x: fresh.x };
-  const previous = stored.scenario === "campaign" || stored.scenario === "images" ? stored.previous : [];
-  const flags = checkBatch(items, previous);
+  const flags = flagBatch(stored, items, company);
   items.forEach((x, j) => { x.flags = flags[j]; });
   return { ok: `Rewrote ${it.item.replace(/\s*\(\d{4}-\d{2}-\d{2}\)$/, "")} — the rest of the batch is as you left it.` };
 }
@@ -399,11 +402,15 @@ export async function saveBatchAction(formData: FormData) {
 
   // 1. Fold the edits in.
   const items = readJson<BatchItem[]>(batch.items, []);
+  const stored = readJson<ScenarioInput>(batch.input, null as never);
+  const company = await companyFacts(workspace.id);
+  let vouched = 0;
   try {
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       if (it.postId) continue; // already a post — edit it there
       const g = (k: string) => formData.get(`${k}_${i}`);
+      const before = { ...it };
       if (g("h") != null) it.header = String(g("h")).trim().slice(0, 200);
       if (g("b") != null) it.body = String(g("b")).trim().slice(0, 2000);
       if (g("t") != null) it.hashtags = String(g("t")).split(/[\s,]+/).map((t) => t.trim()).filter(Boolean).map((t) => (t.startsWith("#") ? t : `#${t}`)).slice(0, 6);
@@ -411,6 +418,11 @@ export async function saveBatchAction(formData: FormData) {
       if (g("d") != null) { const d = String(g("d")).trim(); it.day = isValidDay(d) ? d : null; }
       if (g("tm") != null) it.minute = parsePostAt(String(g("tm")));
       it.include = String(g("inc") ?? "") === "on";
+      if (stored) {
+        const ticked = String(g("ok") ?? "") === "on";
+        it.fine = fineAfter(before, it, ticked, typedFor(stored, i), company);
+        if (ticked) vouched++;
+      }
       const key = await storeImage(g("m"), workspace.id);
       if (key) it.mediaKey = key;
       if (String(g("rm") ?? "") === "on") it.mediaKey = null;
@@ -418,9 +430,7 @@ export async function saveBatchAction(formData: FormData) {
   } catch (e) {
     here({ err: e instanceof Error ? e.message : "Couldn't store an image." });
   }
-  const stored = readJson<ScenarioInput>(batch.input, null as never);
-  const previous = stored && (stored.scenario === "campaign" || stored.scenario === "images") ? stored.previous : [];
-  const flags = checkBatch(items, previous);
+  const flags = flagBatch(stored, items, company);
   items.forEach((it, i) => { it.flags = flags[i]; });
   await db.captionBatch.update({ where: { id: batch.id }, data: { items: writeJson(items) } });
   if (mode === "edits") here({ ok: "Saved your edits." });
@@ -428,7 +438,7 @@ export async function saveBatchAction(formData: FormData) {
   // above, like Save edits), then just that caption is written again.
   if (mode.startsWith("rewrite:")) {
     const n = Number(mode.slice("rewrite:".length));
-    const msg = await rewriteOne(workspace.id, user.id, stored, items, n);
+    const msg = await rewriteOne(workspace.id, user.id, stored, items, n, company);
     if (msg.ok) await db.captionBatch.update({ where: { id: batch.id }, data: { items: writeJson(items) } });
     revalidatePath(`/social/captions/${batch.id}`);
     redirect(`/social/captions/${batch.id}?${msg.ok ? `ok=${encodeURIComponent(msg.ok)}` : `err=${encodeURIComponent(msg.err ?? "")}`}#cap-${n}`);
@@ -448,11 +458,14 @@ export async function saveBatchAction(formData: FormData) {
   const tz = await getPostingTimeZone(workspace.id);
 
   let made = 0;
+  let waiting = 0;
   const notes: string[] = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (!it.include || it.postId) continue;
     const label = it.item.replace(/\s*\(\d{4}-\d{2}-\d{2}\)$/, "");
+    // Nobody has vouched for what it states: it stays in the batch, whatever the button.
+    if (it.flags.some((f) => f.code === "claim")) { notes.push(`${label}: states something nobody gave the AI, so it stays in the batch until you say it's true`); waiting++; continue; }
     let scheduledAt: Date | null = null;
     let status = "draft";
     // The day's own time is chosen; a queue slot isn't (SOC-17).
@@ -522,7 +535,7 @@ export async function saveBatchAction(formData: FormData) {
   }
   const allDone = items.filter((it) => it.include).every((it) => it.postId);
   await db.captionBatch.update({ where: { id: batch.id }, data: { items: writeJson(items), ...(allDone ? { status: "saved", savedAt: new Date() } : {}) } });
-  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "captions.saved", entityType: "caption_batch", entityId: batch.id, meta: { mode, made, skipped: notes.length, held } });
+  await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "captions.saved", entityType: "caption_batch", entityId: batch.id, meta: { mode, made, skipped: notes.length, held, vouched } });
   if (held && made) {
     const { notify } = await import("@/lib/notify");
     await notify({ workspaceId: workspace.id, kind: "approval_needed", title: `${made} caption${made === 1 ? "" : "s"} waiting for approval`, body: batch.title, path: "/social/approvals", entityType: "caption_batch", entityId: batch.id, excludeUserId: user.id });
@@ -530,5 +543,7 @@ export async function saveBatchAction(formData: FormData) {
   revalidatePath("/social", "layout");
   const summary = `${made} post${made === 1 ? "" : "s"} ${held ? "sent for approval (they keep their times)" : mode === "drafts" ? "saved as drafts" : mode === "queue" ? "queued" : "scheduled"}.${notes.length ? ` Skipped or trimmed — ${notes.slice(0, 6).join("; ")}${notes.length > 6 ? "; …" : ""}.` : ""}`;
   if (made === 0) here({ err: summary });
+  // What is left needs this person, here: not on the list the others went to.
+  if (waiting) here({ ok: summary });
   redirect(`/social/${held || mode === "drafts" ? "drafts" : "queue"}?ok=${encodeURIComponent(summary)}`);
 }
