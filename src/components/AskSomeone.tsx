@@ -1,8 +1,8 @@
 import { MessageCircleQuestion } from "lucide-react";
 import { createAskLinkAction, revokeAskLinkAction } from "@/app/actions/ask-expert";
-import { CopyButton } from "@/components/CopyButton";
+import { AskMessage } from "@/components/AskMessage";
 import { SubmitButton } from "@/components/SubmitButton";
-import { ASK_DAYS, NAME_MAX, askMessage, askedLine, type Asked } from "@/lib/ask-expert";
+import { ASK_DAYS, NAME_MAX, askMessage, askedLine, wasAsked, type Asked, type Suggested } from "@/lib/ask-expert";
 import { shareToken } from "@/lib/share-links";
 import { formatDay } from "@/lib/zoned-dates";
 
@@ -12,32 +12,51 @@ import { formatDay } from "@/lib/zoned-dates";
  * asked.
  */
 export function AskSomeone({ postId, title, questions, asked, admin, origin, back, timeZone }: {
-  postId: string; title: string; questions: number; asked: Asked | null; admin: boolean; origin: string; back?: string; timeZone: string;
+  postId: string; title: string; /** The open cards: when each was found, and how many questions it holds. */ questions: { createdAt: Date; n: number }[];
+  asked: Asked | null; admin: boolean; origin: string; back?: string; timeZone: string;
 }) {
   const until = asked ? formatDay(asked.until, timeZone) : "";
+  const theirs = asked ? questions.filter((q) => wasAsked(asked.since, q)).reduce((n, q) => n + q.n, 0) : 0;
   const to = back ? <input type="hidden" name="back" value={back} /> : null;
-  if (!admin) return asked ? <p className="text-xs m-0" data-ask-someone="asked">{askedLine(asked, until)}</p> : null;
-  if (!asked) {
+  if (!admin) return asked && theirs ? <p className="text-xs m-0" data-ask-someone="asked">{askedLine(asked, until)}</p> : null;
+  const off = asked && (
+    <form action={revokeAskLinkAction}>
+      <input type="hidden" name="id" value={asked.id} />
+      {to}
+      <SubmitButton className="btn sm" pendingText="Turning off…">Turn off the link</SubmitButton>
+    </form>
+  );
+  if (!asked || !theirs) {
     return (
-      <details className="rounded-lg border border-[var(--line)] p-3" data-ask-someone="none">
-        <summary className="cursor-pointer text-sm font-semibold">Someone else knows the answer? Ask them</summary>
-        <form action={createAskLinkAction} className="flex flex-wrap items-end gap-2 mt-2">
-          <input type="hidden" name="postId" value={postId} />
-          {to}
-          <label className="text-xs flex flex-col gap-1 flex-1 min-w-40">
-            Their name
-            <input name="name" required maxLength={NAME_MAX} autoComplete="off" className="w-full text-sm" />
-          </label>
-          <select name="days" defaultValue="14" className="text-sm" aria-label="How long the link stays open">
-            {ASK_DAYS.map((d) => <option key={d} value={d}>Open {d} days</option>)}
-          </select>
-          <SubmitButton className="btn" pendingText="Making the link…">Make a link</SubmitButton>
-        </form>
-        <p className="text-2xs text-[var(--mute)] mt-2 mb-0">
-          They answer on their phone or computer, with no account. They see the article&apos;s title and these questions, not the article.
-          You send the link yourself, and their answers come back into these boxes for you to read first.
-        </p>
-      </details>
+      <div className="flex flex-col gap-2">
+        {asked && (
+          <div className="flex flex-wrap items-center gap-2 text-xs" data-ask-someone="over">
+            <span className="flex-1 min-w-40">{asked.name} still has a link, open until {until}, but the questions it asked are closed.</span>
+            {off}
+          </div>
+        )}
+        {questions.length > 0 && (
+          <details className="rounded-lg border border-[var(--line)] p-3" data-ask-someone="none">
+            <summary className="cursor-pointer text-sm font-semibold">Someone else knows the answer? Ask them</summary>
+            <form action={createAskLinkAction} className="flex flex-wrap items-end gap-2 mt-2">
+              <input type="hidden" name="postId" value={postId} />
+              {to}
+              <label className="text-xs flex flex-col gap-1 flex-1 min-w-40">
+                Their name
+                <input name="name" required maxLength={NAME_MAX} autoComplete="off" className="w-full text-sm" />
+              </label>
+              <select name="days" defaultValue="14" className="text-sm" aria-label="How long the link stays open">
+                {ASK_DAYS.map((d) => <option key={d} value={d}>Open {d} days</option>)}
+              </select>
+              <SubmitButton className="btn" pendingText="Making the link…">Make a link</SubmitButton>
+            </form>
+            <p className="text-2xs text-[var(--mute)] mt-2 mb-0">
+              They answer on their phone or computer, with no account. They see the article&apos;s title and these questions, not the article.
+              You send the link yourself, and their answers come back into these boxes for you to read first.
+            </p>
+          </details>
+        )}
+      </div>
     );
   }
   // The signature may end in "_" or "-", which some chats leave out of a link; the slash after it keeps it whole.
@@ -45,28 +64,22 @@ export function AskSomeone({ postId, title, questions, asked, admin, origin, bac
   return (
     <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-ask-someone="asked" aria-label="Who you asked">
       <p className="text-xs m-0 flex items-start gap-1.5"><MessageCircleQuestion className="w-4 h-4 shrink-0" aria-hidden /> <span>{askedLine(asked, until)}</span></p>
-      <textarea readOnly rows={9} className="w-full text-xs" aria-label="The message to send" value={askMessage({ name: asked.name, title, url, until, questions })} data-ask-message />
-      <div className="flex flex-wrap items-center gap-2">
-        <CopyButton text={askMessage({ name: asked.name, title, url, until, questions })} label="Copy the message" />
-        <CopyButton text={url} label="Copy the link only" />
-        <span className="flex-1" />
-        <form action={revokeAskLinkAction}>
-          <input type="hidden" name="id" value={asked.id} />
-          {to}
-          <SubmitButton className="btn sm" pendingText="Turning off…">Turn off the link</SubmitButton>
-        </form>
-      </div>
-      <p className="text-2xs text-[var(--mute)] m-0">Nothing has been sent: paste it into your own email or chat. You can still answer yourself.</p>
+      <AskMessage key={asked.id} message={askMessage({ name: asked.name, title, url, until, questions: theirs })} url={url} />
+      <div className="flex justify-end">{off}</div>
+      <p className="text-2xs text-[var(--mute)] m-0">Publisher sends nothing: paste it into your own email or chat. You can still answer yourself.</p>
     </section>
   );
 }
 
 /** Over a box that a colleague filled in through the link. */
-export function SentBy({ by, at, timeZone }: { by: string; at: string; timeZone: string }) {
-  const when = new Date(at);
+export function SentBy({ sent, timeZone }: { sent: Suggested; timeZone: string }) {
+  const when = new Date(sent.at);
   return (
-    <span className="text-2xs" style={{ color: "var(--amber-on)" }} data-sent-by>
-      {by} sent this{Number.isNaN(when.getTime()) ? "" : ` on ${formatDay(when, timeZone)}`}. Read it before you save; you can change it.
+    <span className="text-2xs flex flex-col gap-0.5" data-sent-by>
+      <span style={{ color: "var(--amber-on)" }}>
+        {sent.by} sent this{Number.isNaN(when.getTime()) ? "" : ` on ${formatDay(when, timeZone)}`}. Read it before you save; you can change it.
+      </span>
+      {sent.before?.map((b, i) => <span key={i} className="text-[var(--mute)] whitespace-pre-wrap break-words" data-sent-before>{b.by} wrote before: “{b.a}”</span>)}
     </span>
   );
 }

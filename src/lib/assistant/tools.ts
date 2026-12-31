@@ -157,7 +157,11 @@ export const TOOLS: Tool[] = [
       const push = (s: string) => lines.push(`${rank++}. ${s}`);
       for (const p of inbox.socialPosts) push(`Approve or request changes on social post ${p.id} ("${p.text.slice(0, 60)}…") — approve_social_post / request_changes_social_post (admin). Page /social/approvals`);
       // The first eight, as this list always held (the Inbox now loads every question of the articles it lists).
-      for (const q of inbox.questions.slice(0, 8)) push(`Answer the question "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) — answer_finding or dismiss_finding. Page /blog/${q.postId}?open=improve`);
+      for (const q of inbox.questions.slice(0, 8)) {
+        const sent = q.suggested.find(Boolean);
+        if (sent) push(`Read what ${sent.by} answered to "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) and save it: only a person does, in the Inbox. Page /inbox?at=article:${q.postId}`);
+        else push(`Answer the question "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) — answer_finding or dismiss_finding. Page /blog/${q.postId}?open=improve`);
+      }
       if (inbox.counts.questions > 8) push(`${inbox.counts.questions - 8} more open question(s) wait behind these — inbox_items lists more of them. Page /inbox?only=questions`);
       for (const c of inbox.citations) push(`Source or drop the claim "${c.claim.slice(0, 70)}…" in "${c.postTitle}" (citation ${c.id}) — verify_claim with a URL, or drop_claim. Page /blog/${c.postId}`);
       for (const i of inbox.images) push(`Approve or replace the ${i.role} image for "${i.postTitle}" (image ${i.id}) — approve_image. Page /blog/${i.postId}`);
@@ -282,7 +286,7 @@ export const TOOLS: Tool[] = [
         db.blogCitation.count({ where: { postId: id, verified: false } }),
         loadAssetGate(ctx.workspaceId, id),
         loadEditorialContext(ctx.workspaceId, post),
-        db.blogFinding.findMany({ where: { postId: id, status: "open" }, select: { id: true, kind: true, title: true } }),
+        db.blogFinding.findMany({ where: { postId: id, status: "open" }, select: { id: true, kind: true, title: true, suggested: true } }),
         db.blogCitation.findMany({ where: { postId: id, verified: false }, select: { id: true, claim: true } }),
       ]);
       const checks = runBlogChecks(post, unverified, assets, editorial);
@@ -292,7 +296,7 @@ export const TOOLS: Tool[] = [
         `${post.title} — status ${post.status}${overrideHolds(post) ? ` (checks OVERRIDDEN by an admin${stops.length ? `, but it still won't publish: ${stops.map((c) => c.label).join("; ")} — an override can't cover that` : ""})` : post.gateOverrideAt ? " (an admin's override no longer applies: the text changed after it)" : ""}`,
         `required failing: ${checks.filter((c) => c.required && !c.pass).map((c) => (c.id === "brand-rules" && c.detail ? `${c.label} (${c.detail})` : c.label)).join("; ") || "none"}`,
         `optional failing: ${checks.filter((c) => !c.required && !c.pass).map((c) => c.label).join("; ") || "none"}`,
-        `open findings: ${findings.map((f) => `${f.id} [${f.kind}] ${f.title}`).join("; ") || "none"}`,
+        `open findings: ${findings.map((f) => `${f.id} [${f.kind}] ${f.title}${f.suggested ? " (a colleague answered through a link: an editor reads it in the Inbox and saves it)" : ""}`).join("; ") || "none"}`,
         `unverified claims: ${cites.map((c) => `${c.id}: "${c.claim.slice(0, 80)}"`).join("; ") || "none"}`,
       ].join("\n");
     },
@@ -819,8 +823,9 @@ export const TOOLS: Tool[] = [
       // One place per question: an empty one is a question left blank, never closed up onto the next answer's place.
       const answers = str(a.answers, 4000).split("||").map((s) => s.trim());
       if (!answers.some(Boolean)) return "refused: no answers given — ask the person";
-      const f = await db.blogFinding.findFirst({ where: { id: str(a.findingId, 40), workspaceId: ctx.workspaceId }, select: { id: true, postId: true } });
+      const f = await db.blogFinding.findFirst({ where: { id: str(a.findingId, 40), workspaceId: ctx.workspaceId }, select: { id: true, postId: true, suggested: true } });
       if (!f) return "no such finding";
+      if (f.suggested) return `refused: a colleague answered this through a link, and those answers have to be read first. The person reads and saves them at /blog/${f.postId}?open=improve`;
       const [{ answerFindingCore }, { advanceIfReadyCore }] = await Promise.all([import("@/lib/blog-findings"), import("@/lib/blog-gates")]);
       const u = await db.user.findUnique({ where: { id: ctx.userId }, select: { id: true, name: true, email: true } });
       await answerFindingCore(ctx.workspaceId, f.id, answers, { id: ctx.userId, name: u?.name ?? null, email: u?.email ?? "" });

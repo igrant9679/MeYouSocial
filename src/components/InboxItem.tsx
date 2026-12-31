@@ -3,7 +3,7 @@ import { BrandReason } from "@/components/BrandReason";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
-import type { Asked } from "@/lib/ask-expert";
+import { ANSWER_MAX, lastSent, wasAsked, type Asked } from "@/lib/ask-expert";
 import { CopyButton } from "@/components/CopyButton";
 import { Tag } from "@/components/IdeaChips";
 import { networkFor } from "@/lib/social/networks";
@@ -99,7 +99,7 @@ export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | nul
   // Questions a colleague was asked, or has answered, through a link.
   const others = (findings: InboxQuestion[]) => {
     const sent = findings.flatMap((f) => f.suggested).find(Boolean);
-    return sent ? ` · ${sent.by} answered` : asked && findings.length ? ` · ${asked.name} was asked` : "";
+    return sent ? ` · ${sent.by} answered` : asked && findings.some((f) => wasAsked(asked.since, f)) ? ` · ${asked.name} was asked` : "";
   };
   switch (item.kind) {
     case "post": {
@@ -425,12 +425,16 @@ function partsFor(p: Props): Parts {
 
 /** The one button that saves an article's answers. Its boxes are tied to it by `form`, wherever they sit. */
 function AnswerForm({ findings, back, primary }: { findings: InboxQuestion[]; back: string; primary: boolean }) {
+  // ⚠ Boxes someone else filled: A asks first, or going through the queue on the key would save words nobody read.
+  const sent = findings.flatMap((f) => f.suggested).find(Boolean);
   return (
     <form id={MAIN} action={answerFindingsAction}>
       <input type="hidden" name="ids" value={findings.map((f) => f.findingId).join(",")} />
+      {findings.map((f) => <input key={f.findingId} type="hidden" name={`seen_${f.findingId}`} value={lastSent(f.suggested)} />)}
       <Back to={back} />
-      <SubmitButton className={primary ? "btn primary" : "btn"} pendingText="Saving and writing…" title="Saved to the Experts profile — asked once. Anything left blank is skipped" data-inbox-key="a">
-        {findings.length > 1 ? "Save the answers and write" : "Save the answer and write"} <BtnKey>A</BtnKey>
+      <SubmitButton className={(primary ? "btn primary" : "btn") + " group/ask"} pendingText="Saving and writing…" title="Saved to the Experts profile — asked once. Anything left blank is skipped" data-inbox-key="a" data-inbox-confirm={sent ? `Press A again to save ${sent.by}'s answers` : undefined}>
+        <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">{findings.length > 1 ? "Save the answers and write" : "Save the answer and write"} <BtnKey>A</BtnKey></span>
+        {sent && <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again to save {sent.by}&apos;s answers</span>}
       </SubmitButton>
     </form>
   );
@@ -454,12 +458,12 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
           {editor && f.questions.map((qq, i) => (
             <label key={i} className="text-xs flex flex-col gap-1">
               <span>{qq.q}</span>
-              {f.suggested[i] && <SentBy by={f.suggested[i].by} at={f.suggested[i].at} timeZone={timeZone} />}
+              {f.suggested[i] && <SentBy sent={f.suggested[i]} timeZone={timeZone} />}
               <textarea
-                key={f.suggested[i]?.at}
                 defaultValue={f.suggested[i]?.a}
                 name={`a_${f.findingId}_${i}`}
                 form={MAIN}
+                maxLength={ANSWER_MAX}
                 rows={f.suggested[i] ? 5 : 2}
                 className="w-full text-sm"
                 placeholder="In your own words — only what you can stand behind if quoted."
@@ -477,7 +481,7 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
         </div>
       ))}
       {editor && (
-        <AskSomeone postId={findings[0].postId} title={findings[0].postTitle} questions={findings.reduce((n, f) => n + f.questions.length, 0)}
+        <AskSomeone postId={findings[0].postId} title={findings[0].postTitle} questions={findings.map((f) => ({ createdAt: f.createdAt, n: f.questions.length }))}
           asked={asked} admin={admin} origin={origin} back={stayBack} timeZone={timeZone} />
       )}
     </div>
@@ -553,11 +557,17 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
         left: "Until someone decides, it is not sent — even when its time comes.",
       };
     }
-    case "questions":
+    case "questions": {
+      const sent = item.findings.flatMap((f) => f.suggested).find(Boolean);
+      if (sent) return {
+        why: `${sent.by} answered through a link. Read the answers, change what you like, then save them.`,
+        left: "Until someone saves them, nothing from these answers is used.",
+      };
       return {
         why: "The writer needs something only a person here knows, and it does not guess. Answer in your own words — only what you can stand behind if quoted.",
         left: "An answer is saved to the Experts profile, so it is asked once. A box left blank is skipped.",
       };
+    }
     case "claim":
       return {
         why: "The sentence carries a [NEEDS SOURCE] marker. A required check counts those markers, so the article can't be published until the claim has a source or is dropped.",

@@ -8,7 +8,7 @@ import { openQuestionsOf, takeAnswers } from "@/lib/ask-expert-data";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { inboxReturn } from "@/lib/inbox-queue";
-import { makeApprovalLink } from "@/lib/share-links";
+import { makeApprovalLink, openShare } from "@/lib/share-links";
 
 /**
  * Ask someone who knows (lib/ask-expert.ts): an ADMIN makes the link, the same bar as every link that opens without an
@@ -46,6 +46,12 @@ export async function revokeAskLinkAction(formData: FormData) {
   back(formData, link.targetKey, true, off.count ? "Link turned off. It no longer opens." : "That link was already closed.");
 }
 
+/** The page is open in someone's browser. A chat that fetches the link to show a preview runs no script, so it isn't counted. */
+export async function openedLinkAction(token: string): Promise<void> {
+  const share = await openShare(String(token).slice(0, 200));
+  if (share?.kind === ASK_KIND) await db.shareLink.updateMany({ where: { id: share.id }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
+}
+
 /**
  * The colleague's Send, without a session: the TOKEN is the permission, checked again here. A refusal comes back as a
  * sentence, so what they typed stays in its boxes.
@@ -55,5 +61,5 @@ export async function answerByLinkAction(_: { error: string } | null, formData: 
   const r = await takeAnswers(token, (id, n) => formData.get(`a_${id}_${n}`));
   if (!r.ok) return { error: r.message };
   revalidatePath("/inbox");
-  redirect(`/q/${encodeURIComponent(token)}?sent=${r.answered}`);
+  redirect(`/q/${encodeURIComponent(token)}`);
 }

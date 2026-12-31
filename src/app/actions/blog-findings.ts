@@ -45,12 +45,16 @@ export async function answerFindingAction(formData: FormData) {
   const postId = await findingPost(workspace.id, id);
   if (!postId) return;
   const answers = [0, 1, 2].map((i) => String(formData.get(`a${i}`) ?? ""));
-  await answerFindingCore(workspace.id, id, answers, { id: user.id, name: user.name ?? null, email: user.email });
+  const r = await answerFindingCore(workspace.id, id, answers, { id: user.id, name: user.name ?? null, email: user.email }, String(formData.get("seen") ?? ""));
   await advanceIfReadyCore(workspace.id, postId, "answered a question");
   revalidatePath(`/blog/${postId}`);
   revalidatePath("/inbox");
   revalidatePath("/publish");
+  if (r.ok && r.unread) redirect(`/blog/${postId}?open=improve&flashErr=${encodeURIComponent(`Saved. ${unreadLine(r.unread)}`)}#improve`);
 }
+
+/** Answers that came in while someone was writing their own. Said as `flashErr`: a success message fades in 6 seconds, and this one asks for a look. */
+const unreadLine = (by: string) => `${by} answered after you opened the page, and that wasn't used: read it under Improve it on the article.`;
 
 /**
  * Answer every question on ONE article in a single submit (audit D6).
@@ -79,6 +83,7 @@ export async function answerFindingsAction(formData: FormData) {
   let answered = 0;
   let saved = 0;
   let written = 0;
+  let unread: string | null = null;
   /** Back to the queue with a sentence, when the form came from it. */
   const toInbox = (kind: "ok" | "err", msg: string) => {
     const back = inboxReturn(formData.get("back"), kind, msg);
@@ -92,9 +97,9 @@ export async function answerFindingsAction(formData: FormData) {
     postId = owner;
     const answers = [0, 1, 2].map((i) => String(formData.get(`a_${id}_${i}`) ?? ""));
     if (!answers.some((a) => a.trim())) continue;
-    const r = await answerFindingCore(workspace.id, id, answers, { id: user.id, name: user.name ?? null, email: user.email });
+    const r = await answerFindingCore(workspace.id, id, answers, { id: user.id, name: user.name ?? null, email: user.email }, String(formData.get(`seen_${id}`) ?? ""));
     answered++;
-    if (r.ok) { saved++; if (r.woven) written++; }
+    if (r.ok) { saved++; if (r.woven) written++; unread ??= r.unread; }
   }
   if (!postId) { toInbox("err", "Nothing was saved: those questions are no longer open."); return; }
   if (!answered) { toInbox("err", "Nothing was saved: the answer boxes were empty."); return; }
@@ -105,9 +110,9 @@ export async function answerFindingsAction(formData: FormData) {
   revalidatePath("/publish");
   if (!saved) toInbox("err", "Nothing was saved: the question had already been answered or dismissed.");
   const what = saved === 1 ? "Answer" : `${saved} answers`;
-  toInbox("ok", written === saved
+  toInbox(unread ? "err" : "ok", (written === saved
     ? `${what} saved to the Experts profile, and a passage was written from ${saved === 1 ? "it" : "them"} for the article.`
-    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Improve it.`);
+    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Improve it.`) + (unread ? ` ${unreadLine(unread)}` : ""));
 }
 
 export async function weaveFindingAction(formData: FormData) {

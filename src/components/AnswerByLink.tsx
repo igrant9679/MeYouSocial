@@ -1,19 +1,19 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { answerByLinkAction } from "@/app/actions/ask-expert";
+import { answerByLinkAction, openedLinkAction } from "@/app/actions/ask-expert";
 import { ANSWER_MAX } from "@/lib/ask-expert";
 
 /**
  * The boxes a colleague fills in (app/q/[token]). What they type is kept in their own browser until it is sent, so a
- * phone that drops the page, or a Send that is refused, loses nothing.
+ * phone that drops the page, a Send that is refused, or a new link for the same questions, loses nothing.
  */
-export function AnswerByLink({ token, linkId, questions }: {
-  token: string; linkId: string; questions: { name: string; ask: string }[];
+export function AnswerByLink({ token, postId, questions }: {
+  token: string; postId: string; questions: { name: string; ask: string }[];
 }) {
   const [state, action, pending] = useActionState(answerByLinkAction, null);
   const form = useRef<HTMLFormElement>(null);
-  const key = `mys:answers:${linkId}`;
+  const key = `mys:answers:${postId}`;
 
   const boxes = () => [...(form.current?.querySelectorAll("textarea") ?? [])];
   const keep = () => {
@@ -26,6 +26,8 @@ export function AnswerByLink({ token, linkId, questions }: {
       for (const b of form.current?.querySelectorAll("textarea") ?? []) if (!b.value && typeof kept[b.name] === "string") b.value = kept[b.name] as string;
     } catch { /* nothing kept */ }
   }, [key, state]);
+
+  useEffect(() => { openedLinkAction(token).catch(() => {}); }, [token]);
 
   return (
     <form ref={form} action={action} onChange={keep} className="flex flex-col gap-3" data-answer-form>
@@ -43,7 +45,7 @@ export function AnswerByLink({ token, linkId, questions }: {
 }
 
 /** Once sent, the browser's copy goes. */
-export function ForgetAnswers({ linkId }: { linkId: string }) {
-  useEffect(() => { try { localStorage.removeItem(`mys:answers:${linkId}`); } catch { /* private browsing */ } }, [linkId]);
+export function ForgetAnswers({ postId }: { postId: string }) {
+  useEffect(() => { try { localStorage.removeItem(`mys:answers:${postId}`); } catch { /* private browsing */ } }, [postId]);
   return null;
 }

@@ -4,7 +4,7 @@ process.env.AUTH_SECRET ||= "eval-only-secret";
 
 const { db } = await import("../src/lib/db");
 const { shareToken, makeApprovalLink } = await import("../src/lib/share-links");
-const { askedFor, askedPage, takeAnswers } = await import("../src/lib/ask-expert-data");
+const { askedFor, askedPage, sentPage, takeAnswers } = await import("../src/lib/ask-expert-data");
 const { ASK_KIND, readSuggested } = await import("../src/lib/ask-expert");
 const { answerFindingCore } = await import("../src/lib/blog-findings");
 const { getInboxLists } = await import("../src/lib/inbox");
@@ -49,6 +49,8 @@ try {
   const live = shareToken((await make()).id);
   const empty = await takeAnswers(live, () => "  ");
   check("empty boxes: refused, and the link stays open", !empty.ok && (await askedPage(live)) !== null);
+  await db.inboxSnooze.createMany({ data: [user.id, second.id].map((userId) => ({ workspaceId: ws.id, userId, itemKey: `article:${post.id}`, until: new Date(Date.now() + 86_400_000) })) });
+  check("a link not yet answered isn't a sent one", (await sentPage(live)) === null);
   const sent = await takeAnswers(live, boxes({ [`${f1.id}:0`]: "We saw forms arrive late.", [`${foreign.id}:0`]: "not mine", [`${mech.id}:0`]: "nor this" }));
   check("sent", sent.ok && sent.answered === 1, sent);
   const row = await db.blogFinding.findUniqueOrThrow({ where: { id: f1.id } });
@@ -56,8 +58,10 @@ try {
   check("⚠ it answers nothing by itself", row.status === "open" && row.answers === null && row.proposal === null && (await db.smeProfile.count({ where: { workspaceId: ws.id } })) === 0);
   check("nothing else took an answer", (await db.blogFinding.count({ where: { id: { in: [foreign.id, mech.id, f2.id] }, suggested: { not: null } } })) === 0);
   check("the link is spent", (await askedPage(live)) === null && !(await takeAnswers(live, () => "again")).ok);
+  check("…and says it was sent", (await sentPage(live))?.postId === post.id && (await sentPage(`${live}x`)) === null);
+  check("the one who asked gets the article back from Set aside, nobody else's is touched", JSON.stringify((await db.inboxSnooze.findMany({ where: { workspaceId: ws.id } })).map((r) => r.userId)) === JSON.stringify([second.id]));
   const told = await db.notification.findMany({ where: { workspaceId: ws.id } });
-  check("the admin who asked is told, and nobody else", told.length === 1 && told[0].userId === user.id && told[0].title.startsWith("Kira answered 1 of 3 questions") && JSON.stringify(told[0]).includes(`/inbox?at=article:${post.id}`), told);
+  check("the admin who asked is told, and nobody else", told.length === 1 && told[0].userId === user.id && told[0].title.startsWith("Kira answered 1 of 3 questions") && JSON.stringify(told[0]).includes(`/blog/${post.id}?open=improve#improve`), told);
   const inbox = await getInboxLists(ws.id, { admin: true, editor: true, userId: user.id });
   check("the Inbox brings it back in its box", inbox.questions.find((q) => q.findingId === f1.id)?.suggested[0]?.a === "We saw forms arrive late.");
 
@@ -79,8 +83,22 @@ try {
   check("a profile made only from their words has their name", (await db.smeProfile.findFirstOrThrow({ where: { workspaceId: other.id } })).name === "Bianca");
 
   await db.blogFinding.updateMany({ where: { postId: post.id }, data: { status: "dismissed" } });
-  const late = await takeAnswers(shareToken((await make()).id), () => "late");
-  check("questions closed meanwhile: said, nothing kept", !late.ok && /answered these/.test(late.message), late);
+  const lateLink = shareToken((await make()).id);
+  const none = await takeAnswers(lateLink, () => " ");
+  check("questions closed meanwhile, nothing typed: said", !none.ok && /closed these/.test(none.message), none);
+  const after = await finding(post.id, ws.id, "Found later", asks("New?"));
+  check("a question found after the link was made isn't in it", !(await askedPage(lateLink))!.findings.length);
+  const late = await takeAnswers(lateLink, boxes({ [`${f2.id}:0`]: "A late case.", [`${after.id}:0`]: "not asked" }));
+  const lateRow = await db.blogFinding.findUniqueOrThrow({ where: { id: f2.id } });
+  check("an answer to a question closed meanwhile is kept on its card, and says so", late.ok && lateRow.status === "dismissed" && readSuggested(lateRow.suggested, 1)[0]?.a === "A late case."
+    && (await db.notification.count({ where: { workspaceId: ws.id, body: { contains: "closed before the answer came" } } })) === 1, late);
+  check("…and the later question took nothing", (await db.blogFinding.findUniqueOrThrow({ where: { id: after.id } })).suggested === null);
+
+  const f4 = await finding(post.id, ws.id, "Blank first", asks("First?", "Second?"));
+  await takeAnswers(shareToken((await make()).id), boxes({ [`${f4.id}:1`]: "From Kira." }));
+  const stale = await answerFindingCore(ws.id, f4.id, ["", "Mine instead."], eddie);
+  check("answers that came in after the form was drawn are said", stale.ok && stale.unread === "Kira", stale);
+  check("a blank keeps its place", (await db.blogFinding.findUniqueOrThrow({ where: { id: f4.id } })).answers === JSON.stringify(["", "Mine instead."]));
 } finally {
   await db.workspace.deleteMany({ where: { id: { in: [ws.id, other.id] } } });
   await db.user.deleteMany({ where: { id: { in: [user.id, second.id] } } });

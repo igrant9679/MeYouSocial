@@ -6,7 +6,7 @@ import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { sanitizeRichHtml, unwrapBlockParagraphs } from "@/lib/richtext";
 import { INTAKE_IDS, parseAnswers, selectSmeProfile } from "@/lib/sme";
 import { cleanTitle } from "@/lib/list-marker";
-import { readSuggested, saidBy } from "@/lib/ask-expert";
+import { cleanAnswer, lastSent, readSuggested, saidBy } from "@/lib/ask-expert";
 
 /**
  * Optimize → "Address these" (One-Loop redesign, step 1).
@@ -346,7 +346,9 @@ export async function answerFindingCore(
   findingId: string,
   answers: string[],
   actor: { id: string; name: string | null; email: string },
-): Promise<{ ok: true; woven: boolean } | { ok: false; reason: string }> {
+  /** When the newest link answer the form showed was sent (`lastSent`). */
+  seen = "",
+): Promise<{ ok: true; woven: boolean; /** Whose answers came in after the form was drawn and weren't used. */ unread: string | null } | { ok: false; reason: string }> {
   const finding = await db.blogFinding.findFirst({ where: { id: findingId, workspaceId } });
   if (!finding || finding.kind !== "knowledge") return { ok: false, reason: "not a knowledge finding" };
   if (finding.status !== "open") return { ok: false, reason: `already ${finding.status}` };
@@ -357,7 +359,7 @@ export async function answerFindingCore(
   const sent = readSuggested(finding.suggested, questions.length);
   const pairs = questions
     .map((q, i) => {
-      const a = (answers[i] ?? "").trim().slice(0, 2000);
+      const a = cleanAnswer(answers[i]);
       return { ...q, a, by: saidBy(sent[i], a) };
     })
     .filter((p) => p.a.length > 0);
@@ -365,8 +367,11 @@ export async function answerFindingCore(
 
   await db.blogFinding.update({
     where: { id: finding.id },
-    data: { status: "answered", // One place per question, "" for a blank: the passage is written from question i and answer i.
-      answers: JSON.stringify(questions.map((_, i) => (answers[i] ?? "").trim().slice(0, 2000))), resolvedById: actor.id },
+    data: {
+      status: "answered", resolvedById: actor.id,
+      // One place per question, "" for a blank: the passage is written from question i and answer i.
+      answers: JSON.stringify(questions.map((_, i) => cleanAnswer(answers[i]))),
+    },
   });
 
   // Bank the answers where drafting already reads: the Experts profile — the
@@ -410,7 +415,8 @@ export async function answerFindingCore(
   });
 
   const woven = await weaveFindingCore(workspaceId, finding.id);
-  return { ok: true, woven };
+  const unread = sent.find((s, i) => s && s.at > seen && !saidBy(s, cleanAnswer(answers[i])))?.by ?? null;
+  return { ok: true, woven, unread };
 }
 
 /**
@@ -426,6 +432,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
   let answers: string[] = [];
   try { questions = JSON.parse(finding.questions); answers = JSON.parse(finding.answers); } catch { return false; }
   const headings = [...post.body.matchAll(H2)].map((m) => stripTags(m[1])).filter(Boolean);
+  const sent = readSuggested(finding.suggested, questions.length);
 
   const res = await llm.complete({
     purpose: "article.findings",
@@ -433,6 +440,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
     system:
       "You add the author's first-hand experience to a blog article. Given the article, a finding, and the author's own answers, write the passage that resolves the finding: two to five sentences of HTML (<p>, optionally one <h3>) in the article's voice — first person plural unless the answers are clearly personal. " +
       "Use ONLY facts in the answers; no numbers, names, tools or outcomes that are not in them. " +
+      "An answer marked as a colleague's is that person's experience, not the author's: tell it as the team's or a colleague's, never as the author's own \"I\". " +
       'Respond ONLY with JSON: {"proposal": string, "anchor": string} — anchor is the exact text of the existing h2 the passage belongs after, or "" for the end.',
     messages: [{
       role: "user",
@@ -440,7 +448,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
         `Article: "${post.title}"`,
         `Finding: ${finding.title}${finding.detail ? ` — ${finding.detail}` : ""}`,
         headings.length ? `Existing h2 headings: ${headings.join(" | ")}` : null,
-        `Author's answers:\n${questions.map((q, i) => `Q: ${q.q}\nA: ${answers[i] ?? ""}`).filter((s) => !s.endsWith("A: ")).join("\n\n")}`,
+        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${saidBy(sent[i], answers[i]) ? " (a colleague's)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
         `Article text:\n${stripTags(post.body).slice(0, 2500)}`,
       ].filter(Boolean).join("\n\n"),
     }],

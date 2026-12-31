@@ -9,7 +9,7 @@ import {
   weaveFindingAction,
 } from "@/app/actions/blog-findings";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
-import { parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
+import { ANSWER_MAX, lastSent, notSaved, parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
 
 /**
  * The recommendation card — Optimize → "Address these". One shape for every
@@ -34,6 +34,7 @@ export type FindingRow = {
   questions: string;
   answers: string | null;
   suggested: string | null;
+  createdAt: Date;
   status: string;
   reason: string | null;
 };
@@ -48,6 +49,19 @@ const SOURCE_LABEL: Record<string, string> = {
   content_gap: "Content gap",
   entity_coverage: "Entity coverage",
 };
+
+function savedAnswers(json: string | null): string[] {
+  try { return JSON.parse(json ?? "[]") as string[]; } catch { return []; }
+}
+
+const unsaved = (f: FindingRow) => notSaved(readSuggested(f.suggested, parseQuestions(f.questions).length), savedAnswers(f.answers));
+
+/** What a colleague sent that nobody saved: changed, left out, or here only after the question was closed. */
+function NotSaved({ f }: { f: FindingRow }) {
+  return unsaved(f).map((s, i) => (
+    <p key={i} className="text-xs text-[var(--ink)] mt-1 mb-0 whitespace-pre-wrap break-words" data-not-saved>{s.by} sent this through the link, and it wasn&apos;t saved as it was: “{s.a}”</p>
+  ));
+}
 
 function Proposal({ html, anchor }: { html: string; anchor: string | null }) {
   return (
@@ -117,9 +131,9 @@ export function FindingCards({
         <p className="text-xs text-[var(--mute)]">Nothing reviewed yet. Findings you dismiss won&apos;t come back for this article.</p>
       )}
 
-      {canEdit && waiting.length > 0 && (
+      {canEdit && (waiting.length > 0 || ask.asked) && (
         <div className="mb-2">
-          <AskSomeone postId={postId} questions={waiting.reduce((n, f) => n + parseQuestions(f.questions).length, 0)} {...ask} />
+          <AskSomeone postId={postId} questions={waiting.map((f) => ({ createdAt: f.createdAt, n: parseQuestions(f.questions).length }))} {...ask} />
         </div>
       )}
 
@@ -148,11 +162,12 @@ export function FindingCards({
                   <div className="mt-2 flex flex-col gap-2">
                     <form action={answerFindingAction} className="flex flex-col gap-2">
                     <input type="hidden" name="id" value={f.id} />
+                    <input type="hidden" name="seen" value={lastSent(sent)} />
                     {questions.map((q, i) => (
                       <label key={i} className="text-xs flex flex-col gap-1">
                         <span>{q.q}</span>
-                        {sent[i] && <SentBy by={sent[i].by} at={sent[i].at} timeZone={ask.timeZone} />}
-                        <textarea key={sent[i]?.at} defaultValue={sent[i]?.a} name={`a${i}`} rows={sent[i] ? 5 : 2} className="w-full text-sm" placeholder="In your own words — only what you can stand behind if quoted." />
+                        {sent[i] && <SentBy sent={sent[i]} timeZone={ask.timeZone} />}
+                        <textarea defaultValue={sent[i]?.a} name={`a${i}`} maxLength={ANSWER_MAX} rows={sent[i] ? 5 : 2} className="w-full text-sm" placeholder="In your own words — only what you can stand behind if quoted." />
                       </label>
                     ))}
                     <div className="flex items-center gap-2 flex-wrap">
@@ -172,6 +187,7 @@ export function FindingCards({
                     ) : (
                       <p className="text-xs mt-1" style={{ color: "var(--amber-on)" }}>{f.reason ?? "Answers saved."}</p>
                     )}
+                    <NotSaved f={f} />
                     {canEdit && (
                       <div className="flex items-center gap-2 flex-wrap mt-2">
                         {f.proposal ? (
@@ -229,12 +245,13 @@ export function FindingCards({
 
       {done.length > 0 && (
         <details className="mt-2">
-          <summary className="text-xs text-[var(--mute)] cursor-pointer">{done.length} addressed</summary>
+          <summary className="text-xs text-[var(--mute)] cursor-pointer">{done.length} addressed{done.some((f) => unsaved(f).length) ? " · with answers that weren't saved" : ""}</summary>
           <ul className="text-xs text-[var(--mute)] mt-1 flex flex-col gap-0.5">
             {done.map((f) => (
               <li key={f.id}>
                 <span className="font-mono">{f.status}</span> — {f.title}
                 {f.status === "dismissed" && f.reason ? <span> ({f.reason})</span> : null}
+                <NotSaved f={f} />
               </li>
             ))}
           </ul>
