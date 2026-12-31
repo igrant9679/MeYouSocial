@@ -2,6 +2,16 @@
 
 import { useEffect, useState } from "react";
 
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+/** Which field this is: a list of ticks shares one name, a set of radios is one field. */
+const keyOf = (t: Field) => (t.type === "checkbox" ? `${t.name}=${t.value}` : t.name);
+/** Does it hold anything but what the page came with? A field the page itself controls always counts once touched. */
+function changed(t: Field): boolean {
+  if (t instanceof HTMLSelectElement) return !t.selectedOptions[0]?.defaultSelected && !(t.selectedIndex === 0 && ![...t.options].some((o) => o.defaultSelected));
+  if (t.type === "checkbox" || t.type === "radio") return (t as HTMLInputElement).checked !== (t as HTMLInputElement).defaultChecked;
+  return t.value !== t.defaultValue;
+}
+
 /**
  * The browser's part of one article's page (2026-12-09, the "Article" mock-up). The page's ONE Save sits in its head,
  * outside the form it submits (`form="article-form"`), with the text's fields in the form and the settings beside it
@@ -11,16 +21,18 @@ import { useEffect, useState } from "react";
  * so its input doesn't count), and as it submits writes which group is open into the form's `open` field, so the save
  * comes back with that group still open. A new `version` (the article's updatedAt) after a press clears both. ⚠ One without
  * a press is the text saving itself, or the page reloading: a setting typed in since is still unsaved, and it goes on saying so.
+ * What is put back as it was (Discard it, or by hand) is no change: until 2026-12-31 the bar went on saying it was.
  */
 export function SaveBar({ formId, version }: { formId: string; version: string }) {
-  const [dirty, setDirty] = useState(false);
+  const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+  const dirty = edited.size > 0;
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState(false);
   const [seen, setSeen] = useState(version);
   if (seen !== version) {
     setSeen(version);
     setSaving(false);
-    if (sent) setDirty(false);
+    if (sent) setEdited(new Set());
     setSent(false);
   }
   useEffect(() => {
@@ -29,7 +41,13 @@ export function SaveBar({ formId, version }: { formId: string; version: string }
       if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement)) return;
       // ⚠ Not `t.form.id`: the form holds an input NAMED "id", which a form's named-field lookup returns instead.
       if (t.form?.getAttribute("id") !== formId || t.name === "body" || t.type === "hidden") return;
-      setDirty(true);
+      const key = keyOf(t), now = changed(t);
+      setEdited((was) => {
+        if (was.has(key) === now) return was;
+        const next = new Set(was);
+        if (now) next.add(key); else next.delete(key);
+        return next;
+      });
       setSent(false);
     };
     const form = document.getElementById(formId);
