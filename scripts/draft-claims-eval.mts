@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { claimsIn, outLine, restsOnInvented, sentencesOf, settleDraft, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -64,5 +64,12 @@ check("an idea whose title rests on a made-up figure isn't kept", restsOnInvente
 check("ordinary titles are", ["7 Ways to Plan a Budget", "Grants in 2027", "A 30-Day Plan"].every((t) => !restsOnInvented(t, "")));
 check("the line", outLine(0) === null && /^One statement was taken out/.test(outLine(1)!) && /^3 statements were/.test(outLine(3)!));
 check("what was taken out is read back", takenOutOf('{"takenOut":["a",3]}').join() === "a" && !takenOutOf("{}").length && !takenOutOf(null).length && !takenOutOf("x").length);
+const facts = "Company: Acme Grants\nWhat it does: Our software cut review time by 40% for scholarship teams.\n<p>In 2025 the state raised the match to 15% of the award.</p><p>Plan early.</p>";
+check("a post: made up is found, given isn't, tags and links are left alone", inventedIn("Late forms cost 1 in 3 awards.\n\nReview time fell 40% for scholarship teams. The state match is now 15% of the award.\nhttps://example.org/a?b=40%25\n#Grants", facts).join() === "Late forms cost 1 in 3 awards.", inventedIn("Late forms cost 1 in 3 awards.\n\nReview time fell 40% for scholarship teams. The state match is now 15% of the award.\nhttps://example.org/a?b=40%25\n#Grants", facts));
+const tell: string[] = [];
+const via = (reply: string | null) => (_p: string, ask: string) => { tell.push(ask); return Promise.resolve(reply); };
+check("a clean post isn't sent back", (await settleInvented("Plan early.", facts, via("x"))) === "Plan early." && tell.length === 0);
+check("a made-up one is written once more, told which words", (await settleInvented("Studies show that 40% quit.", facts, via("Plan early."))) === "Plan early." && tell.length === 1 && tell[0].includes("Studies show that 40% quit."));
+check("⚠ still made up, or no answer: nothing is stored", (await settleInvented("Studies show it.", facts, via("Research shows it."))) === null && (await settleInvented("Studies show it.", facts, via(null))) === null);
 console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);
 process.exit(bad ? 1 : 0);

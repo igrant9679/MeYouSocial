@@ -13,6 +13,7 @@ import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
+import { inventedIn, settleInvented } from "@/lib/draft-claims";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
 /**
@@ -116,7 +117,7 @@ export async function writeArticleShare(
 
 const IDEA_INCLUDE = {
   topic: { select: { id: true, name: true, keywords: true } },
-  sourceBlogPost: { select: { id: true, title: true, publishedUrl: true, language: true } },
+  sourceBlogPost: { select: { id: true, title: true, publishedUrl: true, language: true, body: true } },
 } satisfies Prisma.SocialIdeaInclude;
 
 type DraftResult = { ok: true; postId: string } | { ok: false; message: string; /** The text came back but couldn't be stored. */ unusable?: true };
@@ -223,14 +224,24 @@ async function writePostFromIdea(
     return r.provider === "mock" || !r.content?.trim() ? null : r.content;
   };
   // Told the date or not, read it back: a post that says it is a day it isn't is rewritten once, else not stored.
+  // The same for a figure, a study or a customer's result nobody gave it (lib/draft-claims.ts). An idea a person wrote, a
+  // feed's own words and the article it shares count as given; an idea the AI found doesn't vouch for its own figure.
+  const theirs = idea.source !== "discovered" && idea.source !== "article";
+  const given = [...facts.filter((f) => theirs || !f.startsWith("The post's idea:")), guardrails ?? "", idea.sourceBlogPost?.body ?? ""].join("\n");
+  const madeUp = (said: string): DraftResult => {
+    console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept stating something nobody gave it — skipped`);
+    return { ok: false, unusable: true, message: `The post kept stating something nobody gave the writer: "${said.slice(0, 140)}". Nothing was saved. Try again, put the fact on Brand if it is true, or write it in Compose.` };
+  };
   const wrong = (text: string): DraftResult | null => {
     const day = wrongDay(text, dates);
-    if (!day) return null;
+    if (!day) { const [said] = inventedIn(text, given); return said ? madeUp(said) : null; }
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept saying it is ${day.name} — skipped`);
     return { ok: false, unusable: true, message: `The post kept saying it is ${saidDayLine(day, dates)}. Nothing was saved — try again, or change the idea.` };
   };
-  const raw = await settleDay(res.content, dates, again);
-  if (raw === null) return wrong(res.content) ?? { ok: false, unusable: true, message: "The post named the wrong day. Nothing was saved — try again." };
+  const dated = await settleDay(res.content, dates, again);
+  if (dated === null) return wrong(res.content) ?? { ok: false, unusable: true, message: "The post named the wrong day. Nothing was saved — try again." };
+  const raw = await settleInvented(dated, given, again);
+  if (raw === null) return madeUp(inventedIn(dated, given)[0] ?? "");
   const limit = MAX_CHARS + (link ? link.length + 1 : 0);
   // The closing hashtag line settled (valid, no repeats, at most tagCount, saved spellings) and the whole kept within
   // the limit — rewritten once if it came back long, else closing sentences dropped; never a sentence, a tag or the

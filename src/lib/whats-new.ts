@@ -44,7 +44,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "2026-12-31-draft-claims",
     date: "2026-12-31",
     title: "New drafts are checked for made-up figures",
-    body: "Before a new article draft is kept, Publisher finds every figure, study, quotation and client story nobody gave the writer. Claims a page could back are marked and wait for a source; client results and company data you never told it are taken out, and the article's Review lists them. Put your own figures on Brand and they stay.",
+    body: "Before a new article draft is kept, Publisher finds every figure, study, quotation and client story nobody gave the writer. Claims a page could back are marked and wait for a source; client results and company data you never told it are taken out, and the article's Review lists them. Posts the engine writes are checked too. Put your own figures on Brand and they stay.",
     href: "/help?q=make%20up%20figures",
     cta: "How it works",
   },

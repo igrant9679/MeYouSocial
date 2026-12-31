@@ -3,13 +3,14 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { con
 process.env.AUTH_SECRET ||= "eval-only-secret";
 
 const RAW = '<h2>Renewals</h2>\n<p>Renewals are easy to miss. One foundation cut its late forms by 70% in a year. Set a date for each.</p>\n<p>The federal rate is 15%.</p>\n<p>Our software cut review time by 40% for scholarship teams.</p>\n<ul><li>Keep receipts</li><li>Studies show that short forms work</li></ul>';
-let draft = RAW, judge: "ok" | "down" = "ok", judged = 0, ideas = "";
+let draft = RAW, judge: "ok" | "down" = "ok", judged = 0, ideas = "", posts: string[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = String(input instanceof Request ? input.url : input);
   const raw = input instanceof Request ? await input.clone().text().catch(() => "") : typeof init?.body === "string" ? init.body : "";
   if (!u.startsWith("https://api.anthropic.com/")) return new Response("not in this test", { status: 503 });
   let text = draft;
   if (raw.includes("You generate blog topic ideas")) text = ideas;
+  if (raw.includes("You write ONE social media post")) text = posts.shift() ?? "Plan early.";
   if (raw.includes("You check a draft article")) {
     judged++;
     if (judge === "down") return Response.json({ type: "error", error: { type: "billing_error", message: "Your credit balance is too low." } }, { status: 402 });
@@ -22,6 +23,8 @@ const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { discoverIdeasCore, generateDraftCore } = await import("../src/lib/blog-autopilot");
 const { syncMarkerRows } = await import("../src/lib/citation-rows");
+const { draftSocialIdeaNow } = await import("../src/lib/social/drafting");
+const { generateSocialPostForWorkspace } = await import("../src/lib/social/autogen");
 const { takenOutOf } = await import("../src/lib/draft-claims");
 
 let bad = 0, n = 0;
@@ -58,6 +61,32 @@ try {
   await discoverIdeasCore(ws.id, null, 4);
   const titles = (await db.blogIdea.findMany({ where: { workspaceId: ws.id } })).map((i) => i.title);
   check("an idea whose title rests on a made-up figure isn't kept", titles.join("|") === "How to Plan a Renewal Calendar", titles);
+
+  // Posts: rewritten once, else not stored.
+  await db.zernioAccount.create({ data: { workspaceId: ws.id, accountId: `acc-${Date.now()}`, platform: "linkedin", displayName: "Example", status: "connected" } });
+  const topic = await db.topic.create({ data: { workspaceId: ws.id, name: "Renewals" } });
+  await setWorkspaceSetting(ws.id, "social:autogen", "true");
+  invalidateSettingsCache();
+  const write = async (replies: string[], o: object = {}) => {
+    posts = replies;
+    const idea = await db.socialIdea.create({ data: { workspaceId: ws.id, topicId: topic.id, hook: "Why 40% of renewals are lost", status: "approved", source: "discovered", ...o } });
+    const res = await draftSocialIdeaNow(ws.id, idea.id, { id: "x", role: "ADMIN" });
+    return { res, left: posts.length, text: res.ok ? (await db.socialPost.findUniqueOrThrow({ where: { id: res.postId } })).text : null, idea: await db.socialIdea.findUniqueOrThrow({ where: { id: idea.id } }) };
+  };
+  const p1 = await write(["Did you know 40% of renewals are lost?", "Renewals are easy to miss. Set a date."]);
+  check("⚠ a figure from an idea the AI found is written out of the post", p1.res.ok && p1.text!.startsWith("Renewals are easy to miss.") && p1.left === 0, p1);
+  const p2 = await write(["Did you know 40% of renewals are lost?", "Studies show 40% of renewals are lost."]);
+  check("⚠ still made up: nothing stored, the idea waits, and the person is told which words", !p2.res.ok && /nobody gave the writer/.test(p2.res.message) && p2.idea.status === "approved" && p2.idea.socialPostId === null, p2);
+  const p3 = await write(["Did you know 40% of renewals are lost?"], { source: "manual" });
+  check("a person's own idea may say its figure", p3.res.ok && p3.text!.includes("40%"), p3);
+  const art = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Rates", status: "published", body: "<p>The state match rose to 15% of each award this year.</p>" } });
+  const p4 = await write(["The state match is now 15% of each award."], { source: "share", hook: "Rates", sourceBlogPostId: art.id });
+  check("a share may say what its article says", p4.res.ok && p4.text!.includes("15%"), p4);
+  posts = ["One foundation cut its late forms by 70%.", "Another foundation cut its late forms by 60%."];
+  const before = await db.socialPost.count({ where: { workspaceId: ws.id } });
+  check("⚠ the engine's own post: made up twice, not stored", !(await generateSocialPostForWorkspace(ws.id)) && (await db.socialPost.count({ where: { workspaceId: ws.id } })) === before && posts.length === 0);
+  posts = ["One foundation cut its late forms by 70%.", "Set a date for each renewal."];
+  check("…made up once, rewritten and stored", (await generateSocialPostForWorkspace(ws.id)) && (await db.socialPost.count({ where: { workspaceId: ws.id, text: { startsWith: "Set a date" } } })) === 1);
 } finally {
   await db.workspace.delete({ where: { id: ws.id } });
   await db.$disconnect();

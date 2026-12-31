@@ -176,3 +176,23 @@ export function takenOutOf(meta: string | null | undefined): string[] {
     return Array.isArray(list) ? list.filter((s): s is string => typeof s === "string" && !!s) : [];
   } catch { return []; }
 }
+
+// A post is short, goes out by itself and has no marker to wait on: it says only what the writer was given.
+
+/** What a post states that nobody gave its writer. `facts` = everything the writer may lean on, as text or HTML. */
+export const inventedIn = (post: string, facts: string): string[] =>
+  post.replace(/https?:\/\/\S+/gi, " ").split(/\n+/).flatMap(sentencesOf).filter((s) => open(s, { facts: factsText(facts), brief: "" })).map((s) => text(s).slice(0, 240));
+const factsText = (s: string) => s.replace(/<\/(?:p|li|h[1-6]|td|th|blockquote)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
+
+export const withoutInvented = (said: string[]): string =>
+  `Nobody gave you a source for this, so it can't go out: ${said.map((s) => `"${s}"`).join(" ")} ` +
+  "Rewrite the post so it states no figure, study, quotation or customer result that isn't in the context. Don't swap in another one, or a hedge such as \"many\" or \"studies show\": make the point in a way that needs none. " +
+  "Keep the same idea, about the same length, any link, and the same closing line of hashtags. Return ONLY the post text.";
+
+/** The post itself, else one rewrite that states nothing made up, else null: then the caller stores nothing. */
+export async function settleInvented(raw: string, facts: string, rewrite: (post: string, ask: string) => Promise<string | null>): Promise<string | null> {
+  const said = inventedIn(raw, facts);
+  if (!said.length) return raw;
+  const again = await rewrite(raw, withoutInvented(said)).catch(() => null);
+  return again?.trim() && !inventedIn(again, facts).length ? again : null;
+}

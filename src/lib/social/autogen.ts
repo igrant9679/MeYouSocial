@@ -11,6 +11,7 @@ import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/soc
 import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { houseTags } from "@/lib/social/house-tags";
+import { inventedIn, settleInvented } from "@/lib/draft-claims";
 import { postDateRule, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
 /**
@@ -133,9 +134,17 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     return r.provider === "mock" || !r.content?.trim() ? null : r.content;
   };
   // A post that says it is a day it isn't is rewritten once, else not stored (lib/prompt-date.ts).
-  const raw = await settleDay(res.content, dates, again);
-  if (raw === null) {
+  const dated = await settleDay(res.content, dates, again);
+  if (dated === null) {
     console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" kept naming the wrong day — skipped`);
+    return false;
+  }
+  // Nor one that states a figure, a study or a customer's result nobody gave the writer (lib/draft-claims.ts).
+  const given = [...facts, guardrails ?? ""].join("\n");
+  const raw = await settleInvented(dated, given, again);
+  const unfit = (text: string) => !!wrongDay(text, dates) || inventedIn(text, given).length > 0;
+  if (raw === null) {
+    console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" kept stating something nobody gave it — skipped`);
     return false;
   }
   // The closing hashtag line settled and the whole kept within MAX_CHARS — rewritten once if it came back long, else
@@ -147,8 +156,8 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     limit: MAX_CHARS,
     rewrite: (long, length) => again(long, shortenRequest(length, MAX_CHARS, false)),
   });
-  if (!fitted || wrongDay(fitted.text, dates)) {
-    console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" came back too long to fit without cutting a sentence, or naming the wrong day, twice — skipped`);
+  if (!fitted || unfit(fitted.text)) {
+    console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" came back too long to fit without cutting a sentence, or naming the wrong day or a made-up figure, twice — skipped`);
     return false;
   }
   const targetRows = targets.map((a) => ({ provider: a.platform, accountId: a.accountId, accountName: a.displayName ?? a.username ?? a.platform }));
@@ -160,7 +169,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     rewrite: async (post, request) => {
       const next = await again(post, request);
       const fit = next ? await fitPost({ raw: next, count: tagCount, house, limit: MAX_CHARS, rewrite: async () => null }) : null;
-      return fit && !wrongDay(fit.text, dates) ? fit.text : null;
+      return fit && !unfit(fit.text) ? fit.text : null;
     },
   });
   const text = branded.text;

@@ -6667,6 +6667,9 @@ decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:
 - Taking one claim out can't take another with it, and no section is left with only its heading. A heading is never marked.
 - The raw draft is kept as the version "AI draft, with what was taken out"; the sentences are in `blog.draft_generated`'s `takenOut`, shown in Review.
 - It runs on what the AI just wrote, never on a stored article: a marker a person dropped must not come back.
+- A post has no marker to wait on, so it is stricter: `settleInvented` (`lib/social/autogen.ts`, `lib/social/drafting.ts`) asks for one rewrite, else
+  nothing is stored, and every later rewrite of the same post (length, brand rules) is read again. Given to a post: the company facts, Brand, the
+  shared article's text, and the idea's own words unless the AI found the idea (`discovered`, `article`).
 - `restsOnInvented` drops a discovered idea whose title rests on a figure no discussion stated: the title becomes the headline.
 - `markerText` ends a list item's or a cell's sentence, so a claim there is searched for by itself; `hasRow` still knows the rows made before it. Use
   both wherever markers become rows.
