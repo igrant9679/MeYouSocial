@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { verifyZernioSignature } from "@/lib/zernio";
-import { isV2Notice, reviewPreview } from "@/lib/zernio/notices";
+import { arrivalOfV1, isV2Notice, reviewPreview } from "@/lib/zernio/notices";
 import { accountCameBack, handleV2Notice, heardOnV2, oncePerEvent, recordInbox, rollUpAfterNotice } from "@/lib/zernio/notices-apply";
 
 /**
@@ -169,7 +169,6 @@ export async function POST(req: NextRequest) {
     const conversation = (event.conversation ?? data.conversation ?? {}) as Record<string, unknown>;
     const post = (event.post ?? data.post ?? {}) as Record<string, unknown>;
     const review = (event.review ?? data.review ?? {}) as Record<string, unknown>;
-    const author = (comment.author ?? {}) as Record<string, unknown>;
     const reviewer = (review.reviewer ?? {}) as Record<string, unknown>;
 
     const kind =
@@ -177,6 +176,9 @@ export async function POST(req: NextRequest) {
       : type === "message.received" ? "message"
       : type === "review.new" ? "review"
       : "conversation";
+
+    const from = arrivalOfV1({ message, comment, conversation, post });
+    if (from.own) return NextResponse.json({ ok: true, ignored: "our own message or comment" });
 
     const rating = typeof review.rating === "number" ? review.rating : null;
     const text =
@@ -194,14 +196,8 @@ export async function POST(req: NextRequest) {
       kind,
       platform: String(account.platform ?? review.platform ?? data.platform ?? message.platform ?? ""),
       accountId,
-      threadId: String(
-        kind === "comment" ? (post.id ?? post.platformPostId ?? "")
-        : kind === "review" ? (review.id ?? "")
-        : (conversation.id ?? message.conversationId ?? ""),
-      ) || null,
-      authorName: String(
-        reviewer.name ?? author.name ?? author.username ?? comment.from ?? message.senderName ?? conversation.participantName ?? "",
-      ) || null,
+      threadId: kind === "review" ? String(review.id ?? "") || null : from.threadId,
+      authorName: String(reviewer.name ?? "") || from.authorName,
       preview: text || null,
     }, false);
     return NextResponse.json(r.body, { status: r.status });

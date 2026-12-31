@@ -115,6 +115,8 @@ export type EngageRow = {
   drafted: boolean;
   replied: boolean;
   rating: number | null;
+  /** It was read or set aside, and something newer arrived. */
+  again: boolean;
 };
 
 export type Sources = {
@@ -127,6 +129,8 @@ export type Facts = {
   assigneeOf: (kind: "conversation" | "comment", id: string) => string | null;
   /** Posts with an editor's public reply waiting for an admin. */
   pendingPosts: ReadonlySet<string>;
+  /** Marked read or set aside, and written to since. */
+  againOn?: (kind: "conversation" | "comment" | "review", id: string) => boolean;
   /** Reviews with a saved, unsent answer. */
   draftedReviews: ReadonlySet<string>;
 };
@@ -150,20 +154,21 @@ export function buildRows(src: Sources, f: Facts): EngageRow[] {
     ...src.conversations.map((c): EngageRow => ({
       kind: "dm", id: c.id, acct: c.accountId, net: c.platform.toLowerCase(),
       who: c.participantName ?? "Unknown sender", last: c.lastMessage ?? "—", at: c.updatedTime,
-      unread: Math.max(0, c.unreadCount || 0), state: f.stateOf("conversation", c.id), assigneeId: f.assigneeOf("conversation", c.id),
+      // Zernio goes on counting what a person has marked read here.
+      unread: f.stateOf("conversation", c.id) === "read" ? 0 : Math.max(0, c.unreadCount || 0), again: f.againOn?.("conversation", c.id) ?? false, state: f.stateOf("conversation", c.id), assigneeId: f.assigneeOf("conversation", c.id),
       pending: false, drafted: false, replied: false, rating: null,
     })),
     ...src.posts.filter((p) => p.commentCount > 0).map((p): EngageRow => ({
       kind: "comment", id: p.id, acct: p.accountId, net: p.platform.toLowerCase(),
       who: `Comments on “${clip(p.content || "a post", 70)}”`,
       last: plural(p.commentCount, "comment") + (p.likeCount > 0 ? ` · ${plural(p.likeCount, "like")}` : ""),
-      at: p.createdTime, unread: 0, state: f.stateOf("comment", p.id), assigneeId: f.assigneeOf("comment", p.id),
+      at: p.createdTime, unread: 0, again: f.againOn?.("comment", p.id) ?? false, state: f.stateOf("comment", p.id), assigneeId: f.assigneeOf("comment", p.id),
       pending: f.pendingPosts.has(p.id), drafted: false, replied: false, rating: null,
     })),
     ...src.reviews.map((r): EngageRow => ({
       kind: "review", id: r.id, acct: r.accountId, net: r.platform.toLowerCase(),
       who: r.reviewerName ?? "Anonymous", last: r.text.trim() ? r.text : "(no written review)", at: r.created,
-      unread: 0, state: f.stateOf("review", r.id), assigneeId: null,
+      unread: 0, again: f.againOn?.("review", r.id) ?? false, state: f.stateOf("review", r.id), assigneeId: null,
       pending: false, drafted: f.draftedReviews.has(r.id), replied: r.hasReply, rating: r.rating,
     })),
   ];

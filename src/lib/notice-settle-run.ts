@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { articleOf, isBatch, replaced, SAID_AGAIN, settledBy, socialPostOf, type Facts, type Notice } from "@/lib/notice-settle";
+import { asideStill } from "@/lib/social/item-state";
 import { networkFor } from "@/lib/social/networks";
 import { troubleWith } from "@/lib/social/overview";
 
@@ -41,7 +42,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
     tasks ? db.task.findMany({ where: { workspaceId, status: { not: "done" }, assigneeId: { not: null } }, select: { id: true, assigneeId: true, title: true } }) : [],
     own("zernio_post").length ? db.inboxReplyDraft.findMany({ where: { workspaceId, kind: "comment" }, select: { targetId: true } }) : [],
     threads ? db.engageAssignment.findMany({ where: { workspaceId }, select: { kind: true, targetId: true, assigneeId: true } }) : [],
-    threads ? db.socialInboxItemState.findMany({ where: { workspaceId, state: "aside" }, select: { kind: true, targetId: true } }) : [],
+    threads ? asideStill(workspaceId) : [],
     has(isBatch) ? db.socialPost.findFirst({ where: { workspaceId, approval: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }) : null,
   ]);
   const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));

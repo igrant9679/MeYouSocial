@@ -15,6 +15,7 @@ const {
   CHIP_LABEL, KIND_LABEL, isOpen, openRef, netOptions, coverage, listsToRead, listNotes, readLine, waitingLine, unseenLine, eventVerb,
   reviewLine, shortWhen, replyMode, canAssign, stateButtons, deleteMode, commentState,
 } = V;
+const { stillStands } = await import("../src/lib/social/item-state");
 type EngageState = import("../src/lib/social/engage-view").EngageState;
 type Sources = import("../src/lib/social/engage-view").Sources;
 type NetInfo = import("../src/lib/social/engage-view").NetInfo;
@@ -105,6 +106,12 @@ check("a post with no comment isn't a row", !rows.some((r) => r.id === "p2"));
 const row = (id: string) => rows.find((r) => r.id === id)!;
 check("a message row: who wrote and what", row("c1").who === "A reader" && row("c1").last === "Do you remediate PDFs?" && row("c1").unread === 2 && row("c1").acct === "fb1");
 check("a message with no name or text says so", row("c2").who === "Unknown sender" && row("c2").last === "—");
+const seen = buildRows({ ...src, conversations: [{ ...src.conversations[0], id: "c2", unreadCount: 4 }] }, facts).find((r) => r.id === "c2")!;
+check("marked read: Zernio's own count no longer shows", seen.state === "read" && seen.unread === 0);
+const t0 = new Date("2026-12-08T10:00:00Z"), later = new Date("2026-12-08T11:00:00Z"), before = new Date("2026-12-08T09:00:00Z");
+check("a state stands while nothing newer arrived", stillStands(t0, null) && stillStands(t0, before) && stillStands(t0, t0) && stillStands(t0, null, { updatedTime: before.toISOString(), unreadCount: 3 }));
+check("a newer arrival ends it", !stillStands(t0, later) && !stillStands(t0, null, { updatedTime: later.toISOString(), unreadCount: 1 }));
+check("our own reply moves a thread without an unread message, and doesn't", stillStands(t0, null, { updatedTime: later.toISOString(), unreadCount: 0 }) && stillStands(t0, null, { updatedTime: null, unreadCount: 2 }));
 check("an unread count is never negative", row("c2").unread === 0);
 check("the network is the lower-case slug", row("c1").net === "facebook");
 check("a commented post names its post, cut short", row("p1").who === "Comments on “Stop losing organic traffic to flat PDFs. Compare our expert Section…”" && row("p1").who.length - "Comments on “”".length <= 70, row("p1").who);

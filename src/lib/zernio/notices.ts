@@ -70,6 +70,20 @@ export function reviewPreview(rating: number | null, text: string): string {
   return [rating !== null ? stars(rating) : null, text.trim() || "(no written review)"].filter(Boolean).join(" — ");
 }
 
+/**
+ * Version 1's notice of a message or a comment: the id Engage lists its thread under, who wrote, and whether it was us.
+ * ⚠ `conversation.id` and `post.id` are Zernio's own; Engage lists the network's ids. Kept under Zernio's, a thread marked
+ * read never cleared what had arrived in it (until 31 December 2026). Our own replies come back as comments too.
+ */
+export function arrivalOfV1(e: { message?: unknown; comment?: unknown; conversation?: unknown; post?: unknown }): { threadId: string | null; authorName: string | null; own: boolean } {
+  const m = rec(e.message), c = rec(e.comment), v = rec(e.conversation), p = rec(e.post), author = rec(c.author), sender = rec(m.sender);
+  return {
+    threadId: str(c.platformPostId) ?? str(p.platformPostId) ?? str(p.id) ?? str(v.platformConversationId) ?? str(v.id) ?? str(m.conversationId),
+    authorName: str(author.name) ?? str(author.username) ?? str(c.from) ?? str(m.senderName) ?? str(sender.name) ?? str(sender.username) ?? str(v.participantName) ?? str(v.participantUsername),
+    own: author.isOwnAccount === true || m.direction === "outgoing",
+  };
+}
+
 export function readNotice(payload: unknown): Notice {
   const p = rec(payload), data = rec(p.data), o = rec(data.object);
   const type = String(p.type ?? "").toLowerCase();

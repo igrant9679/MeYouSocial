@@ -408,6 +408,19 @@ try {
   await deliverV1(saidV1("v1-3", "Three"));
   check("before version 2 has ever been heard, version 1 still counts", (await inbox()).some((x) => x.preview === "Three"));
 
+  // What was set aside asks again once somebody writes (lib/social/item-state.ts).
+  const { asideStill } = await import("../src/lib/social/item-state");
+  const aside = async () => (await asideStill(ws.id)).map((x) => x.targetId).join();
+  await db.socialInboxItemState.create({ data: { workspaceId: ws.id, kind: "comment", targetId: "pp1", state: "aside", createdAt: new Date() } });
+  check("set aside after everything that arrived: it stays aside", (await aside()) === "pp1");
+  await deliverV1({ id: "v1-own", event: "comment.received", comment: { id: "c-own", platformPostId: "pp1", text: "Thank you!", author: { name: "Us", isOwnAccount: true } }, post: { id: "zern1", platformPostId: "pp1" }, account: { id: FB, platform: "facebook" } });
+  check("our own reply told back to us isn't new", !(await inbox()).some((x) => x.preview === "Thank you!") && (await aside()) === "pp1");
+  await deliverV1({ id: "v1-4", event: "comment.received", comment: { id: "c-4", postId: "zern1", platformPostId: "pp1", text: "Four", author: { name: "Sam" } }, post: { id: "zern1", platformPostId: "pp1" }, account: { id: FB, platform: "facebook" } });
+  check("a new comment brings it back, filed under the id Engage lists", (await inbox()).find((x) => x.preview === "Four")?.threadId === "pp1" && (await aside()) === "", await inbox());
+  await deliverV1({ id: "v1-5", event: "message.received", message: { id: "zm", conversationId: "zconv", direction: "incoming", text: "Hello there", sender: { name: "Jo" } }, conversation: { id: "zconv", platformConversationId: "t_9" }, account: { id: FB, platform: "facebook" } });
+  const jo = (await inbox()).find((x) => x.preview === "Hello there");
+  check("a message too, with who wrote it", jo?.threadId === "t_9" && jo.authorName === "Jo", jo);
+
   // Posts
   readsToSettle = 1e9;
   const t = await mk();

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-engage-again",
+    date: "2026-12-31",
+    title: "A conversation you set aside comes back when they write again",
+    body: "In Engage, a thread you marked read or set aside used to stay that way, even when a new message came in. Now it returns to the list and says \"new since you last looked\". Marking a thread read also clears it from the count of what is new.",
+    href: "/social/engage",
+    cta: "Open Engage",
+  },
+  {
     id: "2026-12-31-refresh-waits",
     date: "2026-12-31",
     title: "A refresh that can't be made no longer holds up other ideas",

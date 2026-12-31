@@ -70,7 +70,8 @@ async function setItemState(formData: FormData, state: "read" | "aside") {
 
   await db.socialInboxItemState.upsert({
     where: { workspaceId_kind_targetId: { workspaceId: workspace.id, kind, targetId } },
-    update: { state, reason: reason || null, actorId: user.id, actorName: user.name ?? user.email },
+    // The date moves with the state: what arrives after it makes the item ask again (lib/social/item-state.ts).
+    update: { state, reason: reason || null, actorId: user.id, actorName: user.name ?? user.email, createdAt: new Date() },
     create: {
       workspaceId: workspace.id,
       kind,

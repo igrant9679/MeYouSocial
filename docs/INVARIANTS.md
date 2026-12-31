@@ -5239,6 +5239,13 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   threads given to this person; a review can't be given to anyone, so it leaves the list while that is on. Set-aside rows
   fold under **Set aside** at the foot with who and why, Bring back on each, and the "not a delete" sentence; they follow
   the chip and the network, never Assigned to me.
+- ⚠ **Read and Set aside are said about what was there at the time** (2026-12-31, `lib/social/item-state.ts`, `stillStands`):
+  a newer arrival in the thread (`SocialInboxEvent`, or a conversation Zernio counts unread that moved since) ends them, and
+  the row says "new since you last looked". They used to stand for good, so the next message of a set-aside person stayed
+  folded while the 24 hours ran out. `setItemState` moves the row's `createdAt`; read set-aside rows through `asideStill`.
+- ⚠ **An arrival is filed under the NETWORK's id of its thread** (`arrivalOfV1`, `readNotice`): version 1's
+  `conversation.id` and `post.id` are Zernio's own, Engage lists the network's, and under the wrong one Mark read never
+  cleared what had arrived. Our own replies come back as comments (`isOwnAccount`) and are not recorded.
 - **The view is the address** (`readState`, `engageHref`): `show`, `net` (a lowercase slug only), `mine=1`, and ONE open
   item — the old `?dm=…&acct=…` and `?post=…&acct=…` (notifications, the Inbox, older landings still open their thread)
   or the new `?review=…`; an address naming two opens the message, then the post, then the review. Nothing opens by

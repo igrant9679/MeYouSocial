@@ -4,6 +4,7 @@ import { requireRole, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { networkFor } from "@/lib/social/networks";
+import { lastArrivals, stillStands } from "@/lib/social/item-state";
 import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
 import { zernioConfigured } from "@/lib/zernio";
 import {
@@ -177,7 +178,13 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   const reviews = reviewList.rows;
   const draftFor = new Map(reviewDrafts.map((d) => [d.targetId, d]));
   const stateOf = new Map(dismissals.map((d) => [`${d.kind}:${d.targetId}`, d]));
-  const itemState = (kind: string, id: string) => (stateOf.get(`${kind}:${id}`)?.state ?? null) as "read" | "aside" | null;
+  // ⚠ Said about what was there then: a newer message makes the thread ask again (lib/social/item-state.ts).
+  const arrived = await lastArrivals(workspace.id, dismissals.map((d) => d.targetId));
+  const againOn = (kind: string, id: string) => {
+    const d = stateOf.get(`${kind}:${id}`);
+    return !!d && !stillStands(d.createdAt, arrived.get(id), kind === "conversation" ? conversations.find((c) => c.id === id) : undefined);
+  };
+  const itemState = (kind: string, id: string) => (againOn(kind, id) ? null : stateOf.get(`${kind}:${id}`)?.state ?? null) as "read" | "aside" | null;
 
   // E-SOC-17, the team inbox: who has which thread, public replies waiting for an admin, the saved answers, and who
   // can be given a thread.
@@ -195,6 +202,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
 
   const rows = buildRows({ conversations, posts, reviews }, {
     stateOf: itemState,
+    againOn,
     assigneeOf,
     pendingPosts: new Set(commentDrafts.map((d) => d.targetId)),
     draftedReviews: new Set(reviewDrafts.map((d) => d.targetId)),
@@ -711,6 +719,7 @@ function Row({ r, on, href, when, net, assignee }: { r: EngageRow; on: boolean; 
           <span>{net} · {KIND_LABEL[r.kind]}</span>
           {r.rating !== null && <span>{r.rating}/5</span>}
           {r.state === "read" && <span>read</span>}
+          {r.again && <span className="px-1.5 rounded-full" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title="This was marked read or set aside, and something new has arrived since" data-again>new since you last looked</span>}
           {assignee && <span className="px-1.5 rounded-full" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }} data-assigned-to={assignee}>→ {assignee}</span>}
           {r.pending && <span className="px-1.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>reply awaiting approval</span>}
           {r.drafted && <span className="px-1.5 rounded-full" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }}>draft saved</span>}

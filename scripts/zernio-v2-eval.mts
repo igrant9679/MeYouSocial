@@ -6,7 +6,7 @@
 import { createHmac } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { readStages, stageOn, withStage } from "@/lib/zernio/version";
-import { isV2Notice, newNoticeSecret, noticeSignature, readNotice, verifyNotice } from "@/lib/zernio/notices";
+import { arrivalOfV1, isV2Notice, newNoticeSecret, noticeSignature, readNotice, verifyNotice } from "@/lib/zernio/notices";
 import { accountOfV2, commentIdForV1, commentIdForV2, listedPostOfV2, platformOptionsFor, postOfV2, reviewOfV2, sameComment, V2_OPTIONS } from "@/lib/zernio/v2-shapes";
 import { TIKTOK_COMMERCIAL, TIKTOK_DEFAULTS, TIKTOK_PRIVACY, TRIAL_ENDS, buildPlatformData, type TargetOptions } from "@/lib/social/platform-options";
 import { apiFor, keyFor, readAttempt, rowsForAttempt, type LegToSend, type SendAttempt } from "@/lib/social/send-attempt";
@@ -57,6 +57,11 @@ const comment = ev("comment.received", { post: { id: "z1", platformPostId: "17:9
 check("a comment names its account from its id, and the post Engage lists it under", comment.kind === "inbox" && comment.accountId === HEX && comment.event.threadId === "17:9" && comment.event.preview === "How do I apply?" && comment.event.authorName === "Sam", comment);
 check("our own comment and our own message are nothing to answer",
   ev("comment.received", { object: { id: "a:b:c", from: { isOwner: true } } }).kind === "ignored" && ev("message.received", { object: { accountId: "a", direction: "outgoing" } }).kind === "ignored");
+const v1m = arrivalOfV1({ message: { conversationId: "zc", direction: "incoming", sender: { name: "Jo" } }, conversation: { id: "zc", platformConversationId: "t_1" } });
+check("version 1's message sits under the same conversation id, and names who wrote", v1m.threadId === "t_1" && v1m.authorName === "Jo" && !v1m.own, v1m);
+const v1c = arrivalOfV1({ comment: { postId: "z1", platformPostId: "17:9", author: { username: "sam" } }, post: { id: "z1", platformPostId: "17:9" } });
+check("…and its comment under the network's post id", v1c.threadId === "17:9" && v1c.authorName === "sam" && !v1c.own, v1c);
+check("our own reply told back to us is nothing to answer", arrivalOfV1({ comment: { author: { isOwnAccount: true } } }).own && arrivalOfV1({ message: { direction: "outgoing" } }).own);
 const msg = ev("message.received", { zernioMessageId: "zm", conversation: { id: "zc", platformConversationId: "t_1" }, object: { id: "m1", conversationId: "zc", accountId: "acc1", platform: "facebook", direction: "incoming", message: "Hello", senderName: "Ann" } });
 check("a message sits under the conversation id this app stores", msg.kind === "inbox" && msg.event.threadId === "t_1" && msg.event.kind === "message" && msg.event.preview === "Hello", msg);
 const rev = ev("review.new", { object: { id: "acc1:accounts%2F1", name: "accounts/1/reviews/2", accountId: "acc1", platform: "googlebusiness", rating: 2, text: null, reviewer: { name: "Lee" } } });
