@@ -34,7 +34,7 @@ export async function findSiteFacts(workspaceId: string, company: string, actorI
   });
   const site = new URL(home).hostname.replace(/^www\./, "");
   if (!pages.length) return no(`None of the pages of ${site} could be read. Try again later, or type the figures here.`);
-  const onBrand = [org?.description ?? "", ...facts.map((f) => `${f.subject ? `${f.subject}: ` : ""}${f.title}${f.detail ? ` ${f.detail}` : ""}`)].join("\n");
+  const onBrand = [org?.description ?? "", ...facts.map((f) => `- ${f.subject ? `${f.subject}: ` : ""}${f.title}${f.detail ? ` ${f.detail}` : ""}`)].join("\n");
   const found = factsFrom(pages, namesOf(company, home), onBrand, plain(published.map((p) => (p.body ?? "").replace(/<[^>]+>/g, " ")).join("\n")));
   await writeAudit({ workspaceId, actorId, action: "brand.site_read", entityType: "workspace", entityId: workspaceId, meta: { pages: pages.length, unread: picked.length - pages.length, offered: found.length } });
   return { ok: true, line: siteFactsLine(site, pages.length, picked.length - pages.length, found.length), facts: found };

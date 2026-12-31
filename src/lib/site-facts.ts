@@ -1,4 +1,4 @@
-import { claimIn, says } from "@/lib/draft-claims";
+import { claimIn, says, unwrap } from "@/lib/draft-claims";
 import { pageLabel } from "@/lib/find-answers";
 import { plain } from "@/lib/find-source";
 import type { SiteFact } from "@/lib/site-fact";
@@ -90,7 +90,7 @@ export function factsFrom(pages: SitePage[], names: string[], onBrand: string, p
   const kept: typeof all = [];
   for (const c of all.map((c, i) => ({ c, i })).sort((a, b) => b.c.weight - a.c.weight || a.i - b.i).map((x) => x.c)) {
     if (kept.length >= MAX_FACTS) break;
-    if (says(onBrand, c.text) || onBrand.split("\n").some((l) => covers(l, c.text)) || (published && published.includes(plain(c.text)))) continue;
+    if (says(onBrand, c.text) || unwrap(onBrand).split(/(?<=[.!?])\s+|\n+/).some((l) => covers(l, c.text)) || (published && published.includes(plain(c.text)))) continue;
     if (kept.some((k) => covers(k.text, c.text))) continue;
     kept.push(c);
   }

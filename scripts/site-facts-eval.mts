@@ -35,6 +35,8 @@ const page = "165M+Applications processed\n\n200+Organizations\n\nAcme Grants ha
 check("said once: the sentence stands for its box, whatever way the figure is written", JSON.stringify(from(page)) === JSON.stringify(["Acme Grants has processed over 165 million applications.", "More than 200 organizations run on Acme Grants.", "$30M+ Federal contract work", "It also works for 30+ days."]), from(page));
 check("what Brand says already isn't offered", from(page, "We processed 165M+ applications to date").every((s) => !s.includes("165")), from(page, "We processed 165M+ applications to date"));
 check("nor the same figure in other words, though another figure beside it is", JSON.stringify(from("$569M+Awarded through the platform\n\n$30M+Federal contract work", "It facilitated more than $569 million in awards.")) === JSON.stringify(["$30M+ Federal contract work"]));
+const pasted = "Founded in 2010, Acme has\nprocessed over 165 million applications and paid more than $569 million\nin awards across 200+ organizations.";
+check("⚠ nor what a description pasted with broken lines says", from("Founded in 2010, it has processed over 165 million applications and facilitated more than $569 million in awards.", pasted).length === 0);
 check("⚠ nor the words of an article Publisher published", from("We have paid out $569 million in awards.", "", "text we have paid out $569 million in awards. more").length === 0);
 check("no more than a person will read", from(Array.from({ length: 40 }, (_, i) => `We have served ${i + 2},000 ${"abcdefghijklmnopqrstuvwxyzabcdefghijklmnop"[i].repeat(5)} people.`).join("\n\n")).length === MAX_FACTS);
 

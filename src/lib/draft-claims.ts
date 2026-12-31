@@ -60,11 +60,13 @@ export function sentencesOf(inner: string): string[] {
 }
 
 const words = (s: string) => new Set(plain(s).match(/\p{L}{4,}/gu) ?? []);
+/** Text pasted from a PDF or an email breaks its lines in mid-sentence ("…has\nprocessed over 165 million…"): one sentence again. A list keeps its lines. */
+export const unwrap = (s: string) => s.replace(/\r\n?/g, "\n").replace(/(?<![.!?:;])[ \t]*\n[ \t]*(?=\p{Ll})|(?<=(?:,|\b(?:and|or|of|the|a|an|for|to|in|on|by|with|from|than|over)))[ \t]*\n[ \t]*(?=[\p{L}\d$€£])/gu, " ");
 /** Whether one passage of `source` says it: the sentence's figures, and enough of its words. */
 export function says(source: string, sentence: string): boolean {
   const figures = figuresIn(sentence), want = [...words(sentence)];
   const need = figures.length ? Math.min(2, want.length) : Math.max(3, Math.ceil(want.length * 0.6));
-  return source.split(/(?<=[.!?])\s+|\n+/).some((p) => {
+  return unwrap(source).split(/(?<=[.!?])\s+|\n+/).some((p) => {
     const has = figuresIn(p);
     if (figures.some((f) => !has.includes(f))) return false;
     const w = words(p);

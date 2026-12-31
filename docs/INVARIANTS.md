@@ -6687,5 +6687,7 @@ makes us different, admins) reads the site's own pages and offers what they stat
   offered only in a sentence that names the company or says "we". Loosen this and made-up numbers become the company's facts.
 - Pages come from `ownSite` / `knownPages` / `pagesFor` (lib/find-answers-run.ts): never posts, never another site, never words of an article Publisher
   published. What Brand says already isn't offered (`says`, the same test the draft check uses).
+- ⚠ Text on Brand may have been pasted with line breaks in mid-sentence (CommunityForce's was): `says` and the test above read it through `unwrap`,
+  or the draft check takes out figures the company did give.
 - It is a route (`POST /api/brand/site-facts`), not a server action: actions run one at a time, and Save would wait behind a minute of reading.
 - `lib/site-fact.ts` holds the little the browser needs; `lib/site-facts.ts` must not be imported by a client component.

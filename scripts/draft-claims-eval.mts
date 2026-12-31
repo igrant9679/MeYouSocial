@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -71,5 +71,9 @@ const via = (reply: string | null) => (_p: string, ask: string) => { tell.push(a
 check("a clean post isn't sent back", (await settleInvented("Plan early.", facts, via("x"))) === "Plan early." && tell.length === 0);
 check("a made-up one is written once more, told which words", (await settleInvented("Studies show that 40% quit.", facts, via("Plan early."))) === "Plan early." && tell.length === 1 && tell[0].includes("Studies show that 40% quit."));
 check("⚠ still made up, or no answer: nothing is stored", (await settleInvented("Studies show it.", facts, via("Research shows it."))) === null && (await settleInvented("Studies show it.", facts, via(null))) === null);
+const wrapped = "Founded in 2010, Acme has\nprocessed over 165 million applications and paid more than $569 million\nin awards across 200+ organizations, including\nUniversities.\n\n-\nPre-Award: forms\n- 40 staff\n- Two offices";
+check("⚠ a description pasted with broken lines still gives its figures", !inventedIn("Since 2010, Acme has processed 165 million applications and paid $569 million in awards.", wrapped).length, inventedIn("Since 2010, Acme has processed 165 million applications and paid $569 million in awards.", wrapped));
+check("…and a figure it doesn't give is still found", inventedIn("Since 2010, Acme has processed 170 million applications.", wrapped).length === 1);
+check("a list keeps its lines", unwrap(wrapped).split("\n").filter(Boolean).length === 6 && unwrap("40% of schools\nTwo offices") === "40% of schools\nTwo offices" && unwrap("It ends here.\nand goes on") === "It ends here.\nand goes on", unwrap(wrapped));
 console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);
 process.exit(bad ? 1 : 0);
