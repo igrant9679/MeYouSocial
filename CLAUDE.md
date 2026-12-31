@@ -229,7 +229,7 @@ but it means **bad output can look like real output**. Rules learned the hard wa
   `scripts/check-retired-names.mts` fails the build on these and every other retired name; a rename that retires a
   name adds a line to its `RETIRED` list in the same commit.
 - **What's new** `src/lib/whats-new.ts` — ONE dated list of changes people can see. It feeds the Inbox's "What's new" card
-  (per person, 30 days, after they joined, until "Got it"), the Help's What's new category and Elsie's "What changed
+  (per person, 30 days, after they joined, until "Got it"), the "new" mark on the strip of the page it is about (`href`, plus `on`; `npm run eval:whats-new`), the Help's What's new category and Elsie's "What changed
   recently". ⚠ A change people will notice adds its entry there in the same commit, beside the Help and Elsie's knowledge.
 - **Stage strip** `src/lib/stages.ts` + `src/components/StageStrip.tsx` — each stage's tabs, as data. Since 2026-11-17
   Settings and Measure are GROUPED (Production too since 2026-12-10, under Video; Social posts was too, until 2026-12-05: it is ONE row again, and a tab marked

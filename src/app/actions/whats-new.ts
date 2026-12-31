@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
-import { WHATS_NEW, whatsNewKey } from "@/lib/whats-new";
+import { seenKey, WHATS_NEW, whatsNewKey } from "@/lib/whats-new";
 
 // The Inbox's "What's new" card: "Got it" hides the entries it showed, for this
 // person, in every workspace (lib/whats-new.ts). A dismissal is an `ElsieDismissal`
@@ -17,10 +17,14 @@ const KNOWN = new Set(WHATS_NEW.map((e) => e.id));
 export async function dismissWhatsNewAction(formData: FormData) {
   const { workspace, user } = await requireMembership();
   const ids = [...new Set(formData.getAll("id").map(String))].filter((id) => KNOWN.has(id)).slice(0, WHATS_NEW.length);
-  if (!ids.length) return;
+  // The Inbox's button also says how far the person has looked, so its line goes at one press.
+  const seen = String(formData.get("seen") ?? "");
+  const keys = [...ids.map(whatsNewKey), ...(KNOWN.has(seen) ? [seenKey(seen)] : [])];
+  if (!keys.length) return;
   await db.elsieDismissal.createMany({
-    data: ids.map((id) => ({ workspaceId: workspace.id, userId: user.id, key: whatsNewKey(id) })),
+    data: keys.map((key) => ({ workspaceId: workspace.id, userId: user.id, key })),
     skipDuplicates: true,
   });
-  revalidatePath("/inbox");
+  // The marks are the shell's, on every page.
+  revalidatePath("/", "layout");
 }

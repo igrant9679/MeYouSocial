@@ -410,7 +410,7 @@ How I behave: when a request is ambiguous I ask, with choices you can tap. When 
     id: "whats-new",
     title: "What changed recently",
     keywords: ["what's new", "whats new", "new", "changed", "changes", "recent", "recently", "update", "updates", "moved", "renamed", "release"],
-    body: `The app's own record of recent changes people can see, newest first (the Inbox shows the last ${SHOW_DAYS} days to each person until they press "Got it"; the Help's What's new lists them all):\n${WHATS_NEW.map((e) => `- ${whatsNewDay(e)}: ${e.title}. ${e.body}${e.href ? ` (${e.href})` : ""}${e.admin ? " [admins only]" : ""}`).join("\n")}\nIf someone asks about a change that is not on this list, say it isn't in the record rather than guessing.`,
+    body: `The app's own record of recent changes people can see, newest first (the Inbox shows the last ${SHOW_DAYS} days to each person until they press "Got it", and a page that changed wears a violet "new" mark at the right of its tabs that lists its own changes; the Help's What's new lists them all):\n${WHATS_NEW.map((e) => `- ${whatsNewDay(e)}: ${e.title}. ${e.body}${e.href ? ` (${e.href})` : ""}${e.admin ? " [admins only]" : ""}`).join("\n")}\nIf someone asks about a change that is not on this list, say it isn't in the record rather than guessing.`,
   },
 ];
 

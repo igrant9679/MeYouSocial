@@ -20,6 +20,8 @@ import { studioState } from "@/lib/studio";
 import { stripCounts } from "@/lib/stage-counts";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { StageStrip } from "@/components/StageStrip";
+import { newsFor } from "@/lib/whats-new-data";
+import { newsByPage } from "@/lib/whats-new-pages";
 import { NavPendingVeil } from "@/components/NavPendingVeil";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { workspaceBadges, type WorkspaceBadge } from "@/lib/workspace-badges";
@@ -125,7 +127,7 @@ html[data-theme="dark"] .ws-brand {
     --accent-on: color-mix(in srgb, ${accent} 62%, white);
   }
 }` : null;
-  const [unread, ticker, studio, counts, tickerZone, enginePaused, engineAutonomous, heartbeat, incident, badges] = await Promise.all([
+  const [unread, ticker, studio, counts, tickerZone, enginePaused, engineAutonomous, heartbeat, incident, badges, news] = await Promise.all([
     unreadCount(workspace.id, user.id),
     tickerEvents(workspace.id, 12),
     // Whether the video studio's tabs show (lib/studio.ts) and the strip's
@@ -145,6 +147,8 @@ html[data-theme="dark"] .ws-brand {
     // An incident the operator declared (E-SEC-06) — a 30s-cached platform setting.
     membership.role === "ADMIN" ? currentIncident() : Promise.resolve(null),
     badgesRead,
+    // Which pages wear the strip's "new" mark for this person (lib/whats-new-pages.ts).
+    newsFor(user.id, membership.role, membership.createdAt).then((n) => newsByPage(n.entries)).catch(() => ({})),
   ]);
   const workspaceChoices = activeChoices.map((w) => ({ id: w.id, name: w.name, badge: badges.get(w.id) ?? null }));
   // A free trial's standing (2026-11-26, lib/workspace-hold.ts) — its days and allowance, for the
@@ -501,6 +505,7 @@ html[data-theme="dark"] .ws-brand {
             admin={membership.role === "ADMIN"}
             operator={canCreateWorkspace}
             role={membership.role}
+            news={news}
           />
           <NavPendingVeil />
           <Suspense fallback={null}><FlashBanner /></Suspense>

@@ -1,7 +1,8 @@
 "use client";
 
 import { PRODUCTION_TAB_TIPS } from "@/lib/help-tips";
-import { useCallback, useSyncExternalStore, type MouseEvent } from "react";
+import { useCallback, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { STAGES, currentTab, stageEntries, stageFor, type StageEntry } from "@/lib/stages";
@@ -11,6 +12,8 @@ import type { Role } from "@prisma/client";
 import { canFollow } from "@/lib/role-links";
 import { navSnapshot, noNavSnapshot, pendingOn, startNav, subscribeNav } from "@/lib/nav-pending";
 import { editorTab } from "@/lib/social/list-back";
+import { newsHere, type NewsByPage } from "@/lib/whats-new-pages";
+import { NewHere } from "@/components/NewHere";
 
 /** Each stage's Help section, for the strip's "?" (E-SHL-11). */
 const HELP_FOR: Record<string, string> = {
@@ -61,6 +64,7 @@ export function StageStrip({
   admin,
   operator,
   role,
+  news,
 }: {
   activeChannelId: string | null;
   studio: boolean;
@@ -71,6 +75,8 @@ export function StageStrip({
   operator: boolean;
   /** Tabs this role can't open (Compose, Calendar, Engage… for a viewer) are left out (SHL-07). */
   role: Role;
+  /** Changes to the app this person hasn't put away, by the page they are about. */
+  news: NewsByPage;
 }) {
   const pathname = usePathname() ?? "";
   // A post's editor carries the list it was opened from (`back`), and lights that tab (2026-12-18).
@@ -96,6 +102,9 @@ export function StageStrip({
     ro.observe(el);
     return () => { ro.disconnect(); root.style.removeProperty("--strip-h"); };
   }, []);
+  // Open on the page it was opened on, so moving on closes it.
+  const [newsAt, setNewsAt] = useState<string | null>(null);
+  const closeNews = useCallback(() => setNewsAt(null), []);
   const key = stageFor(pathname);
   if (!key) return null;
   const stage = STAGES[key];
@@ -117,6 +126,7 @@ export function StageStrip({
   // The entry you are in: the group or page holding the current tab, or the one holding the Overview.
   const openEntry = onOverview ? home : entries.find((e) => e.tabs.some((t) => t.href === current?.href)) ?? null;
   const isOn = (e: StageEntry) => e === openEntry;
+  const fresh = pendingHref ? [] : newsHere(news, pathname, matched?.href ?? null);
   // A plain left click only — a new tab or window leaves this page where it is.
   const press = (href: string) => (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -253,8 +263,24 @@ export function StageStrip({
             </div>
           </details>
         )}
+        {fresh.length > 0 && (
+          // First on a phone, where the row's end is off the screen.
+          <button
+            type="button"
+            onClick={() => setNewsAt(newsAt === pathname ? null : pathname)}
+            aria-expanded={newsAt === pathname}
+            aria-controls="new-here"
+            aria-label={fresh.length === 1 ? "One change on this page" : `${fresh.length} changes on this page`}
+            title="What changed on this page"
+            className="sm:ml-auto max-sm:order-first shrink-0 h-7 px-2 inline-flex items-center gap-1 rounded-full text-xs font-bold tabular-nums"
+            style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}
+            data-new-mark={fresh.length}
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden />{fresh.length}<span className="sm:max-xl:hidden">new</span>
+          </button>
+        )}
         {HELP_FOR[key] && (
-          <Link href={`/help?cat=${HELP_FOR[key]}`} className="ml-auto text-xs font-mono font-bold w-7 h-7 grid place-items-center rounded-full border border-[var(--line)] text-[var(--mute)] hover:text-[var(--ink)] shrink-0" title={`Help with ${stage.label}`} aria-label={`Help with ${stage.label}`} data-strip-help>
+          <Link href={`/help?cat=${HELP_FOR[key]}`} className={(fresh.length ? "" : "ml-auto ") + "text-xs font-mono font-bold w-7 h-7 grid place-items-center rounded-full border border-[var(--line)] text-[var(--mute)] hover:text-[var(--ink)] shrink-0"} title={`Help with ${stage.label}`} aria-label={`Help with ${stage.label}`} data-strip-help>
             ?
           </Link>
         )}
@@ -276,6 +302,7 @@ export function StageStrip({
           })}
         </div>
       )}
+      {fresh.length > 0 && newsAt === pathname && <NewHere ids={fresh} pathname={pathname} close={closeNews} />}
     </nav>
   );
 }

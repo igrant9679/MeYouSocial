@@ -2,11 +2,13 @@
  * What changed that people can see (2026-11-22, the owner's "Yes, build it" to a
  * "What's new" note).
  *
- * ONE list, read by three places so they can never disagree:
+ * ONE list, read by four places so they can never disagree:
  *   - the Inbox's "What's new" card (components/WhatsNew.tsx): the entries of the last
  *     SHOW_DAYS days that this person hasn't dismissed, that their role can open, and
  *     that happened after they joined the workspace — a newcomer is never told about
  *     a rename of something they never saw;
+ *   - the "new" mark on the page a change is about (components/NewHere.tsx, 2026-12-31),
+ *     the same entries, so a change is met where it is used;
  *   - the Help's "What's new" category (lib/help.ts), every entry, links checked at
  *     build by scripts/check-routes.mts like every Help link;
  *   - Elsie's "What changed recently" topic (lib/assistant/knowledge.ts), so "what's
@@ -29,6 +31,8 @@ export type WhatsNewEntry = {
   /** Where to see it, if there is one place. */
   href?: string;
   cta?: string;
+  /** Pages it is about besides the one `href` opens: each wears the "new" mark (lib/whats-new-pages.ts). */
+  on?: string[];
   /** Only an admin can use it. */
   admin?: true;
 };
@@ -41,7 +45,17 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-new-here",
+    date: "2026-12-31",
+    title: "See what changed on the page you are using",
+    body: "A page that changed since you last looked wears a small violet mark at the right of its tabs, first in the row on a phone. Press it for what is different there, and Got it to put it away. The Inbox lists only the newest changes, and one Got it clears its line until something new comes.",
+    href: "/help?cat=whats-new",
+    cta: "All changes",
+    on: ["/ideas", "/publish", "/distribute"],
+  },
+  {
     id: "2026-12-31-comment-review-notices",
+    on: ["/social/engage"],
     date: "2026-12-31",
     title: "You are told about a new comment or review",
     body: "When someone comments on one of your social posts or leaves you a review, whoever can answer gets a notice that opens it in Engage. Comments under the same post share one notice, with how many are waiting. A review also alerts the devices where you turned alerts on; tick Alert for comments on Notifications if you want those too.",
@@ -58,6 +72,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-31-message-notices",
+    on: ["/social/engage"],
     date: "2026-12-31",
     title: "You are told when someone sends you a direct message",
     body: "A message on Facebook, Instagram or another connected network now gives you a notice, and an alert on the devices where you turned alerts on. If nobody answers a Facebook or Instagram message, a last call comes before their 24 hours are over. Choose what you get on Notifications. An answered message also stops counting as new.",
@@ -154,6 +169,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-31-web-handoff",
+    on: ["/publish"],
     date: "2026-12-31",
     title: "Finished articles wait in the Inbox until they're on your website",
     body: "With no website connected, a finished article is now in your Inbox instead of only on Articles. Put it on the site yourself, or make a link for whoever runs the site: they copy the text, the picture and the Google texts without an account, and tell you where it went live. You check the page and mark it as published.",
@@ -195,6 +211,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-31-draft-claims",
+    on: ["/blog"],
     date: "2026-12-31",
     title: "New drafts are checked for made-up figures",
     body: "Before a new article draft is kept, Publisher finds every figure, study, quotation and client story nobody gave the writer. Claims a page could back are marked and wait for a source; client results and company data you never told it are taken out, and the article's Review lists them. Posts the engine writes are checked too. Put your own figures on Brand and they stay.",
@@ -203,6 +220,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-31-take-out",
+    on: ["/blog"],
     date: "2026-12-31",
     title: "Take out what nobody can back",
     body: "When an article states a figure or a client story that nobody can support, press Nobody can back this up under the question or the claim. Publisher shows every place that rests on it, struck out, and takes it out of the article when you say so. Dismissing a question still leaves the sentence for readers.",
@@ -211,6 +229,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-31-look-for-answers",
+    on: ["/blog"],
     date: "2026-12-31",
     title: "Publisher looks for the answers in your own pages",
     body: "When an article has a question for you, press Look in our pages and documents under it. Publisher reads your website, the documents on Brand and what your experts said before, and copies the words that answer it into the box, with the page they came from. You check them and save.",
@@ -219,6 +238,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-30-ask-someone",
+    on: ["/blog"],
     date: "2026-12-30",
     title: "Ask someone else an article's questions",
     body: "When the writer asks something only a colleague knows, open the question in the Inbox and press Someone else knows the answer? Ask them. You get a link and a message to send. They answer on their phone, without an account, and their answers come back into the boxes for you to read before you save.",
@@ -261,6 +281,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-30-article-brand",
+    on: ["/blog"],
     date: "2026-12-30",
     title: "Articles are read against your brand rules too",
     body: "Like posts, an article in review is read for what it means, not only for exact words. One that breaks a rule you wrote isn't published: its page shows the rule and the sentence. Change the words, or an admin can override the checks. With no rules written, nothing is checked.",
@@ -383,6 +404,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-26-find-source",
+    on: ["/blog"],
     date: "2026-12-26",
     title: "Find a source for a claim",
     body: "A claim that needs a source now has a Find a source button, in the Inbox and on the article's Review. It searches the web, reads the pages, and shows the ones that back the claim with the exact words that do. You pick one, and it is linked after the sentence.",
@@ -391,6 +413,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "2026-12-26-brand-check",
+    on: ["/social/approvals"],
     date: "2026-12-26",
     title: "Posts are checked against your brand rules",
     body: "Every social post is read against the rules you wrote under Tone guardrails before it goes out. One that breaks a rule waits on Approvals and shows the rule and the words. Fix the words and it goes back to its time by itself, or an admin approves it as it is. With no rules written, nothing is checked.",
@@ -1107,8 +1130,20 @@ export const whatsNewDay = (e: Pick<WhatsNewEntry, "date">): string =>
 /** The key a dismissal stores. */
 export const whatsNewKey = (id: string): string => `new:${id}`;
 
+/** What "Got it" on the Inbox stores besides: everything up to this change has been looked at there. */
+export const seenKey = (id: string): string => `new:seen:${id}`;
+
 /**
- * The entries one person's Inbox card shows: newer than SHOW_DAYS, dated AFTER the day
+ * Of a person's entries, those newer than the last "Got it" on the Inbox (2026-12-31): 104 were waiting there, five a
+ * press. The older ones stay marked on their own pages. The list's order says what is newer, since many share a day.
+ */
+export function sinceLastLook(entries: WhatsNewEntry[], dismissed: ReadonlySet<string>): WhatsNewEntry[] {
+  const at = WHATS_NEW.findIndex((e) => dismissed.has(seenKey(e.id)));
+  return at < 0 ? entries : entries.filter((e) => WHATS_NEW.indexOf(e) < at);
+}
+
+/**
+ * The entries one person hasn't put away: newer than SHOW_DAYS, dated AFTER the day
  * they joined this workspace, admin-only ones for admins, links their role can open,
  * and not dismissed. Newest first, as the list is.
  */

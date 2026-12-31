@@ -3331,7 +3331,13 @@ day" still took two looks. Now the default view shows both.
   went live), `title`, `body` (one or two plain sentences), optional `href` + `cta`, and `admin` for admin-only changes.
   Plain data with no server imports, because the Help ships it to the browser. ⚠ So it can't import `lib/zoned-dates.ts`,
   which reaches the database through `lib/social/slots`; `whatsNewDay` repeats `formatDay`'s options instead ("21 Nov 2026").
-- **Three readers, so they never disagree**:
+- **Four readers, so they never disagree**:
+  - **The "new" mark on a page's strip** (2026-12-31; `components/NewHere.tsx`, `lib/whats-new-pages.ts`): the same
+    entries, on the page each is about: its link's page, plus the ones it names in `on`. ⚠ An entry whose link goes to a
+    page without a strip (Notifications, the Inbox, Help) names its page in `on`, or its mark shows nowhere;
+    `npm run eval:whats-new` fails on an `on` that is no tab. Got it there puts exactly those away, for the Inbox too.
+    ⚠ The layout sends ids only, and the texts load when the mark is pressed: `whats-new-pages.ts` takes nothing but a
+    type from the list, which would otherwise ride on every page.
   - **The Inbox card** (`components/WhatsNew.tsx`, under the Inbox's header line): the entries of the last `SHOW_DAYS`
     (30) days, dated AFTER the day the person joined this workspace (a newcomer is never told about a rename of
     something they never saw), admin-only ones for admins, links their role can open (`canFollow`), and not
@@ -3343,8 +3349,10 @@ day" still took two looks. Now the default view shows both.
     so it isn't listed twice): she answers "what's new?" from the list and says when a change isn't on it.
 - **"Got it"** (`actions/whats-new.ts` `dismissWhatsNewAction`, any role, since it is the person's own view) stores one
   `ElsieDismissal` row per entry the card LISTED, key `new:<id>`, against the workspace it was pressed in. Rows are READ
-  across all of the person's workspaces, so one Got it counts everywhere. A page of 5 then shows the next ones
-  ("Got it, show the next"), and "Hide all N" takes the rest too (2026-12-31: 93 were waiting, five at a time). Ids not on the list are ignored. ⚠ Elsie's "Show them again"
+  across all of the person's workspaces, so one Got it counts everywhere. ⚠ Since 2026-12-31 the Inbox's button also
+  stores how far the person has looked (`new:seen:<newest id>`, read by `sinceLastLook`), so ONE press empties the line until a
+  newer entry comes; 104 were waiting, five a press. What it didn't list keeps its mark on its own page, and "Hide them
+  all, marks too" takes those away as well. Ids not on the list are ignored. ⚠ Elsie's "Show them again"
   (`restoreElsieSuggestions`) deletes only her own keys now (`NOT key startsWith "new:"`), so it can't bring the card back.
 - ⚠ **A change people will notice adds its entry to `WHATS_NEW` in the same commit**, beside the Help and Elsie's
   knowledge. The text is checked by `scripts/check-retired-names.mts` like all copy.

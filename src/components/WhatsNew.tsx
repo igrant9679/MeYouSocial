@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import type { Role } from "@prisma/client";
-import { db } from "@/lib/db";
-import { canFollow } from "@/lib/role-links";
-import { CARD_MAX, whatsNewDay, whatsNewFor } from "@/lib/whats-new";
+import { CARD_MAX, sinceLastLook, whatsNewDay } from "@/lib/whats-new";
+import { newsFor } from "@/lib/whats-new-data";
 import { dismissWhatsNewAction } from "@/app/actions/whats-new";
 import { SubmitButton } from "@/components/SubmitButton";
 
@@ -11,10 +10,11 @@ import { SubmitButton } from "@/components/SubmitButton";
  * The Inbox's "What's new" card (lib/whats-new.ts says which entries and why).
  *
  * Quiet by design: it renders nothing when there is nothing new for this person,
- * lists at most CARD_MAX entries, and "Got it" hides exactly the entries it listed
- * (never one the person hasn't seen; "Hide all N" says it takes the rest too) — for them, in every workspace, since a change
- * to the app is the same everywhere. Dismissals are read across all the person's
- * workspaces for that reason. A server component with a server-action form: no
+ * lists at most CARD_MAX entries, and one "Got it" puts the card away until something
+ * newer comes (2026-12-31; it was five a press, with 104 waiting). The changes it didn't
+ * list keep their mark on the page they are about (components/NewHere.tsx), and the
+ * second button takes those marks away too. For them, in every workspace, since a change
+ * to the app is the same everywhere. A server component with a server-action form: no
  * JavaScript needed.
  *
  * `folded` (the Inbox's queue, 2026-12-06): the same card as ONE line that opens
@@ -23,14 +23,8 @@ import { SubmitButton } from "@/components/SubmitButton";
  * same entries, the same "Got it".
  */
 export async function WhatsNew({ userId, role, joinedAt, folded = false }: { userId: string; role: Role; joinedAt: Date; folded?: boolean }) {
-  const dismissed = await db.elsieDismissal.findMany({ where: { userId, key: { startsWith: "new:" } }, select: { key: true } });
-  const entries = whatsNewFor({
-    now: new Date(),
-    joinedAt,
-    admin: role === "ADMIN",
-    canOpen: (href) => canFollow(href, role),
-    dismissed: new Set(dismissed.map((d) => d.key)),
-  });
+  const news = await newsFor(userId, role, joinedAt);
+  const entries = sinceLastLook(news.entries, news.dismissed);
   if (!entries.length) return null;
   const shown = entries.slice(0, CARD_MAX);
   const more = entries.length - shown.length;
@@ -72,12 +66,11 @@ export async function WhatsNew({ userId, role, joinedAt, folded = false }: { use
         {shown.map((e) => (
           <input key={e.id} type="hidden" name="id" value={e.id} />
         ))}
-        <SubmitButton className="btn sm" pendingText="Hiding…">
-          {more > 0 ? "Got it, show the next" : "Got it, hide these"}
-        </SubmitButton>
+        <input type="hidden" name="seen" value={entries[0].id} />
+        <SubmitButton className="btn sm" pendingText="Hiding…">Got it</SubmitButton>
         <span className="text-xs text-[var(--mute)]">
-          {more > 0 ? `${more} more after these. ` : ""}
-          Every change stays in{" "}
+          {more > 0 ? `${more} older ${more === 1 ? "one" : "ones"}, marked “new” on the page each is about where there is one. ` : ""}
+          All of them stay in{" "}
           <Link href="/help?cat=whats-new" className="underline">
             Help → What&apos;s new
           </Link>
@@ -85,12 +78,12 @@ export async function WhatsNew({ userId, role, joinedAt, folded = false }: { use
         </span>
       </form>
       {more > 0 && (
-        // Someone back after a month had 93 to press through, five at a time.
         <form action={dismissWhatsNewAction} className="mt-2">
-          {entries.map((e) => (
+          {news.entries.map((e) => (
             <input key={e.id} type="hidden" name="id" value={e.id} />
           ))}
-          <SubmitButton className="btn sm" pendingText="Hiding…">{`Hide all ${entries.length}`}</SubmitButton>
+          <input type="hidden" name="seen" value={entries[0].id} />
+          <SubmitButton className="btn sm" pendingText="Hiding…">Hide them all, marks too</SubmitButton>
         </form>
       )}
     </>
