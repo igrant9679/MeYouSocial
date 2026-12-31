@@ -76,6 +76,8 @@ export type InboxQuestion = {
   suggested: (Suggested | null)[];
   /** The last look through the company's own pages and documents (lib/find-answers.ts), as stored. */
   looked: string | null;
+  /** What would come out if nobody can back it (lib/take-out.ts), as stored. */
+  takeOut: string | null;
   createdAt: Date;
 };
 
@@ -98,6 +100,7 @@ export type InboxCitation = {
   unsourceable: boolean;
   /** What Find a source last found for it, as stored (lib/find-source.ts). */
   found: string | null;
+  takeOut: string | null;
   createdAt: Date;
 };
 
@@ -274,7 +277,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const questions: InboxQuestion[] = openFindings.map((f) => {
     let qs: FindingQuestion[] = [];
     try { qs = JSON.parse(f.questions) as FindingQuestion[]; } catch { qs = []; }
-    return { findingId: f.id, postId: f.post.id, postTitle: f.post.title, title: f.title, detail: f.detail, questions: qs, suggested: readSuggested(f.suggested, qs.length), looked: f.looked, createdAt: f.createdAt };
+    return { findingId: f.id, postId: f.post.id, postTitle: f.post.title, title: f.title, detail: f.detail, questions: qs, suggested: readSuggested(f.suggested, qs.length), looked: f.looked, takeOut: f.takeOut, createdAt: f.createdAt };
   });
 
   // ── Images a person has to look at ──────────────────────────────────────
@@ -327,7 +330,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const allCitations: InboxCitation[] = [];
   for (const c of unverifiedCits) {
     const unsourceable = unsourceableRows.some((r) => (r.meta ?? "").includes(c.id));
-    if (!autonomous || unsourceable || heldByMarker.includes(c.postId)) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable, found: c.found, createdAt: c.createdAt });
+    if (!autonomous || unsourceable || heldByMarker.includes(c.postId)) allCitations.push({ id: c.id, postId: c.post.id, postTitle: c.post.title, claim: c.claim, unsourceable, found: c.found, takeOut: c.takeOut, createdAt: c.createdAt });
   }
 
   // ── Invitations (admins), with the join link that email may never carry ──

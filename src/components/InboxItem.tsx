@@ -3,6 +3,7 @@ import { BrandReason } from "@/components/BrandReason";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AnswerBox } from "@/components/AnswerBox";
+import { TakeOut } from "@/components/TakeOut";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { answeredBy, lastSent, wasAsked, type Asked } from "@/lib/ask-expert";
@@ -261,7 +262,7 @@ function partsFor(p: Props): Parts {
             <form action={deleteCitationAction}>
               <input type="hidden" name="id" value={c.id} />
               <Back to={decideBack} />
-              <SubmitButton className="btn" pendingText="Dropping…" title="Removes the [NEEDS SOURCE] marker and its record, so the sentence stands unsourced — edit it in the article if it should go too">Drop the claim</SubmitButton>
+              <SubmitButton className="btn" pendingText="Dropping…" title="Removes the [NEEDS SOURCE] marker and its record, so the sentence stands unsourced. To take the sentence out too, press Nobody can back this up">Drop the claim</SubmitButton>
             </form>
           </>
         ) : <p className={READ_ONLY} data-read-only>An editor verifies or drops this.</p>,
@@ -275,6 +276,7 @@ function partsFor(p: Props): Parts {
               </p>
             </Panel>
             {editor && <SourceFinder id={c.id} found={c.found} stayBack={p.stayBack} usedBack={decideBack} />}
+            {editor && <TakeOut kind="claim" id={c.id} takeOut={c.takeOut} stayBack={p.stayBack} doneBack={decideBack} />}
             {editor && (
               <label className="text-xs flex flex-col gap-1">
                 <span className="font-semibold">Or paste a page that supports it</span>
@@ -464,6 +466,7 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
             <AnswerBox key={i} name={`a_${f.findingId}_${i}`} form={MAIN} label={qq.q} waiting={f.suggested[i]}
               note={f.suggested[i] && <SentBy sent={f.suggested[i]} timeZone={timeZone} />} />
           ))}
+          {editor && <TakeOut kind="finding" id={f.findingId} takeOut={f.takeOut} stayBack={stayBack} doneBack={back} />}
           {editor && (
             <form action={dismissFindingAction} className="flex flex-wrap items-center gap-1.5">
               <input type="hidden" name="id" value={f.findingId} />
@@ -573,7 +576,7 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
     case "claim":
       return {
         why: "The sentence carries a [NEEDS SOURCE] marker. A required check counts those markers, so the article can't be published until the claim has a source or is dropped.",
-        left: "Dropping the claim removes the marker and its record. The sentence itself stays — edit it in the article if it should go too.",
+        left: "Dropping the claim removes the marker and its record. The sentence itself stays for readers. To take it out, press Nobody can back this up.",
       };
     case "image":
       return item.image.rejections >= 2

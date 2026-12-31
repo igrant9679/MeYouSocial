@@ -43,6 +43,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   "article.video": "Video packages from articles",
   "article.sources": "Finding sources for claims",
   "article.answers": "Finding answers in your own pages",
+  "article.take_out": "Taking out what nobody can back",
   "article.translate": "Articles in another language",
   "article.newsletter": "Newsletter emails from articles",
   keywords: "Keywords",

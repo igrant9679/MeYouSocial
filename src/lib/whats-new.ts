@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-take-out",
+    date: "2026-12-31",
+    title: "Take out what nobody can back",
+    body: "When an article states a figure or a client story that nobody can support, press Nobody can back this up under the question or the claim. Publisher shows every place that rests on it, struck out, and takes it out of the article when you say so. Dismissing a question still leaves the sentence for readers.",
+    href: "/inbox?only=questions",
+    cta: "Open the questions",
+  },
+  {
     id: "2026-12-31-look-for-answers",
     date: "2026-12-31",
     title: "Publisher looks for the answers in your own pages",

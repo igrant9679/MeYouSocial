@@ -45,6 +45,8 @@
     "eval:ask-expert": "tsx scripts/ask-expert-eval.mts",
     "eval:find-answers": "tsx scripts/find-answers-eval.mts",
     "eval:find-answers-db": "tsx scripts/find-answers-db-eval.mts",
+    "eval:take-out": "tsx scripts/take-out-eval.mts",
+    "eval:take-out-db": "tsx scripts/take-out-db-eval.mts",
     "eval:ask-expert-db": "tsx scripts/ask-expert-db-eval.mts",
     "eval:email-visits": "tsx scripts/email-visits-eval.mts",
     "eval:newsletter-db": "tsx scripts/newsletter-db-eval.mts",

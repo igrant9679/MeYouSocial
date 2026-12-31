@@ -4,6 +4,7 @@ import { emailSentence, emailVisitsForPost } from "@/lib/email-visits";
 import { inkOn, normHex } from "@/lib/images/social-frame";
 import { EMAIL_COLOR, readNewsletter } from "@/lib/newsletter-text";
 import { SourceFinder } from "@/components/SourceFinder";
+import { TakeOut } from "@/components/TakeOut";
 import Link from "next/link";
 import { DiffRows } from "@/components/DiffView";
 import { compareWithLive } from "@/lib/wp-update";
@@ -1687,6 +1688,7 @@ export default async function BlogPostPage({
                       {c.sourceUrl && <> <a href={c.sourceUrl} target="_blank" rel="noreferrer" className="underline text-[var(--blue-on)] break-all">{c.sourceUrl}</a></>}
                     </span>
                     {editor && !c.verified && <SourceFinder id={c.id} found={c.found} />}
+                    {editor && !c.verified && <TakeOut kind="claim" id={c.id} takeOut={c.takeOut} />}
                     {editor && !c.verified && (
                       <form action={verifyCitationAction} className="flex items-center gap-1 basis-full">
                         <input type="hidden" name="id" value={c.id} />

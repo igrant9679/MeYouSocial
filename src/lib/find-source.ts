@@ -161,5 +161,5 @@ export function foundLine(f: Found): string {
   if (n("supports")) return `Read ${pages(f.read)}: ${n("supports") === 1 ? "one backs" : `${n("supports")} back`} the claim.${missed}`;
   if (n("partly")) return `Read ${pages(f.read)}: none backs all of it, ${n("partly") === 1 ? "one backs" : `${n("partly")} back`} part.${missed}`;
   if (n("contradicts")) return `Read ${pages(f.read)}: none backs it, and ${n("contradicts") === 1 ? "one says" : `${n("contradicts")} say`} something different. Check the sentence.${missed}`;
-  return `Read ${pages(f.read)}: none backs it. Try your own source, reword the sentence, or drop the claim.${missed}`;
+  return `Read ${pages(f.read)}: none backs it. Try your own source, or take the claim out of the article.${missed}`;
 }

@@ -593,6 +593,8 @@ model BlogCitation {
   verified  Boolean  @default(false)
   // What Find a source last found (lib/find-source.ts `Found` as JSON): pages read, and what each says. Null = never asked.
   found     String?
+  // how the article would read without what nobody can back: JSON TakeOut, applied only by a person (lib/take-out.ts)
+  takeOut   String?
   createdAt DateTime @default(now())
 
   post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -673,6 +675,8 @@ model BlogFinding {
   suggested    String?
   // the last look through the company's own pages and documents for an answer: JSON Looked (lib/find-answers.ts)
   looked       String?
+  // how the article would read without what nobody can back: JSON TakeOut, applied only by a person (lib/take-out.ts)
+  takeOut      String?
   status       String    @default("open") // open | answered | applied | added | dismissed
   reason       String?   // dismiss reason, or why weaving is pending
   fingerprint  String

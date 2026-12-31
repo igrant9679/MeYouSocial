@@ -126,7 +126,7 @@ export const GUIDE_PARTS: GuidePart[] = [
       fold("An article, from idea to live", "Approve the idea → the sweep drafts it → it fills the search details, makes pictures and sources claims → the Inbox shows what it couldn’t fix → you answer, verify or approve → final approval → the publish day, or Publish now → Articles shows the live link → social posts follow."),
       fold("Moving a held article on", "Inbox → the held article → a reason, if you like → Override and move it on. Who, when and why are written on the article and in the audit log, and it moves to final approval at once."),
       fold("A picture that needs your eye", "Inbox → the picture → Approve it, or pick or upload another in the article. It has already been tried up to three times."),
-      fold("A claim with no source", "Inbox → the claim → Verify it with a link that really supports the sentence, or Drop the claim."),
+      fold("A claim with no source", "Inbox → the claim → Verify it with a link that really supports the sentence, or press Nobody can back this up to take it out of the article."),
       fold("Publishing without WordPress", "Articles → Download HTML → add it to the site → Mark as published, with the live link."),
       fold("From a competitor’s video to an idea", "Research → Intel → add a channel by @handle or a keyword → bookmark the keepers → Make an idea."),
       fold("Running the engine by hand", "Settings → Automation → Run cycle now, then watch Articles and the Inbox. A sweep with nothing to do is silent on purpose."),

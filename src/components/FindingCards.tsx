@@ -9,6 +9,7 @@ import {
   weaveFindingAction,
 } from "@/app/actions/blog-findings";
 import { AnswerBox } from "@/components/AnswerBox";
+import { TakeOut } from "@/components/TakeOut";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { lastSent, notSaved, parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
@@ -37,6 +38,7 @@ export type FindingRow = {
   answers: string | null;
   suggested: string | null;
   looked: string | null;
+  takeOut: string | null;
   createdAt: Date;
   status: string;
   reason: string | null;
@@ -188,6 +190,7 @@ export function FindingCards({
                       <span className="text-micro text-[var(--mute)]">Your answers are saved to the Experts profile, so you&apos;re asked once.</span>
                     </div>
                     </form>
+                    <TakeOut kind="finding" id={f.id} takeOut={f.takeOut} />
                     <DismissForm id={f.id} />
                   </div>
                 )}
@@ -264,7 +267,7 @@ export function FindingCards({
             {done.map((f) => (
               <li key={f.id}>
                 <span className="font-mono">{f.status}</span> — {f.title}
-                {f.status === "dismissed" && f.reason ? <span> ({f.reason})</span> : null}
+                {(f.status === "dismissed" || f.status === "applied") && f.reason ? <span> ({f.reason})</span> : null}
                 <NotSaved f={f} />
                 {f.status === "applied" && <Mismatched f={f} />}
               </li>

@@ -190,7 +190,7 @@ ChatGPT, Claude (web, app, Claude Code) and other AI apps that take an MCP addre
 
 **Handle a held image.** Inbox → the image that needs your eye → **Approve the image**, or "Pick or upload instead" in the article's editor. The brake means auto-review already spent up to three renders.
 
-**Handle an unsourced claim.** Inbox → the claim with no source → **Verify the source** with a URL that actually supports the sentence, or Drop the claim (removes the marker and the record; edit the sentence in the editor if it should go). The next sweep advances the article.
+**Handle an unsourced claim.** Inbox → the claim with no source → **Verify the source** with a URL that actually supports the sentence, or **Nobody can back this up** (shows every place that rests on it, struck out; a second press takes it out and keeps the old text as a version). Drop the claim removes only the marker and the record: the sentence stays for readers. The same button is under an article's open questions. The next sweep advances the article.
 
 **Answer a knowledge question.** Inbox or the article's **Improve it** (under its text) → answer in your own words → it is woven into the article and banked in the Experts profile so it is asked once.
 

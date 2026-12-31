@@ -6633,6 +6633,22 @@ database with stand-ins for the web and the AI).
 - A waiting answer is never replaced: only empty boxes are filled, and the row is read again after the look (someone may have answered).
 - `AnswerBox` keeps what a person is typing: words that arrive meanwhile are offered under the box, never put in it. An untouched box takes the
   newest words through its `key`: React keeps a box's first text, and one showed a page's words under a colleague's name.
+- What it can't find and nobody can answer has its own way out: see the next section.
 - It runs on a person's press only, one AI call per article. `BlogFinding.looked` keeps what the last look read, found or couldn't do.
 - An answered card with fewer answers than questions was saved before 31 Dec 2026, when a blank box was dropped and the next answer moved
   onto its question: the card asks for its passage to be read against the answers (`Mismatched`).
+
+## ⚠ What nobody can back comes out of the article (2026-12-31, the owner's "Fix what you find, then take the next step")
+
+Under an open question and under an unverified claim, in the Inbox and on the article: **Nobody can back this up** (`TakeOut.tsx`). `lib/take-out.ts` is
+the pure half (`npm run eval:take-out`), `lib/take-out-run.ts` the rest (`eval:take-out-db`, a throwaway database and a stand-in for the AI). Before it,
+Dismiss and Drop both closed the item and left the invented figure for readers.
+
+- ⚠ **Two presses.** The first finds and shows; only the second changes the article, and only what was shown (`at`), where the article still says
+  exactly that (`applyEdits` gives null otherwise, and the write is conditional on the body and title it read).
+- ⚠ **It only takes away.** `editsFrom` drops a change with a figure, link or marker the part didn't have, one that is longer, and one that is a
+  rewrite. A heading, a table cell or a title is never left empty.
+- It reads the title, search and share texts as well as the body: an invented figure is usually in the title too.
+- The body as it was is kept as a version; the audit log has `blog.take_out_looked` and `blog.taken_out`. A protected article is refused.
+- "No place found" and "couldn't read it" are different lines (`problem`). Never say nothing rests on a claim when no model answered.
+- Dismiss and Drop still leave the sentence, and their words say so.
