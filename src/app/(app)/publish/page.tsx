@@ -18,6 +18,7 @@ import { UnsourcedSection } from "@/components/Unsourced";
 import { AddLiveLink } from "@/components/AddLiveLink";
 import { handoffStatus } from "@/lib/web-handoff";
 import { handoffsFor } from "@/lib/web-handoff-data";
+import { seenFor } from "@/lib/seen-live-run";
 import { FlashNotice } from "@/components/FlashNotice";
 import { languageName } from "@/lib/writing-language";
 import { ArticlesHead } from "@/components/ArticlesHead";
@@ -47,7 +48,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
   const tz = await getPostingTimeZone(workspace.id);
   const now = new Date();
   const [ready, published, wp, publishDayRaw, modes, writing, counts, approvedIdeas, paused, hoursRaw] = await Promise.all([
-    db.blogPost.findMany({ where: { workspaceId: workspace.id, status: "final_approval" }, orderBy: { updatedAt: "asc" }, take: 10, select: { id: true, title: true, scheduledAt: true, wpPostId: true, refreshStartedAt: true, publishedUrl: true } }),
+    db.blogPost.findMany({ where: { workspaceId: workspace.id, status: "final_approval" }, orderBy: { updatedAt: "asc" }, take: 10, select: { id: true, title: true, body: true, status: true, scheduledAt: true, wpPostId: true, refreshStartedAt: true, publishedUrl: true } }),
     db.blogPost.findMany({ where: { workspaceId: workspace.id, status: "published" }, orderBy: { publishedAt: "desc" }, take: 6, select: { id: true, title: true, publishedAt: true, publishedUrl: true, topic: { select: { name: true } } } }),
     db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id }, select: { baseUrl: true } }),
     getSetting("autopilot:publish_day", workspace.id).catch(() => ""),
@@ -102,6 +103,8 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
   // for an article that never will (ART-08).
   // Who was sent an article to put on the website, and what they said (lib/web-handoff.ts).
   const handoffs = await handoffsFor(workspace.id, ready.map((p) => p.id));
+  const seen = await seenFor(workspace.id, ready);
+  const liveAt = (id: string) => handoffs.get(id)?.live?.url ?? seen.get(id)?.url;
   const held = new Map<string, string>();
   for (const p of ready) {
     const hold = await publishHold(workspace.id, p.id);
@@ -197,7 +200,9 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
                       {held.has(p.id)
                         ? <span className="font-semibold" style={{ color: "var(--amber-on)" }} data-held-line>{held.get(p.id)}</span>
                         : !wp
-                        ? (handoffs.get(p.id) ? handoffStatus(handoffs.get(p.id)!) : "No website connected, so it can't publish by itself")
+                        ? (handoffs.get(p.id) || seen.get(p.id) ? handoffStatus(handoffs.get(p.id) ?? null, seen.has(p.id)) : "No website connected, so it can't publish by itself")
+                        : byHand && seen.has(p.id)
+                        ? "The new version was found on your website: check the page, then mark it refreshed"
                         : byHand
                         ? `A refresh of an article published by hand: replace the page${p.publishedUrl ? ` at ${p.publishedUrl}` : ""} with this HTML, then mark it refreshed`
                         : p.wpPostId && !p.refreshStartedAt
@@ -220,14 +225,14 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
                   {/* The no-WordPress fallback: a self-contained HTML file (images embedded — the app's image URLs need a
                       session and would break on a public site), and a way to record where it went live. */}
                   <a href={`/blog/${p.id}/export`} className="btn sm" title="A self-contained HTML file of this article — add it to any site by hand">Download HTML</a>
-                  {admin && byHand && !held.has(p.id) && !handoffs.get(p.id)?.live && (
+                  {admin && byHand && !held.has(p.id) && !liveAt(p.id) && (
                     <Link href={`/blog/${p.id}?open=going#group-going`} className="btn sm" title="Make a link for the person who runs the website: they need no account" data-send-site>{handoffs.get(p.id) ? "See the link" : "Send it to someone"}</Link>
                   )}
                   <Link href={`/blog/${p.id}`} className="btn sm">Open</Link>
                   {admin && byHand && (
                     <form action={markPublishedManuallyAction} className="basis-full flex items-center gap-1.5 flex-wrap pt-1">
                       <input type="hidden" name="id" value={p.id} />
-                      <input name="url" type="url" placeholder="https://… where it went live" key={handoffs.get(p.id)?.live?.url ?? ""} defaultValue={handoffs.get(p.id)?.live?.url ?? (p.refreshStartedAt ? p.publishedUrl ?? undefined : undefined)} required className="text-xs min-w-64 flex-1" aria-label="Live URL" />
+                      <input name="url" type="url" placeholder="https://… where it went live" key={liveAt(p.id) ?? ""} defaultValue={liveAt(p.id) ?? (p.refreshStartedAt ? p.publishedUrl ?? undefined : undefined)} required className="text-xs min-w-64 flex-1" aria-label="Live URL" />
                       <SubmitButton className="btn sm" pendingText="Recording…" title={p.refreshStartedAt ? "Record that the live page now has this revision" : "Record this article as published by hand — social variants and analytics key off it"}>{p.refreshStartedAt ? "Mark as refreshed" : "Mark as published"}</SubmitButton>
                     </form>
                   )}

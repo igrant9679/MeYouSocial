@@ -1671,6 +1671,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["website", "webmaster", "web person", "agency", "link", "no account", "wordpress", "publish", "send", "live", "copy", "paste"],
       },
       {
+        q: "I put an article on our website by hand. Does Publisher notice?",
+        a: "Yes. While a finished article waits under **For your website** in the **Inbox**, Publisher looks for it on your own website every few hours. Press **Look on our website** on the article to have it look at once.\n\nIt opens the pages whose name is like the article's and compares the text, sentence by sentence. When most of the article is there, the address is filled in under **Where it went live**, and admins get a notice. If a sentence is missing or worded differently there, it says so and shows the first one.\n\n**Nothing is marked by itself**: open the page, check it, then press **Mark as published**. For a new version of a page that was already live, it says so only once all of the new text is there.\n\nPublisher looks on the website it knows: the one in Search Console, or the address under **Brand → Post images → Website on the frame**. It doesn't find a page with quite another name, or one behind a sign-in: paste that address yourself. It only reads your site and changes nothing there.",
+        links: [{ label: "Finished articles in the Inbox →", href: "/inbox?only=website" }],
+        tags: ["website", "live", "found", "address", "url", "by hand", "mark as published", "look", "no wordpress"],
+      },
+      {
         q: "What do the statuses mean?",
         a: "**Articles**: drafting → draft_review (auto-review runs here) → final_approval (waits for the publish day or an admin's Publish) → published.\n**Article ideas**: discovered → approved → drafted (or rejected / merged). Only approved ideas are drafted.\n**Video ideas**: new (Discovered) · approved (Approved) · in_progress / scripted (Drafted) · archived (Rejected).\n**Images**: pending → approved; roles featured and og.\n**Citations**: verified or not, each tied to a [NEEDS SOURCE] marker.\n**Social posts**: draft → scheduled → posted / partial / failed, with approval pending / approved / changes requested when the approval workflow is on; one post fans out to one target per network, each with its own status.\n**Function modes**: manual (AI acts only on clicks) · assisted (AI runs, queues at a human checkpoint) · auto (unattended).",
         tags: ["status", "statuses", "draft_review", "final_approval", "discovered", "approved", "pending"],

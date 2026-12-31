@@ -51,6 +51,17 @@ export async function createHandoffAction(formData: FormData) {
   back(formData, post.id, true, `Link made for ${name}.${linkCovers(ids.length)} Nothing was sent: copy the message and send it yourself.${leftOut(gone, "it can't go out now, or somebody has it already")}`);
 }
 
+/** Look for a finished article on the company's own website now (lib/seen-live.ts). It marks nothing. */
+export async function lookOnWebsiteAction(formData: FormData) {
+  const { workspace } = await requireRole("EDITOR");
+  const post = await db.blogPost.findFirst({ where: { id: String(formData.get("postId") ?? ""), workspaceId: workspace.id }, select: { id: true, status: true } });
+  if (!post) redirect("/inbox");
+  if (post.status !== "final_approval") back(formData, post.id, false, post.status === "published" ? "This article is already recorded as published." : "This article isn't at final approval, so Publisher doesn't look for it yet.");
+  const { lookOnWebsite } = await import("@/lib/seen-live-run");
+  const r = await lookOnWebsite(workspace.id, post.id);
+  back(formData, post.id, r.seen.has(post.id), r.lines.get(post.id) ?? "There is nothing to look for: somebody already said where it is, or Publisher puts this article on the site itself.");
+}
+
 export async function revokeHandoffAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
   const link = await db.shareLink.findFirst({ where: { id: String(formData.get("id") ?? ""), workspaceId: workspace.id, kind: HANDOFF_KIND }, select: { id: true, targetKey: true, groupId: true } });

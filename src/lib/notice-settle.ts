@@ -80,6 +80,9 @@ export function replaced(list: Notice[]): Set<string> {
   return out;
 }
 
+/** How the notice that a finished article was found on the website ends. */
+export const ON_YOUR_SITE = "is on your website";
+
 const after = (d: Date | null | undefined, n: Notice) => !!d && d.getTime() > n.createdAt.getTime();
 
 /** Why this notice is done with, in a sentence, or null while it isn't (or nobody can tell). */
@@ -115,6 +118,8 @@ function aboutArticle(n: Notice, f: Facts): string | null {
     return a.status === "published" ? "The article was published." : "The article has moved on.";
   }
   if (n.kind === "publish_failed") return a.status === "final_approval" ? null : a.status === "published" ? "The article was published." : "The article went back to review.";
+  // Found on the website by lib/seen-live-run.ts: an admin was asked to check the page and mark it.
+  if (n.kind === "published" && n.title.endsWith(ON_YOUR_SITE)) return a.status === "published" ? "The article is marked as published." : a.status === "final_approval" ? null : "The article went back to review.";
   if (!["generation_failed", "assigned", "scheduled"].includes(n.kind)) return null;
   // Published AFTER the notice: answers that came in for a live article, or its next picture, still wait for somebody.
   if (a.status === "published" && after(a.publishedAt, n)) return "The article was published.";

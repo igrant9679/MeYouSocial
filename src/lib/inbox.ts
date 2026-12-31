@@ -15,6 +15,8 @@ import type { FindingQuestion } from "@/lib/blog-findings";
 import { waitingForClient } from "@/lib/client-article";
 import { byHand, type Handoff } from "@/lib/web-handoff";
 import { handoffsFor } from "@/lib/web-handoff-data";
+import { type Seen } from "@/lib/seen-live";
+import { seenFor } from "@/lib/seen-live-run";
 
 /**
  * The Inbox (One-Loop redesign, step 2): every item waiting on a PERSON, as
@@ -79,6 +81,8 @@ export type InboxWebsite = {
   replaces: string | null;
   /** Who was sent a link to put it up, and what they said. */
   handoff: Handoff | null;
+  /** The page Publisher found it on, on the company's own site. */
+  seen: Seen | null;
   /** The day a person or a client's Approve gave it. */
   scheduledAt: Date | null;
   updatedAt: Date;
@@ -242,7 +246,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     where: { workspaceId, status: "final_approval" },
     orderBy: { updatedAt: "asc" },
     take: 20,
-    select: { id: true, title: true, status: true, updatedAt: true, refreshStartedAt: true, wpPostId: true, publishedUrl: true, scheduledAt: true },
+    select: { id: true, title: true, body: true, status: true, updatedAt: true, refreshStartedAt: true, wpPostId: true, publishedUrl: true, scheduledAt: true },
   });
   const [site, withClient] = finals.length
     ? await Promise.all([db.wordPressConnection.count({ where: { workspaceId } }).then((n) => n > 0), waitingForClient(workspaceId)])
@@ -266,9 +270,9 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     articles.push({ id: post.id, title: post.title, status: post.status, failing, cantOverride: hold.cantOverride.map((c) => c.label), cantOverrideLine: cantOverrideLine(hold.cantOverride), overridden: hold.overridden, checks: [], openQuestions, unverifiedCitations: unverified, updatedAt: post.updatedAt });
   }
 
-  const handoffs = await handoffsFor(workspaceId, byHands.map((p) => p.id));
+  const [handoffs, seen] = byHands.length ? await Promise.all([handoffsFor(workspaceId, byHands.map((p) => p.id)), seenFor(workspaceId, byHands)]) : [new Map<string, Handoff>(), new Map<string, Seen>()];
   const website: InboxWebsite[] = byHands.map((p) => ({
-    id: p.id, title: p.title, noSite: !site, replaces: p.refreshStartedAt ? p.publishedUrl : null, handoff: handoffs.get(p.id) ?? null, scheduledAt: p.scheduledAt, updatedAt: p.updatedAt,
+    id: p.id, title: p.title, noSite: !site, replaces: p.refreshStartedAt ? p.publishedUrl : null, handoff: handoffs.get(p.id) ?? null, seen: handoffs.get(p.id)?.live ? null : seen.get(p.id) ?? null, scheduledAt: p.scheduledAt, updatedAt: p.updatedAt,
   }));
 
   // ── Snoozed and taken (E-SHL-03) ─────────────────────────────────────────

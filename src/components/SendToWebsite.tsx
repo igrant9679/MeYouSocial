@@ -1,9 +1,10 @@
 import { Globe } from "lucide-react";
-import { createHandoffAction, revokeHandoffAction } from "@/app/actions/web-handoff";
+import { createHandoffAction, lookOnWebsiteAction, revokeHandoffAction } from "@/app/actions/web-handoff";
 import { AskMessage } from "@/components/AskMessage";
 import { CoversLine, MoreArticles } from "@/components/MoreArticles";
 import { SubmitButton } from "@/components/SubmitButton";
 import { NAME_MAX } from "@/lib/ask-expert";
+import { sameLine, type Seen } from "@/lib/seen-live";
 import { shareToken } from "@/lib/share-links";
 import { HANDOFF_DAYS, HANDOFF_KIND, dayAhead, handoffLine, handoffManyMessage, handoffMessage, type Handoff } from "@/lib/web-handoff";
 import { formatDay } from "@/lib/zoned-dates";
@@ -60,6 +61,29 @@ export function SendToWebsite({ postId, title, replaces, handoff, day, admin, or
       </div>
       <p className="text-2xs text-[var(--mute)] m-0">Publisher sends nothing: paste it into your own email or chat.</p>
     </section>
+  );
+}
+
+/** Publisher found it on the company's own site (lib/seen-live.ts). */
+export function SeenOnWebsite({ seen, replaces, admin, timeZone }: { seen: Seen; replaces: boolean; admin: boolean; timeZone: string }) {
+  return (
+    <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-1.5" data-send-website="seen" aria-label="Where it was found">
+      <p className="text-sm m-0 break-words">Publisher found it on your website, at <a href={seen.url} target="_blank" rel="noopener noreferrer" className="underline break-all">{seen.url}</a> ({formatDay(new Date(seen.at), timeZone)}).</p>
+      <p className="text-xs m-0 break-words" style={seen.there < seen.of ? { color: "var(--amber-on)" } : undefined} data-seen-same={seen.there === seen.of ? "1" : "0"}>{sameLine(seen)}</p>
+      <p className="text-xs text-[var(--mute)] m-0">Open the page and check it{admin ? <>, then press <b>{replaces ? "Mark as refreshed" : "Mark as published"}</b></> : ""}. Until then Publisher doesn&apos;t count it as published.</p>
+    </section>
+  );
+}
+
+/** Already on the site? Publisher looks every few hours; this looks now. */
+export function LookOnWebsite({ postId, back }: { postId: string; back?: string }) {
+  return (
+    <form action={lookOnWebsiteAction} className="flex flex-wrap items-center gap-2" data-look-website>
+      <input type="hidden" name="postId" value={postId} />
+      {back && <input type="hidden" name="back" value={back} />}
+      <SubmitButton className="btn sm" pendingText="Looking on your website…"><Globe className="w-3.5 h-3.5" aria-hidden /> Look on our website</SubmitButton>
+      <span className="text-2xs text-[var(--mute)] flex-1 min-w-48">Already there? Publisher finds the page and brings its address. It also looks by itself every few hours.</span>
+    </form>
   );
 }
 

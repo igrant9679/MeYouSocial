@@ -5,6 +5,7 @@ import { ANSWER_SYSTEM, answersFrom, BEST_PAGES, expertSources, fillEmpty, lists
 import { excerptFor, plain } from "@/lib/find-source";
 import { FRAME_WEBSITE_KEY } from "@/lib/social/frame";
 import { normalizeUrl } from "@/lib/link-inventory";
+import type { CrawlDeps } from "@/lib/site-audit/crawl";
 
 /** Read the company's own site, documents and experts for an article's open questions (lib/find-answers.ts). */
 
@@ -29,7 +30,7 @@ export async function ownSite(workspaceId: string): Promise<string | null> {
 
 /** The addresses that site is known to have: recorded or read from WordPress, the last audit's, else its sitemap's. */
 export async function knownPages(workspaceId: string, home: string): Promise<PageRow[]> {
-  const { crawlable, fetchFollow, liveDeps, siteOf } = await import("@/lib/site-audit/crawl");
+  const { crawlable, siteOf } = await import("@/lib/site-audit/crawl");
   const site = siteOf(home);
   const [recorded, audits] = await Promise.all([
     db.sitePage.findMany({ where: { workspaceId }, select: { url: true, title: true, topic: true }, take: 2000 }),
@@ -40,18 +41,26 @@ export async function knownPages(workspaceId: string, home: string): Promise<Pag
   const rows: PageRow[] = [{ url: home, title: null }, ...recorded, ...audited].filter((r) => crawlable(r.url, site));
   // ⚠ Recorded pages are mostly posts (WordPress's list, or our own articles), so the sitemap is read too: it has the rest.
   if (audited.length > 3) return rows;
-  const until = Date.now() + SITEMAP_MS;
+  return [...rows, ...(await sitemapPages(home, undefined, SITEMAP_MS, 1000)).map((r) => ({ ...r, title: null }))];
+}
+
+/** The addresses in a site's sitemap. What was read of a slow one within `ms` is used; `each` cuts every file of it. */
+export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_MS, each = 50_000): Promise<{ url: string }[]> {
+  const { crawlable, fetchFollow, liveDeps, siteOf } = await import("@/lib/site-audit/crawl");
+  const site = siteOf(home);
+  const rows: { url: string }[] = [];
+  const until = Date.now() + ms;
   const { parseSitemap } = await import("@/lib/site-audit/parse");
   const origin = new URL(home).origin;
   let listed = 0;
   for (const path of ["/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml"]) {
     const queue = [`${origin}${path}`];
     for (let read = 0; queue.length && read < 6 && Date.now() < until; read++) {
-      const r = await fetchFollow(liveDeps(), queue.shift()!, { body: "text", maxBytes: 5_000_000, timeoutMs: 8_000 });
+      const r = await fetchFollow(deps ?? liveDeps(), queue.shift()!, { body: "text", maxBytes: 5_000_000, timeoutMs: 8_000 });
       const map = r.status === 200 && r.body ? parseSitemap(r.body) : { urls: [], sitemaps: [] };
       queue.push(...map.sitemaps.filter((s) => siteOf(s) === site));
       listed += map.urls.length;
-      rows.push(...map.urls.filter((u) => crawlable(u, site)).slice(0, 1000).map((url) => ({ url, title: null })));
+      rows.push(...map.urls.filter((u) => crawlable(u, site)).slice(0, each).map((url) => ({ url })));
     }
     if (listed || Date.now() >= until) break;
   }

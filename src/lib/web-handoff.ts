@@ -100,5 +100,5 @@ export function handoffLine(h: Pick<Handoff, "name" | "views">, until: string): 
   return `${h.name} has a link to put it on the website, open until ${until}. ${h.views ? `The link was opened ${times(h.views)} so far.` : "Not opened yet."}`;
 }
 
-/** A row's small print. */
-export const handoffStatus = (h: Handoff | null): string => (!h ? "not on your website yet" : h.live ? `${h.name} says it's live` : `${h.name} has the link`);
+/** A row's small print. `seen`: Publisher found it on the site itself (lib/seen-live.ts). */
+export const handoffStatus = (h: Handoff | null, seen = false): string => (h?.live ? `${h.name} says it's live` : seen ? "found on your website" : !h ? "not on your website yet" : `${h.name} has the link`);

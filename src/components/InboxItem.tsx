@@ -7,7 +7,7 @@ import { TakeOut } from "@/components/TakeOut";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { UnsourcedNote } from "@/components/Unsourced";
-import { SendToWebsite } from "@/components/SendToWebsite";
+import { LookOnWebsite, SeenOnWebsite, SendToWebsite } from "@/components/SendToWebsite";
 import { dayAhead, handoffStatus } from "@/lib/web-handoff";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { answeredBy, lastSent, wasAsked, type Asked } from "@/lib/ask-expert";
@@ -124,7 +124,7 @@ export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | nul
       return item.article.failing.length
         ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`
         : item.findings.length ? `${plural(asks(item.findings), "question", "questions")}${others(item.findings)}` : "passes every check";
-    case "website": return `${handoffStatus(item.article.handoff)}${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`;
+    case "website": return `${handoffStatus(item.article.handoff, !!item.article.seen)}${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`;
     case "invite": return `expires ${formatShortDay(item.invitation.expiresAt, timeZone)}`;
   }
 }
@@ -408,7 +408,7 @@ function partsFor(p: Props): Parts {
     case "website": {
       const a = item.article;
       const done = a.replaces ? "Mark as refreshed" : "Mark as published";
-      const live = a.handoff?.live ?? null;
+      const live = a.handoff?.live ?? a.seen;
       const canAnswer = editor && item.findings.length > 0;
       const day = dayAhead(a.scheduledAt, (d) => formatDay(d, timeZone), new Date(p.now));
       const send = <SendToWebsite postId={a.id} title={a.title} replaces={a.replaces} handoff={a.handoff} day={day} admin={admin} origin={p.origin} back={p.stayBack} timeZone={timeZone} />;
@@ -438,7 +438,8 @@ function partsFor(p: Props): Parts {
         ),
         body: (
           <>
-            {live && send}
+            {a.seen && <SeenOnWebsite seen={a.seen} replaces={!!a.replaces} admin={admin} timeZone={timeZone} />}
+            {a.handoff?.live && send}
             <Panel label={live ? admin ? "If the address is right" : "What happens next" : "What to do"}>
               <p className="text-sm m-0" data-inbox-website>
                 {live ? admin ? <>Press <b>{done}</b>. If it isn&apos;t, change it here first.</> : "An admin marks it as published once the page is checked." : a.replaces
@@ -454,7 +455,8 @@ function partsFor(p: Props): Parts {
               )}
             </Panel>
             {!live && <UnsourcedNote postId={a.id} />}
-            {!live && send}
+            {!live && editor && <LookOnWebsite postId={a.id} back={p.stayBack} />}
+            {!a.handoff?.live && send}
             {item.findings.length > 0 && (
               <>
                 <p className="text-xs text-[var(--mute)] m-0">No check holds it, but read {asks(item.findings) === 1 ? "this question" : "these questions"} before it goes out: the article may say something nobody has backed up yet.</p>
@@ -663,6 +665,7 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
             left: autonomous ? "Nothing to do: the next engine cycle moves it to final approval." : "Nothing moves it on by itself while full autonomy is off.",
           };
     case "website":
+      if (item.article.seen) return { why: "Publisher found its text on your website. Open the address and check that it is the right page.", left: "Until an admin marks it as published, Publisher doesn't count it: no social post is made from it and its visits aren't measured." };
       return item.article.handoff?.live
         ? { why: `${item.article.handoff.name} says it is on the website. Open the address and check that it is the right page and the right text.`, left: "Until an admin marks it as published, Publisher doesn't count it: no social post is made from it and its visits aren't measured." }
         : {

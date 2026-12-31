@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-seen-live",
+    on: ["/publish"],
+    date: "2026-12-31",
+    title: "Publisher finds your article on your website",
+    body: "When you put a finished article on your website by hand, Publisher now finds the page itself: it looks every few hours, or at once when you press Look on our website. The address is filled in, and it says if the text there differs. You check the page and mark it as published.",
+    href: "/inbox?only=website",
+    cta: "Open the Inbox",
+  },
+  {
     id: "2026-12-31-new-headings",
     on: ["/blog"],
     date: "2026-12-31",

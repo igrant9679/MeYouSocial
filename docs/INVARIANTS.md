@@ -7089,3 +7089,24 @@ description, which schools, public bodies and their contractors are often requir
   Typed words are kept in the browser with the rest of the post (`KeptState.words`).
 - Changing them on an approved post sends it back for approval, like its text; the brand check reads the new words.
 - A new screen that shows a post to somebody who decides about it shows them too (`heardLines`, `clientPost`).
+
+## Publisher finds a hand-placed article on the website — 2026-12-31
+
+The owner's "How could this be better for the people who use it?": with no website connected, an article somebody had put on
+the site stayed "not on your website yet" until a person came back and pasted its address, so its visits were never counted.
+`lib/seen-live.ts` (pure, `npm run eval:seen-live`), `lib/seen-live-run.ts` (`npm run eval:seen-live-db`, throwaway DB only),
+`SeenOnWebsite` / `LookOnWebsite` in `components/SendToWebsite.tsx`, the `website-look` sweep in `instrumentation.ts`.
+
+- ⚠ It only offers an address. Mark as published may announce the article on the social accounts, so it stays an admin's press.
+- ⚠ A name is not proof. At least 70% of the article's own sentences (four or more of them) must stand on the page, compared by
+  letters and figures only; text in scripts doesn't count. A new version of a live page needs every sentence, or the old page would pass.
+- Where it looks: the links of the front page and of the pages that list posts, then the sitemap (read each time: an audit's
+  list of pages is older than the article), then the folder our other articles stand in. At most four likely pages and three guesses an article.
+- ⚠ Only the company's own site (`ownSite`), never another article's page, never the front page. A page sent on to another site is not read.
+- What was found is one `WorkspaceSetting` row, `site:seen_live`, written straight to the database: `setWorkspaceSetting` would
+  put it in the settings' history. It is shown only while the article's text is the one that was compared.
+- An address a person gave through the link comes first, and such an article isn't looked for.
+- The notice goes to admins once per page, in the app only (kind `published`), and closes when the article is marked or goes back (`ON_YOUR_SITE`).
+- "An AI, a voice or a picture that refused" is said by name everywhere since the same day: `placeholderProblem(res, outcome, workspaceId)`
+  takes a whole sentence as its outcome ("The script is unchanged.") and adds the reason; `failureSays` puts a provider's raw error into words,
+  and calls it the key only where the answer speaks of one (ElevenLabs answers 401 for a used-up quota too).

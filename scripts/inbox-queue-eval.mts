@@ -91,7 +91,7 @@ check("the same moment falls back to the key, so the order never flips between t
 check("an empty Inbox is an empty queue", buildQueue({ socialPosts: [], articles: [], questions: [], images: [], citations: [], invitations: [], website: [], autonomous: false }, admin).length === 0);
 
 // ── Finished articles for a person to put on the website (2026-12-31) ─────────
-const site = (n: string, at: Date) => ({ id: id(n), title: `Finished ${n}`, noSite: true, replaces: null, handoff: null, scheduledAt: null, updatedAt: at });
+const site = (n: string, at: Date) => ({ id: id(n), title: `Finished ${n}`, noSite: true, replaces: null, handoff: null, seen: null, scheduledAt: null, updatedAt: at });
 const withSite = { ...lists, website: [site("m", day(1)), site("w", day(2))] };
 const qw = buildQueue(withSite, admin);
 const wm = qw.find((i) => i.key === `article:${id("m")}`);

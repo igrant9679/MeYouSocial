@@ -59,6 +59,7 @@ export async function register() {
     __clientNoticesTimer?: ReturnType<typeof setInterval>;
     __memberNoticesTimer?: ReturnType<typeof setInterval>;
     __reviewsTimer?: ReturnType<typeof setInterval>;
+    __websiteTimer?: ReturnType<typeof setInterval>;
     __uploadsTimer?: ReturnType<typeof setInterval>;
     __thumbTestsTimer?: ReturnType<typeof setInterval>;
   };
@@ -170,6 +171,15 @@ export async function register() {
   });
   setTimeout(reviewsSweep, 4 * 60 * 1000);
   globals.__reviewsTimer = setInterval(reviewsSweep, 60 * 60 * 1000);
+
+  // Finished articles that a person puts on the website by hand: is one there by now? Reads the company's own site only.
+  const websiteSweep = guarded("website-look", 20 * 60_000, async () => {
+    const { watchWebsites } = await import("@/lib/seen-live-run");
+    const n = await watchWebsites();
+    if (n) console.log(`[website] found ${n} finished article(s) on their website`);
+  });
+  setTimeout(websiteSweep, 7 * 60 * 1000);
+  globals.__websiteTimer = setInterval(websiteSweep, 3 * 60 * 60 * 1000);
 
   // Background-job worker. Two responsibilities, both impossible before the
   // queue became durable: requeue jobs abandoned mid-run (a redeploy kills the
