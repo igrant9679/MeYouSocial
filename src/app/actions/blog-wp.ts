@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { encryptSecret, decryptSecret, type Encrypted } from "@/lib/blog-crypto";
-import { wpTestConnection, type WpCredentials } from "@/lib/wordpress";
+import { refusedLine, wpTestConnection, type WpCredentials } from "@/lib/wordpress";
 import { publishCore } from "@/lib/blog-autopilot";
 import { blockingChecks, publishHold } from "@/lib/blog-gates";
 import { cantOverrideLine } from "@/lib/articles-view";
@@ -38,9 +38,14 @@ export async function connectWordPressAction(formData: FormData) {
   const baseUrl = String(formData.get("baseUrl") ?? "").trim().replace(/\/+$/, "");
   const username = String(formData.get("username") ?? "").trim();
   const appPassword = String(formData.get("appPassword") ?? "").trim();
-  if (!/^https:\/\//.test(baseUrl) || !username || !appPassword) return;
+  const back = (ok: boolean, text: string): never => redirect(`/website?open=connection&${ok ? "ok" : "err"}=${encodeURIComponent(text)}`);
+  if (!/^https:\/\//i.test(baseUrl)) back(false, "Nothing was saved: the site's address has to start with https://, because the password travels with every request.");
+  if (!username || !appPassword) back(false, "Nothing was saved: give the WordPress username and an application password.");
 
   const test = await wpTestConnection({ baseUrl, username, appPassword });
+  // ⚠ A mistyped password used to replace a connection that worked, without a word: the next article then failed.
+  const had = await db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id }, select: { status: true, baseUrl: true } });
+  if (!test.ok && had?.status === "connected") back(false, `Nothing was changed: ${refusedLine(test.detail)} The connection to ${had.baseUrl.replace(/^https?:\/\//, "")} stays as it was.`);
   await db.wordPressConnection.upsert({
     where: { workspaceId: workspace.id },
     update: {
@@ -60,6 +65,7 @@ export async function connectWordPressAction(formData: FormData) {
   // Which SEO plugin it runs, so How articles land can say so from the first look.
   if (test.ok) await (await import("@/lib/wp-health")).refreshSeoDetection(workspace.id);
   revalidatePath("/website");
+  back(test.ok, test.ok ? `Connected to ${baseUrl.replace(/^https?:\/\//, "")} as ${username}.` : `Saved, but not connected: ${refusedLine(test.detail)}`);
 }
 
 /**

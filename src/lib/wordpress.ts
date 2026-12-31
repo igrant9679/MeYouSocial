@@ -17,6 +17,16 @@ function api(c: WpCredentials, path: string): string {
 }
 
 /** Verify credentials by fetching the authenticated user. */
+/** Why a site didn't let us in, in words a person can act on. */
+export function refusedLine(detail: string): string {
+  const status = Number(detail.match(/^HTTP (\d{3})/)?.[1] ?? 0);
+  if (status === 401) return "the site refused the username or the application password (not your login password: WordPress makes one under Users → Profile).";
+  if (status === 403) return "the site blocked the request (403). A security plugin or the host often does that: allow the WordPress REST API.";
+  if (status === 404) return "there is no WordPress REST API at that address (404). Check the address, and that a plugin hasn't switched the API off.";
+  if (status) return `the site answered with an error (${status}).`;
+  return /timeout|aborted/i.test(detail) ? "the site didn't answer within 15 seconds." : "the site couldn't be reached. Check the address.";
+}
+
 export async function wpTestConnection(c: WpCredentials): Promise<{ ok: boolean; detail: string }> {
   try {
     const res = await fetch(api(c, "/users/me"), {
