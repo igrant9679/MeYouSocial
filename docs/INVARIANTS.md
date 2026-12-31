@@ -6617,15 +6617,22 @@ Under the open questions, in the Inbox and in Improve it: **Look in our pages an
 `lib/find-answers.ts` is the pure half (`npm run eval:find-answers`), `lib/find-answers-run.ts` the rest (`eval:find-answers-db`, a throwaway
 database with stand-ins for the web and the AI).
 
-- ⚠ **A box gets the source's own words.** A passage that isn't letter for letter in the page or document it names is dropped
-  (`answersFrom`); the model picks, it never writes. The source is named over the box, with a link when it is a page.
+- ⚠ **A box gets the source's own words.** A passage that isn't letter for letter in the page or document it names, as a whole sentence, line
+  or cell (`standsIn`: half of "We do not store card data" says the opposite), is dropped; the model picks, it never writes. The source is
+  named over the box, with a link when it is a page.
+- ⚠ **The pages that say what the company does are read first** (`pagesFor`): home, features, solutions, use cases. A post needs two words of one
+  question. Tried on a real site of 419 addresses, one shared word had chosen "minimize spam rates" for a question about registrar files.
+  The sitemap is read even when pages are recorded: those are mostly posts. Try a change to the choice on a real site, not a made-up one.
+- An expert's earlier answers are read by who said them (`expertSources`, `who`) and saved unchanged as that person's again; an entry that came from
+  a page is left out. A piece of our own article on the home page or a list of posts is dropped too.
 - ⚠ **Nothing is saved by it.** The words wait in `BlogFinding.suggested` with `found: true`; the question stays open until a person saves.
 - ⚠ **An article Publisher published is never read** (`BlogPost.publishedUrl`): that would be the writer quoting itself. Nor is a document
   not ticked for the writing, nor any site but the one the workspace publishes to or measures (`ownSite`; never the last site audited).
 - ⚠ **Found words are not a person's answer.** Whoever asks "has someone answered?" uses `answeredBy`, never `suggested.find(Boolean)`. Saved
   unchanged they are kept as "(from <page>)", name no Experts profile, and the writer is told they are a fact and not an experience.
 - A waiting answer is never replaced: only empty boxes are filled, and the row is read again after the look (someone may have answered).
-- `AnswerBox` keeps what a person is typing: words that arrive meanwhile are offered under the box, never put in it.
+- `AnswerBox` keeps what a person is typing: words that arrive meanwhile are offered under the box, never put in it. An untouched box takes the
+  newest words through its `key`: React keeps a box's first text, and one showed a page's words under a colleague's name.
 - It runs on a person's press only, one AI call per article. `BlogFinding.looked` keeps what the last look read, found or couldn't do.
 - An answered card with fewer answers than questions was saved before 31 Dec 2026, when a blank box was dropped and the next answer moved
   onto its question: the card asks for its passage to be read against the answers (`Mismatched`).

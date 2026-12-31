@@ -361,7 +361,7 @@ export async function answerFindingCore(
     .map((q, i) => {
       const a = cleanAnswer(answers[i]);
       const same = sameAs(sent[i], a);
-      return { ...q, a, by: same && !same.found ? same.by : null, from: same?.found ? same.by : null };
+      return { ...q, a, by: saidBy(sent[i], a), from: same?.found && !same.who ? same.by : null };
     })
     .filter((p) => p.a.length > 0);
   if (pairs.length === 0) return { ok: false, reason: "no answers given" };
@@ -378,8 +378,8 @@ export async function answerFindingCore(
   // Bank the answers where drafting already reads: the Experts profile — the
   // post's own expert, else the best topic match, else a profile for the
   // person answering (they ARE the expert on what they just said).
-  const pick = { id: true, answers: true, version: true } as const;
-  let profile: { id: string; answers: string; version: number } | null = post.smeProfileId
+  const pick = { id: true, name: true, answers: true, version: true } as const;
+  let profile: { id: string; name: string; answers: string; version: number } | null = post.smeProfileId
     ? await db.smeProfile.findFirst({ where: { id: post.smeProfileId, workspaceId }, select: pick })
     : null;
   if (!profile) {
@@ -401,7 +401,7 @@ export async function answerFindingCore(
   }
   const bank = parseAnswers(profile.answers);
   for (const p of pairs) {
-    const line = `On “${post.title.slice(0, 80)}” — ${p.q}${p.by ? ` (answered by ${p.by})` : p.from ? ` (from ${p.from})` : ""}\n${p.a}`;
+    const line = `On “${post.title.slice(0, 80)}” — ${p.q}${p.by && p.by !== profile.name ? ` (answered by ${p.by})` : p.from ? ` (from ${p.from})` : ""}\n${p.a}`;
     bank[p.intakeId] = bank[p.intakeId] ? `${bank[p.intakeId]}\n\n${line}` : line;
   }
   await db.smeProfile.update({ where: { id: profile.id }, data: { answers: JSON.stringify(bank), version: profile.version + 1 } });
@@ -450,7 +450,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
         `Article: "${post.title}"`,
         `Finding: ${finding.title}${finding.detail ? ` — ${finding.detail}` : ""}`,
         headings.length ? `Existing h2 headings: ${headings.join(" | ")}` : null,
-        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${sameAs(sent[i], answers[i])?.found ? " (from the company's own page)" : saidBy(sent[i], answers[i]) ? " (a colleague's)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
+        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${saidBy(sent[i], answers[i]) ? " (a colleague's)" : sameAs(sent[i], answers[i])?.found ? " (from the company's own page)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
         `Article text:\n${stripTags(post.body).slice(0, 2500)}`,
       ].filter(Boolean).join("\n\n"),
     }],

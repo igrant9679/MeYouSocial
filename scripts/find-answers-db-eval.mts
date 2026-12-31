@@ -18,9 +18,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       { question: 2, source: page, passage: "We also take pigeons." },
       { question: 3, source: doc, passage: "Renewal takes three days for most funds." }] }) }] });
   }
+  if (u.endsWith("/sitemap.xml")) return new Response(`<urlset>${["registrar-uploads", "features"].map((p) => `<url><loc>https://www.example.com/${p}</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml" } });
   if (u.includes("r.jina.ai")) {
     readPages.push(u);
-    return new Response(JSON.stringify({ code: 200, data: { title: "A page", url: u, content: `${u.includes("registrar") ? "Registrars can send us CSV or XLSX files by SFTP. " : "Welcome to the example company. "}${"We are here to help people every day of the week. ".repeat(6)}` } }), { headers: { "content-type": "application/json" } });
+    return new Response(`Title: A page\n\nURL Source: ${u}\n\nMarkdown Content:\n${u.includes("registrar") ? "Registrars can send us CSV or XLSX files by SFTP. " : "Welcome to the example company. "}${"We are here to help people every day of the week. ".repeat(6)}`);
   }
   return new Response("not in this test", { status: 503 });
 }) as typeof fetch;
@@ -53,7 +54,7 @@ try {
   check("no website and no document: said, and no AI asked", !nothing!.ok && /doesn't know your website/.test(nothing!.line) && !asked, nothing);
 
   await db.wordPressConnection.create({ data: { workspaceId: ws.id, baseUrl: "https://www.example.com", username: "u", encAppPassword: "p" } });
-  await db.sitePage.createMany({ data: [["registrar-uploads", "Registrar file uploads"], ["team", "Our people"], ["pricing", "Prices"], ["blog/our-article", "Registrar file formats"], ].map(([p, title]) => ({ workspaceId: ws.id, url: `https://www.example.com/${p}`, title })) });
+  await db.sitePage.createMany({ data: [["team", "Our people"], ["blog/one", "One"], ["blog/two", "Two"], ["blog/our-article", "Registrar file formats"]].map(([p, title]) => ({ workspaceId: ws.id, url: `https://www.example.com/${p}`, title })) });
   await db.sitePage.create({ data: { workspaceId: ws.id, url: "https://rival.example.net/registrar-file-formats", title: "Registrar file formats" } });
   await db.blogPost.create({ data: { workspaceId: ws.id, title: "Ours", status: "published", publishedUrl: "https://example.com/blog/our-article/" } });
   await db.brandDocument.createMany({ data: [{ workspaceId: ws.id, name: "Guide", text: "Renewal takes three days for most funds.", chars: 40 }, { workspaceId: ws.id, name: "Private", text: "Renewal is a mess, never say so.", chars: 30, includeInContext: false }] });
@@ -69,6 +70,7 @@ try {
   check("⚠ words on no page don't", one[1] === null);
   check("a document answers too", two[0]?.by === "your document “Guide”" && two[0].found === true, two);
   check("⚠ our own published article and another site were never read", !readPages.some((u) => /our-article|rival/.test(u)), readPages);
+  check("⚠ a page only the sitemap knows is read, though posts were recorded", readPages.some((u) => u.includes("features")) && !readPages.some((u) => /blog\/one/.test(u)), readPages);
   check("a document kept out of the writing stays out", !asked.includes("never say so"));
   check("the line counts what was found", r!.ok && /found words for 2 of 3 questions/.test(r!.line), r);
   check("the look is kept on the questions", readLooked((await row(f2.id)).looked)?.found === 2);

@@ -69,7 +69,7 @@ export function pagesToRead(lists: Array<Array<{ url: string; title: string }>>,
 }
 
 const STOP = new Set("the and for that with this from are was were has have had their they them its our your you not but can will more most than then when which who what how into over about after before between because also only just been being some many much such very each every other".split(" "));
-const wordsOf = (s: string) => [...new Set(s.toLowerCase().match(/[a-z]{4,}|\d[\d.,]*/g) ?? [])].map((w) => w.replace(/[.,]+$/, "")).filter((w) => !STOP.has(w));
+const wordsOf = (s: string) => [...new Set(s.toLowerCase().match(/\p{L}{4,}|\d[\d.,]*/gu) ?? [])].map((w) => w.replace(/[.,]+$/, "")).filter((w) => !STOP.has(w));
 
 /** The parts of a long page that talk about the claim, in the page's order, with what sits around them. */
 export function excerptFor(text: string, claim: string, max = EXCERPT): string {
@@ -88,7 +88,7 @@ export function excerptFor(text: string, claim: string, max = EXCERPT): string {
 }
 
 /** Text as it is compared: no Markdown, one kind of quote and dash, single spaces, lower case. */
-export const plain = (s: string) => s.toLowerCase().replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|\\]/g, "").replace(/[“”„«»]/g, '"').replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/\s+/g, " ").trim();
+export const plain = (s: string) => s.normalize("NFKC").replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, "").toLowerCase().replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|\\]/g, "").replace(/[“”„«»]/g, '"').replace(/[‘’]/g, "'").replace(/[‐‑–—−]/g, "-").replace(/\s+/g, " ").trim();
 
 /** The figures in a claim, as digits: "1,200" and "1200" are the same one. */
 export function figuresIn(s: string): string[] {

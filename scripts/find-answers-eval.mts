@@ -21,6 +21,12 @@ check("the same page once, at most eight", picked.filter((u) => u.includes("regi
 check("⚠ an article Publisher published is never read", !picked.some((u) => u.includes("ai-article")));
 check("no shared word: the pages that say what the company does", JSON.stringify(F.pagesFor(["Was kostet das?"], [{ url: `${site}/news/x`, title: "News" }, { url: `${site}/features`, title: "Features" }], new Set()).map((r) => r.url)) === JSON.stringify([`${site}/features`]));
 check("another alphabet is read too", F.pagesFor(["Какие форматы файлов?"], [{ url: `${site}/a`, title: "Форматы файлов" }], new Set()).length === 1);
+// The shape of a real site: a few pages that say what the company does, hundreds of posts, and no titles (a sitemap has none).
+const big = [`${site}/`, `${site}/features`, `${site}/pricing`, `${site}/use-cases`, `${site}/privacy-policy`, `${site}/contact`, ...Array.from({ length: 300 }, (_, i) => `${site}/blog/how-to-show-success-rates-${i}`), `${site}/blog/registrar-files-for-scholarship-renewals`].map((url) => ({ url, title: null }));
+const chosen = F.pagesFor(["Can you show a client's success rate?", "Which registrar files do scholarship renewals need?", "What prices do you charge?"], big, new Set()).map((r) => r.url.slice(site.length));
+check("⚠ the pages that say what the company does are always read, posts only when two words fit", ["/", "/features", "/pricing", "/use-cases", "/blog/registrar-files-for-scholarship-renewals"].every((u) => chosen.includes(u)) && !chosen.includes("/contact") && !chosen.includes("/privacy-policy"), chosen);
+check("singular and plural meet", F.wordsShared("prices invoices services rates processes files", "price invoice service rate process file") === 6);
+check("an abbreviation counts", F.wordsShared("Do you accept CSV or XML?", "csv only") === 1);
 check("a page is named as a person says it", F.pageLabel(`${site}/registrar-uploads/`) === "example.org/registrar-uploads" && F.pageLabel(`${site}/`) === "example.org");
 
 const sources = [{ label: "example.org/registrar-uploads", url: `${site}/registrar-uploads/`, text: "Uploads.\n\n**Registrars** can send us CSV or [XLSX files](https://x.test) by SFTP. We match them nightly." }, { label: "your document “Guide”", url: null, text: "Renewal takes three days for most funds." }];
@@ -36,6 +42,21 @@ check("a source or question that isn't there is dropped", F.answersFrom(reply([{
 check("a scrap or a whole page is no answer", F.answersFrom(reply([{ question: 1, source: 1, passage: "CSV" }]), 1, sources)![0] === null);
 check("a reply that can't be read is said, not taken as nothing found", F.answersFrom("Sorry, I can't.", 1, sources) === null && F.answersFrom("{\"answers\":3}", 1, sources) === null);
 
+const words = (text: string, passage: string) => F.answersFrom(reply([{ question: 1, source: 1, passage }]), 1, [{ label: "p", url: null, text }])?.[0]?.a ?? null;
+check("⚠ half a sentence is refused: it can say the opposite", words("We do not store card data on our servers.", "store card data on our servers.") === null && words("We store card data only when you ask.", "We store card data") === null);
+check("a whole sentence, line, list item or cell is kept", words("Hello. We do not store card data. Bye.", "We do not store card data") !== null && words("Price\n$49 a month\nBuy", "$49 a month") === "$49 a month" && words("* CSV and XLSX files\n* PDF", "CSV and XLSX files") !== null && words("Formats | CSV, XLSX files | nightly", "CSV, XLSX files") !== null);
+check("a scrap without a figure is no answer", words("Yes\nNo", "Yes") === null);
+check("marks nobody sees make no difference", words("We\u00a0match files night\u00adly\u200b, not hourly.", "We match files nightly, not hourly.") !== null && words("A state‑of‑the‑art tool…", "A state-of-the-art tool...") !== null);
+check("the page's own quotes stay; the model's go", words('We call the product "LevelUp".', 'We call the product "LevelUp".') === 'We call the product "LevelUp".' && words("Uploads run nightly.", '"Uploads run nightly."') === "Uploads run nightly.");
+check("a cell and an escape read as words", words("Rate | 20\\% off", "Rate | 20\\% off") === "Rate, 20% off", words("Rate | 20\\% off", "Rate | 20\\% off"));
+check("a bad escape is mended, and a reply cut short keeps its whole answers", F.jsonList('{"answers":[{"question":1,"source":1,"passage":"costs \\$5"}]}', "answers")?.length === 1 && F.jsonList('{"answers":[{"question":1,"source":1,"passage":"a"},{"question":2,"sou', "answers")?.length === 1);
+
+const bank = ["On “A” — How many?\nI ran 40 audits.\n\nWith a second paragraph.", "On “A” — When? (answered by Kira)\nIn May.\n\nOn “B” — Where? (from example.org/x)\nOnline."].join("\n\n");
+const people = F.expertSources([{ name: "Jane", answers: [bank, "Typed in the profile."] }]);
+check("⚠ earlier answers are read by who said them, and a page's words are nobody's", people.length === 2 && people[0].who === "Jane" && people[0].text.includes("second paragraph") && people[0].text.includes("Typed in") && !/Online|May/.test(people[0].text) && people[1].who === "Kira" && people[1].text === "In May.", people);
+const jane = readSuggested(F.fillEmpty(null, [{ a: "I ran 40 audits.", by: people[0].label, url: null, who: "Jane" }], "2026-12-31"), 1)[0];
+check("saved as it was, it is that person's again; it still isn't an answer to this question until someone saves it", saidBy(jane, "I ran 40 audits.") === "Jane" && answeredBy([jane]) === null);
+
 const at = "2026-12-31T10:00:00Z";
 const person = addSuggested(null, ["By email.", ""], "Kira", "2026-12-30T10:00:00Z", 2)!;
 const filled = readSuggested(F.fillEmpty(person, [got[0], { a: "Three days.", by: "your document “Guide”", url: null }], at), 2);
@@ -49,7 +70,8 @@ check("an address that isn't a web page is never a link", readSuggested(JSON.str
 
 const l = (o: Partial<F.Looked>): F.Looked => ({ at, pages: 3, docs: 1, unread: 0, asked: 2, found: 1, problem: null, ...o });
 check("the line is true to what was read", F.lookedLine(l({})) === "Read 3 pages and 1 document: found words for 1 of 2 questions. Check each before you save.");
-check("…when nothing was found", F.lookedLine(l({ found: 0, docs: 0, unread: 2 })) === "Read 3 pages: none answers these questions. Someone has to. 2 pages couldn't be read.");
+check("…when nothing was found", F.lookedLine(l({ found: 0, docs: 0, unread: 2 })) === "Read 3 pages: found no answer to these questions there. 2 pages couldn't be read.");
+check("…and once the words found are saved, it stops asking for a check", F.lookedLine(l({}), false) === "Read 3 pages and 1 document: found words for 1 of 2 questions.");
 check("…and when it couldn't look", F.lookedLine(l({ problem: "Paused." })) === "Paused.");
 check("the newest look is shown", F.newestLook([null, JSON.stringify(l({ at: "2026-01-01" })), JSON.stringify(l({}))])?.at === at && F.newestLook([null, "oops"]) === null);
 

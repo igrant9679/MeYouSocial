@@ -147,6 +147,7 @@ export function FindingCards({
         <div className="mb-2 flex flex-col gap-2">
           {waiting.length > 0 && (
             <LookForAnswers postId={postId} looked={waiting.map((f) => f.looked)} timeZone={ask.timeZone}
+              waiting={waiting.some((f) => readSuggested(f.suggested, parseQuestions(f.questions).length).some((s) => s?.found))}
               left={waiting.reduce((n, f) => { const qs = parseQuestions(f.questions).length; return n + qs - readSuggested(f.suggested, qs).filter(Boolean).length; }, 0)} />
           )}
           <AskSomeone postId={postId} questions={waiting.map((f) => ({ createdAt: f.createdAt, n: parseQuestions(f.questions).length }))} {...ask} />

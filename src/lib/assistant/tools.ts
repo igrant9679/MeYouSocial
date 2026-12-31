@@ -818,7 +818,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "look_for_answers",
-    description: "Look for the answers to an article's open questions in the company's own website, its documents on Brand and its experts' earlier answers. The words found are copied into the question's boxes, where a person checks and saves them; it answers nothing by itself. Takes up to a minute.",
+    description: "Look for the answers to an article's open questions in the company's own website, its documents on Brand and its experts' earlier answers. The words found are copied into the question's boxes, where a person checks and saves them; it answers nothing by itself. Takes a minute or two.",
     args: { articleId: "the article id" },
     outside: "the company's own pages and documents",
     async run(a, ctx) {
@@ -826,7 +826,7 @@ export const TOOLS: Tool[] = [
       const id = str(a.articleId, 40);
       const r = await lookForAnswers(ctx.workspaceId, id, ctx.userId);
       if (!r) return "no such article in this workspace";
-      return [r.line, ...r.found.map((f) => `Q: ${f.q}\n   "${f.a}" — ${f.by}`), `They wait in the boxes on /blog/${id}?open=improve for a person to check and save.`].join("\n");
+      return [r.line, ...r.found.map((f) => `Q: ${f.q}\n   "${f.a}" — ${f.by}`), ...(r.found.length ? [`They wait in the boxes on /blog/${id}?open=improve for a person to check and save.`] : [])].join("\n");
     },
   },
   {

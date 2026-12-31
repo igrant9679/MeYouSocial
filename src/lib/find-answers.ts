@@ -1,4 +1,4 @@
-import { readSuggested, type Suggested } from "@/lib/ask-expert";
+import { cleanAnswer, readSuggested, type Suggested } from "@/lib/ask-expert";
 import { plain } from "@/lib/find-source";
 import { normalizeUrl } from "@/lib/link-inventory";
 
@@ -13,24 +13,41 @@ import { normalizeUrl } from "@/lib/link-inventory";
  * ⚠ It only fills a box nobody has answered, and the question stays open until a person saves it.
  */
 
-export type Source = { label: string; url: string | null; text: string };
+export type Source = { label: string; url: string | null; text: string; /** Whose words these are, when a person said them. */ who?: string };
 export type Looked = { at: string; pages: number; docs: number; /** Pages that couldn't be read. */ unread: number; asked: number; found: number; problem: string | null };
 export type PageRow = { url: string; title: string | null; topic?: string | null };
 /** One question: its card and its place there. */
 export type Ask = { findingId: string; n: number; q: string };
-export type FoundAnswer = { a: string; by: string; url: string | null };
+export type FoundAnswer = { a: string; by: string; url: string | null; who?: string };
 
-export const MAX_PAGES = 8;
+/** Pages read, and the ones whose text fits the questions best, which the model sees. */
+export const MAX_PAGES = 12;
+export const BEST_PAGES = 8;
 export const MAX_DOCS = 5;
 const PASSAGE_MAX = 700;
 
-const STOP = new Set("about after also been before being between both could does each every from have into just more most much only other over same some such than that their them then there these they this those through under very was were what when where which while will with would your youre company article".split(" "));
-const wordsOf = (s: string) => [...new Set(s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])].filter((w) => !STOP.has(w)).map((w) => (w.length > 5 ? w.replace(/(ing|ed|es|s)$/, "") : w.replace(/s$/, "")));
+const STOP = new Set("about after also anonymized been before being between both cite client clients company could describe does each every example from give happen happened happens have into just kind long made make many more most much only other over real same share show some specific such take takes tell than that their them then there these they this those through type under used using very was were what when where which while will with would your youre article".split(" "));
+const stem = (w: string) => { const one = w.replace(/(?<!s)s$/, ""); return one.length > 4 ? one.replace(/(ing|ed|e)$/, "") : one; };
+/** The words of a question worth looking for: long enough to mean something, and its abbreviations (CSV, GPA, AI). */
+const wordsOf = (s: string) => {
+  const long = (s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []).filter((w) => !STOP.has(w)).map(stem);
+  return [...new Set([...long, ...(s.match(/(?<![\p{L}\p{N}])\p{Lu}[\p{Lu}\p{N}]{1,4}(?![\p{L}\p{N}])/gu) ?? []).map((w) => stem(w.toLowerCase()))])];
+};
+const wordSet = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).map(stem));
 
-// Where a company says what it does, when no title shares a word with the questions.
-const LIKELY = /(^|[/-])(faqs?|features?|products?|platform|solutions?|services?|integrations?|support|how-it-works|security|about)([/-]|$)/i;
+// Where a company says what it does; where anyone's news goes; and where no question is answered.
+const LIKELY = /(^|[/-])(faqs?|features?|products?|platform|software|solutions?|services?|capabilit(y|ies)|integrations?|support|docs|help|how-it-works|why|security|reporting|pricing|prices?|plans?|industries|about|use-cases?|case-stud(y|ies)|customers?|clients?|success|stor(y|ies)|testimonials?|results)([/-]|$)/i;
+const POSTS = /(^|\/)(blog|news|articles?|posts?|insights|press(-releases?)?|events?|resources|updates|tag|category|author|\d{4}\/\d{2})(\/|$)/i;
+const ASIDE = /(^|[/-])(privacy|cookies?|terms|legal|login|log-in|sign-?in|sign-?up|register|contact|careers?|jobs|cart|checkout|account|thank-you|unsubscribe|sitemap|search)([/-]|$)/i;
 
-/** The pages of the company's site to read, the ones closest to the questions first. A word on every page counts for little. */
+/** The home page, or a page that lists posts: it can carry a piece of an article Publisher wrote. */
+export const listsPosts = (url: string): boolean => { try { const p = new URL(url).pathname; return p === "/" || POSTS.test(p); } catch { return false; } };
+
+/**
+ * The pages of the company's site to read. Its own pages (products, use cases, about) come first, whatever their titles say:
+ * that is where a company states what it does. A post is read when it shares two words with ONE question; a word on many
+ * pages counts for little. Tried on a real site (419 addresses, 380 of them posts), where one shared word picked nonsense.
+ */
 export function pagesFor(questions: string[], rows: PageRow[], own: Set<string>, max = MAX_PAGES): PageRow[] {
   const seen = new Set<string>();
   const pages = rows.flatMap((r) => {
@@ -39,21 +56,25 @@ export function pagesFor(questions: string[], rows: PageRow[], own: Set<string>,
     seen.add(key);
     let path = "";
     try { path = decodeURIComponent(new URL(r.url).pathname); } catch { return []; }
-    return [{ r, path, words: new Set(wordsOf(`${r.title ?? ""} ${r.topic ?? ""} ${path.replace(/[-_/]/g, " ")}`)) }];
+    return [{ r, path, words: wordSet(`${r.title ?? ""} ${r.topic ?? ""} ${path}`) }];
   });
-  const asked = [...new Set(questions.flatMap(wordsOf))];
-  const weight = new Map(asked.map((w) => [w, Math.log((pages.length + 1) / (pages.filter((p) => p.words.has(w)).length + 0.5))]));
-  return pages
-    .map((p, i) => ({ ...p, i, score: asked.reduce((n, w) => n + (p.words.has(w) ? Math.max(0.1, weight.get(w)!) : 0), 0) + (p.path === "/" || LIKELY.test(p.path) ? 0.5 : 0) }))
-    .filter((p) => p.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, max)
-    .map((p) => p.r);
+  const asked = questions.map(wordsOf);
+  const weight = new Map([...new Set(asked.flat())].map((w) => [w, Math.max(0.1, Math.log((pages.length + 1) / (pages.filter((p) => p.words.has(w)).length + 0.5)))]));
+  const scored = pages.map((p, i) => {
+    const hits = asked.map((q) => q.filter((w) => p.words.has(w)));
+    const best = Math.max(0, ...hits.map((h) => h.reduce((n, w) => n + weight.get(w)!, 0)));
+    const core = !POSTS.test(p.path) && !ASIDE.test(p.path);
+    return { r: p.r, i, core, score: best + (core && (p.path === "/" || LIKELY.test(p.path)) ? 3 : 0) - p.path.split("/").filter(Boolean).length * 0.1, fits: Math.max(0, ...hits.map((h) => h.length)) };
+  }).sort((a, b) => b.score - a.score || a.i - b.i);
+  const core = scored.filter((p) => p.core), posts = scored.filter((p) => !p.core && p.fits >= 2);
+  const n = Math.max(Math.ceil(max * 0.6), max - posts.length);
+  const first = core.slice(0, n);
+  return [...first, ...posts.slice(0, max - first.length)].map((p) => p.r);
 }
 
 /** How many of the questions' words a text uses: which documents to read first. */
 export function wordsShared(questions: string, text: string): number {
-  const has = new Set(wordsOf(text));
+  const has = wordSet(text);
   return wordsOf(questions).filter((w) => has.has(w)).length;
 }
 
@@ -72,23 +93,76 @@ export const ANSWER_SYSTEM =
   "A question about something a person saw, did or thinks is answered only by a source that tells it. " +
   'Reply ONLY with JSON: {"answers":[{"question":1,"source":2,"passage":"copied words"}]} and {"answers":[]} when nothing answers any of them. ';
 
-/** What the model found, kept only where the words are really in that source; one per question. Null when the reply can't be read. */
-export function answersFrom(raw: string, questions: number, sources: Source[]): (FoundAnswer | null)[] | null {
+/** The objects of a model's list, read as well as they can be: a bad escape is mended, and a reply cut short keeps its whole ones. */
+export function jsonList(raw: string, key: string): unknown[] | null {
   const m = raw.match(/\{[\s\S]*\}/);
   if (!m) return null;
-  let list: unknown;
-  try { list = (JSON.parse(m[0]) as { answers?: unknown }).answers; } catch { return null; }
-  if (!Array.isArray(list)) return null;
+  const mended = m[0].replace(/\\(?:(["\\/bfnrt]|u[0-9a-fA-F]{4})|)/g, (x, ok) => (ok ? x : "\\\\"));
+  try {
+    const list = (JSON.parse(mended) as Record<string, unknown>)[key];
+    return Array.isArray(list) ? list : null;
+  } catch {
+    if (!mended.includes(`"${key}"`)) return null;
+    const whole = [...mended.matchAll(/\{[^{}]*\}/g)].flatMap((x) => { try { return [JSON.parse(x[0]) as unknown]; } catch { return []; } });
+    return whole.length ? whole : null;
+  }
+}
+
+/** Whether the words stand in the text as a whole sentence, line or cell: half of "We do not store card data" says the opposite. */
+export function standsIn(text: string, passage: string): boolean {
+  const want = plain(passage);
+  if (!want) return false;
+  let all = "";
+  const edge = new Set<number>([0]);
+  for (const line of text.split(/[\n|]+/).map(plain).filter(Boolean)) {
+    if (all) all += " ";
+    edge.add(all.length);
+    if (/^[-•·] /.test(line)) edge.add(all.length + 2);
+    all += line;
+    edge.add(all.length);
+  }
+  for (let i = all.indexOf(want); i >= 0; i = all.indexOf(want, i + 1)) {
+    const end = i + want.length;
+    const starts = edge.has(i) || /(?:[.!?:;]["')\]]*\s|[。！？]["'」』）]*)$/.test(all.slice(Math.max(0, i - 6), i));
+    const ends = edge.has(end) || /[.!?;。！？]["'」』）)\]]*$/.test(want) || /^["')\]]*[.!?;。！？]/.test(all.slice(end, end + 4));
+    if (starts && ends) return true;
+  }
+  return false;
+}
+
+/** The passage as it goes in a box: the source's words, without the marks that only formatted them. */
+const tidy = (a: string) => cleanAnswer(a.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\\([^\p{L}\p{N}\s])/gu, "$1").replace(/\*\*|__|^#+\s*|^[*-]\s+/g, "").replace(/^\s*\||\|\s*$/g, "").replace(/\s*\|\s*/g, ", ").replace(/\s+/g, " "));
+
+/** What the model found, kept only where the words are really in that source; one per question. Null when the reply can't be read. */
+export function answersFrom(raw: string, questions: number, sources: Source[]): (FoundAnswer | null)[] | null {
+  const list = jsonList(raw, "answers");
+  if (!list) return null;
   const out: (FoundAnswer | null)[] = Array.from({ length: questions }, () => null);
   for (const item of list as Array<{ question?: unknown; source?: unknown; passage?: unknown }>) {
     const i = Number(item?.question) - 1;
     const source = sources[Number(item?.source) - 1];
     if (!Number.isInteger(i) || i < 0 || i >= questions || !source || out[i]) continue;
-    const a = String(item.passage ?? "").replace(/\s+/g, " ").trim().replace(/^["“]+|["”]+$/g, "").trim();
-    if (a.length < 12 || a.length > PASSAGE_MAX || !plain(source.text).includes(plain(a))) continue;
-    out[i] = { a: a.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*|__|^#+\s*|^[*-]\s+/g, "").trim(), by: source.label, url: source.url };
+    // Quotes put around the whole passage are the model's; a quote inside it is the page's.
+    const a = String(item.passage ?? "").trim().replace(/^["“]([^"“”]*)["”]$/, "$1").trim();
+    if (a.length < 3 || a.length > PASSAGE_MAX || (a.length < 12 && !/\d/.test(a)) || !standsIn(source.text, a)) continue;
+    out[i] = { a: tidy(a), by: source.label, url: source.url, ...(source.who ? { who: source.who } : {}) };
   }
   return out;
+}
+
+/** What the experts answered before, by who said it. Words that came from a page are left out: the page is read itself. */
+export function expertSources(experts: { name: string; answers: string[] }[]): Source[] {
+  const by = new Map<string, string[]>();
+  for (const e of experts) {
+    for (const entry of e.answers.flatMap((a) => a.split(/\n\n(?=On “[^\n]*” — )/))) {
+      const head = entry.match(/^On “[^\n]*” — [^\n]*/)?.[0] ?? "";
+      if (/ \(from [^\n]*\)$/.test(head)) continue;
+      const who = head.match(/ \(answered by ([^\n]*)\)$/)?.[1] ?? e.name;
+      const said = (head ? entry.slice(head.length) : entry).trim();
+      if (said) by.set(who, [...(by.get(who) ?? []), said]);
+    }
+  }
+  return [...by].map(([who, said]) => ({ label: `what ${who} answered before`, url: null, text: said.join("\n\n"), who }));
 }
 
 /** Put what was found in the empty boxes; an answer already waiting is never touched. Null when no box took one. */
@@ -98,7 +172,7 @@ export function fillEmpty(raw: string | null, found: (FoundAnswer | null)[], at:
     const f = found[i];
     if (s || !f) return s;
     any = true;
-    return { a: f.a, by: f.by, at, found: true, ...(f.url ? { url: f.url } : {}) };
+    return { a: f.a, by: f.by, at, found: true, ...(f.url ? { url: f.url } : {}), ...(f.who ? { who: f.who } : {}) };
   });
   return any ? JSON.stringify(out) : null;
 }
@@ -117,11 +191,11 @@ export const newestLook = (raws: (string | null | undefined)[]): Looked | null =
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** What the look did, in one line. */
-export function lookedLine(l: Looked): string {
+/** What the look did, in one line. `waiting`: whether words it found are still in a box, unsaved. */
+export function lookedLine(l: Looked, waiting = true): string {
   if (l.problem) return l.problem;
   const read = [l.pages ? count(l.pages, "page") : "", l.docs ? count(l.docs, "document") : ""].filter(Boolean).join(" and ");
   const missed = l.unread ? ` ${count(l.unread, "page")} couldn't be read.` : "";
-  if (!l.found) return `Read ${read}: none answers ${l.asked === 1 ? "the question" : "these questions"}. Someone has to.${missed}`;
-  return `Read ${read}: found words for ${l.found} of ${count(l.asked, "question")}. Check each before you save.${missed}`;
+  if (!l.found) return `Read ${read}: found no answer to ${l.asked === 1 ? "the question" : "these questions"} there.${missed}`;
+  return `Read ${read}: found words for ${l.found} of ${count(l.asked, "question")}.${waiting ? " Check each before you save." : ""}${missed}`;
 }

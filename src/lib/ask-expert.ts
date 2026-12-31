@@ -16,7 +16,7 @@ export const NAME_MAX = 80;
 export const ANSWER_MAX = 2_000;
 
 /** `found`: words from the company's own page or document (lib/find-answers.ts), `by` naming it, not a person's answer. */
-type Said = { a: string; by: string; found?: true; url?: string };
+type Said = { a: string; by: string; found?: true; url?: string; /** Found in what this person answered before: their words, saved as theirs. */ who?: string };
 /** `before`: what was there earlier for the same question, kept so that asking a second person loses nothing. */
 export type Suggested = Said & { at: string; before?: Said[] };
 const BEFORE_MAX = 3;
@@ -35,7 +35,7 @@ export function parseQuestions(raw: string): FindingQuestion[] {
   }
 }
 
-const said = (s: Said): Said => ({ a: s.a, by: s.by, ...(s.found === true ? { found: true as const } : {}), ...(s.found === true && typeof s.url === "string" && /^https?:\/\//i.test(s.url) ? { url: s.url } : {}) });
+const said = (s: Said): Said => ({ a: s.a, by: s.by, ...(s.found === true ? { found: true as const } : {}), ...(s.found === true && typeof s.url === "string" && /^https?:\/\//i.test(s.url) ? { url: s.url } : {}), ...(s.found === true && typeof s.who === "string" && s.who ? { who: s.who } : {}) });
 
 /** One entry per question, null where nothing was sent. */
 export function readSuggested(raw: string | null | undefined, questions: number): (Suggested | null)[] {
@@ -76,7 +76,7 @@ export const sameAs = (suggested: Suggested | null, saved: string): Said | null 
 /** Whose words a saved answer is: the colleague's while it is as they sent it, else the person's who saved it. */
 export function saidBy(suggested: Suggested | null, saved: string): string | null {
   const s = sameAs(suggested, saved);
-  return s && !s.found ? s.by : null;
+  return s?.found ? s.who ?? null : s?.by ?? null;
 }
 
 /** Who has answered and waits to be read: a person's answer, never words from a page. */

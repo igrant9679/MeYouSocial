@@ -475,7 +475,7 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
         </div>
       ))}
       {editor && (
-        <LookForAnswers postId={findings[0].postId} looked={findings.map((f) => f.looked)} left={findings.flatMap((f) => f.suggested).filter((s) => !s).length} back={stayBack} timeZone={timeZone} />
+        <LookForAnswers postId={findings[0].postId} looked={findings.map((f) => f.looked)} left={findings.flatMap((f) => f.suggested).filter((s) => !s).length} waiting={findings.some((f) => f.suggested.some((s) => s?.found))} back={stayBack} timeZone={timeZone} />
       )}
       {editor && (
         <AskSomeone postId={findings[0].postId} title={findings[0].postTitle} questions={findings.map((f) => ({ createdAt: f.createdAt, n: f.questions.length }))}
