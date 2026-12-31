@@ -44,19 +44,20 @@ async function told(workspaceId: string, postId: string, actorId: string, was: s
   await returnToReviewAfterEdit(workspaceId, postId, "search description", actorId);
 }
 
-/** A new one from the AI, in place of the one the person saw. Null when it worked, else what to tell them. */
-export async function writeDescription(workspaceId: string, postId: string, was: string, actorId: string): Promise<string | null> {
+/** A new one from the AI, in place of the one the person saw: what it reads, or what to tell them. */
+export async function writeDescription(workspaceId: string, postId: string, was: string, actorId: string): Promise<{ title: string; now: string } | { problem: string }> {
   const [now] = await brokenDescriptions(workspaceId, postId);
-  if (!now || !sameWords(now.now, was)) return CHANGED;
+  if (!now || !sameWords(now.now, was)) return { problem: CHANGED };
   const { generateSeoMetaCore } = await import("@/lib/blog-seo");
   const r = await generateSeoMetaCore(workspaceId, postId, { descriptionInPlaceOf: now.now });
   if (!r.ok) {
-    if (r.reason === "changed") return CHANGED;
-    if (r.reason === "paused") return "Everything is paused, so nothing was written.";
+    if (r.reason === "changed") return { problem: CHANGED };
+    if (r.reason === "paused") return { problem: "Everything is paused, so nothing was written." };
     const why = await (await import("@/lib/llm/provider-health")).refusalNote(workspaceId);
-    return `${why ?? "The AI didn't answer."} The description is as it was.`;
+    return { problem: `${why ?? "The AI didn't answer."} The description is as it was.` };
   }
   await told(workspaceId, postId, actorId, now.now, "written again");
-  return null;
+  const row = await db.blogPost.findUnique({ where: { id: postId }, select: { metaDescription: true } });
+  return { title: now.title, now: row?.metaDescription ?? "" };
 }
 export const CHANGED = "That description has changed since this page was opened, so nothing was done.";

@@ -11,9 +11,10 @@ export async function mendDescriptionAction(formData: FormData) {
   const ids = formData.getAll("id").map(String), was = formData.getAll("was").map(String);
   const again = formData.get("how") === "write";
   let ok: string | null = null, err: string | null = null;
-  if (again) err = await writeDescription(workspace.id, ids[0] ?? "", was[0] ?? "", user.id);
+  const wrote = again ? await writeDescription(workspace.id, ids[0] ?? "", was[0] ?? "", user.id) : null;
+  if (wrote && "problem" in wrote) err = wrote.problem;
   const n = again ? (err ? 0 : 1) : await keepWhole(workspace.id, ids.map((id, i) => ({ id, was: was[i] ?? "" })), user.id);
-  if (n) ok = again ? "A new search description is in place. Read it." : n === 1 ? "The search description ends on a whole sentence now." : `${n} search descriptions end on a whole sentence now.`;
+  if (n) ok = wrote && "now" in wrote ? `The new search description of “${wrote.title}” reads: “${wrote.now}”` : n === 1 ? "The search description ends on a whole sentence now." : `${n} search descriptions end on a whole sentence now.`;
   else err ??= CHANGED;
   for (const p of ["/publish", "/blog", "/inbox", ...ids.map((id) => `/blog/${id}`)]) revalidatePath(p);
   const said = `${ok ? "flash" : "flashErr"}=${encodeURIComponent((ok ?? err)!)}`;

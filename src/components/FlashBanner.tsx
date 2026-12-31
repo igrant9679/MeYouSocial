@@ -49,7 +49,7 @@ export function FlashBanner() {
 
   useEffect(() => {
     if (!message || isError) return;
-    const t = setTimeout(() => setDismissedFor(message), 6000);
+    const t = setTimeout(() => setDismissedFor(message), Math.max(6000, message.length * 70)); // long enough to read
     return () => clearTimeout(t);
   }, [message, isError]);
 
