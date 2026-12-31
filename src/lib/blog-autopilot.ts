@@ -6,7 +6,7 @@ import { llm } from "@/lib/llm";
 import { readJson } from "@/lib/db/json";
 import { runBlogChecks } from "@/lib/blog-checks";
 import { gatesSatisfied, publishHold, stopsPublishing } from "@/lib/blog-gates";
-import { ideaDateRule, postDateRule, todayRule } from "@/lib/prompt-date";
+import { ideaDateRule, postDateRule, settleDay, todayRule, wrongDay } from "@/lib/prompt-date";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { decryptSecret, type Encrypted } from "@/lib/blog-crypto";
 import {
@@ -58,7 +58,7 @@ import { articleCompanyLine } from "@/lib/brand-context-text";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { isFullyAutonomous } from "@/lib/autonomy";
 import { claimsFromMarkers, markerText } from "@/lib/citations-extract";
-import { restsOnInvented } from "@/lib/draft-claims";
+import { restsOnInvented, settleInvented } from "@/lib/draft-claims";
 import { keptOnRegenerate } from "@/lib/social/variant-share";
 import { variantShares } from "@/lib/social/variant-share-data";
 import { QUOTED_MATERIAL_RULE, quoteForPrompt } from "@/lib/reach/core";
@@ -645,7 +645,10 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
   const workspace = await db.workspace.findUnique({ where: { id: workspaceId } });
   if (!workspace) return 0;
   const org = await db.orgProfile.findUnique({ where: { workspaceId } });
-  const summary = post.body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1500);
+  // Without what the article states and nobody has a source for (lib/unsourced.ts).
+  const backed = await (await import("@/lib/unsourced")).backedBody(workspaceId, post);
+  const summary = backed.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1500);
+  const dates = { now: new Date(), goesOut: null, timeZone: await getPostingTimeZone(workspaceId) };
 
   const system =
     "You write social media copy promoting a blog post. Respond ONLY with a JSON object keyed by platform: " +
@@ -653,7 +656,7 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
     "Use {{URL}} where the post link belongs. Platform conventions: linkedin = professional, 2-3 short paragraphs; " +
     "x = under 260 chars, punchy; instagram = conversational with line breaks, no link in body (say 'link in bio' + {{URL}} on its own line); " +
     "facebook = friendly, 1-2 paragraphs. Never invent statistics or quotes not present in the article. " +
-    postDateRule({ now: new Date(), goesOut: null, timeZone: await getPostingTimeZone(workspaceId) });
+    postDateRule(dates);
   // FR-2 per-channel motif mapping: each variant is written in its channel's
   // mapped motif, falling back to the article's own blend when unmapped.
   const articleWeights = await resolveMotifs(workspaceId, post);
@@ -706,23 +709,44 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
   } catch {
     parsed = {};
   }
+  const platforms = ["linkedin", "x", "instagram", "facebook"] as const;
+  // Read back like every other post: one that names a wrong day, or states what nobody gave the writer, is rewritten once, else left out.
+  const given = [post.title, org?.description ?? "", guardrails ?? "", backed].join("\n");
+  const rewrite = async (text: string, request: string): Promise<string | null> => {
+    const r = await llm.complete({
+      purpose: "article.variants", language: post.language, model: "", workspaceId, maxTokens: 8000, timeoutMs: 60_000,
+      system: `You rewrite one social media post that promotes a blog post. Return ONLY the post text. Keep {{URL}} where the link belongs. Never invent statistics or quotes. ${postDateRule(dates)}`,
+      messages: [{ role: "user", content: prompt }, { role: "assistant", content: text }, { role: "user", content: request }],
+    });
+    const next = r.provider === "mock" ? "" : (r.content ?? "").trim();
+    return next && text.includes("{{URL}}") && !next.includes("{{URL}}") ? `${next}\n\n{{URL}}` : next || null;
+  };
+  const written = platforms.filter((p) => typeof parsed[p] === "string" && (parsed[p] as string).trim());
+  const rows: Array<{ postId: string; platform: string; content: string }> = [];
+  for (const platform of written) {
+    const dated = await settleDay((parsed[platform] as string).trim(), dates, rewrite);
+    const text = dated === null ? null : await settleInvented(dated, given, rewrite);
+    if (text && !wrongDay(text, dates)) rows.push({ postId: post.id, platform, content: text.trim().slice(0, 3000) });
+  }
+  const leftOut = written.filter((p) => !rows.some((r) => r.platform === p));
+  // Nothing usable came back: what is there stays.
+  if (!rows.length) {
+    await writeAudit({ workspaceId, actorId: actorId ?? null, action: "social.variants_failed", entityType: "blog_post", entityId: post.id, meta: { provider: res.provider, reason: leftOut.length ? "every one kept stating something nobody gave the writer" : "no usable reply" } });
+    return 0;
+  }
   // New copy replaces what nobody sent. ⚠ A share that is out, on its way or unanswered stays: deleting it would lose the
   // only sign on the article that it may be live.
   const old = await db.socialVariant.findMany({ where: { postId: post.id } });
   const shares = await variantShares(workspaceId, post.publishedUrl, old);
   await db.socialVariant.deleteMany({ where: { postId: post.id, id: { in: old.filter((v) => !keptOnRegenerate(shares.get(v.id)!.state)).map((v) => v.id) } } });
-  const platforms = ["linkedin", "x", "instagram", "facebook"] as const;
-  const rows = platforms
-    .filter((p) => typeof parsed[p] === "string" && (parsed[p] as string).trim())
-    .map((p) => ({ postId: post.id, platform: p, content: (parsed[p] as string).trim().slice(0, 3000) }));
-  if (rows.length) await db.socialVariant.createMany({ data: rows });
+  await db.socialVariant.createMany({ data: rows });
   await writeAudit({
     workspaceId,
     actorId: actorId ?? null,
     action: "social.variants_generated",
     entityType: "blog_post",
     entityId: post.id,
-    meta: { platforms: rows.map((r) => r.platform) },
+    meta: { platforms: rows.map((r) => r.platform), ...(leftOut.length ? { leftOut } : {}) },
   });
   return rows.length;
 }

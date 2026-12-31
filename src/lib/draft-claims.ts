@@ -272,6 +272,24 @@ export function linkAfterClaim(body: string, claim: string, link: string): strin
 }
 
 /**
+ * An article as a source for other texts (a post, an idea, the email): without the statements nobody can back (`claims`), the ones that still
+ * carry a marker, and the headings that state a figure, which the text under them says again.
+ */
+export function withoutClaims(body: string, claims: { claim: string }[]): string {
+  let next = "", at = 0;
+  for (const p of partsOf({ body })) {
+    const from = body.indexOf(p.whole, at);
+    if (from < 0) continue;
+    const heading = /^h[1-6]$/.test(p.tag);
+    const all = sentencesOf(p.inner);
+    const kept = all.filter((s) => !hasMarker(s) && !(heading ? claimIn(text(s)) : hasRow(claims, text(s))));
+    next += body.slice(at, from) + (kept.length === all.length ? p.whole : kept.length ? `${p.open}${kept.join(" ")}</${p.tag}>` : "");
+    at = from + p.whole.length;
+  }
+  return next + body.slice(at);
+}
+
+/**
  * What a stored article states with nothing to show for it: no marker, no link to another site's page in the same paragraph, nothing on Brand or from an
  * expert that says it, and no row of its own (`settled`: claims listed or verified, and what a person or the check of the draft called fine).
  */

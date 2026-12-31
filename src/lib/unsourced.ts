@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { articleCompanyLine } from "@/lib/brand-context-text";
 import { ownSite } from "@/lib/find-answers-run";
-import { takenOutOf, unsourcedIn } from "@/lib/draft-claims";
+import { takenOutOf, unsourcedIn, withoutClaims } from "@/lib/draft-claims";
 import { writeAudit } from "@/lib/governance";
 import { parseAnswers } from "@/lib/sme";
 
@@ -58,6 +58,19 @@ export async function unsourcedArticles(workspaceId: string, postId?: string): P
     const all = unsourcedIn(p.body!, facts, [...p.citations, ...(fine.get(p.id) ?? [])], own ?? "");
     return { id: p.id, title: p.title, status: p.status, claims: told.length ? unsourcedIn(p.body!, told.join("\n"), [], own ?? "").filter((c) => all.includes(c)) : all };
   }).filter((p) => p.claims.length).sort((a, b) => STEPS.indexOf(a.status) - STEPS.indexOf(b.status));
+}
+
+/**
+ * The article as other texts may lean on it: without what it states and nobody has a source for (listed here, or an open claim). ⚠ Every text written
+ * FROM an article reads this, never `body`: a figure in a draft nobody could back went on into the posts that promote it.
+ */
+export async function backedBody(workspaceId: string, post: { id: string; body: string | null }): Promise<string> {
+  if (!post.body) return "";
+  const [[now], open] = await Promise.all([
+    unsourcedArticles(workspaceId, post.id),
+    db.blogCitation.findMany({ where: { postId: post.id, verified: false }, select: { claim: true } }),
+  ]);
+  return withoutClaims(post.body, [...open, ...(now?.claims ?? []).map((claim) => ({ claim }))]);
 }
 
 /** A person's word on some of them: `asked` lists each as a claim to source, else they are fine as they are. Only what is still on the list. */

@@ -24,8 +24,12 @@ export async function generateSocialVariantsAction(formData: FormData) {
   const postId = String(formData.get("postId"));
   const { workspace, user } = await requireRole("EDITOR");
   // Platform prompts, pause guard, parsing, audit — all in the shared core.
-  await generateVariantsCore(workspace.id, postId, user.id);
+  const n = await generateVariantsCore(workspace.id, postId, user.id);
   revalidatePath(`/blog/${postId}`);
+  if (n < 4) {
+    const why = n ? `${n} of 4 posts were written. A post that kept stating something nobody gave the writer was left out.` : "No post was written, and the ones that were here are kept. The AI didn't answer, AI is paused, or each post kept stating something nobody gave the writer.";
+    redirect(`/blog/${postId}?open=going&flashErr=${encodeURIComponent(why)}`);
+  }
 }
 
 export async function setSocialVariantStatusAction(formData: FormData) {

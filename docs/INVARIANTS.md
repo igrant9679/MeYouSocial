@@ -6717,6 +6717,10 @@ same patterns; `lib/unsourced.ts` runs it over articles at review, final approva
   left" is taken only when the claim's sentence is gone and no other row owns that marker (`resolveMarkerIn`): before 2026-12-31 a source could land on
   another claim. Sentences are compared by `claimKey` everywhere, never by a tail of your own.
 - A "(source)" link is its own sentence's, not the paragraph's. `linkVerifiedMarkers` never adds one: a person may have taken it out.
+- ⚠ Everything written FROM an article reads `backedBody` (`lib/unsourced.ts`), never `body`: posts and shares (`drafting.ts`, what counts as given),
+  post ideas (`socialIdeasFromArticle`), social variants (`generateVariantsCore`, read back with `settleDay` and `settleInvented`) and the email. Its
+  unsourced statements, open claims and marked sentences are left out; a source, or "It's fine", brings them back. The title still counts as given.
+- Variants that come back unusable never replace the ones that are there.
 - On a live article all this changes Publisher's copy; the site changes through Update on WordPress… (the note in Review says so).
 - A claim holds an article that isn't out. At final approval it is in the Inbox too (`heldByMarker` counts the `citations` check).
 - The overview streams it: it reads every body, at most `READ_AT_MOST`.

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-backed-posts",
+    date: "2026-12-31",
+    title: "Posts no longer repeat an article's unsourced figures",
+    body: "When Publisher writes a post, a post idea or the email to subscribers from an article, it leaves out any figure, study or client story in it that has no source. Add the source, or say the statement is fine, and it can be used again.",
+    href: "/publish",
+    cta: "Open Articles",
+  },
+  {
     id: "2026-12-31-unsourced",
     date: "2026-12-31",
     title: "See which articles state a figure with no source",

@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { amountsIn, linkAfterClaim, unsourcedIn, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { amountsIn, linkAfterClaim, unsourcedIn, withoutClaims, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -101,6 +101,9 @@ check("a source goes right after its own sentence, bold or not", linkedOnce.incl
 check("a second source takes the first one's place", linkAfterClaim(linkedOnce, "About 40%, or so, leave.", L.replace("/x", "/y"))!.match(/\(source\)/g)!.length === 1);
 check("no such sentence, no link; a heading never gets one", linkAfterClaim(pair, "Something else entirely.", L) === null && linkAfterClaim("<h2>About 40% of them leave</h2>", "About 40% of them leave", L) === null);
 check("⚠ a source is for its own sentence, not for the next one in the paragraph", old(linkedOnce).join("|") === "Donors’ gifts fell 30% in May.", old(linkedOnce));
+const whole = "<h2>40% leave</h2><p>Plan early. About <strong>40%</strong> leave each year. Ask why.</p><p>Rates rose to 15%. [NEEDS SOURCE]</p><h2>Next</h2><ul><li>Call them</li></ul>";
+check("⚠ what other texts may use: no unsourced sentence, marked sentence or heading that states it; the rest as it was", withoutClaims(whole, [{ claim: "About 40% leave each year." }]) === "<p>Plan early. Ask why.</p><h2>Next</h2><ul><li>Call them</li></ul>", withoutClaims(whole, [{ claim: "About 40% leave each year." }]));
+check("nothing to leave out: the article as it is", withoutClaims("<p>A.  B.</p><table><tr><td>1</td></tr></table>", []) === "<p>A.  B.</p><table><tr><td>1</td></tr></table>");
 check("⚠ a post can't promise money off as advice", inventedIn("Take 10% off your first order.", "").length === 1);
 check("what the check of a draft called fine is handed on", (() => { const r = settleDraft("<p>Award $500 to each student.</p>", { facts: "", brief: "" }, JSON.stringify({ claims: [{ n: 1, is: "fine" }], changes: [] }), id); return r.marked === 0 && r.fine?.length === 1 && takenOutOf(JSON.stringify({ fineClaims: r.fine }), "fineClaims").length === 1; })());
 console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);

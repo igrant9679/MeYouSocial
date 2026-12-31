@@ -86,7 +86,7 @@ const src = (f: string) => readFileSync(new URL(`../src/lib/${f}`, import.meta.u
 const count = (f: string, re: RegExp) => (src(f).match(re) ?? []).length;
 check("both post writers state the date and read the post back", ["social/drafting.ts", "social/autogen.ts"].every((f) => count(f, /postDateRule\(dates\)/g) === 1 && count(f, /await settleDay\(res\.content, dates, again\)/g) === 1 && count(f, /wrongDay\((?:fitted\.)?text, dates\)/g) === 1));
 check("both social idea prompts", count("social/ideation.ts", /ideaDateRule\(new Date\(\)/g) === 2);
-check("article ideas, outline, draft and variants", count("blog-autopilot.ts", /ideaDateRule\(new Date\(\)/g) === 1 && count("blog-autopilot.ts", /todayRule\(new Date\(\)/g) === 2 && count("blog-autopilot.ts", /postDateRule\(\{/g) === 1);
+check("article ideas, outline, draft and variants", count("blog-autopilot.ts", /ideaDateRule\(new Date\(\)/g) === 1 && count("blog-autopilot.ts", /todayRule\(new Date\(\)/g) === 2 && count("blog-autopilot.ts", /postDateRule\(dates\)/g) === 2 && count("blog-autopilot.ts", /await settleDay\(/g) === 1);
 check("Elsie, every turn, outside the cached prompt", count("assistant/run.ts", /turnContext\(nowLine\(new Date\(\), timeZone\)/g) === 1);
 
 console.log(`${pass} passed, ${fail} failed`);

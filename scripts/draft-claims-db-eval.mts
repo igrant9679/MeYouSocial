@@ -3,13 +3,16 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { con
 process.env.AUTH_SECRET ||= "eval-only-secret";
 
 const RAW = '<h2>Renewals</h2>\n<p>Renewals are easy to miss. One foundation cut its late forms by 70% in a year. Set a date for each.</p>\n<p>The federal rate is 15%.</p>\n<p>Our software cut review time by 40% for scholarship teams.</p>\n<ul><li>Keep receipts</li><li>Studies show that short forms work</li></ul>';
-let draft = RAW, judge: "ok" | "down" = "ok", judged = 0, ideas = "", posts: string[] = [];
+let draft = RAW, judge: "ok" | "down" = "ok", judged = 0, ideas = "", posts: string[] = [], asked = "", angles = "", variants = "", again: string[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = String(input instanceof Request ? input.url : input);
   const raw = input instanceof Request ? await input.clone().text().catch(() => "") : typeof init?.body === "string" ? init.body : "";
   if (!u.startsWith("https://api.anthropic.com/")) return new Response("not in this test", { status: 503 });
   let text = draft;
   if (raw.includes("You generate blog topic ideas")) text = ideas;
+  if (raw.includes("You propose social post IDEAS")) { asked = raw; text = angles; }
+  if (raw.includes("You write social media copy promoting")) { asked = raw; text = variants; }
+  if (raw.includes("You rewrite one social media post")) text = again.shift() ?? "";
   if (raw.includes("You write ONE social media post")) text = posts.shift() ?? "Plan early.";
   if (raw.includes("You check a draft article")) {
     judged++;
@@ -21,7 +24,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
-const { discoverIdeasCore, generateDraftCore } = await import("../src/lib/blog-autopilot");
+const { settleUnsourced } = await import("../src/lib/unsourced");
+const { socialIdeasFromArticle } = await import("../src/lib/social/ideation");
+const { discoverIdeasCore, generateDraftCore, generateVariantsCore } = await import("../src/lib/blog-autopilot");
 const { syncMarkerRows } = await import("../src/lib/citation-rows");
 const { draftSocialIdeaNow } = await import("../src/lib/social/drafting");
 const { generateSocialPostForWorkspace } = await import("../src/lib/social/autogen");
@@ -79,9 +84,29 @@ try {
   check("⚠ still made up: nothing stored, the idea waits, and the person is told which words", !p2.res.ok && /nobody gave the writer/.test(p2.res.message) && p2.idea.status === "approved" && p2.idea.socialPostId === null, p2);
   const p3 = await write(["Did you know 40% of renewals are lost?"], { source: "manual" });
   check("a person's own idea may say its figure", p3.res.ok && p3.text!.includes("40%"), p3);
-  const art = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Rates", status: "published", body: "<p>The state match rose to 15% of each award this year.</p>" } });
+  const RATE = "The state match rose to 15% of each award this year.";
+  const art = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Rates", status: "published", body: `<p>Check the match first. ${RATE}</p>` } });
+  angles = JSON.stringify([{ hook: "The match is 15% of each award", angle: "x" }, { hook: "Check the match before you write", angle: "Why 15% of each award matters" }]);
+  await socialIdeasFromArticle(ws.id, art.id);
+  const made = await db.socialIdea.findMany({ where: { workspaceId: ws.id, sourceBlogPostId: art.id } });
+  check("⚠ the ideas' writer isn't shown what the article can't back", asked.includes("Check the match first.") && !asked.includes("15%"), asked);
+  check("…and an idea that says it anyway isn't kept", made.length === 1 && made[0].hook === "Check the match before you write" && made[0].angle === null, made);
+
+  variants = JSON.stringify({ linkedin: "The match is now 15% of each award. {{URL}}", x: "Check the match first. {{URL}}", instagram: "Studies show 60% of forms fail.", facebook: "Read this. {{URL}}" });
+  again = ["Check the match before you write.", "Studies show 70% of forms fail."];
+  const nv = await generateVariantsCore(ws.id, art.id);
+  const vs = Object.fromEntries((await db.socialVariant.findMany({ where: { postId: art.id } })).map((v) => [v.platform, v.content]));
+  check("⚠ the article's own posts: rewritten once with the link kept, else left out", nv === 3 && vs.linkedin === "Check the match before you write.\n\n{{URL}}" && !vs.instagram && vs.x.startsWith("Check") && !asked.includes("15%"), vs);
+  variants = "sorry";
+  check("⚠ a reply that can't be used leaves the ones that are there", (await generateVariantsCore(ws.id, art.id)) === 0 && (await db.socialVariant.count({ where: { postId: art.id } })) === 3);
+
+  const p0 = await write(["The state match is now 15% of each award.", "Check the match first."], { source: "share", hook: "Rates", sourceBlogPostId: art.id });
+  check("⚠ a share doesn't repeat what its article says with no source", p0.res.ok && !p0.text!.includes("15%") && p0.left === 0, p0);
+  const person = await db.user.create({ data: { email: `dc-${Date.now()}@example.com` } });
+  await settleUnsourced(ws.id, art.id, [RATE], false, person.id);
+  await db.user.delete({ where: { id: person.id } });
   const p4 = await write(["The state match is now 15% of each award."], { source: "share", hook: "Rates", sourceBlogPostId: art.id });
-  check("a share may say what its article says", p4.res.ok && p4.text!.includes("15%"), p4);
+  check("once somebody calls it fine, a share may say it", p4.res.ok && p4.text!.includes("15%"), p4);
   posts = ["One foundation cut its late forms by 70%.", "Another foundation cut its late forms by 60%."];
   const before = await db.socialPost.count({ where: { workspaceId: ws.id } });
   check("⚠ the engine's own post: made up twice, not stored", !(await generateSocialPostForWorkspace(ws.id)) && (await db.socialPost.count({ where: { workspaceId: ws.id } })) === before && posts.length === 0);

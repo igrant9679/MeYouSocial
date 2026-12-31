@@ -7,6 +7,7 @@ import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
 import { stripListMarker } from "@/lib/list-marker";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { ideaDateRule } from "@/lib/prompt-date";
+import { inventedIn } from "@/lib/draft-claims";
 
 /**
  * Social ideation — the idea stage a social post never had.
@@ -158,7 +159,10 @@ export async function socialIdeasFromArticle(workspaceId: string, postId: string
     brandContextBlock(workspaceId).catch(() => null),
   ]);
   if (!workspace) return 0;
-  const summary = post.body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1500);
+  // Without what the article states and nobody has a source for, in what it reads and in what it may say.
+  const backed = await (await import("@/lib/unsourced")).backedBody(workspaceId, post);
+  const given = [post.title, org?.description ?? "", guardrails ?? "", backed].join("\n");
+  const summary = backed.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1500);
   const want = Math.max(1, Math.min(5, Math.round(count)));
 
   const res = await llm.complete({
@@ -206,8 +210,9 @@ export async function socialIdeasFromArticle(workspaceId: string, postId: string
   const rows = raw
     .map((r) => ({ hook: text(r.hook, MAX_HOOK), angle: text(r.angle, 300) }))
     .filter((r): r is { hook: string; angle: string | null } => Boolean(r.hook && r.hook.length > 8))
+    .filter((r) => !inventedIn(r.hook, given).length)
     .slice(0, want)
-    .map((r) => ({ workspaceId, topicId: post.topicId, hook: r.hook, angle: r.angle, status: "discovered", source: "article", sourceBlogPostId: post.id }));
+    .map((r) => ({ workspaceId, topicId: post.topicId, hook: r.hook, angle: r.angle && inventedIn(r.angle, given).length ? null : r.angle, status: "discovered", source: "article", sourceBlogPostId: post.id }));
   if (rows.length) await db.socialIdea.createMany({ data: rows });
   await writeAudit({
     workspaceId,

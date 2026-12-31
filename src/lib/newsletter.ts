@@ -35,8 +35,10 @@ const without = ({ subject, preview, body, button, subjects, source }: Newslette
 export async function writeNewsletter(workspaceId: string, postId: string, actorId: string | null): Promise<NewsletterResult> {
   const post = await load(workspaceId, postId);
   if (!post) return { ok: false, message: GONE };
-  const text = soundText(post.body ?? "");
-  if (!text) return { ok: false, message: "This article has no text yet. Write or draft it first." };
+  if (!soundText(post.body ?? "")) return { ok: false, message: "This article has no text yet. Write or draft it first." };
+  // The email isn't told what the article states and nobody has a source for.
+  const text = soundText(await (await import("@/lib/unsourced")).backedBody(workspaceId, post));
+  if (!text) return { ok: false, message: "Everything this article states still needs a source, so there is nothing to write the email from. See Citations on the article." };
   const [org, motifs, brand, timeZone] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true } }),
     motifPromptFor(workspaceId, post),
