@@ -4459,6 +4459,8 @@ list of everything waiting on a person, oldest first, with one item open beside 
 (`?view=status`), everything that is only for reading (the pipeline strip, Coming up, What the engine did, results,
 Start something, Your channels). `components/NeedsYou.tsx` (the cards) is gone; the item is `components/InboxItem.tsx`.
 
+- **Questions finds every article that has one** (`inKind`, 2026-12-31), held and finished ones too. Those carry their questions on their own item, so the chip and every
+  link to `?only=questions` showed nothing in a workspace where every question was on one of those. The chips can add up to more than All.
 - ⚠ **The screen owns no data and no action of its own.** No table, no column, no migration. The queue is
   `lib/inbox.ts` `getInboxData`'s lists put in one order (`lib/inbox-queue.ts` `buildQueue`, pure;
   `npm run eval:inbox-queue`, 74 checks); every button is the action the old card had. Whatever the screen says must be

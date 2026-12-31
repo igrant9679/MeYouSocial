@@ -13,7 +13,7 @@ import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getInboxData, type InboxData } from "@/lib/inbox";
 import {
-  behindLists, behindWords, buildQueue, currentKey, inboxHref, isInboxGroup, isInboxKey, nextKey, waitingOnYou, GROUP_LABEL, INBOX_GROUPS,
+  behindLists, behindWords, buildQueue, currentKey, inboxHref, inKind, isInboxGroup, isInboxKey, nextKey, waitingOnYou, GROUP_LABEL, INBOX_GROUPS,
   type InboxGroup, type Lane, type QueueItem,
 } from "@/lib/inbox-queue";
 import { isGloballyPaused } from "@/lib/governance";
@@ -184,7 +184,7 @@ async function NeedsYou({
   const now = new Date().getTime();
 
   const only = isInboxGroup(sp.only) ? sp.only : null;
-  const shown = only ? all.filter((i) => i.group === only) : all;
+  const shown = only ? all.filter((i) => inKind(i, only)) : all;
   const keys = shown.map((i) => i.key);
   const did = isInboxKey(sp.did) ? sp.did : null;
   const cur = currentKey(keys, { at: isInboxKey(sp.at) ? sp.at : null, did });
@@ -197,7 +197,7 @@ async function NeedsYou({
   // Just set aside from here: said once, with the way back.
   const setAside = did && did !== cur ? inbox.snoozed.find((z) => z.key === did) ?? null : null;
 
-  const count = (g: InboxGroup) => all.filter((i) => i.group === g).length;
+  const count = (g: InboxGroup) => all.filter((i) => inKind(i, g)).length;
   // The count is the true total; the list is the first few (SHL-05) — say what is behind them.
   const MORE: Partial<Record<InboxGroup, string>> = { posts: "/social/approvals", invitations: "/setup/people" };
   const behind = left.filter(([g]) => !only || only === g).map(([g, n]) => [g, n, MORE[g] ?? null] as const);

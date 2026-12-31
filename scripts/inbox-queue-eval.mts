@@ -8,7 +8,7 @@
 // INVARIANTS section). Exit 1 on any failure.
 
 const {
-  INBOX_PATH, INBOX_GROUPS, GROUP_LABEL, QUESTION_ARTICLES, isInboxKey, isInboxGroup, buildQueue, behindLists, behindWords, pickQuestionArticles,
+  INBOX_PATH, INBOX_GROUPS, GROUP_LABEL, QUESTION_ARTICLES, isInboxKey, isInboxGroup, buildQueue, inKind, behindLists, behindWords, pickQuestionArticles,
   waitingOnYou, inboxNumber, currentKey, nextKey, inboxHref, inboxReturn, snoozeChoices,
 } = await import("../src/lib/inbox-queue");
 
@@ -64,6 +64,8 @@ const looseM = qa.find((i) => i.key === `article:${id("m")}`);
 check("questions of an article that isn't held are one item", looseM?.kind === "questions" && looseM.findings.length === 2 && looseM.group === "questions");
 check("…dated by the oldest of them", looseM?.since === day(2).getTime());
 check("a held article is dated by its last change, not its questions", heldA?.since === day(3).getTime());
+check("⚠ Questions finds those on a held article too, and only articles that have some", qa.filter((i) => inKind(i, "questions")).every((i) => "findings" in i && i.findings.length > 0)
+  && qa.some((i) => i.kind === "article" && i.findings.length > 0 && inKind(i, "questions")) && qa.filter((i) => i.kind === "article" && !i.findings.length).every((i) => !inKind(i, "questions")));
 check("the kinds the chips count", ["posts", "questions", "claims", "images", "articles", "invitations"].map((g) => qa.filter((i) => i.group === g).length).join(",") === "2,1,1,1,2,1");
 
 const qe = buildQueue({ ...lists, invitations: [] }, editor);

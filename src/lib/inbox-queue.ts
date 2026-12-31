@@ -47,6 +47,9 @@ export type QueueItem = Base & (
   | { kind: "invite"; invitation: InboxInvitation }
 );
 
+/** Does a chip show this item? Questions ride on a held or finished article's own item, and are found under Questions all the same. */
+export const inKind = (i: QueueItem, g: InboxGroup): boolean => i.group === g || (g === "questions" && "findings" in i && i.findings.length > 0);
+
 type Lists = Pick<InboxData, "socialPosts" | "articles" | "questions" | "images" | "citations" | "invitations" | "website" | "autonomous">;
 
 /**
