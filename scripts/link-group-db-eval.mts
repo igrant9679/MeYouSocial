@@ -4,7 +4,7 @@ process.env.AUTH_SECRET ||= "eval-only-secret";
 
 const { db } = await import("../src/lib/db");
 const { bodyHash } = await import("../src/lib/blog-gates");
-const { makeApprovalLink, makeGroupLinks, shareToken } = await import("../src/lib/share-links");
+const { closeArticleLinks, makeApprovalLink, makeGroupLinks, shareToken } = await import("../src/lib/share-links");
 const { othersFor, othersToAsk, partsOf, turnOff } = await import("../src/lib/link-group-data");
 const { askedFor, askedPage, takeAnswers } = await import("../src/lib/ask-expert-data");
 const { handoffPage, handoffsFor, takeLive } = await import("../src/lib/web-handoff-data");
@@ -60,6 +60,7 @@ try {
 
   await db.blogFinding.updateMany({ where: { postId: oats.id }, data: { status: "dismissed" } });
   check("an article whose questions were closed leaves the list", states(await partsOf(r, ASK_KIND)) === "Rye:done,Spelt:todo", await partsOf(r, ASK_KIND));
+  check("…and the message", titles((await askedFor(ws.id, [spelt.id])).get(spelt.id)?.group?.articles ?? []) === "Spelt");
   await db.blogFinding.updateMany({ where: { postId: oats.id }, data: { status: "open" } });
 
   const spelled = await db.shareLink.findUniqueOrThrow({ where: { id: links[1].id } });
@@ -74,13 +75,23 @@ try {
   check("three finished articles in one link", states(await partsOf(wr, HANDOFF_KIND)) === "Rye:todo,Oats:todo,Spelt:todo" && (await handoffPage(wo))?.state === "ready");
   check("none is offered twice", titles(await othersFor(HANDOFF_KIND, held.id)) === "Plain");
   check("one put up", (await takeLive(wr, "https://example.org/blog/rye")).ok);
+  const same = await takeLive(wo, "https://www.example.org/blog/rye/");
+  check("⚠ the address of the one before isn't taken for the next", !same.ok && same.message.includes("already given for “Rye"), same);
   await db.blogPost.update({ where: { id: spelt.id }, data: { status: "draft_review" } });
   check("live, to do, and being changed are told apart", states(await partsOf(wr, HANDOFF_KIND)) === "Rye:done,Oats:todo,Spelt:later", await partsOf(wr, HANDOFF_KIND));
   const hands = await handoffsFor(ws.id, [rye.id, oats.id]);
   check("the answered one is no longer in the message", hands.get(rye.id)?.group === null && titles(hands.get(oats.id)?.group?.articles ?? []) === "Oats,Spelt", hands);
 
+  // Oats says something nobody has a source for, and a check now holds Spelt.
+  await db.blogPost.update({ where: { id: spelt.id }, data: { status: "final_approval", body: "<p>Forty percent [NEEDS SOURCE].</p>" } });
+  check("one a check holds isn't to do", states(await partsOf(wr, HANDOFF_KIND)) === "Rye:done,Oats:todo,Spelt:later", await partsOf(wr, HANDOFF_KIND));
+  const figure = await article("Barley", 0, { body: "<h2>Barley</h2><p>Most bakers lose approximately 45% of their loaves to a cold oven.</p>" });
+  check("a finished article that states a figure with no source says so beside its tick", (await othersFor(HANDOFF_KIND, held.id)).find((x) => x.id === figure.id)?.bare === 1, await othersFor(HANDOFF_KIND, held.id));
+
   const later = await makeApprovalLink({ workspaceId: ws.id, kind: HANDOFF_KIND, targetKey: oats.id, label: "Bianca", days: 7, userId: user.id });
   check("a new link for one article takes it out of the shared one", states(await partsOf(wr, HANDOFF_KIND)) === "Rye:done,Spelt:later" && (await partsOf(shareToken(later.id), HANDOFF_KIND)).length === 0);
+  await closeArticleLinks(ws.id, [oats.id]);
+  check("a deleted article's link no longer counts as open", (await db.shareLink.count({ where: { targetKey: oats.id, revokedAt: null } })) === 0);
   await db.shareLink.updateMany({ where: { groupId: site[0].id }, data: { expiresAt: new Date(Date.now() - 1) } });
   check("an expired link lists nothing", (await partsOf(wr, HANDOFF_KIND)).length === 0);
 } finally {

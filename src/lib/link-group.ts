@@ -25,6 +25,10 @@ export function nextPart(parts: Part[]): Part | null {
   return parts.slice(at + 1).find(todo) ?? parts.find(todo) ?? null;
 }
 
+/** What is left in the link besides the article just seen: something to do, something still being finished, or nothing. */
+export const leftIn = (parts: Part[]): "todo" | "later" | null =>
+  nextPart(parts) ? "todo" : parts.some((p) => p.state === "later" && !p.here) ? "later" : null;
+
 /** "2 of 4 done": how far they are. */
 export const howFar = (parts: Part[]): string => `${parts.filter((p) => p.state === "done").length} of ${parts.length} done`;
 
@@ -36,8 +40,8 @@ export type LinkGroup = { first: string; articles: GroupArticle[] };
 /** How a notice names what a link covers. */
 export const linkCovers = (n: number): string => (n > 1 ? ` It covers ${n} articles.` : "");
 /** The ticked articles that couldn't go along, said after the link was made. */
-export const leftOut = (titles: string[]): string =>
-  titles.length ? ` Left out, because ${titles.length === 1 ? "it isn't" : "they aren't"} ready any more: ${titles.map((t) => `“${t.slice(0, 80)}”`).join(", ")}.` : "";
+export const leftOut = (titles: string[], why: string): string =>
+  titles.length ? ` Left out, because ${why}: ${titles.map((t) => `“${t.slice(0, 80)}”`).join(", ")}.` : "";
 
 /** What turning a link off did. */
 export const offSays = (n: number, left: number): string =>

@@ -10,7 +10,7 @@ import { writeAudit } from "@/lib/governance";
 import { inboxReturn } from "@/lib/inbox-queue";
 import { leftOut, linkCovers, offSays, tickedMore } from "@/lib/link-group";
 import { othersToAsk, turnOff } from "@/lib/link-group-data";
-import { makeGroupLinks, openShare } from "@/lib/share-links";
+import { makeGroupLinks, verifyShareToken } from "@/lib/share-links";
 import { HANDOFF_KIND } from "@/lib/web-handoff";
 
 /**
@@ -42,7 +42,7 @@ export async function createAskLinkAction(formData: FormData) {
   if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) + ids.length > 50) back(formData, post.id, false, "A workspace can have 50 open links, one for each article, and this would be more. Turn some off first.");
   const links = await makeGroupLinks({ workspaceId: workspace.id, kind: ASK_KIND, targetKeys: ids, label: name, days, userId: user.id });
   for (const l of links) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.question_link_created", entityType: "blog_post", entityId: l.targetKey, meta: { name, days, linkId: l.id, ...(links.length > 1 ? { articles: links.length } : {}) } });
-  back(formData, post.id, true, `Link made for ${name}.${linkCovers(ids.length)} Nothing was sent: copy the message under the questions and send it yourself.${leftOut(gone)}`);
+  back(formData, post.id, true, `Link made for ${name}.${linkCovers(ids.length)} Nothing was sent: copy the message under the questions and send it yourself.${leftOut(gone, "its questions were closed, or somebody was asked meanwhile")}`);
 }
 
 export async function revokeAskLinkAction(formData: FormData) {
@@ -54,12 +54,13 @@ export async function revokeAskLinkAction(formData: FormData) {
   back(formData, link.targetKey, true, offSays(off.length, left));
 }
 
-/** The page is open in someone's browser: one opening of the link, for every article it covers. A chat that fetches the link to show a preview runs no script, so it isn't counted. */
+/** The page is open in someone's browser: one opening of the link, for every article still open in it,
+ * also when the first one is already done. A chat that fetches the link to show a preview runs no script, so it isn't counted. */
 export async function openedLinkAction(token: string): Promise<void> {
-  const share = await openShare(String(token).slice(0, 200));
+  const id = verifyShareToken(String(token).slice(0, 200));
+  const share = id ? await db.shareLink.findFirst({ where: { id, workspace: { deletedAt: null } }, select: { id: true, kind: true, workspaceId: true, groupId: true } }) : null;
   if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND) {
-    const { groupId } = (await db.shareLink.findUnique({ where: { id: share.id }, select: { groupId: true } })) ?? {};
-    await db.shareLink.updateMany({ where: { workspaceId: share.workspaceId, revokedAt: null, ...(groupId ? { groupId } : { id: share.id }) }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
+    await db.shareLink.updateMany({ where: { workspaceId: share.workspaceId, revokedAt: null, ...(share.groupId ? { groupId: share.groupId } : { id: share.id }) }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
   }
 }
 
@@ -72,5 +73,5 @@ export async function answerByLinkAction(_: { error: string } | null, formData: 
   const r = await takeAnswers(token, (id, n) => formData.get(`a_${id}_${n}`));
   if (!r.ok) return { error: r.message };
   revalidatePath("/inbox");
-  redirect(`/q/${encodeURIComponent(token)}`);
+  redirect(`/q/${encodeURIComponent(token)}?from=list`);
 }

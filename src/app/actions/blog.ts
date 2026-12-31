@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { closeArticleLinks } from "@/lib/share-links";
 import { runBlogChecks } from "@/lib/blog-checks";
 import { advanceIfReadyCore, bodyHash, CLEAR_APPROVAL, clearGateOverrideCore, gatesSatisfied, overrideGateCore, overrideHolds, returnToReviewAfterEdit, stopsPublishing } from "@/lib/blog-gates";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
@@ -363,6 +364,7 @@ export async function deleteBlogPostAction(formData: FormData) {
   const id = String(formData.get("id"));
   const { workspace } = await requireRole("ADMIN");
   await db.blogPost.deleteMany({ where: { id, workspaceId: workspace.id } });
+  await closeArticleLinks(workspace.id, [id]);
   revalidatePath("/blog");
   redirect("/blog");
 }

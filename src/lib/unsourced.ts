@@ -66,10 +66,10 @@ export async function fineOnArticles(workspaceId: string, postIds: string[]): Pr
   return out;
 }
 
-/** The articles that say something with no source, those nearest to going out first. One article when `postId` is given. */
-export async function unsourcedArticles(workspaceId: string, postId?: string): Promise<Unsourced[]> {
+/** The articles that say something with no source, those nearest to going out first. Only the one, or the ones, in `of` when it is given. */
+export async function unsourcedArticles(workspaceId: string, of?: string | string[]): Promise<Unsourced[]> {
   const posts = await db.blogPost.findMany({
-    where: { workspaceId, body: { not: null }, ...(postId ? { id: postId } : { status: { in: STEPS } }) },
+    where: { workspaceId, body: { not: null }, ...(of ? { id: typeof of === "string" ? of : { in: of } } : { status: { in: STEPS } }) },
     orderBy: { updatedAt: "desc" }, take: READ_AT_MOST,
     select: { id: true, title: true, metaTitle: true, metaDescription: true, ogTitle: true, ogDescription: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true } } },
   });

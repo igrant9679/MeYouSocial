@@ -48,7 +48,7 @@ export async function createHandoffAction(formData: FormData) {
   if ((await db.shareLink.count({ where: { workspaceId: workspace.id, revokedAt: null, expiresAt: { gt: new Date() } } })) + ids.length > 50) back(formData, post.id, false, "A workspace can have 50 open links, one for each article, and this would be more. Turn some off first.");
   const links = await makeGroupLinks({ workspaceId: workspace.id, kind: HANDOFF_KIND, targetKeys: ids, label: name, days, userId: user.id });
   for (const l of links) await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.handoff_link_created", entityType: "blog_post", entityId: l.targetKey, meta: { name, days, linkId: l.id, ...(links.length > 1 ? { articles: links.length } : {}) } });
-  back(formData, post.id, true, `Link made for ${name}.${linkCovers(ids.length)} Nothing was sent: copy the message and send it yourself.${leftOut(gone)}`);
+  back(formData, post.id, true, `Link made for ${name}.${linkCovers(ids.length)} Nothing was sent: copy the message and send it yourself.${leftOut(gone, "it can't go out now, or somebody has it already")}`);
 }
 
 export async function revokeHandoffAction(formData: FormData) {
@@ -68,5 +68,5 @@ export async function reportLiveAction(_: { error: string; url: string } | null,
   if (!r.ok) return { error: r.message, url };
   revalidatePath("/inbox");
   revalidatePath("/publish");
-  redirect(`/w/${encodeURIComponent(token)}`);
+  redirect(`/w/${encodeURIComponent(token)}?from=list`);
 }

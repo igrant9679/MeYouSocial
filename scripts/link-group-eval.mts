@@ -15,10 +15,11 @@ check("next: the first to do after this one", G.nextPart([p("a", "todo"), p("b",
 check("…then back to an earlier one", G.nextPart([p("a", "todo"), p("b", "done", true)])?.token === "a");
 check("…never the page itself, nor one not ready", G.nextPart([p("a", "todo", true), p("b", "later"), p("c", "done")]) === null && G.nextPart([]) === null);
 check("…and the first of all when this one isn't in it any more", G.nextPart([p("a", "todo"), p("b", "todo")])?.token === "a");
+check("what is left besides this one", G.leftIn([p("a", "done", true), p("b", "todo")]) === "todo" && G.leftIn([p("a", "done", true), p("b", "later")]) === "later" && G.leftIn([p("a", "todo", true), p("b", "done")]) === null && G.leftIn([p("a", "later", true)]) === null);
 check("how far they are", G.howFar([p("a", "done"), p("b", "todo"), p("c", "later")]) === "1 of 3 done");
 
 check("one article: nothing about covering more", G.linkCovers(1) === "" && G.linkCovers(3).includes("3 articles"));
-check("what was left out is named, nothing when all went", G.leftOut([]) === "" && G.leftOut(["Rye"]).includes("“Rye”") && G.leftOut(["Rye"]).includes("it isn't") && G.leftOut(["Rye", "Oats"]).includes("they aren't"));
+check("what was left out is named, nothing when all went", G.leftOut([], "x") === "" && G.leftOut(["Rye", "Oats"], "it is live").includes("because it is live: “Rye”, “Oats”"));
 check("turning off says what still opens", /no longer opens/.test(G.offSays(1, 0)) && /all 3 articles/.test(G.offSays(3, 0)) && /both articles/.test(G.offSays(2, 0)) && /the other article in/.test(G.offSays(1, 1)) && /other 2 articles/.test(G.offSays(1, 2)) && /already closed/.test(G.offSays(0, 2)));
 
 const ask = askManyMessage({ name: "Kira", titles: ["Rye", "Oats"], url: "https://x.test/q/1/", until: "13 Jan 2027" });

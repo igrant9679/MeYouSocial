@@ -117,6 +117,10 @@ export async function makeGroupLinks(i: { workspaceId: string; kind: "article-qu
   return rows;
 }
 
+/** A deleted article's links open nothing: turned off, so they no longer count among the workspace's open ones. */
+export const closeArticleLinks = (workspaceId: string, postIds: string[]) =>
+  db.shareLink.updateMany({ where: { workspaceId, targetKey: { in: postIds }, kind: { startsWith: "article-" }, revokedAt: null }, data: { revokedAt: new Date() } });
+
 export type Branding = { name: string; color: string; logo: Buffer | null };
 
 const HEX = /^#[0-9a-f]{6}$/i;

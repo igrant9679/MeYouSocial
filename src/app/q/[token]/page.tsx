@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AnswerByLink, ForgetAnswers } from "@/components/AnswerByLink";
 import { ClientNote } from "@/components/ClientNote";
+import { CountOpened } from "@/components/CountOpened";
 import { NextPart, PartsList } from "@/components/MoreArticles";
 import { ASK_KIND } from "@/lib/ask-expert";
 import { askedPage, sentPage } from "@/lib/ask-expert-data";
@@ -23,7 +24,7 @@ export default async function QuestionsPage({ params, searchParams }: { params: 
   // The other articles this link covers, whatever became of this one.
   const [sent, parts] = await Promise.all([sentPage(token), partsOf(token, ASK_KIND)]);
   const more = nextPart(parts);
-  const rest = <><NextPart parts={parts} path="q" /><PartsList parts={parts} path="q" done="Sent" /></>;
+  const rest = <>{more && from !== "list" && <CountOpened token={token} />}<NextPart parts={parts} path="q" /><PartsList parts={parts} path="q" done="Sent" /></>;
   if (sent) {
     return (
       <>
@@ -33,6 +34,7 @@ export default async function QuestionsPage({ params, searchParams }: { params: 
     );
   }
   const page = await askedPage(token);
+  if (!page && !more && parts.length) return <ClientNote title="Nothing left to answer" text="The team has what it needs from this link. Thank you." marker="all-done">{rest}</ClientNote>;
   if (!page && more) return <ClientNote title="These questions are closed" text="The team doesn't need answers for this article any more. The others in your link are still open." marker="part-closed">{rest}</ClientNote>;
   if (!page) return <ClientNote title="This link doesn't open" text="It may have expired, or been turned off. Ask whoever sent it for a new one." marker="closed" />;
   const { share, post, findings } = page;

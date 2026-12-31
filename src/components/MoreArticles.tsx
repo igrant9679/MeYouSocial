@@ -7,6 +7,12 @@ import { howFar, nextPart } from "@/lib/link-group";
 
 const asks = (o: Other) => `${o.questions} question${o.questions === 1 ? "" : "s"}`;
 
+/** What to read before a finished article leaves: questions nobody answered, statements nobody has a source for. */
+function toRead(o: Other): string | null {
+  const what = [o.questions ? `${asks(o)} still open` : null, o.bare ? `${o.bare} statement${o.bare === 1 ? "" : "s"} with no source` : null].filter(Boolean);
+  return what.length ? `${what.join(", ")}: read it before you send it` : null;
+}
+
 /** In the form that makes a link: this workspace's other articles that can go along. Nothing when there are none. */
 export async function MoreArticles({ kind, postId }: { kind: "article-questions" | "article-handoff"; postId: string }) {
   const others = await othersFor(kind, postId);
@@ -14,7 +20,7 @@ export async function MoreArticles({ kind, postId }: { kind: "article-questions"
   return (
     <TickMore
       head={kind === "article-questions" ? "Ask about these articles too, in the same link" : "Send these finished articles too, in the same link"}
-      rows={others.map((o) => ({ id: o.id, title: o.title, note: kind === "article-questions" ? asks(o) : o.questions ? `${asks(o)} still open: read it before you send it` : null }))}
+      rows={others.map((o) => ({ id: o.id, title: o.title, note: kind === "article-questions" ? asks(o) : toRead(o) }))}
     />
   );
 }
@@ -33,7 +39,7 @@ export function PartsList({ parts, path, done }: { parts: Part[]; path: "q" | "w
   if (!parts.length) return null;
   return (
     <nav className="card text-left" aria-label="The articles in this link" data-link-parts={parts.length}>
-      <p className="text-xs font-semibold m-0 mb-1">{parts.length} articles in this link · {howFar(parts)}</p>
+      <p className="text-xs font-semibold m-0 mb-1">{parts.length === 1 ? "Also in this link" : `${parts.length} articles in this link · ${howFar(parts)}`}</p>
       <ol className="flex flex-col divide-y divide-[var(--line)] m-0 p-0 list-none">
         {parts.map((p) => (
           <li key={p.token} className="flex items-start gap-2 py-2 text-sm" data-link-part={p.state}>

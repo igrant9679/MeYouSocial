@@ -2,6 +2,7 @@ import Link from "next/link";
 import { settleUnsourcedAction } from "@/app/actions/unsourced";
 import { SubmitButton } from "@/components/SubmitButton";
 import { StateChip } from "@/components/StageShell";
+import { db } from "@/lib/db";
 import { STEP_HUE, STEP_LABEL, articleHref, type Step } from "@/lib/articles-view";
 import { FIELDS } from "@/lib/take-out";
 import { READ_AT_MOST, unsourcedArticles, type Unsourced } from "@/lib/unsourced";
@@ -40,6 +41,22 @@ export function UnsourcedList({ of, editor }: { of: Unsourced; editor: boolean }
   );
 }
 
+/** On a finished article in the Inbox, where the next press puts it on the website: what it states and nobody has a source for. */
+export async function UnsourcedNote({ postId }: { postId: string }) {
+  const post = await db.blogPost.findUnique({ where: { id: postId }, select: { workspaceId: true } });
+  const [of] = post ? await unsourcedArticles(post.workspaceId, postId) : [];
+  if (!of) return null;
+  const n = of.claims.length;
+  return (
+    <p className="text-xs m-0 break-words" style={{ color: "var(--amber-on)" }} data-unsourced-note={n}>
+      It states {n === 1 ? "something" : `${n} things`} nobody has a source for: “{of.claims[0].slice(0, 200)}”{n > 1 ? `, and ${n - 1} more` : ""}. Decide before it goes on the website: <Link href={claimsHref(postId)} className="underline">Look at {n === 1 ? "it" : "them"}</Link>.
+    </p>
+  );
+}
+
+/** Where an article lists them. */
+const claimsHref = (postId: string) => `${articleHref(postId, "review").replace(/#.*$/, "")}#citations`;
+
 const SHOWN = 6;
 
 /** On the Articles overview: which articles have such statements, the ones nearest to going out first. */
@@ -53,7 +70,7 @@ export async function UnsourcedSection({ workspaceId, total }: { workspaceId: st
         <Link href={`/blog/${p.id}`} className="text-sm font-semibold hover:underline line-clamp-1">{p.title}</Link>
         <div className="text-2xs text-[var(--mute)] line-clamp-1">{p.claims.length === 1 ? "1 statement" : `${p.claims.length} statements`}: “{p.claims[0]}”</div>
       </div>
-      <Link href={`${articleHref(p.id, "review").replace(/#.*$/, "")}#citations`} className="btn sm">Look at {p.claims.length === 1 ? "it" : "them"}</Link>
+      <Link href={claimsHref(p.id)} className="btn sm">Look at {p.claims.length === 1 ? "it" : "them"}</Link>
     </li>
   );
   return (

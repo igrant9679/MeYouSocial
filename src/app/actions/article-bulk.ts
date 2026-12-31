@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { closeArticleLinks } from "@/lib/share-links";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { advanceIfReadyCore } from "@/lib/blog-gates";
@@ -121,6 +122,7 @@ export async function bulkArticlesAction(formData: FormData) {
     const posts = await db.blogPost.findMany({ where: { id: { in: ids }, workspaceId: workspace.id }, select: { id: true, title: true, status: true } });
     const doomed = posts.filter((p) => p.status !== "published");
     await db.blogPost.deleteMany({ where: { id: { in: doomed.map((p) => p.id) }, workspaceId: workspace.id, status: { not: "published" } } });
+    await closeArticleLinks(workspace.id, doomed.map((p) => p.id));
     for (const p of doomed) {
       await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.deleted", entityType: "blog_post", entityId: p.id, meta: { title: p.title, bulk: true } });
     }

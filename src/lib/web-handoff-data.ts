@@ -91,8 +91,12 @@ export async function takeLive(token: string, rawUrl: string): Promise<{ ok: tru
   const { share, post } = page;
   if (page.state === "live") return { ok: false, message: "The team has already recorded this article as live. There is nothing left to do." };
   if (page.state === "own") return { ok: false, message: "The team's website now gets its articles by itself, so nothing was sent. If you already put this one up, tell whoever sent you the link, or it may appear twice." };
-  const others = await db.blogPost.findMany({ where: { workspaceId: share.workspaceId, id: { not: post.id }, publishedUrl: { not: null } }, select: { title: true, publishedUrl: true } });
-  const said = liveAddress(rawUrl.slice(0, 2_000), others);
+  const others = await db.blogPost.findMany({ where: { workspaceId: share.workspaceId, id: { not: post.id }, publishedUrl: { not: null } }, select: { id: true, title: true, publishedUrl: true } });
+  // Also what was said of an article nobody marked yet: with several in one link, the last address is still on the clipboard.
+  const told = await db.shareLink.findMany({ where: { workspaceId: share.workspaceId, kind: HANDOFF_KIND, targetKey: { not: post.id }, answeredAt: { not: null } }, orderBy: { answeredAt: "desc" }, take: 100, select: { targetKey: true, answeredTitle: true, answerNote: true } });
+  const waiting = [...new Map(told.reverse().map((l) => [l.targetKey, l])).values()].filter((l) => !others.some((o) => o.id === l.targetKey))
+    .map((l) => ({ title: l.answeredTitle ?? "another article", publishedUrl: readNote(l.answerNote)?.url ?? null, told: true }));
+  const said = liveAddress(rawUrl.slice(0, 2_000), [...others, ...waiting]);
   if (!said.ok) return said;
   const at = new Date();
   const note: HandoffNote = { url: said.url, text: page.copied ?? "" };

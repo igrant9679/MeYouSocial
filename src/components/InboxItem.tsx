@@ -6,6 +6,7 @@ import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
+import { UnsourcedNote } from "@/components/Unsourced";
 import { SendToWebsite } from "@/components/SendToWebsite";
 import { dayAhead, handoffStatus } from "@/lib/web-handoff";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
@@ -452,6 +453,7 @@ function partsFor(p: Props): Parts {
                 </label>
               )}
             </Panel>
+            {!live && <UnsourcedNote postId={a.id} />}
             {!live && send}
             {item.findings.length > 0 && (
               <>

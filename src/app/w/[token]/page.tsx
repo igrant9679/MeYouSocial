@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { ClientNote } from "@/components/ClientNote";
+import { CountOpened } from "@/components/CountOpened";
 import { CopyArticle, CopyField, LiveAt } from "@/components/HandoffTools";
 import { NextPart, PartsList } from "@/components/MoreArticles";
 import { featuredOf, fileName, textPictures } from "@/lib/article-file";
-import { nextPart } from "@/lib/link-group";
+import { leftIn } from "@/lib/link-group";
 import { partsOf } from "@/lib/link-group-data";
 import { brandingFor } from "@/lib/share-links";
 import { getPostingTimeZone } from "@/lib/social/slots";
@@ -23,11 +24,13 @@ export default async function HandoffPage({ params, searchParams }: { params: Pr
   const [{ token }, { from }] = await Promise.all([params, searchParams]);
   // The other articles this link covers, whatever became of this one.
   const [sent, parts] = await Promise.all([handedPage(token), partsOf(token, HANDOFF_KIND)]);
-  const more = nextPart(parts);
-  const rest = <><NextPart parts={parts} path="w" /><PartsList parts={parts} path="w" done="Live" /></>;
-  if (sent) return <ClientNote title="Thank you" text={`The team knows it's live at ${sent.url}. ${more ? "There is more to put up below: now, or later with the same link." : "You can close this page."}`} marker="done">{rest}</ClientNote>;
+  const left = leftIn(parts);
+  const rest = <>{parts.length > 0 && from !== "list" && <CountOpened token={token} />}<NextPart parts={parts} path="w" /><PartsList parts={parts} path="w" done="Live" /></>;
+  if (sent) return <ClientNote title="Thank you" text={`The team knows it's live at ${sent.url}. ${left === "todo" ? "There is more to put up below: now, or later with the same link." : left ? "The team is still finishing the rest below. Keep this link and open it again later." : "You can close this page."}`} marker="done">{rest}</ClientNote>;
   const page = await handoffPage(token);
-  if (!page && more) return <ClientNote title="This article is taken care of" text="The team doesn't need you to put this one up any more. The others in your link are still waiting." marker="part-closed">{rest}</ClientNote>;
+  if (!page && left === "later") return <ClientNote title="Nothing to put up yet" text="The team is still finishing what is left in your link. Keep the link and open it again later." marker="part-later">{rest}</ClientNote>;
+  if (!page && !left && parts.length) return <ClientNote title="Nothing left to do" text="Everything in this link is taken care of. Thank you." marker="all-done">{rest}</ClientNote>;
+  if (!page && left) return <ClientNote title="This article is taken care of" text="The team doesn't need you to put this one up any more. The others in your link are still waiting." marker="part-closed">{rest}</ClientNote>;
   if (!page) return <ClientNote title="This link doesn't open" text="It may have expired, or been turned off. Ask whoever sent it for a new one." marker="closed" />;
   const { share, post, state, replaces } = page;
   if (state === "live") return <ClientNote title="Nothing left to do" text="This article is already on the website. Thank you for looking." marker="decided">{rest}</ClientNote>;

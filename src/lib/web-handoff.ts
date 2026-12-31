@@ -45,12 +45,13 @@ export type Handoff = { id: string; name: string; until: Date; views: number; li
 
 export type LiveAddress = { ok: true; url: string } | { ok: false; message: string };
 /** An address someone says an article is live at. `others`: this workspace's other articles with an address. */
-export function liveAddress(raw: string, others: { title: string; publishedUrl: string | null }[]): LiveAddress {
+export function liveAddress(raw: string, others: { title: string; publishedUrl: string | null; /** Reported, and not checked by the team yet. */ told?: boolean }[]): LiveAddress {
   const url = parseLiveLink(raw);
   if (!url) return { ok: false, message: "Paste the article's full address, starting https://, as it shows in the browser when the page is open." };
   if (isPrivatePage(url)) return { ok: false, message: "That address only opens for the person editing the site: it is a preview, an editor or a Publisher page. Publish the page, open it as a visitor would, and paste that address." };
   if (isHomePage(url)) return { ok: false, message: `${url} is the site's home page. Open the article's own page and paste that address.` };
   const taken = others.find((o) => o.publishedUrl && sameLivePage(o.publishedUrl, url));
+  if (taken?.told) return { ok: false, message: `That address was already given for “${taken.title.slice(0, 80)}”. Paste this article's own address. If it was the other one that was wrong, tell whoever sent you the link.` };
   if (taken) return { ok: false, message: `That address is already the page of “${taken.title.slice(0, 80)}”. Paste this article's own address.` };
   return { ok: true, url };
 }
