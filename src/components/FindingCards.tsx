@@ -134,7 +134,10 @@ export function FindingCards({
 
                 {/* knowledge, unanswered: the interview */}
                 {f.kind === "knowledge" && f.status === "open" && canEdit && (
-                  <form action={answerFindingAction} className="mt-2 flex flex-col gap-2">
+                  // ⚠ Dismiss is a sibling form, never inside this one: a nested form is dropped by the parser and its
+                  // button would send the answers.
+                  <div className="mt-2 flex flex-col gap-2">
+                    <form action={answerFindingAction} className="flex flex-col gap-2">
                     <input type="hidden" name="id" value={f.id} />
                     {questions.map((q, i) => (
                       <label key={i} className="text-xs flex flex-col gap-1">
@@ -145,10 +148,10 @@ export function FindingCards({
                     <div className="flex items-center gap-2 flex-wrap">
                       <SubmitButton className="btn primary sm" pendingText="Saving and writing…">Answer</SubmitButton>
                       <span className="text-micro text-[var(--mute)]">Your answers are saved to the Experts profile, so you&apos;re asked once.</span>
-                      <span className="flex-1" />
-                      <DismissForm id={f.id} />
                     </div>
-                  </form>
+                    </form>
+                    <DismissForm id={f.id} />
+                  </div>
                 )}
 
                 {/* knowledge, answered: the woven proposal, or a retry */}
