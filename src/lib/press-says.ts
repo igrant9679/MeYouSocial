@@ -17,10 +17,33 @@ export function pressSays(to: string, kind: "ok" | "err", text: string): never {
 /** Everything is paused: the AI isn't asked. */
 export const PAUSED_SAYS = "Everything is paused (Settings → Automation), so the AI isn't run — resume to use this.";
 
+/**
+ * Why no AI runs here now, in a sentence: a hold, the pause switch, or a member's missing key. Null when it may.
+ * ⚠ Asked before anything is stored or looked up: the router refuses with an error, which ended on the error page with the
+ * work half done.
+ */
+export async function aiStop(workspaceId: string, kind: "text" | "image" = "text"): Promise<string | null> {
+  const [{ GenerationPausedError, refuseGenerationIfStopped }, { refuseWithoutOwnKey }] = await Promise.all([import("@/lib/governance"), import("@/lib/own-key")]);
+  try {
+    await refuseGenerationIfStopped(workspaceId);
+    await refuseWithoutOwnKey(workspaceId, kind);
+    return null;
+  } catch (e) {
+    if (e instanceof GenerationPausedError) return e.message;
+    throw e;
+  }
+}
+
+/** The same for a pressed button: back to `to` with the reason. */
+export async function stopWithoutAi(workspaceId: string, to: string): Promise<void> {
+  const why = await aiStop(workspaceId);
+  if (why) pressSays(to, "err", why);
+}
+
 /** No AI answered: what didn't happen, then the reason as far as it is known (a refusing provider is named). */
-export async function noAnswerSays(workspaceId: string, outcome: string): Promise<string> {
+export async function noAnswerSays(workspaceId: string, outcome: string, unsure = false): Promise<string> {
   const { whyNoAiReply } = await import("@/lib/llm/provider-health");
-  return `${outcome} ${await whyNoAiReply(workspaceId)}`;
+  return `${outcome} ${await whyNoAiReply(workspaceId, unsure)}`;
 }
 
 /** What a picture or a voice maker said when it failed, short enough to show. */

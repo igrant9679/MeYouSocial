@@ -61,7 +61,12 @@ export async function answerFindingAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/publish");
   if (r.ok && r.unread) redirect(`/blog/${postId}?open=improve&flashErr=${encodeURIComponent(`Saved. ${unreadLine(r.unread)}`)}&${WENT}=1#improve`);
+  if (!r.ok && r.late) redirect(`/blog/${postId}?open=improve&flashErr=${encodeURIComponent(LATE)}&${WENT}=1#improve`);
+  if (!r.ok) pressSays(articleHref(postId, "improve"), "err", `Nothing was saved: ${r.reason}.`);
 }
+
+/** Their words are kept, and the article isn't touched. */
+const LATE = "Somebody answered or dismissed that question while you were writing. Your answer is kept in the Experts profile, where later articles read it; it isn't in this one.";
 
 /** Look for the answers in the company's own site, documents and experts' earlier answers. Fills empty boxes only; saves nothing. */
 export async function lookForAnswersAction(formData: FormData) {
@@ -106,6 +111,8 @@ export async function answerFindingsAction(formData: FormData) {
   let answered = 0;
   let saved = 0;
   let written = 0;
+  let late = 0;
+  let why: string | null = null;
   let unread: string | null = null;
   /** Back to the queue with a sentence, when the form came from it. */
   const toInbox = (kind: "ok" | "err", msg: string) => {
@@ -122,7 +129,7 @@ export async function answerFindingsAction(formData: FormData) {
     if (!answers.some((a) => a.trim())) continue;
     const r = await answerFindingCore(workspace.id, id, answers, { id: user.id, name: user.name ?? null, email: user.email }, String(formData.get(`seen_${id}`) ?? ""));
     answered++;
-    if (r.ok) { saved++; if (r.woven) written++; unread ??= r.unread; }
+    if (r.ok) { saved++; if (r.woven) written++; unread ??= r.unread; why ??= r.why; } else if (r.late) late++;
   }
   if (!postId) { toInbox("err", "Nothing was saved: those questions are no longer open."); return; }
   if (!answered) { toInbox("err", "Nothing was saved: the answer boxes were empty."); return; }
@@ -131,11 +138,13 @@ export async function answerFindingsAction(formData: FormData) {
   revalidatePath(`/blog/${postId}`);
   revalidatePath("/inbox");
   revalidatePath("/publish");
-  if (!saved) toInbox("err", "Nothing was saved: the question had already been answered or dismissed.");
+  if (!saved && !late) toInbox("err", "Nothing was saved: the question had already been answered or dismissed.");
+  const lateLine = late ? ` ${late === 1 ? "One question was" : `${late} questions were`} answered or dismissed by somebody else while you were writing: what you wrote there is kept in the Experts profile only.` : "";
+  if (!saved) toInbox("err", lateLine.trim());
   const what = saved === 1 ? "Answer" : `${saved} answers`;
-  toInbox(unread ? "err" : "ok", (written === saved
+  toInbox(unread || late || why ? "err" : "ok", (written === saved
     ? `${what} saved to the Experts profile, and a passage was written from ${saved === 1 ? "it" : "them"} for the article.`
-    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Improve it.`) + (unread ? ` ${unreadLine(unread)}` : ""));
+    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Improve it.${why ? ` ${why}` : ""}`) + lateLine + (unread ? ` ${unreadLine(unread)}` : ""));
 }
 
 export async function weaveFindingAction(formData: FormData) {
@@ -143,9 +152,9 @@ export async function weaveFindingAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const postId = await findingPost(workspace.id, id);
   if (!postId) return;
-  const woven = await weaveFindingCore(workspace.id, id);
+  const r = await weaveFindingCore(workspace.id, id);
   revalidatePath(`/blog/${postId}`);
-  if (!woven) pressSays(articleHref(postId, "improve"), "err", await noAnswerSays(workspace.id, "The passage wasn't written; the answers are kept."));
+  if (!r.ok) pressSays(articleHref(postId, "improve"), "err", `The passage wasn't written; the answers are kept. ${r.why}`);
   pressSays(articleHref(postId, "improve"), "ok", "The passage is written. Read it, then Apply puts it in the article.");
 }
 

@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { AlertTriangle, KeyRound } from "lucide-react";
+import { AlertTriangle, KeyRound, PauseCircle } from "lucide-react";
 import { TYPED_FAILED } from "@/components/TypedKeeper";
-import { OWN_KEY_SENTENCE, ownKeyKindOf } from "@/lib/own-key-words";
+import { OWN_KEY_SENTENCE, PAUSED_DIGEST, ownKeyKindOf } from "@/lib/own-key-words";
 
 /**
  * A page or a button that failed inside the app keeps the app around it
@@ -16,7 +16,8 @@ import { OWN_KEY_SENTENCE, ownKeyKindOf } from "@/lib/own-key-words";
  * digest (the id in the server's log) is shown, for support.
  *
  * One refusal is known by its digest: a paying member's workspace with no AI
- * key of its own (lib/own-key.ts). Nothing broke, so it says what to do.
+ * key of its own (lib/own-key.ts), and so is AI asked for while the workspace is
+ * paused. Nothing broke, so it says what to do.
  */
 export default function AppError({ error, unstable_retry }: { error: Error & { digest?: string }; unstable_retry: () => void }) {
   const needsKey = ownKeyKindOf(error.digest);
@@ -34,6 +35,23 @@ export default function AppError({ error, unstable_retry }: { error: Error & { d
           <div className="flex flex-wrap gap-2">
             <Link href="/admin/api-keys" className="btn primary">Open Keys</Link>
             <button type="button" className="btn" onClick={() => unstable_retry()}>Back to the page</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (error.digest === PAUSED_DIGEST) {
+    return (
+      <div className="p-6 w-full max-w-2xl">
+        <div className="card flex flex-col gap-3" style={{ borderColor: "var(--amber)" }} role="alert" data-ai-paused>
+          <h1 className="font-mono text-lg font-bold m-0 flex items-center gap-2">
+            <PauseCircle className="w-5 h-5" style={{ color: "var(--amber-on)" }} aria-hidden />
+            This workspace is paused
+          </h1>
+          <p className="text-sm m-0">What you pressed asks the AI, and no AI runs while the workspace is paused. What you already have is untouched. An admin resumes it under Settings → Automation, or the line at the top of the page says what it waits for.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn primary" onClick={() => unstable_retry()}>Back to the page</button>
+            <Link href="/setup/automation" className="btn">Open Automation</Link>
           </div>
         </div>
       </div>

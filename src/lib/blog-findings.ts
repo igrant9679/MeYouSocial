@@ -2,7 +2,7 @@ import { FAQ_WORDS, TAKEAWAY_WORDS } from "@/lib/writing-language";
 import { db } from "@/lib/db";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { getSearchProvider } from "@/lib/search";
-import { isGloballyPaused, writeAudit } from "@/lib/governance";
+import { GenerationPausedError, isGloballyPaused, writeAudit } from "@/lib/governance";
 import { sanitizeRichHtml, unwrapBlockParagraphs } from "@/lib/richtext";
 import { INTAKE_IDS, parseAnswers, selectSmeProfile } from "@/lib/sme";
 import { cleanTitle } from "@/lib/list-marker";
@@ -340,6 +340,9 @@ export async function applyFindingCore(
  * own words and are stored before the model is involved at all. An answer a
  * colleague sent through a link (lib/ask-expert.ts) and nobody changed is kept
  * as theirs, not as the words of the editor who saved it.
+ *
+ * ⚠ Answers to a question somebody else settled while they were being typed are still a person's words: they go to the
+ * Experts profile (`late`) and leave the article alone. They used to be dropped without a word.
  */
 export async function answerFindingCore(
   workspaceId: string,
@@ -348,12 +351,11 @@ export async function answerFindingCore(
   actor: { id: string; name: string | null; email: string },
   /** When the newest link answer the form showed was sent (`lastSent`). */
   seen = "",
-): Promise<{ ok: true; woven: boolean; /** Whose answers came in after the form was drawn and weren't used. */ unread: string | null } | { ok: false; reason: string }> {
+): Promise<{ ok: true; woven: boolean; /** Whose answers came in after the form was drawn and weren't used. */ unread: string | null; /** Why no passage was written, in a sentence. */ why: string | null } | { ok: false; reason: string; /** Kept in the Experts profile only. */ late?: boolean }> {
   const finding = await db.blogFinding.findFirst({ where: { id: findingId, workspaceId } });
-  if (!finding || finding.kind !== "knowledge") return { ok: false, reason: "not a knowledge finding" };
-  if (finding.status !== "open") return { ok: false, reason: `already ${finding.status}` };
+  if (!finding || finding.kind !== "knowledge") return { ok: false, reason: "that question isn't there any more" };
   const post = await db.blogPost.findFirst({ where: { id: finding.postId, workspaceId } });
-  if (!post) return { ok: false, reason: "article not found" };
+  if (!post) return { ok: false, reason: "the article isn't there any more" };
   let questions: FindingQuestion[] = [];
   try { questions = JSON.parse(finding.questions) as FindingQuestion[]; } catch { questions = []; }
   const sent = readSuggested(finding.suggested, questions.length);
@@ -364,16 +366,21 @@ export async function answerFindingCore(
       return { ...q, a, by: saidBy(sent[i], a), from: same?.found && !same.who ? same.by : null };
     })
     .filter((p) => p.a.length > 0);
-  if (pairs.length === 0) return { ok: false, reason: "no answers given" };
+  if (pairs.length === 0) return { ok: false, reason: "the answer boxes were empty" };
+  const now = JSON.stringify(questions.map((_, i) => cleanAnswer(answers[i])));
+  // The same words twice: a second press, or a second tab.
+  if (finding.status !== "open" && finding.answers === now) return { ok: false, reason: "these answers were already saved" };
 
-  await db.blogFinding.update({
-    where: { id: finding.id },
+  // Claimed on its status: of two people pressing at once, one settles the question and the other is late.
+  const claimed = await db.blogFinding.updateMany({
+    where: { id: finding.id, status: "open" },
     data: {
       status: "answered", resolvedById: actor.id,
       // One place per question, "" for a blank: the passage is written from question i and answer i.
-      answers: JSON.stringify(questions.map((_, i) => cleanAnswer(answers[i]))),
+      answers: now,
     },
   });
+  const late = claimed.count === 0;
 
   // Bank the answers where drafting already reads: the Experts profile — the
   // post's own expert, else the best topic match, else a profile for the
@@ -412,29 +419,35 @@ export async function answerFindingCore(
     action: "blog.finding_answered",
     entityType: "blog_post",
     entityId: post.id,
-    meta: { findingId: finding.id, answers: pairs.length, profileId: profile.id, intakeIds: pairs.map((p) => p.intakeId), by: [...new Set(pairs.flatMap((p) => p.by ?? []))], from: [...new Set(pairs.flatMap((p) => p.from ?? []))] },
+    meta: { findingId: finding.id, answers: pairs.length, ...(late ? { late } : {}), profileId: profile.id, intakeIds: pairs.map((p) => p.intakeId), by: [...new Set(pairs.flatMap((p) => p.by ?? []))], from: [...new Set(pairs.flatMap((p) => p.from ?? []))] },
   });
 
-  const woven = await weaveFindingCore(workspaceId, finding.id);
+  if (late) return { ok: false, late, reason: "somebody had already answered or dismissed the question" };
+
+  const w = await weaveFindingCore(workspaceId, finding.id);
   const unread = sent.find((s, i) => s && !s.found && s.at > seen && !saidBy(s, cleanAnswer(answers[i])))?.by ?? null;
-  return { ok: true, woven, unread };
+  return { ok: true, woven: w.ok, unread, why: w.ok ? null : w.why };
 }
 
 /**
  * Turn saved answers into a proposed passage. Separate from answering so a
- * provider blip (mock reply) leaves the answers banked and offers a retry.
+ * provider blip (mock reply) or a pause leaves the answers banked and offers a retry. `why` is a sentence for the person.
  */
-export async function weaveFindingCore(workspaceId: string, findingId: string): Promise<boolean> {
+export async function weaveFindingCore(workspaceId: string, findingId: string): Promise<{ ok: true } | { ok: false; why: string }> {
   const finding = await db.blogFinding.findFirst({ where: { id: findingId, workspaceId } });
-  if (!finding || finding.status !== "answered" || !finding.answers) return false;
+  if (!finding || finding.status !== "answered" || !finding.answers) return { ok: false, why: "The question was settled meanwhile." };
   const post = await db.blogPost.findFirst({ where: { id: finding.postId, workspaceId } });
-  if (!post?.body) return false;
+  if (!post?.body) return { ok: false, why: "The article has no text yet." };
   let questions: FindingQuestion[] = [];
   let answers: string[] = [];
-  try { questions = JSON.parse(finding.questions); answers = JSON.parse(finding.answers); } catch { return false; }
+  try { questions = JSON.parse(finding.questions); answers = JSON.parse(finding.answers); } catch { return { ok: false, why: "The saved answers couldn't be read." }; }
   const headings = [...post.body.matchAll(H2)].map((m) => stripTags(m[1])).filter(Boolean);
   const sent = readSuggested(finding.suggested, questions.length);
 
+  const failed = async (why: string): Promise<{ ok: false; why: string }> => {
+    await db.blogFinding.update({ where: { id: finding.id }, data: { reason: `Answers saved, but no passage was written yet. ${why}`.slice(0, 400) } });
+    return { ok: false, why };
+  };
   const res = await llm.complete({
     purpose: "article.findings",
     model: post.model ?? "",
@@ -457,26 +470,21 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
     maxTokens: 2000,
     timeoutMs: 120_000,
     workspaceId,
-  });
-  if (res.provider === "mock") {
-    await db.blogFinding.update({ where: { id: finding.id }, data: { reason: "Answers saved; the AI provider was unavailable to write the passage — try Weave again." } });
-    return false;
-  }
+  }).catch((e: unknown) => { if (e instanceof GenerationPausedError) return e.message; throw e; });
+  if (typeof res === "string") return failed(res);
+  if (res.provider === "mock") return failed(await (await import("@/lib/llm/provider-health")).whyNoAiReply(workspaceId));
   let parsed: { proposal?: unknown; anchor?: unknown } = {};
   try {
     const m = res.content.match(/\{[\s\S]*\}/);
     parsed = m ? JSON.parse(m[0]) : {};
   } catch { parsed = {}; }
   const proposal = cleanProposal(parsed.proposal);
-  if (!proposal) {
-    await db.blogFinding.update({ where: { id: finding.id }, data: { reason: "Answers saved; the passage came back empty — try Weave again." } });
-    return false;
-  }
+  if (!proposal) return failed("The AI answered, but not with a passage that can be used. Try again.");
   await db.blogFinding.update({
     where: { id: finding.id },
     data: { proposal, anchor: typeof parsed.anchor === "string" ? parsed.anchor.trim().slice(0, 150) || null : finding.anchor, reason: null },
   });
-  return true;
+  return { ok: true };
 }
 
 // ---- Dismiss / add to ideas ------------------------------------------------------

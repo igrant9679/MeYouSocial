@@ -26,7 +26,7 @@ export async function generateOutlineAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   if (await isGloballyPaused(workspace.id)) pressSays(`/blog/${id}`, "err", PAUSED_SAYS);
   const made = await generateOutlineCore(workspace.id, id);
-  if (!made) pressSays(`/blog/${id}`, "err", await noAnswerSays(workspace.id, "No outline was written."));
+  if (!made) pressSays(`/blog/${id}`, "err", await noAnswerSays(workspace.id, "No outline was written.", true));
   revalidatePath(`/blog/${id}`);
   pressSays(`/blog/${id}`, "ok", "The outline is written. It stands under the text.");
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/acl";
+import { stopWithoutAi } from "@/lib/press-says";
 import { db } from "@/lib/db";
 import { readJson, writeJson } from "@/lib/db/json";
 import { llm, modelChoiceProblem } from "@/lib/llm";
@@ -136,6 +137,7 @@ export async function savePlanQuestionsAction(formData: FormData) {
 export async function generateOutlineAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${script.id}?tab=plan`);
 
   const outline = readJson<{ questions?: Record<string, string>; markdown?: string }>(script.outline ?? null, {});
   const audienceKQ = readJson<string[]>(script.channel.audience?.keyQuestions ?? null, []);
@@ -203,6 +205,7 @@ export async function saveOutlineAction(formData: FormData) {
 export async function generateScriptAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${script.id}?tab=script`);
   const outline = readJson<{ markdown?: string }>(script.outline ?? null, {});
 
   if (!outline.markdown) {
@@ -305,6 +308,7 @@ export async function saveBodyAction(formData: FormData): Promise<SaveBodyResult
 export async function humanizeAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${script.id}?tab=script`);
   if (!script.body) return;
 
   const result = await llm.complete({
@@ -345,6 +349,7 @@ export async function improveSelectionAction(formData: FormData) {
   const end = Number(formData.get("end"));
   const instruction = String(formData.get("instruction") ?? "");
   const { script } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${script.id}?tab=script`);
   if (!script.body) return;
   if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return;
 

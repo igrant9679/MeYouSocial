@@ -10,8 +10,8 @@ import { llm, resolveUsableModel } from "@/lib/llm";
 import { cleanTitle } from "@/lib/list-marker";
 import { softLimitProblem } from "@/lib/soft-limits";
 import { NOTHING_MADE_UP } from "@/lib/canvas/prompts";
-import { MESSAGE_MAX, readAttached, tooLongMessage } from "@/lib/chat-attach";
-import { noAnswerSays, pressSays } from "@/lib/press-says";
+import { MESSAGE_MAX, readAllAttached, tooLongMessage } from "@/lib/chat-attach";
+import { noAnswerSays, pressSays, stopWithoutAi } from "@/lib/press-says";
 import { todayRule } from "@/lib/prompt-date";
 import { endAtSentence } from "@/lib/sentence-cut";
 import { getPostingTimeZone } from "@/lib/social/slots";
@@ -46,6 +46,8 @@ export async function postMessageAction(formData: FormData) {
   if (!chat) return;
   if (!content.trim()) pressSays(`/chat/${chat.id}`, "err", "Your message was empty, so nothing was sent.");
   if (content.length > MESSAGE_MAX) pressSays(`/chat/${chat.id}`, "err", tooLongMessage(content.length));
+  // Before the message is kept: a refused one comes back into the box, and each new try stored it again.
+  await stopWithoutAi(workspace.id, `/chat/${chat.id}`);
 
   // Persist user message
   await db.chatMessage.create({
@@ -171,8 +173,8 @@ export async function addChatContextAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const chat = await db.chat.findFirst({ where: { id: String(formData.get("chatId")), channel: { workspaceId: workspace.id } }, select: { id: true } });
   if (!chat) return;
-  const said = readAttached(String(formData.get("ref") ?? ""));
+  const said = readAllAttached(String(formData.get("ref") ?? ""));
   if ("problem" in said) return pressSays(`/chat/${chat.id}`, "err", said.problem);
-  await db.chatContext.create({ data: { chatId: chat.id, kind: said.kind, ref: said.ref } });
+  await db.chatContext.createMany({ data: said.items.map((i) => ({ chatId: chat.id, kind: i.kind, ref: i.ref })) });
   revalidatePath(`/chat/${chat.id}`);
 }

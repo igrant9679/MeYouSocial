@@ -846,9 +846,10 @@ export const TOOLS: Tool[] = [
       if (answeredBy(readSuggested(f.suggested, 3))) return `refused: a colleague answered this through a link, and those answers have to be read first. The person reads and saves them at /blog/${f.postId}?open=improve`;
       const [{ answerFindingCore }, { advanceIfReadyCore }] = await Promise.all([import("@/lib/blog-findings"), import("@/lib/blog-gates")]);
       const u = await db.user.findUnique({ where: { id: ctx.userId }, select: { id: true, name: true, email: true } });
-      await answerFindingCore(ctx.workspaceId, f.id, answers, { id: ctx.userId, name: u?.name ?? null, email: u?.email ?? "" });
+      const r = await answerFindingCore(ctx.workspaceId, f.id, answers, { id: ctx.userId, name: u?.name ?? null, email: u?.email ?? "" });
       const moved = await advanceIfReadyCore(ctx.workspaceId, f.postId, "answered a question (assistant)");
-      return `answered and woven in${moved ? "; the article advanced to final approval" : ""}`;
+      if (!r.ok) return r.late ? "too late: somebody had already answered or dismissed that question. The words are kept in the Experts profile, not in this article" : `nothing was saved: ${r.reason}`;
+      return `${r.woven ? "answered, and a passage is written for the article (it waits under Improve it until somebody applies it)" : `the answers are saved, but no passage was written: ${r.why}`}${moved ? "; the article advanced to final approval" : ""}`;
     },
   },
   {

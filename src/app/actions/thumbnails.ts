@@ -11,7 +11,7 @@ import { readJson, writeJson } from "@/lib/db/json";
 import { stripListMarker } from "@/lib/list-marker";
 import { monthStartUtc, softLimitProblem } from "@/lib/soft-limits";
 import { placeholderProblem } from "@/lib/studio-ai";
-import { failureSays, pressSays } from "@/lib/press-says";
+import { failureSays, pressSays, aiStop, stopWithoutAi } from "@/lib/press-says";
 
 /** The channel's thumbnail brand settings as one prompt line (VID-13), or "". */
 function brandLine(config: string | null): string {
@@ -44,6 +44,7 @@ export async function brainstormThumbnailsAction(formData: FormData) {
 
   const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
   if (!channel) return;
+  await stopWithoutAi(workspace.id, "/thumbnails");
   const limit = (await softLimitProblem("thumbnail", workspace.id, user.id)) ?? (await channelCapProblem(channel));
   if (limit) (await import("next/navigation")).redirect(`/thumbnails?flashErr=${encodeURIComponent(limit)}`);
   const brand = brandLine(channel.thumbnailConfig);
@@ -143,6 +144,8 @@ export async function renderThumbnailAction(formData: FormData) {
   revalidatePath(`/thumbnails/${thumb.id}`);
 }
 
+/** Where "Copy a thumbnail's style" stands: the bare page opens the other form, and what was typed is gone. */
+const CLONE = "/thumbnails?mode=clone";
 const cloneSchema = z.object({
   channelId: z.string(),
   title: z.string().min(1).max(200),
@@ -156,12 +159,14 @@ export async function cloneThumbnailAction(formData: FormData) {
     title: formData.get("title"),
     referenceUrl: formData.get("referenceUrl"),
   });
-  if (!parsed.success) return pressSays("/thumbnails?mode=clone", "err", "Nothing was drawn: give the thumbnail to copy (a link of up to 2,000 characters) and a title of up to 200.");
+  if (!parsed.success) return pressSays(CLONE, "err", "Nothing was drawn: give the thumbnail to copy (a link of up to 2,000 characters) and a title of up to 200.");
   const { workspace, user } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: parsed.data.channelId, workspaceId: workspace.id } });
   if (!channel) return;
+  const stopped = await aiStop(workspace.id, "image");
+  if (stopped) pressSays(CLONE, "err", stopped);
   const limit = (await softLimitProblem("thumbnail", workspace.id, user.id)) ?? (await channelCapProblem(channel));
-  if (limit) (await import("next/navigation")).redirect(`/thumbnails?flashErr=${encodeURIComponent(limit)}`);
+  if (limit) pressSays(CLONE, "err", limit);
 
   // ── Actually LOOK at the reference ────────────────────────────────────────
   // This used to hand the URL to llm.complete() as a plain string. A text model
@@ -196,7 +201,7 @@ export async function cloneThumbnailAction(formData: FormData) {
     referenceUrl: parsed.data.referenceUrl,
     workspaceId: workspace.id,
   }).catch((e: unknown) => { failed = e; return null; });
-  if (!img) return pressSays("/thumbnails", "err", failureSays("The thumbnail wasn't made.", failed));
+  if (!img) return pressSays(CLONE, "err", failureSays("The thumbnail wasn't made.", failed));
 
   // Recorded so the UI can distinguish a real style match from a title-only
   // render. Without this the two are indistinguishable on screen, which is how

@@ -98,6 +98,18 @@ try {
   await takeAnswers(shareToken((await make()).id), boxes({ [`${f4.id}:1`]: "From Kira." }));
   const stale = await answerFindingCore(ws.id, f4.id, ["", "Mine instead."], eddie);
   check("answers that came in after the form was drawn are said", stale.ok && stale.unread === "Kira", stale);
+  const f5 = await finding(post.id, ws.id, "Two at once", asks("Which?"));
+  const two = await Promise.all([answerFindingCore(ws.id, f5.id, ["The blue one."], eddie), answerFindingCore(ws.id, f5.id, ["The red one."], eddie)]);
+  const kept = (await db.smeProfile.findFirstOrThrow({ where: { workspaceId: ws.id } })).answers;
+  check("⚠ two answer the same question at once: one settles it, the other is told, and both are kept", two.filter((r) => r.ok).length === 1 && two.some((r) => !r.ok && r.late) && (kept.includes("The blue one.") || kept.includes("The red one.")), two);
+  await answerFindingCore(ws.id, f5.id, ["The green one."], eddie);
+  const again = await answerFindingCore(ws.id, f5.id, [JSON.parse((await db.blogFinding.findUniqueOrThrow({ where: { id: f5.id } })).answers!)[0]], eddie);
+  check("a late answer goes to the Experts profile, the same words twice don't", (await db.smeProfile.findFirstOrThrow({ where: { workspaceId: ws.id } })).answers.includes("The green one.") && !again.ok && !again.late, again);
+  await db.automationState.upsert({ where: { workspaceId: ws.id }, create: { workspaceId: ws.id, globalPause: true }, update: { globalPause: true } });
+  const f6 = await finding(post.id, ws.id, "While paused", asks("When?"));
+  const stopped = await answerFindingCore(ws.id, f6.id, ["On a Tuesday."], eddie);
+  const card = await db.blogFinding.findUniqueOrThrow({ where: { id: f6.id } });
+  check("⚠ everything paused: the answer is saved and the reason said, never an error", stopped.ok && !stopped.woven && /paused/.test(stopped.why ?? "") && card.status === "answered" && /paused/.test(card.reason ?? ""), [stopped, card.reason]);
   check("a blank keeps its place", (await db.blogFinding.findUniqueOrThrow({ where: { id: f4.id } })).answers === JSON.stringify(["", "Mine instead."]));
 } finally {
   await db.workspace.deleteMany({ where: { id: { in: [ws.id, other.id] } } });

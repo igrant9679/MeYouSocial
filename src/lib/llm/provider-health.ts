@@ -135,7 +135,7 @@ export function describeRefusal(r: Pick<ProviderRefusal, "provider" | "kind" | "
  * Google credits ran out, and every question got the same wrong answer. Named
  * refusal first, then no key at all, then a provider that just didn't answer.
  */
-export async function whyNoAiReply(workspaceId: string | undefined): Promise<string> {
+export async function whyNoAiReply(workspaceId: string | undefined, /** The caller can't tell no answer from one it couldn't use. */ unsure = false): Promise<string> {
   if (workspaceId) {
     const { ownKeyStop } = await import("@/lib/own-key");
     const stop = await ownKeyStop(workspaceId);
@@ -146,5 +146,6 @@ export async function whyNoAiReply(workspaceId: string | undefined): Promise<str
   const { getApiKey } = await import("./keys");
   const keyed = await Promise.all(WRITERS.map((p) => getApiKey(p, workspaceId).then(Boolean, () => false)));
   if (!keyed.some(Boolean)) return "This workspace has no AI key — add one under Settings → Keys.";
+  if (unsure) return "The AI didn't answer, or its answer couldn't be used. Try again in a minute.";
   return "The AI provider didn't answer just now (it timed out or returned an error) — try again in a minute.";
 }

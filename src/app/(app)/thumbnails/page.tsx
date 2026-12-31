@@ -90,7 +90,7 @@ export default async function ThumbnailsPage({ searchParams }: { searchParams: P
           {!editor ? (
             <p className="text-sm text-[var(--mute)] m-0" data-read-only>Making thumbnails is for editors — the ones made so far are beside this.</p>
           ) : clone ? (
-            <form action={cloneThumbnailAction} className="flex flex-col gap-3">
+            <form data-keep={`thumb-copy:${active.id}`} action={cloneThumbnailAction} className="flex flex-col gap-3">
               <input type="hidden" name="channelId" value={active.id} />
               {/* Was: "We'll analyze palette, typography, composition, and render a
                   new thumbnail." The analysis is real; the render is not, and
@@ -115,7 +115,7 @@ export default async function ThumbnailsPage({ searchParams }: { searchParams: P
               <div><SubmitButton className="btn primary">Draw it in this style</SubmitButton></div>
             </form>
           ) : (
-            <form action={brainstormThumbnailsAction} className="flex flex-col gap-3">
+            <form data-keep={`thumb-ideas:${active.id}`} action={brainstormThumbnailsAction} className="flex flex-col gap-3">
               <input type="hidden" name="channelId" value={active.id} />
               <p className="text-sm text-[var(--mute)] m-0 flex items-start gap-1.5">
                 <span>

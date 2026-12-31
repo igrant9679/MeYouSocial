@@ -1,3 +1,4 @@
+import { PAUSED_DIGEST } from "@/lib/own-key-words";
 import { db } from "@/lib/db";
 
 /**
@@ -80,6 +81,8 @@ export async function pausedWorkspaceIds(): Promise<string[]> {
  * before this only the paths that remembered to ask honoured it (audit ENG-03).
  */
 export class GenerationPausedError extends Error {
+  /** Next hides an error's words in production and keeps this: the error page says what stopped it (app/(app)/error.tsx). */
+  readonly digest: string = PAUSED_DIGEST;
   constructor() {
     super("This workspace is paused (Settings → Automation), so no AI generation runs. Resume it there first.");
     this.name = "GenerationPausedError";

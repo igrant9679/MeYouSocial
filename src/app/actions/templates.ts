@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
+import { stopWithoutAi } from "@/lib/press-says";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { youtubeFor } from "@/lib/youtube";
@@ -32,6 +33,7 @@ export async function cloneTemplateAction(formData: FormData) {
   const { workspace } = await requireRole("EDITOR");
   const channel = await db.channel.findFirst({ where: { id: channelId, workspaceId: workspace.id } });
   if (!channel) return;
+  await stopWithoutAi(workspace.id, `/channels/${channelId}/templates`);
 
   // Pull transcripts for each reference. A video link is THAT video (VID-14:
   // watch?v=… was read as the handle "@watch"); a channel or handle is its

@@ -12,6 +12,7 @@ import { spokenWords } from "@/lib/script-outline";
 import { RESEARCH_DEPTHS } from "@/lib/canvas/builder-const";
 import { cleanTitle } from "@/lib/list-marker";
 import { STUDIO_TIMEOUT_MS, placeholderProblem, templateBlock } from "@/lib/studio-ai";
+import { stopWithoutAi } from "@/lib/press-says";
 import { passStamp } from "@/lib/provenance";
 import type { LLMResponse } from "@/lib/llm";
 import { inventedIn } from "@/lib/draft-claims";
@@ -136,6 +137,7 @@ export async function setBuilderFrameAction(formData: FormData) {
 export async function suggestBuilderTitlesAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script, state } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${scriptId}/builder`);
   const completion = await llm.complete({
     purpose: "script.builder",
     model: script.model ?? script.channel.defaultModel ?? "",
@@ -166,6 +168,7 @@ export async function pickBuilderTitleAction(formData: FormData) {
 export async function suggestBuilderHooksAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script, state } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${scriptId}/builder`);
   const completion = await llm.complete({
     purpose: "script.builder",
     model: script.model ?? script.channel.defaultModel ?? "",
@@ -203,6 +206,7 @@ export async function setBuilderPayoffsAction(formData: FormData) {
 export async function generateBuilderDraftAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script, state } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${scriptId}/builder`);
   const templateName = templateBlock(script.template);
 
   // Build a planned outline from payoffs.
@@ -254,6 +258,7 @@ export async function regenerateBuilderSectionAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const sectionIndex = Number(formData.get("index"));
   const { script, state } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${scriptId}/builder`);
   if (!state.sections[sectionIndex]) return;
 
   const section = state.sections[sectionIndex];
@@ -307,6 +312,7 @@ export async function regenerateBuilderSectionAction(formData: FormData) {
 export async function generateBuilderPublishAction(formData: FormData) {
   const scriptId = String(formData.get("scriptId"));
   const { script, state } = await load(scriptId);
+  await stopWithoutAi(script.channel.workspaceId, `/scripts/${scriptId}/builder`);
   const backed = await backedScript(script.channel.workspaceId, scriptId);
 
   const completion = await llm.complete({

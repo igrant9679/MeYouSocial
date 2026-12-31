@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
+import { aiStop } from "@/lib/press-says";
 import { db } from "@/lib/db";
 import { readJson, writeJson } from "@/lib/db/json";
 import { llm } from "@/lib/llm";
@@ -58,6 +59,8 @@ export async function borrowVoiceAction(formData: FormData) {
   if (!channel) return;
 
   const fail = (m: string): never => redirect(`/channels/${channelId}/voice?err=${encodeURIComponent(m)}`);
+  const stopped = await aiStop(workspace.id);
+  if (stopped) fail(stopped);
   // Look up the channel and read what YouTube shares about its videos.
   const source = await youtubeFor(workspace.id).findChannel(handle);
   if (!source) redirect(`/channels/${channelId}/voice?error=notfound`);
@@ -217,6 +220,8 @@ const voiceBack = (channelId: string, voiceId: string, msg: string, ok = false):
 async function retrainVoice(opts: { channelId: string; voiceId: string; workspaceId: string; userId: string; ask: string; label: string; trainedFrom?: string }) {
   const profile = await db.voiceProfile.findFirst({ where: { id: opts.voiceId, channelId: opts.channelId, channel: { workspaceId: opts.workspaceId } }, include: { channel: { select: { defaultModel: true } } } });
   if (!profile) return;
+  const stopped = await aiStop(opts.workspaceId);
+  if (stopped) voiceBack(opts.channelId, profile.id, stopped);
   const { jsonObjectFrom, saveVersion, voiceSnapshot } = await import("@/lib/profile-versions");
   const before = voiceSnapshot(profile.data);
   const samples = readJson<Sample[]>(profile.samples, []);
@@ -311,6 +316,8 @@ export async function generateVoicePreviewAction(formData: FormData) {
     include: { channel: true },
   });
   if (!profile) return;
+  const stopped = await aiStop(workspace.id);
+  if (stopped) voiceBack(channelId, profile.id, stopped);
 
   const current = readJson<Record<string, unknown>>(profile.data, {});
   const sample = await llm.complete({

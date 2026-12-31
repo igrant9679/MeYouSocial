@@ -7011,7 +7011,11 @@ briefs, the draft button, the voiceover and others ended in a bare `return;`: pa
 - An article that can't move on names the required checks that fail.
 - ⚠ **A form that refuses what was typed says so**: no action ends a failed `safeParse` with a bare `return;` (the eval reads for it). A chat message over 10,000 characters and pasted text over 4,000 vanished.
 - What is attached to a script's chat is read from what was typed (`readAttached`, `lib/chat-attach.ts`): a link, else words with their lines kept. An item comes off through the delete registry (`chatContext`), which leaves the uploaded file under Research.
-- ⚠ Saving a WordPress connection that fails its test never replaces one that works (`connectWordPressAction`), and says why in words (`refusedLine`, `lib/wordpress.ts`).
+- ⚠ A WordPress connection is stored only when its test passes (`connectWordPressAction`): every "is a website connected?" asks whether a row exists, so one that never worked told whoever puts articles up by hand that there was nothing to do. A refusal says why (`refusedLine`) and gives back the address and username, never the password (`WpConnectForm`).
+- ⚠ **Ask whether AI may run before anything is stored, looked up or asked** (`aiStop`, `stopWithoutAi`: the pause, a hold, a member's missing key). The router refuses with an error: thirteen buttons ended on the error page, a chat message was stored once per try, and saving three answers stopped after the first. The eval reads every action that calls `llm.complete`. What slips through carries `PAUSED_DIGEST`, which the error page knows.
+- ⚠ **An answer to a question somebody settled meanwhile is kept** (`answerFindingCore`, `late`): in the Experts profile, not in the article, and said. The question is claimed on its status, so two presses at once have one winner. The same words twice are not banked twice.
+- `weaveFindingCore` returns why no passage was written; a core that can't tell no answer from an unusable one passes `unsure` to `noAnswerSays`, which then doesn't blame the provider.
+- Pasted into a script's chat, a list of links is one item each and a link shared with a few words goes in beside them (`readAllAttached`).
 - The script chat and Elsie's channel brief are told the voice by `voiceForWriter`, never the stored JSON; the chat is told the date (`todayRule`).
 
 ## One link can cover several articles — 2026-12-31
@@ -7029,4 +7033,8 @@ finished ones for one web person, took a link and a message each. `lib/link-grou
   someone put it on the public site. The press checks each article again (`othersToAsk`, `othersToHandOff`) and names what it left out.
 - Offered: this workspace's articles that nobody has a link for. A question a colleague already answered isn't asked of another.
 - A page opened from the list (`?from=list`) isn't another opening; one opening counts for every article the link covers.
-- The 50 open links a workspace may have are counted by article.
+- The 50 open links a workspace may have are counted by article; deleting an article turns its links off (`closeArticleLinks`).
+- ⚠ The admin's message and "covers" line name what the reader will find (`groupsOf`): not an article whose questions were closed, nor one that is live. `partsOf` says "Not ready yet" for whatever `cantHandOff` refuses.
+- With nothing to do now but something still being finished, the page says to keep the link (`leftIn`); "doesn't open" is only for a link that covers nothing.
+- ⚠ An address already given for another article is refused, before anyone marked that one as published (`takeLive`): with several articles in one link it is still on the clipboard.
+- A finished article that states something nobody has a source for says so in the Inbox and beside its tick (`UnsourcedNote`, `Other.bare`).

@@ -27,7 +27,7 @@ export async function createVideoPackageAction(formData: FormData) {
   const to = articleHref(blogPostId, "going");
   if (await isGloballyPaused(workspace.id)) pressSays(to, "err", PAUSED_SAYS);
   const made = await packageVideoCore(workspace.id, blogPostId);
-  if (!made) pressSays(to, "err", await noAnswerSays(workspace.id, "No storyboard was written."));
+  if (!made) pressSays(to, "err", await noAnswerSays(workspace.id, "No storyboard was written.", true));
   revalidatePath("/videos");
   revalidatePath(`/blog/${blogPostId}`);
   pressSays(to, "ok", "The storyboard is written and waits under Video → Renders.");

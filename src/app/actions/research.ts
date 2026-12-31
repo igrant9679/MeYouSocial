@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
+import { aiStop } from "@/lib/press-says";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { getSearchProvider } from "@/lib/search";
@@ -57,6 +58,8 @@ export async function deepResearchAction(formData: FormData) {
   // into the box (2026-12-05): it was a person's typing, and a provider's bad
   // minute shouldn't cost it.
   const refuse = (why: string): never => redirect(withNotice(deepResearchHref(channelId, { q: question }), "flashErr", why));
+  const stopped = await aiStop(workspace.id);
+  if (stopped) refuse(stopped);
   const notReached: string[] = [];
 
   // 1) Quick search for primary sources. ⚠ A provider that refuses (a spent

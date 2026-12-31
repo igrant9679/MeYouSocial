@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
+import { stopWithoutAi } from "@/lib/press-says";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { readJson, writeJson } from "@/lib/db/json";
@@ -70,6 +71,7 @@ export async function generatePromoAction(formData: FormData) {
     include: { channel: true },
   });
   if (!script) return;
+  await stopWithoutAi(workspace.id, `/scripts/${script.id}/publish`);
 
   // Without what the script states and nobody has backed: a promotion post would carry it further.
   const backed = await (await import("@/lib/script-claims-run")).backedScript(workspace.id, script.id);

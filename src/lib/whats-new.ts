@@ -45,6 +45,13 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-nothing-lost",
+    date: "2026-12-31",
+    title: "Paused buttons say so, and a late answer is kept",
+    body: "While everything is paused, writing a script, an outline, a thumbnail or a chat reply ended on an error page. Now you stay where you are, the line at the top says why, and your words are still there. If somebody answers a question while you are writing your own answer, yours goes to the Experts profile instead of getting lost. A finished article waiting for your website now shows what it states without a source.",
+    href: "/inbox",
+  },
+  {
     id: "2026-12-31-one-link",
     date: "2026-12-31",
     title: "One link for several articles",

@@ -24,6 +24,8 @@ export const OWN_KEY_SENTENCE: Record<OwnKeyKind, string> = {
 
 /** An error's `digest` survives to the browser in production, where its message doesn't — so the error page can say why. */
 const DIGEST = "OWN_KEY_NEEDED:";
+/** The digest of a refusal because the workspace is paused or on hold. */
+export const PAUSED_DIGEST = "mys-paused";
 export const ownKeyDigest = (kind: OwnKeyKind): string => `${DIGEST}${kind}`;
 export function ownKeyKindOf(digest: string | undefined): OwnKeyKind | null {
   // Next may add its own "@code" after a digest it keeps.
