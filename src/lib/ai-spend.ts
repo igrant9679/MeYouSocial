@@ -47,6 +47,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   "article.claims": "Checking a fresh draft for made-up claims",
   "article.translate": "Articles in another language",
   "article.newsletter": "Newsletter emails from articles",
+  "article.slides": "Slides from articles",
   keywords: "Keywords",
   "social.draft": "Social drafts",
   "social.reply": "Reply drafts in Engage",

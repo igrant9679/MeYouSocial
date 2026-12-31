@@ -7038,3 +7038,23 @@ finished ones for one web person, took a link and a message each. `lib/link-grou
 - With nothing to do now but something still being finished, the page says to keep the link (`leftIn`); "doesn't open" is only for a link that covers nothing.
 - ⚠ An address already given for another article is refused, before anyone marked that one as published (`takeLive`): with several articles in one link it is still on the clipboard.
 - A finished article that states something nobody has a source for says so in the Inbox and beside its tick (`UnsourcedNote`, `Other.bare`).
+
+## Slides to swipe, made from an article — 2026-12-31
+
+The owner's "What's the next enhancement? Choose it yourself and build it.": Publisher could send a PDF to LinkedIn and up to
+ten pictures elsewhere, but nobody could make them in it. `lib/slides-text.ts` (pure, `npm run eval:slides`; a folder as
+argument writes the pictures to look at), `lib/images/slides.ts` (the drawing), `lib/slides.ts` (`npm run eval:slides-db`,
+throwaway DB only), `SlidesCard.tsx`, `/api/blog/<id>/slides/<n>.jpg` and `/slides.pdf` (members of the workspace only).
+
+- The slides are words in `BlogPost.slides`; pictures are drawn from them on each request. Files are stored only when a draft is made.
+- ⚠ Written on a person's press, never by the engine, from `backedBody` / `backedTitle`: a claim nobody sourced never reaches the writer.
+- ⚠ A write to `slides` never moves the article's `updatedAt`, and a save names the version it changed (`at`): an older one is refused.
+  Words typed while new ones were being written become the ones before.
+- ⚠ No image model. A letter the server's font doesn't have would be drawn as an empty box, so such slides are refused (`drawable`, `lib/images/social-frame.ts`).
+- The count stands top left: Instagram prints its own over the top right corner.
+- One draft per set of slides: `externalId` is `slides:<article>:<hash of what is drawn and said>`, so two presses make one post.
+  The draft is held by the person who made it (the engine never queues it) and follows the approval rule. A draft with
+  earlier slides stays, and the notice says so.
+- Who gets what is `slideLegs`: LinkedIn the PDF, a network whose `PICTURE_NETWORKS` limit fits the pictures, the rest named with why.
+- ⚠ More than 4 pictures on X or Bluesky is a `legProblem`: ticked by hand in the editor, it is refused before the send.
+- A post's previews show up to 10 files; they stopped at 4, and an eight-picture post said "1/4".

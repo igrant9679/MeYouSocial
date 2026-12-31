@@ -3,6 +3,9 @@ import { NewsletterCard } from "./NewsletterCard";
 import { emailSentence, emailVisitsForPost } from "@/lib/email-visits";
 import { inkOn, normHex } from "@/lib/images/social-frame";
 import { EMAIL_COLOR, readNewsletter } from "@/lib/newsletter-text";
+import { postOfSlides } from "@/lib/slides";
+import { readStored as readSlides } from "@/lib/slides-text";
+import { SlidesCard } from "./SlidesCard";
 import { SourceFinder } from "@/components/SourceFinder";
 import { TakeOut } from "@/components/TakeOut";
 import { outLine, takenOutOf } from "@/lib/draft-claims";
@@ -463,6 +466,8 @@ export default async function BlogPostPage({
   };
   const words = wordsIn(post.body);
   const newsletter = readNewsletter(post.newsletter);
+  const slides = readSlides(post.slides);
+  const slidesPost = slides ? await postOfSlides(workspace.id, post) : null;
   const fromEmail = newsletter && post.publishedUrl ? emailSentence(await emailVisitsForPost(post.id, workspace.id)) : null;
   const emailColor = normHex(brand.primaryColor) ?? EMAIL_COLOR;
   // Download HTML in Going out at final approval, unless the head already offers it with the by-hand publish.
@@ -812,6 +817,13 @@ export default async function BlogPostPage({
               noLink={post.retiredAt ? "This article was retired, so there is no page to link to and the email can't be copied." : post.status === "published" ? "This article is published, but Publisher has no address for it. An admin can add it under Going out; then you can copy the email." : "The article has no address yet, so the link would go nowhere. You can copy the email once the article is live."}
               revising={post.status !== "published" && !!post.publishedUrl}
               source={bodyHash(post.body)} visits={fromEmail} editor={editor} colors={{ bg: emailColor, ink: inkOn(emailColor) }}
+            />
+          )}
+
+          {post.body && (editor || slides) && (
+            <SlidesCard
+              postId={post.id} stored={slides} article={{ title: post.title, body: post.body }} live={!!post.publishedUrl && !post.retiredAt}
+              source={bodyHash(post.body)} editor={editor} made={slidesPost}
             />
           )}
 

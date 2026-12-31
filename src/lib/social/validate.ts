@@ -21,6 +21,7 @@ import { formatSeconds } from "@/lib/media-probe";
  * (TikTok forbids a default), text past the network's own limit, and X's
  * video rules (E-SOC-08): one video on its own, at most 2 minutes 20 seconds —
  * the length checked only when it was measured (`videosAmong`), never guessed;
+ * more than 4 pictures on X or Bluesky;
  * and a Trial reel that isn't one video, which Instagram would post to followers.
  */
 
@@ -93,6 +94,10 @@ export function legProblem(leg: LegInput, post: { text: string; mediaKeys: strin
   }
   if ((net?.requiresMedia || sub?.requiresMedia) && media.length === 0) {
     return `${label}${sub ? ` ${sub.label}` : ""} needs an image — attach one, or deselect ${label}.`;
+  }
+  // Slides from an article are up to 10 pictures (lib/slides.ts); these two take 4 in a post.
+  if (["twitter", "bluesky"].includes(leg.provider.toLowerCase()) && !hasVideo && media.length > 4) {
+    return `${label} takes 4 pictures in a post, and this one has ${media.length}. Customize the ${label} media, or deselect ${label}.`;
   }
   // X: a video goes on its own, and no longer than 2:20 (its documented limit for standard accounts).
   if (net?.provider === "twitter" && hasVideo) {

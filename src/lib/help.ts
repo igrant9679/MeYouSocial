@@ -999,6 +999,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["newsletter", "email", "subscribers", "mailing list", "mailchimp", "constant contact", "hubspot", "subject line"],
       },
       {
+        q: "Can Publisher make a carousel from an article?",
+        a: "Yes. Open the article, unfold **Slides to swipe** under the text and press **Write the slides**. Up to a minute later you have a cover, the main points one to a slide, and the words that go above them in the post. They are drawn with the logo, colours and address from **Brand**.\n\n· **Change anything.** Type in a slide's boxes, move it with the arrows, take it out, or add one: 3 to 10 slides. Changes are saved when you leave the box. Press a slide to see it full size.\n· **Make a draft post** puts them in one post for your connected accounts and opens it. Nothing is sent until you choose when. LinkedIn gets a PDF people swipe through; Instagram, Facebook and Threads get pictures.\n· **What is left out is named.** X and Bluesky take 4 pictures in a post, so they are left out when there are more slides; YouTube takes only videos.\n· **Link.** Once the article is live, its address goes under the words, except on Instagram. Before that there is no link.\n· **Download the PDF** gives you the file, for an email or a meeting.\n· They use only what the article says. A claim marked **[NEEDS SOURCE]** is left out, and a figure that isn't in the article is listed for you to check.\n· A post keeps the slides it was made from. If you change them later, make a new draft and delete the earlier one.\n· Slides can't be drawn in every alphabet: for a language such as Chinese or Arabic the card says so and makes nothing.",
+        links: [{ label: "Articles →", href: "/blog" }],
+        tags: ["carousel", "slides", "swipe", "pdf", "linkedin document", "instagram carousel", "slideshow", "pictures", "infographic"],
+      },
+      {
         q: "Can we use our own logo and colors?",
         a: "Settings → **Workspace** → *Branding*: pick an accent color (presets or any hex) and upload a logo. The whole app chrome — buttons, active states, sidebar mark and menu — re-tints for members of your workspace only; other companies keep their own look. Note this styles the **app**; the brand used in generated content lives separately on Brand (colours, logo, frame) and under Brand → Tone & motifs (tone).",
         links: [{ label: "Settings → Workspace →", href: "/admin/settings" }],

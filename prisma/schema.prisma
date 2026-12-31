@@ -322,6 +322,7 @@ model BlogPost {
   translationOfId    String?
   translationNote    String?   // JSON: the text it was made from, and figures to check
   newsletter         String?   // JSON: the email to subscribers written from it (lib/newsletter-text.ts); never sent from here
+  slides             String?   // JSON: slides people swipe through, written from it (lib/slides-text.ts); a press makes a draft post of them
   // When full autonomy's auto-review last worked on this article. The review
   // window takes the least recently reviewed first, so articles it can't clear
   // no longer fill the window for good (audit ART-08).
@@ -2740,7 +2741,8 @@ model SocialPost {
   heldById           String?
   // Producer Studio's export this post was sent from (`producer:<exportId>`, 2026-12-11): a second send of the
   // same export answers with this post instead of making another (lib/producer-intake.ts). An article's Social variant is
-  // `social-variant:<variantId>` (2026-12-12): one variant, one post (lib/social/variant-share.ts).
+  // `social-variant:<variantId>` (2026-12-12): one variant, one post (lib/social/variant-share.ts). An article's slides are
+  // `slides:<blogPostId>:<hash>` (2026-12-31): the same slides, one post (lib/slides.ts).
   externalId         String?
   // The brand check's last answer (lib/social/brand-check.ts `BrandCheck` as JSON): what was read, and the rules it
   // breaks. Null = not read yet.

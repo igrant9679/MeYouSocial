@@ -72,7 +72,7 @@ export function inkOn(bg: string): string {
 }
 
 /** Mix toward black (amount < 0) or white (amount > 0). */
-function shade(hex: string, amount: number): string {
+export function shade(hex: string, amount: number): string {
   const t = amount < 0 ? 0 : 255;
   const p = Math.abs(amount);
   return `#${rgb(hex).map((c) => Math.round(c + (t - c) * p).toString(16).padStart(2, "0")).join("")}`;
@@ -137,7 +137,7 @@ export function fitHeadline(s: string, start: number, min: number, maxW: number,
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function textEl(s: string, x: number, y: number, size: number, fill: string, opts: { bold?: boolean; anchor?: "start" | "end" | "middle"; opacity?: number } = {}): string {
+export function textEl(s: string, x: number, y: number, size: number, fill: string, opts: { bold?: boolean; anchor?: "start" | "end" | "middle"; opacity?: number } = {}): string {
   return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${size.toFixed(1)}" font-weight="${opts.bold ? 700 : 400}" fill="${fill}"${opts.opacity != null ? ` fill-opacity="${opts.opacity}"` : ""} text-anchor="${opts.anchor ?? "start"}">${esc(s)}</text>`;
 }
 
@@ -203,10 +203,10 @@ function iconEl(net: string, cx: number, cy: number, d: number, disc: string, ma
 
 // ── the frame ─────────────────────────────────────────────────────────────────────────────────────────
 
-type Placed = { svg: string[]; logo: { input: Buffer; left: number; top: number } | null };
+export type Placed = { svg: string[]; logo: { input: Buffer; left: number; top: number } | null };
 
 /** The footer strip, drawn into `svg` (and the logo placed) for a canvas of W×H. */
-async function footer(input: FrameInput, W: number, H: number, s: number, bg: string, accent: string, out: Placed): Promise<void> {
+export async function footer(input: FrameInput, W: number, H: number, s: number, bg: string, accent: string, out: Placed): Promise<void> {
   const fh = Math.round(118 * s);
   const pad = Math.round(52 * s);
   const top = H - fh;

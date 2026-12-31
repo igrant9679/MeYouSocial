@@ -75,6 +75,7 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   "article.claims": "standard",
   "article.translate": "standard",
   "article.newsletter": "standard",
+  "article.slides": "standard",
   "social.draft": "standard",
   "social.reply": "standard", // ⚠ never Light: it reads what a customer wrote, and DeepSeek is Light-only
   captions: "standard",
