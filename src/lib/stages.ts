@@ -161,7 +161,7 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
     tabs: ({ channelId, studio }) =>
       studio
         ? [
-            { href: channelId ? `/channels/${channelId}/scripts` : "/scripts", label: "Scripts", also: ["/scripts", "/channels/*/scripts"] },
+            { href: channelId ? `/channels/${channelId}/scripts` : "/scripts", label: "Scripts", also: ["/scripts", "/chat", "/channels/*/scripts"] },
             { href: "/thumbnails", label: "Thumbnails" },
             // "Renders", not "Videos": the stage is Video, and this page is the renders.
             { href: "/videos", label: "Renders" },
@@ -339,13 +339,14 @@ export function stageFor(pathname: string): (typeof STAGE_HREFS)[number] | null 
   // other clauses for clarity; /admin is not a STAGE_HREF, so no collision.
   if (/^\/admin(\/|$)/.test(p)) return "/setup";
   if (/^\/blog\/(brand|organization)(\/|$)/.test(p)) return "/brand";
-  if (/^\/(intel|chat)(\/|$)/.test(p) || /^\/channels\/[^/]+\/(competitors|research)(\/|$)/.test(p)) return "/research";
+  if (/^\/intel(\/|$)/.test(p) || /^\/channels\/[^/]+\/(competitors|research)(\/|$)/.test(p)) return "/research";
   if (/^\/blog\/(keywords|experts)(\/|$)/.test(p) || /^\/channels\/[^/]+\/ideas(\/|$)/.test(p)) return "/ideas";
   // /social/approvals is Distribute's since 2026-11-18 — it falls to the /social rule below with the other post pages.
   if (/^\/website(\/|$)/.test(p)) return "/publish";
   if (/^\/(reports|insights|youtube)(\/|$)/.test(p) || /^\/blog\/(analytics|report)(\/|$)/.test(p) || /^\/social\/performance(\/|$)/.test(p)) return "/measure";
   if (/^\/social(\/|$)/.test(p)) return "/distribute";
-  if (/^\/(scripts|thumbnails|videos|production)(\/|$)/.test(p) || /^\/channels\/[^/]+\/scripts(\/|$)/.test(p)) return "/studio";
+  // /chat/<id> is a script's chat since 2026-09-09 (the Research chats went into Elsie).
+  if (/^\/(scripts|chat|thumbnails|videos|production)(\/|$)/.test(p) || /^\/channels\/[^/]+\/scripts(\/|$)/.test(p)) return "/studio";
   // Every other /blog page is an article's — its board, its editor, its audit and calendar.
   if (/^\/blog(\/|$)/.test(p)) return "/publish";
   return null;
