@@ -7,6 +7,8 @@ globalThis.fetch = (async () => { out++; return new Response("not in this test",
 const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { settleUnsourced, unsourcedArticles } = await import("../src/lib/unsourced");
+const { syncMarkerRows } = await import("../src/lib/citation-rows");
+const { linkMarkerForClaim, linkVerifiedMarkers, removeMarkerForClaim } = await import("../src/lib/blog-autoreview");
 const { getInboxLists } = await import("../src/lib/inbox");
 const { writeAudit } = await import("../src/lib/governance");
 
@@ -44,6 +46,23 @@ try {
   const inbox = await getInboxLists(ws.id, { admin: true, userId: user.id });
   check("⚠ a claim listed on an article at final approval reaches the Inbox, where it can be sourced", inbox.citations.some((c) => c.claim === schools), inbox.citations);
   check("the other is fine: not listed again, and no claim is made", (await settleUnsourced(ws.id, last.id, [video], false, user.id)) === 1 && !(await unsourcedArticles(ws.id, last.id)).length && (await db.blogCitation.count({ where: { postId: last.id } })) === 1);
+
+  // A claim with no marker beside another claim's marker: neither may end up with the other's.
+  const marked = "<p>About 40% of schools lose a renewal.</p><p>The federal rate is 15%. [NEEDS SOURCE]</p>";
+  const both = await make("draft_review", "Both", { body: marked });
+  await syncMarkerRows(both.id);
+  const text = async () => (await db.blogPost.findUniqueOrThrow({ where: { id: both.id } })).body!;
+  await settleUnsourced(ws.id, both.id, (await unsourcedArticles(ws.id, both.id))[0].claims, true, user.id);
+  await removeMarkerForClaim(both.id, "About 40% of schools lose a renewal.");
+  check("⚠ dropping a claim with no marker leaves another claim's marker alone", (await text()) === marked, await text());
+  await removeMarkerForClaim(both.id, "A sentence that was taken out, 12% of it.");
+  check("⚠ so does one whose sentence is gone", (await text()) === marked, await text());
+  check("⚠ its source goes after its own sentence, never to the marker that is left", (await linkMarkerForClaim(both.id, "About 40% of schools lose a renewal.", "https://nces.example/r")) && (await text()) === marked.replace("renewal.<", 'renewal. <a href="https://nces.example/r">(source)</a><'), await text());
+  check("a claim with a marker still gets the link in its place", (await linkMarkerForClaim(both.id, "The federal rate is 15%.", "https://irs.example/r")) && !(await text()).includes("NEEDS SOURCE") && (await text()).includes('15%. <a href="https://irs.example/r">(source)</a>'), await text());
+  await db.blogCitation.updateMany({ where: { postId: both.id }, data: { verified: true, sourceUrl: "https://nces.example/r" } });
+  const settledText = await text();
+  await linkVerifiedMarkers(both.id);
+  check("the repair of old markers adds no links of its own", (await text()) === settledText);
 
   await writeAudit({ workspaceId: ws.id, actorId: user.id, action: "blog.citation_dropped", entityType: "blog_post", entityId: live.id, meta: { claim: video, fineClaims: [video.slice(-240)] } });
   check("⚠ a claim somebody dropped doesn't come back", !(await unsourcedArticles(ws.id, live.id)).length);

@@ -1,7 +1,7 @@
 import { plain } from "@/lib/find-source";
 import { decodeEntities } from "@/lib/html-safety";
 import { jsonList } from "@/lib/find-answers";
-import { hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
+import { claimKey, hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
 import { editsFrom, partsOf, tidyShells, type Part } from "@/lib/take-out";
 
 /**
@@ -246,13 +246,38 @@ export async function settleInvented(raw: string, facts: string, rewrite: (post:
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 
+/** A source already added after a sentence ("(source)", lib/blog-autoreview.ts): it is that sentence's only, not the paragraph's. */
+const SOURCED = /<a\b[^>]*>\s*\(source\)\s*<\/a>/gi;
+
+/** The article with a source's link after the sentence a claim is about, for a claim that never had a marker. Null when the sentence isn't there. */
+export function linkAfterClaim(body: string, claim: string, link: string): string | null {
+  const key = claimKey(claim);
+  if (key.length < 8) return null;
+  let at = 0;
+  for (const p of partsOf({ body })) {
+    const from = body.indexOf(p.whole, at);
+    if (from < 0) continue;
+    at = from + p.whole.length;
+    if (/^h[1-6]$/.test(p.tag)) continue;
+    for (const s of sentencesOf(p.inner)) {
+      const i = p.inner.indexOf(s);
+      if (i < 0 || !claimKey(s).endsWith(key)) continue;
+      const end = from + p.open.length + i + s.trimEnd().length;
+      // Sourced before: the new source takes the old one's place.
+      const had = body.slice(end).match(/^\s*<a\b[^>]*>\s*\(source\)\s*<\/a>/i)?.[0].length ?? 0;
+      return `${body.slice(0, end)} ${link}${body.slice(end + had)}`;
+    }
+  }
+  return null;
+}
+
 /**
  * What a stored article states with nothing to show for it: no marker, no link to another site's page in the same paragraph, nothing on Brand or from an
  * expert that says it, and no row of its own (`settled`: claims listed or verified, and what a person or the check of the draft called fine).
  */
 export function unsourcedIn(body: string, facts: string, settled: { claim: string }[], own: string): string[] {
   const out: string[] = [];
-  for (const p of partsOf({ body })) {
+  for (const p of partsOf({ body: body.replace(SOURCED, NEEDS_SOURCE) })) {
     // What a heading says is said again under it.
     if (/^h[1-6]$/.test(p.tag)) continue;
     if (linksIn(p.inner).some((u) => host(u) !== host(own) && /^https?:\/\/[^/]+\/./i.test(u))) continue;

@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { amountsIn, unsourcedIn, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { amountsIn, linkAfterClaim, unsourcedIn, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -94,6 +94,13 @@ check("⚠ a link to its own site, or to a home page, is not", old('<p>About 40%
 check("a figure on Brand, a claim already listed or called fine, and a marked one are left out", !old("<p>We serve 45,000 members.</p>", { facts: "Over 45,000 members" }).length && !old("<p>About 40% of schools lose some.</p>", { settled: ["About 40% of schools lose some."] }).length && !old("<p>About 40% of schools lose some. [NEEDS SOURCE]</p>").length);
 check("advice, a way of speaking and a page's own words are no claims", !old("<p>Take 10% to 20% of your budget and plan. Say, “A $500 gift fills one classroom.” They send 100% of their traffic to one page. It’s a static page that says, “Look at the good work we do every day.”</p>").length, old("<p>Take 10% to 20% of your budget and plan. Say, “A $500 gift fills one classroom.” They send 100% of their traffic to one page. It’s a static page that says, “Look at the good work we do every day.”</p>"));
 check("the same sentence twice is one, and entities are read as people see them", old("<p>Donors&#8217; gifts fell 40% in May.</p><p>Donors&#8217; gifts fell 40% in May.</p>").join("|") === "Donors’ gifts fell 40% in May.");
+const pair = "<h2>40% leave</h2><p>Plan. About <strong>40%</strong>, or so, leave. Donors&#8217; gifts fell 30% in May.</p>";
+const L = '<a href="https://a.example/x">(source)</a>';
+const linkedOnce = linkAfterClaim(pair, "About 40%, or so, leave.", L)!;
+check("a source goes right after its own sentence, bold or not", linkedOnce.includes(`or so, leave. ${L} Donors&#8217;`) && linkAfterClaim(pair, "Donors’ gifts fell 30% in May.", L)!.endsWith(`in May. ${L}</p>`), linkedOnce);
+check("a second source takes the first one's place", linkAfterClaim(linkedOnce, "About 40%, or so, leave.", L.replace("/x", "/y"))!.match(/\(source\)/g)!.length === 1);
+check("no such sentence, no link; a heading never gets one", linkAfterClaim(pair, "Something else entirely.", L) === null && linkAfterClaim("<h2>About 40% of them leave</h2>", "About 40% of them leave", L) === null);
+check("⚠ a source is for its own sentence, not for the next one in the paragraph", old(linkedOnce).join("|") === "Donors’ gifts fell 30% in May.", old(linkedOnce));
 check("⚠ a post can't promise money off as advice", inventedIn("Take 10% off your first order.", "").length === 1);
 check("what the check of a draft called fine is handed on", (() => { const r = settleDraft("<p>Award $500 to each student.</p>", { facts: "", brief: "" }, JSON.stringify({ claims: [{ n: 1, is: "fine" }], changes: [] }), id); return r.marked === 0 && r.fine?.length === 1 && takenOutOf(JSON.stringify({ fineClaims: r.fine }), "fineClaims").length === 1; })());
 console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);

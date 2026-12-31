@@ -619,8 +619,8 @@ export async function verifyCitationAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/publish");
   const back = inboxReturn(formData.get("back"), "ok", markerLinked
-    ? "Source attached. The marker in the article is a link to it now."
-    : "Source attached to the claim. Its marker was not found in the article's text, so the sentence was left as it is.");
+    ? "Source attached. The sentence links to it in the article now."
+    : "Source attached to the claim. Its sentence wasn't found in the article's text, so nothing there changed.");
   if (back) redirect(back);
 }
 
@@ -678,6 +678,6 @@ export async function deleteCitationAction(formData: FormData) {
   revalidatePath("/publish");
   const back = inboxReturn(formData.get("back"), "ok", markerRemoved
     ? "Claim dropped: its marker and its record are gone. The sentence itself still stands in the article."
-    : "The claim's record is gone. No marker for it was found in the article's text.");
+    : "Claim dropped. The sentence still stands in the article, as it was.");
   if (back) redirect(back);
 }

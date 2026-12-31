@@ -6713,5 +6713,10 @@ same patterns; `lib/unsourced.ts` runs it over articles at review, final approva
 - ⚠ What somebody decided stays decided: `blog.citation_dropped` and the draft check's "fine" (`blog.draft_generated`) carry `fineClaims` too. A new way
   to drop a claim writes it, or the sentence comes back.
 - Only what is on the list now can be settled (`settleUnsourced` reads again), so a browser can't list a claim the article doesn't make.
+- ⚠ A claim listed here has no marker. Its source goes after its own sentence (`linkAfterClaim`), and dropping it removes nothing. "The only marker
+  left" is taken only when the claim's sentence is gone and no other row owns that marker (`resolveMarkerIn`): before 2026-12-31 a source could land on
+  another claim. Sentences are compared by `claimKey` everywhere, never by a tail of your own.
+- A "(source)" link is its own sentence's, not the paragraph's. `linkVerifiedMarkers` never adds one: a person may have taken it out.
+- On a live article all this changes Publisher's copy; the site changes through Update on WordPress… (the note in Review says so).
 - A claim holds an article that isn't out. At final approval it is in the Inbox too (`heldByMarker` counts the `citations` check).
 - The overview streams it: it reads every body, at most `READ_AT_MOST`.

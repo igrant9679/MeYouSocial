@@ -1,3 +1,5 @@
+import { decodeEntities } from "@/lib/html-safety";
+
 /**
  * The claim behind each [NEEDS SOURCE] marker in a body: the sentence that
  * precedes it. Shared by the drafting core (rows at draft time) and
@@ -40,11 +42,14 @@ export function hasMarker(text: string): boolean {
 export const markerText = (html: string) =>
   html.replace(/([^\s.!?。！？>])((?:\s*\[[^\]\n]{0,240}\])?\s*(?:<\/(?:strong|em|b|i|a|span|p)>\s*)*<\/(?:li|h[1-6]|td|th|dt|dd|p|figcaption|blockquote)>)/gi, "$1$2. ").replace(/<[^>]+>/g, " ");
 
+/** The end of a sentence as it is compared: no markup, entities, spaces, case or quote style. A claim is kept as text, an article as HTML. */
+export const claimKey = (s: string) =>
+  decodeEntities(s.replace(/<[^>]+>/g, "")).replace(/[“”„]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, "").toLowerCase().slice(-60);
+
 /** Whether a claim already has a row: the same sentence, or one kept with the words before it (rows made before `markerText`). */
 export function hasRow(rows: Array<{ claim: string }>, claim: string): boolean {
-  const tail = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(-60);
-  const t = tail(claim);
-  return rows.some((r) => { const k = tail(r.claim); return k === t || (t.length > 8 && k.endsWith(t)) || (k.length > 8 && t.endsWith(k)); });
+  const t = claimKey(claim);
+  return rows.some((r) => { const k = claimKey(r.claim); return k === t || (t.length > 8 && k.endsWith(t)) || (k.length > 8 && t.endsWith(k)); });
 }
 
 export function claimsFromMarkers(plainText: string, max = 3): string[] {

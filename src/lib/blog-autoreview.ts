@@ -3,7 +3,8 @@ import { llm } from "@/lib/llm";
 import { writeAudit, isGloballyPaused } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { getSearchProvider } from "@/lib/search";
-import { claimsFromMarkers, hasMarker, hasRow, markerRegex, markerText } from "@/lib/citations-extract";
+import { linkAfterClaim } from "@/lib/draft-claims";
+import { claimKey, claimsFromMarkers, hasMarker, hasRow, markerRegex, markerText } from "@/lib/citations-extract";
 import { askAboutImage } from "@/lib/vision";
 import { storage } from "@/lib/storage";
 import { generateImageCore, generateBlogImagesCore } from "@/lib/blog-images";
@@ -172,9 +173,6 @@ async function autoReviewImages(workspaceId: string, postId: string, postTitle: 
 
 type PostRow = { id: string; body: string | null; title: string; model: string | null };
 
-const normText = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
-const normTail = (s: string) => normText(s).slice(-60);
-
 async function autoSourceCitations(workspaceId: string, post: PostRow): Promise<number> {
   // ⚠ Markers without citation rows first. A [NEEDS SOURCE] in the body whose
   // row was deleted (or that predates the row sync) would otherwise hold the
@@ -313,15 +311,21 @@ async function holdUnsourceable(workspaceId: string, post: PostRow, citationId: 
  * Replace the [NEEDS SOURCE] marker belonging to this claim with a source
  * link — or, with `url` null, remove it. Markers and citation rows were
  * minted from the same sentences, so the marker whose preceding text ends
- * with the claim is the right one. If the body has been edited since and no
- * marker matches, the only marker left is taken — but with several left, none
- * is: guessing put a source on the wrong claim. The unmatched marker then gets
- * a fresh row from the orphan reconciliation, which is the honest outcome.
+ * with the claim is the right one. A claim can also have no marker (a person
+ * listed it, 2026-12-31): its sentence gets the link, and there is nothing to
+ * remove. If the sentence was edited since and no longer stands, the only
+ * marker left is taken — ⚠ unless it is another claim's (`others`), or several
+ * are left: guessing put a source on the wrong claim. The unmatched marker then
+ * gets a fresh row from the orphan reconciliation, which is the honest outcome.
  */
 async function resolveMarker(post: { id: string }, claim: string, url: string | null): Promise<boolean> {
-  const body = (await db.blogPost.findUnique({ where: { id: post.id }, select: { body: true } }))?.body;
+  const [row, others] = await Promise.all([
+    db.blogPost.findUnique({ where: { id: post.id }, select: { body: true } }),
+    db.blogCitation.findMany({ where: { postId: post.id, NOT: { claim } }, select: { claim: true } }),
+  ]);
+  const body = row?.body;
   if (!body) return false;
-  const next = resolveMarkerIn(body, claim, url);
+  const next = resolveMarkerIn(body, claim, url, { others });
   if (next === null) return false;
   await db.blogPost.update({ where: { id: post.id }, data: { body: next } });
   return true;
@@ -332,9 +336,9 @@ export function resolveMarkerIn(
   body: string,
   claim: string,
   url: string | null,
-  opts: { exactOnly?: boolean } = {},
+  opts: { exactOnly?: boolean; others?: { claim: string }[] } = {},
 ): string | null {
-  const tail = normTail(claim);
+  const tail = claimKey(claim);
 
   // Every spelling of the marker (ART-20), not just the canonical one.
   const found: Array<{ i: number; len: number }> = [];
@@ -342,11 +346,18 @@ export function resolveMarkerIn(
   for (const m of body.matchAll(markerRegex())) {
     const i = m.index ?? 0;
     found.push({ i, len: m[0].length });
-    if (!match && tail && normText(body.slice(Math.max(0, i - 400), i)).endsWith(tail)) match = { i, len: m[0].length };
+    if (!match && tail && claimKey(body.slice(Math.max(0, i - 600), i)).endsWith(tail)) match = { i, len: m[0].length };
   }
   // `exactOnly` refuses the "only marker left" fallback — for repairs, where
   // the lone marker may belong to a different, still-unverified claim.
-  const hit = match ?? (found.length === 1 && !opts.exactOnly ? found[0] : null);
+  const link = url ? `<a href="${url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}">(source)</a>` : "";
+  if (!match && !opts.exactOnly) {
+    const linked = linkAfterClaim(body, claim, link || " ");
+    // Its sentence stands with no marker of its own, so the one that is left is some other claim's.
+    if (linked !== null) return url ? linked : null;
+  }
+  const lone = found.length === 1 && !opts.exactOnly && !claimsFromMarkers(markerText(body), 1).some((c) => hasRow(opts.others ?? [], c)) ? found[0] : null;
+  const hit = match ?? lone;
   if (!hit) return null;
   const idx = hit.i;
 
@@ -361,10 +372,9 @@ export function resolveMarkerIn(
     to += 4;
   }
 
-  const replacement = url ? `<a href="${url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}">(source)</a>` : "";
   // Removing: take the space before the marker with it, so "fund." [NEEDS SOURCE]" reads "fund."".
   const start = !url && body[from - 1] === " " ? from - 1 : from;
-  return body.slice(0, start) + replacement + body.slice(to);
+  return body.slice(0, start) + link + body.slice(to);
 }
 
 /**
