@@ -17,11 +17,19 @@ export type Field = keyof typeof FIELDS;
 /** `before` and `after` are what the field or the block holds: a block's inner HTML with its tags around it. "" = it goes whole. */
 export type Edit = { where: Field | "body"; before: string; after: string };
 export type TakeOut = { at: string; edits: Edit[]; /** Why nothing could be looked at; null when the article was read. */ problem: string | null; /** Places that say it too and can't be changed by taking words away: a person rewords them. */ left?: Left[] };
-export type Left = { where: string; now: string };
+export type Left = {
+  where: string; now: string;
+  /** New words the AI offers for it; missing when it offered none that can be used. */
+  then?: string;
+  /** What a person's own words replace: a field, or a heading or cell with its tags. Missing on a place that needs the editor (a paragraph, with its links). */
+  put?: { where: Field | "body"; before: string; open: string; close: string };
+};
 export type Article = { body: string } & Partial<Record<Field, string | null>>;
 export type Part = { where: Field | "body"; tag: string; open: string; inner: string; close: string; whole: string; /** Its tags hold more than its words (an item with a list in it): they stay when the words go. */ keep?: boolean };
 
 export const MAX_EDITS = 8;
+/** A heading or a title somebody writes anew. */
+export const WORDS_MAX = 200;
 const BLOCK = "p|li|h[1-6]|td|th|blockquote|figcaption|dt|dd|div";
 const HOLDS = "ul|ol|dl|table|thead|tbody|tr|section|figure";
 const strip = (html: string) => html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
@@ -48,16 +56,23 @@ export const TAKE_OUT_SYSTEM =
   "Find every part that states it, repeats it or leans on it (its figure, the study, the client story), and give that part as it should read without it: " +
   "take the sentence out, or, where the sentence still says something true without it, take out only the words that can't be backed. " +
   "Keep every other sentence and all other HTML in the part exactly as it is. Add nothing: no new fact, figure, name, link or hedge such as \"many\" or \"studies show\" in its place. " +
+  "Only a heading, a title or a description may get new words, when taking words away leaves nothing that reads well: say plainly what the section or the article is about, no longer than it was, with no figure and without the claim in vaguer words (\"most\", \"many\", \"a large share\"). " +
   'Give "" for a part that says nothing else. Leave out every part that doesn\'t depend on it; general advice that stands by itself stays. ' +
   'Reply ONLY with JSON: {"changes":[{"part":3,"text":"the part without it"}]} and {"changes":[]} when the article states nothing of the kind. ';
 
 const linksIn = (html: string) => [...html.matchAll(/href\s*=\s*["']([^"']*)/gi)].map((m) => m[1]);
 
+/** A part that can't be changed by taking away, with the new words offered for it. */
+export type LeftPart = Part & { then?: string };
+const HEADING = /^h\d$/, CELL = /^t[dh]$/;
+/** Whole in one line of words: a heading, a title or a search text. Its new words are only ever offered. */
+const oneLine = (p: Part) => p.where !== "body" || HEADING.test(p.tag);
+
 /** The changes that only take away, one per part. Null when the reply can't be read. `left` collects the parts it named and that can't be changed so. */
-export function editsFrom(raw: string, parts: Part[], clean: (html: string) => string, left: Part[] = []): Edit[] | null {
+export function editsFrom(raw: string, parts: Part[], clean: (html: string) => string, left: LeftPart[] = []): Edit[] | null {
   const list = jsonList(raw, "changes");
   if (!list) return null;
-  const out = new Map<number, Edit>(), refused = new Set<number>();
+  const out = new Map<number, Edit>(), refused = new Map<number, string | undefined>();
   for (const c of list as Array<{ part?: unknown; text?: unknown }>) {
     const n = Number(c?.part) - 1;
     const part = parts[n];
@@ -66,12 +81,13 @@ export function editsFrom(raw: string, parts: Part[], clean: (html: string) => s
     const text = part.where === "body" ? clean(given).trim() : strip(given);
     const was = strip(part.inner), now = strip(text);
     if (now === was) continue;
-    refused.add(n);
+    const had = new Set(figuresIn(was)), links = linksIn(part.inner);
+    const adds = figuresIn(now).some((f) => !had.has(f)) || linksIn(text).some((l) => !links.includes(l)) || countMarkers(now) > countMarkers(was);
+    refused.set(n, oneLine(part) && now && !adds && countMarkers(now) === 0 && now.length <= Math.max(70, was.length + 10) ? now : undefined);
     if (now.length > was.length) continue;
     // A heading, a cell or a title can be reworded, never left empty: its section, row or page needs it.
     if (!now && (part.where === "body" ? /^(h[1-6]|td|th)$/.test(part.tag) : part.where !== "metaDescription" && part.where !== "ogDescription")) continue;
-    const had = new Set(figuresIn(was)), links = linksIn(part.inner);
-    if (figuresIn(now).some((f) => !had.has(f)) || linksIn(text).some((l) => !links.includes(l)) || countMarkers(now) > countMarkers(was)) continue;
+    if (adds) continue;
     // Mostly the same words: a rewrite is not a taking out.
     const words = new Set(plain(was).match(/[\p{L}\p{N}]+/gu) ?? []);
     const kept = plain(now).match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -79,7 +95,7 @@ export function editsFrom(raw: string, parts: Part[], clean: (html: string) => s
     out.set(n, { where: part.where, before: part.whole, after: !now ? emptied(part) : part.where === "body" ? `${part.open}${text}${part.close}` : text });
   }
   const use = [...out].sort((a, b) => a[0] - b[0]).slice(0, MAX_EDITS);
-  left.push(...[...refused].filter((n) => !use.some(([u]) => u === n)).sort((a, b) => a - b).map((n) => parts[n]));
+  left.push(...[...refused].filter(([n]) => !use.some(([u]) => u === n)).sort((a, b) => a[0] - b[0]).map(([n, then]) => ({ ...parts[n], ...(then ? { then } : {}) })));
   return use.map(([, e]) => e);
 }
 
@@ -89,7 +105,11 @@ export const tidyShells = (html: string) => html.replace(/<(li|blockquote)(?:\s[
 /** The article with the changes made. Null when it no longer says exactly what the person was shown. */
 export function applyEdits(a: Article, edits: Edit[]): Article | null {
   const next: Article = { ...a };
+  const made = new Set<string>();
   for (const e of edits) {
+    // The same words in two places are changed together, the first time.
+    if (e.where === "body" && made.has(e.before)) continue;
+    made.add(e.before);
     if (e.where !== "body") {
       if ((next[e.where] ?? "") !== e.before) return null;
       next[e.where] = e.after || null;
@@ -106,7 +126,8 @@ export function readTakeOut(raw: string | null | undefined): TakeOut | null {
   try {
     const v = JSON.parse(raw ?? "") as Partial<TakeOut> | null;
     if (!v || typeof v.at !== "string" || !Array.isArray(v.edits)) return null;
-    const left = (Array.isArray(v.left) ? v.left : []).filter((l): l is Left => !!l && typeof l.where === "string" && typeof l.now === "string");
+    const left = (Array.isArray(v.left) ? v.left : []).filter((l): l is Left => !!l && typeof l.where === "string" && typeof l.now === "string"
+      && (!l.put || ((l.put.where === "body" || l.put.where in FIELDS) && [l.put.before, l.put.open, l.put.close].every((x) => typeof x === "string"))));
     return {
       ...(left.length ? { left } : {}),
       at: v.at, problem: typeof v.problem === "string" ? v.problem : null,
@@ -115,8 +136,24 @@ export function readTakeOut(raw: string | null | undefined): TakeOut | null {
   } catch { return null; }
 }
 
-/** The places a person has to reword, as they read them. */
-export const leftOver = (parts: Part[]): Left[] => parts.slice(0, MAX_EDITS).map((p) => ({ where: p.where !== "body" ? FIELDS[p.where] : /^h\d$/.test(p.tag) ? "Heading" : /^t[dh]$/.test(p.tag) ? "In a table" : "In the text", now: strip(p.inner).slice(0, 300) }));
+/** The places a person has to reword, as they read them. `about`'s own figures in the offered words would only say it again. */
+export const leftOver = (parts: LeftPart[], about = ""): Left[] => {
+  const said = new Set(figuresIn(about));
+  return parts.slice(0, MAX_EDITS).map((p) => ({
+    where: p.where !== "body" ? FIELDS[p.where] : HEADING.test(p.tag) ? "Heading" : CELL.test(p.tag) ? "In a table" : "In the text",
+    now: strip(p.inner).slice(0, 300),
+    ...(p.then && !figuresIn(p.then).some((f) => said.has(f)) ? { then: p.then } : {}),
+    ...((oneLine(p) || CELL.test(p.tag)) && !p.keep ? { put: { where: p.where, before: p.whole, open: p.open, close: p.close } } : {}),
+  }));
+};
+
+const escaped = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** The words somebody wrote for the places left, in their order. An empty box, or the words as they were, changes nothing. */
+export const reworded = (left: Left[], words: string[]): Edit[] => left.flatMap((l, i): Edit[] => {
+  const w = (words[i] ?? "").replace(/\s+/g, " ").trim().slice(0, WORDS_MAX);
+  if (!l.put || !w || w === l.now) return [];
+  return [{ where: l.put.where, before: l.put.before, after: l.put.where === "body" ? `${l.put.open}${escaped(w)}${l.put.close}` : w }];
+});
 
 /** One change as a person reads it: where, what it says now, what it would say. */
 export const shown = (e: Edit): { where: string; now: string; then: string } => ({ where: e.where === "body" ? "In the text" : FIELDS[e.where], now: strip(e.before), then: strip(e.after) });

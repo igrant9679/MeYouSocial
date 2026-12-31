@@ -6666,8 +6666,11 @@ Dismiss and Drop both closed the item and left the invented figure for readers.
 - ⚠ **Two presses.** The first finds and shows; only the second changes the article, and only what was shown (`at`), where the article still says
   exactly that (`applyEdits` gives null otherwise, and the write is conditional on the body and title it read).
 - ⚠ **It only takes away.** `editsFrom` drops a change with a figure, link or marker the part didn't have, one that is longer, and one that is a
-  rewrite. A heading, a table cell or a title is never left empty. ⚠ A part the AI named and that can't be changed so is SHOWN (`left`: "Reword it
-  yourself"), never dropped: until 31 Dec 2026 a person was told the sentence wasn't in the article.
+  rewrite. A heading, a table cell or a title is never left empty. ⚠ A part the AI named and that can't be changed so is SHOWN (`left`), never
+  dropped: until 31 Dec 2026 a person was told the sentence wasn't in the article.
+- ⚠ **New words are only offered.** A heading, a title or a search text that is only the claim gets a box (`Left.put`) with the AI's words in it (`then`),
+  and only what the person sends goes in, escaped (`reworded`). Words with a new figure, a figure from the question itself, a marker, or that run long
+  are not offered. An empty box changes nothing. A paragraph has no box: its links would be lost, so it is changed in the editor.
 - Taking a sentence out also ends the other open claims whose sentence went with it (same transaction), or they would hold the article for nothing.
 - `partsOf` reads the innermost blocks, a bare `<div>`, and an item's own words before a list inside it (`keep`: its tags stay when the words go). A part
   closes with `p.close`, never with `</tag>` of your own, and one whose words go becomes `emptied(p)`.

@@ -2,7 +2,7 @@
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { console.error("Refusing: point DATABASE_URL at a local throwaway database."); process.exit(1); }
 process.env.AUTH_SECRET ||= "eval-only-secret";
 
-let aiDown = false, asked = "", none = false;
+let aiDown = false, asked = "", none = false, heading = false;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = String(input instanceof Request ? input.url : input);
   const raw = input instanceof Request ? await input.clone().text().catch(() => "") : typeof init?.body === "string" ? init.body : "";
@@ -12,7 +12,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const user = (JSON.parse(raw) as { messages: { content: string | { text: string }[] }[] }).messages[0].content;
   const text = typeof user === "string" ? user : user.map((c) => c.text).join("");
   const at = (has: string) => Number(text.match(new RegExp(`\\[(\\d+)\\] [^\\n]*${has}`))?.[1]);
-  const changes = none ? [] : [{ part: at("40% of renewals are lost"), text: "Renewals are easy to miss. Set a date for each." }, { part: at("\\(Search description\\)"), text: "A checklist." }];
+  const changes = heading ? [{ part: at("40% trap"), text: "Keep renewals on time" }] : none ? [] : [{ part: at("40% of renewals are lost"), text: "Renewals are easy to miss. Set a date for each." }, { part: at("\\(Search description\\)"), text: "A checklist." }];
   return Response.json({ id: "m", type: "message", role: "assistant", model: "x", stop_reason: "end_turn", usage: { input_tokens: 5, output_tokens: 5 }, content: [{ type: "text", text: JSON.stringify({ changes }) }] });
 }) as typeof fetch;
 
@@ -74,6 +74,18 @@ try {
   await applyTakeOut(ws.id, { kind: "finding", id: q.id }, (await findTakeOut(ws.id, { kind: "finding", id: q.id }, user.id))!.takeOut.at, user.id);
   const rows = (await db.blogCitation.findMany({ where: { postId: both.id }, orderBy: { claim: "asc" } })).map((r) => r.claim);
   check("⚠ a claim whose sentence went goes too, or it would hold the article; others stay", rows.join("|") === "Something the article never said.|The rate is 15%.", rows);
+
+  // The heading is the claim: new words are offered, and only what the person sends goes in.
+  heading = true;
+  const h = await make({ title: "Renewals", body: `<h2>The 40% trap</h2>${body}`, metaDescription: null });
+  const hr = { kind: "finding" as const, id: (await ask(h.id, "d")).id };
+  const ht = (await findTakeOut(ws.id, hr, user.id))!.takeOut;
+  check("a heading that is the claim: nothing to take out, words offered", ht.edits.length === 0 && ht.left?.[0].then === "Keep renewals on time", ht);
+  const empty = await applyTakeOut(ws.id, hr, ht.at, user.id, [""]);
+  check("⚠ an empty box changes nothing and the question stays open", !empty.ok && /write new words/.test(empty.reason) && (await db.blogFinding.findUniqueOrThrow({ where: { id: hr.id } })).status === "open", empty);
+  const own = await applyTakeOut(ws.id, hr, ht.at, user.id, ["Renewals, on time"]);
+  check("the person's own words go in, the old text is a version, and the question closes", own.ok && own.worded === 1 && own.places === 0 && own.left === 0 && (await text(h.id)).body!.startsWith("<h2>Renewals, on time</h2>") && (await db.blogPostVersion.count({ where: { postId: h.id } })) === 1 && (await db.blogFinding.findUniqueOrThrow({ where: { id: hr.id } })).status === "applied", own);
+  heading = false;
 
   none = true;
   const three = await make({ protectedFromRewrite: true });

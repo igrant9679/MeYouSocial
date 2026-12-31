@@ -1,7 +1,7 @@
 import { Eraser } from "lucide-react";
 import { findTakeOutAction, takeOutAction } from "@/app/actions/take-out";
 import { SubmitButton } from "@/components/SubmitButton";
-import { readTakeOut, shown } from "@/lib/take-out";
+import { readTakeOut, shown, WORDS_MAX } from "@/lib/take-out";
 import { diffWords } from "@/lib/text-diff";
 
 /**
@@ -10,6 +10,9 @@ import { diffWords } from "@/lib/text-diff";
  */
 export function TakeOut({ kind, id, takeOut: json, stayBack, doneBack }: { kind: "finding" | "claim"; id: string; takeOut: string | null; stayBack?: string; doneBack?: string }) {
   const t = readTakeOut(json);
+  const left = t?.left ?? [];
+  // A heading, a title or a cell gets a box for its new words; a paragraph is changed in the editor.
+  const boxes = left.some((l) => l.put);
   const hidden = (back?: string) => (
     <>
       <input type="hidden" name="kind" value={kind} />
@@ -31,38 +34,58 @@ export function TakeOut({ kind, id, takeOut: json, stayBack, doneBack }: { kind:
           {t.problem ?? (kind === "finding" ? "The article says nothing that rests on this, so there is nothing to take out. You can dismiss the question." : "That sentence wasn't found in the article any more. You can drop the claim.")}
         </p>
       )}
-      {t && t.edits.length > 0 && (
-        <div className="rounded-lg border border-[var(--line)] p-2.5 flex flex-col gap-2.5 min-w-0">
-          <p className="m-0 font-semibold" role="status" data-take-out-line>{t.edits.length === 1 ? "One place rests on this." : `${t.edits.length} places rest on this.`} What is struck out would go:</p>
-          <ul className="m-0 p-0 list-none flex flex-col gap-2">
-            {t.edits.map((e, i) => {
-              const s = shown(e);
-              const added = s.then ? diffWords(s.now, s.then).right.some((x) => x.kind === "add") : false;
-              return (
-                <li key={i} className="min-w-0 flex flex-col gap-0.5" data-take-out-edit>
-                  <span className="text-2xs text-[var(--mute)]">{s.where}</span>
-                  <span className="leading-relaxed break-words">
-                    {s.then
-                      ? diffWords(s.now, s.then).left.map((x, j) => <span key={j}>{j > 0 && " "}{x.kind === "del" ? <del style={{ color: "var(--rose-on)" }}>{x.text}</del> : x.text}</span>)
-                      : <del style={{ color: "var(--rose-on)" }}>{s.now}</del>}
-                  </span>
-                  {added && <span className="leading-relaxed break-words"><strong>It would read:</strong> {s.then}</span>}
-                </li>
-              );
-            })}
-          </ul>
-          <form action={takeOutAction} className="flex flex-wrap items-center gap-2">
-            {hidden(doneBack)}
-            <input type="hidden" name="at" value={t.at} />
-            <SubmitButton className="btn sm" pendingText="Taking it out…">Take it out of the article</SubmitButton>
+      {t && (t.edits.length > 0 || boxes) && (
+        <form key={t.at} action={takeOutAction} className="rounded-lg border border-[var(--line)] p-2.5 flex flex-col gap-2.5 min-w-0">
+          {hidden(doneBack)}
+          <input type="hidden" name="at" value={t.at} />
+          {t.edits.length > 0 && (
+            <>
+              <p className="m-0 font-semibold" role="status" data-take-out-line>{t.edits.length === 1 ? "One place rests on this." : `${t.edits.length} places rest on this.`} What is struck out would go:</p>
+              <ul className="m-0 p-0 list-none flex flex-col gap-2">
+                {t.edits.map((e, i) => {
+                  const s = shown(e);
+                  const added = s.then ? diffWords(s.now, s.then).right.some((x) => x.kind === "add") : false;
+                  return (
+                    <li key={i} className="min-w-0 flex flex-col gap-0.5" data-take-out-edit>
+                      <span className="text-2xs text-[var(--mute)]">{s.where}</span>
+                      <span className="leading-relaxed break-words">
+                        {s.then
+                          ? diffWords(s.now, s.then).left.map((x, j) => <span key={j}>{j > 0 && " "}{x.kind === "del" ? <del style={{ color: "var(--rose-on)" }}>{x.text}</del> : x.text}</span>)
+                          : <del style={{ color: "var(--rose-on)" }}>{s.now}</del>}
+                      </span>
+                      {added && <span className="leading-relaxed break-words"><strong>It would read:</strong> {s.then}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {left.length > 0 && (
+            <>
+              <p className="m-0 font-semibold" role="status">{t.edits.length ? "It is also said here" : "It is said here"}, where taking words out isn&apos;t enough:</p>
+              <ul className="m-0 p-0 list-none flex flex-col gap-2" data-take-out-left>
+                {left.map((l, i) => (
+                  <li key={i} className="min-w-0 flex flex-col gap-1">
+                    <span className="break-words"><span className="text-[var(--mute)]">{l.where}:</span> {l.now}</span>
+                    {l.put
+                      ? <input name="words" dir="auto" defaultValue={l.then ?? ""} maxLength={WORDS_MAX} aria-label={`New words instead of “${l.now}”`} placeholder="New words. Empty leaves it as it is." className="w-full text-xs" />
+                      : <><input type="hidden" name="words" value="" /><span className="text-2xs text-[var(--mute)]">Reword this one yourself in the article.</span></>}
+                  </li>
+                ))}
+              </ul>
+              {left.some((l) => l.then) && <p className="m-0 text-2xs text-[var(--mute)]">The new words are a suggestion. Change them, or empty a box to leave that place as it is.</p>}
+            </>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <SubmitButton className="btn sm" pendingText="Changing the article…">{t.edits.length ? "Take it out of the article" : "Use the new words"}</SubmitButton>
             <span className="text-2xs text-[var(--mute)]">The text as it is now stays under Versions.</span>
-          </form>
-        </div>
+          </div>
+        </form>
       )}
-      {!!t?.left?.length && (
+      {t && !t.edits.length && !boxes && left.length > 0 && (
         <div className="flex flex-col gap-1 min-w-0" data-take-out-left>
-          <p className="m-0" role="status">{t.edits.length ? "It is also said here" : "It is said here"}, where taking words out isn&apos;t enough. Reword {t.left.length === 1 ? "it" : "them"} yourself in the article:</p>
-          <ul className="m-0 pl-4 flex flex-col gap-0.5">{t.left.map((l, i) => <li key={i} className="break-words"><span className="text-[var(--mute)]">{l.where}:</span> {l.now}</li>)}</ul>
+          <p className="m-0" role="status">It is said here, where taking words out isn&apos;t enough. Reword {left.length === 1 ? "it" : "them"} yourself in the article:</p>
+          <ul className="m-0 pl-4 flex flex-col gap-0.5">{left.map((l, i) => <li key={i} className="break-words"><span className="text-[var(--mute)]">{l.where}:</span> {l.now}</li>)}</ul>
         </div>
       )}
     </div>

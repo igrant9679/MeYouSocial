@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { parseQuestions } from "@/lib/ask-expert";
 import { claimKey } from "@/lib/citations-extract";
-import { applyEdits, editsFrom, FIELDS, leftOver, partsOf, type Part, readTakeOut, TAKE_OUT_SYSTEM, type Field, type TakeOut } from "@/lib/take-out";
+import { applyEdits, editsFrom, FIELDS, leftOver, partsOf, type LeftPart, readTakeOut, reworded, TAKE_OUT_SYSTEM, type Field, type TakeOut } from "@/lib/take-out";
 
 /** Find what an article says that nobody can back, and take it out when a person says so (lib/take-out.ts). */
 
@@ -39,9 +39,9 @@ export async function findTakeOut(workspaceId: string, ref: Ref, actorId: string
       system: TAKE_OUT_SYSTEM,
       messages: [{ role: "user", content: `What can't be backed:\n${it.about}\n\nThe article:\n${parts.map((p, i) => `[${i + 1}] ${p.where === "body" ? `(${p.tag})` : `(${FIELDS[p.where]})`} ${p.inner}`).join("\n")}` }],
     }).catch((e) => { console.warn(`[take-out] ${workspaceId}: ${e instanceof Error ? e.message : e}`); return null; });
-    const refused: Part[] = [];
+    const refused: LeftPart[] = [];
     const edits = res && res.provider !== "mock" ? editsFrom(res.content ?? "", parts, sanitizeRichHtml, refused) : null;
-    return edits ? { edits, problem: null, ...(refused.length ? { left: leftOver(refused) } : {}) } : none("No AI model answered, so the article wasn't read. Try again in a few minutes.");
+    return edits ? { edits, problem: null, ...(refused.length ? { left: leftOver(refused, it.about) } : {}) } : none("No AI model answered, so the article wasn't read. Try again in a few minutes.");
   };
   const takeOut: TakeOut = { at: new Date().toISOString(), ...(await look()) };
   const data = { takeOut: JSON.stringify(takeOut) };
@@ -51,23 +51,25 @@ export async function findTakeOut(workspaceId: string, ref: Ref, actorId: string
   return { postId: post.id, takeOut };
 }
 
-export type TakenOut = { ok: true; postId: string; places: number; /** Places that still say it. */ left: number; live: boolean } | { ok: false; postId: string | null; reason: string };
+export type TakenOut = { ok: true; postId: string; places: number; /** Headings and titles given new words. */ worded: number; /** Places that still say it. */ left: number; live: boolean } | { ok: false; postId: string | null; reason: string };
 
-/** Make the changes a person was shown (`at`), close the question or the claim, and keep the text as it was as a version. */
-export async function applyTakeOut(workspaceId: string, ref: Ref, at: string, actorId: string): Promise<TakenOut> {
+/** Make the changes a person was shown (`at`), with the `words` they wrote for the headings and titles left, close the question or the claim, and keep the text as it was as a version. */
+export async function applyTakeOut(workspaceId: string, ref: Ref, at: string, actorId: string, words: string[] = []): Promise<TakenOut> {
   const it = await open(workspaceId, ref);
   if (!it) return { ok: false, postId: null, reason: "That isn't open any more: someone answered, sourced or dropped it." };
   const { post } = it;
   const t = readTakeOut(it.takeOut);
-  if (!t || t.at !== at || !t.edits.length) return { ok: false, postId: post.id, reason: "What you were shown has been replaced by a newer look. Read it, then press again." };
+  if (!t || t.at !== at || (!t.edits.length && !t.left?.length)) return { ok: false, postId: post.id, reason: "What you were shown has been replaced by a newer look. Read it, then press again." };
+  const own = reworded(t.left ?? [], words), edits = [...t.edits, ...own];
+  if (!edits.length) return { ok: false, postId: post.id, reason: "Nothing was changed: write new words for at least one place first." };
   if (post.protectedFromRewrite) return { ok: false, postId: post.id, reason: "This article is protected from rewrites, so nothing was changed." };
-  const next = post.body ? applyEdits({ ...post, body: post.body }, t.edits) : null;
+  const next = post.body ? applyEdits({ ...post, body: post.body }, edits) : null;
   if (!next) return { ok: false, postId: post.id, reason: "The article has changed since it was read, so nothing was taken out. Press Look again." };
 
   const { unwrapBlockParagraphs } = await import("@/lib/richtext");
-  const fields = Object.fromEntries(t.edits.flatMap((e) => (e.where === "body" ? [] : [[e.where, next[e.where] ?? null]]))) as Partial<Record<Field, string>>;
+  const fields = Object.fromEntries(edits.flatMap((e) => (e.where === "body" ? [] : [[e.where, next[e.where] ?? null]]))) as Partial<Record<Field, string>>;
   // A version holds the text only, so what a title or a search text said before stands in its name.
-  const said = t.edits.flatMap((e) => (e.where === "body" ? [] : [`${FIELDS[e.where]} was “${e.before}”`])).join("; ");
+  const said = edits.flatMap((e) => (e.where === "body" ? [] : [`${FIELDS[e.where]} was “${e.before}”`])).join("; ");
   const done = await db.$transaction(async (tx) => {
     // Only over the text that was read a moment ago: someone may be saving.
     const { count } = await tx.blogPost.updateMany({ where: { id: post.id, body: post.body, title: post.title }, data: { body: unwrapBlockParagraphs(next.body), ...fields } });
@@ -85,6 +87,6 @@ export async function applyTakeOut(workspaceId: string, ref: Ref, at: string, ac
   if (!done) return { ok: false, postId: post.id, reason: "The article was saved by someone just now, so nothing was taken out. Press Look again." };
   // A marker left on words that stayed would mint the claim again on the next sweep.
   if (ref.kind === "claim") await (await import("@/lib/blog-autoreview")).removeMarkerForClaim(post.id, it.about);
-  await writeAudit({ workspaceId, actorId, action: "blog.taken_out", entityType: "blog_post", entityId: post.id, meta: { about: it.about.slice(0, 200), places: t.edits.length, fields: Object.keys(fields), ...(said ? { was: said } : {}) } });
-  return { ok: true, postId: post.id, places: t.edits.length, left: t.left?.length ?? 0, live: post.status === "published" && !!post.publishedUrl };
+  await writeAudit({ workspaceId, actorId, action: "blog.taken_out", entityType: "blog_post", entityId: post.id, meta: { about: it.about.slice(0, 200), places: t.edits.length, worded: own.length, fields: Object.keys(fields), ...(said ? { was: said } : {}) } });
+  return { ok: true, postId: post.id, places: t.edits.length, worded: own.length, left: (t.left?.length ?? 0) - own.length, live: post.status === "published" && !!post.publishedUrl };
 }

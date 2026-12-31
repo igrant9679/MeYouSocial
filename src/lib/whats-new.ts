@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-new-headings",
+    on: ["/blog"],
+    date: "2026-12-31",
+    title: "New words for a heading nobody can back",
+    body: "Nobody can back this up used to leave you to rewrite a heading or a title that was only the claim. Now it suggests new words in a box beside it. Change them or empty the box; they go in when you press Take it out of the article.",
+    href: "/inbox?only=questions",
+    cta: "Open the questions",
+  },
+  {
     id: "2026-12-31-picture-words",
     date: "2026-12-31",
     title: "Describe a post's pictures for people who can't see them",
