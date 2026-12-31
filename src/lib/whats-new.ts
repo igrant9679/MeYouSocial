@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-notices-open-post",
+    date: "2026-12-31",
+    title: "A \"needs approval\" notice opens its post",
+    body: "It used to open the Social posts overview, and you had to find the post yourself. Also new: when nothing needs you in your other workspaces but there are notices to read, a grey \"unread elsewhere\" beside the workspace menu says so.",
+    href: "/notifications",
+    cta: "Open Notifications",
+  },
+  {
     id: "2026-12-31-settled-notices",
     date: "2026-12-31",
     title: "The bell counts only what is still open",

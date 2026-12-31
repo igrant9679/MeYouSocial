@@ -257,7 +257,7 @@ export async function submitForApprovalAction(formData: FormData) {
     kind: "approval_needed",
     title: "A social post is waiting for approval",
     body: post!.text.slice(0, 140),
-    path: "/social",
+    path: approvalsHref(post!.id),
     entityType: "social_post",
     entityId: post!.id,
     excludeUserId: user.id,
@@ -418,7 +418,7 @@ export async function importSocialCsvAction(_prev: CsvImportResult | null, formD
       workspaceId: workspace.id,
       kind: "approval_needed",
       title: `${good.length} imported post${good.length === 1 ? " is" : "s are"} waiting for approval`,
-      path: "/social",
+      path: approvalsHref(null),
       excludeUserId: user.id,
     });
   }

@@ -1,5 +1,10 @@
 import { db } from "@/lib/db";
+import { networkFor } from "@/lib/social/networks";
 import { readsLikeLostConnection } from "@/lib/social/reconnect-retry";
+
+/** Each network once, always in the same order: "facebook,x" and "x,facebook" were two notices about one lost connection. */
+const networksOf = (legs: { provider: string }[]) => [...new Set(legs.map((t) => t.provider.toLowerCase()))].sort();
+const named = (list: string[]) => new Intl.ListFormat("en").format(list.map((p) => networkFor(p)?.label ?? p));
 
 /**
  * Tell people the moment a social send fails (E-SOC-22). A failed or partly
@@ -21,7 +26,7 @@ export async function alertSendFailure(postId: string): Promise<void> {
     if (!post || (post.status !== "failed" && post.status !== "partial")) return;
     const failed = post.targets.filter((t) => t.status === "failed");
     if (!failed.length) return;
-    const networks = [...new Set(failed.map((t) => t.provider))].join(", ");
+    const networks = named(networksOf(failed));
     const first = failed.find((t) => t.error)?.error ?? "No reason was given.";
     const { notify } = await import("@/lib/notify");
     await notify({
@@ -36,15 +41,16 @@ export async function alertSendFailure(postId: string): Promise<void> {
     // One rule with "Reconnect and retry" (social/reconnect-retry.ts).
     const lost = failed.filter((t) => readsLikeLostConnection(t.error));
     if (lost.length) {
+      const nets = networksOf(lost);
       await notify({
         workspaceId: post.workspaceId,
         kind: "account_broken",
-        title: `${[...new Set(lost.map((t) => t.provider))].join(", ")} needs reconnecting`,
-        body: `A send just failed with: ${lost[0].error!.slice(0, 200)} Reconnect the account, then retry the post.`,
+        title: `${named(nets)} ${nets.length === 1 ? "needs" : "need"} reconnecting`,
+        body: `A send just failed with: ${lost[0].error!.slice(0, 200)} Reconnect ${nets.length === 1 ? "the account" : "the accounts"}, then retry the post.`,
         path: "/setup/connections",
         // per network, so a run of failing posts says it once a day (DEDUPE_HOURS)
         entityType: "social_account",
-        entityId: `${post.workspaceId}:${[...new Set(lost.map((t) => t.provider))].join(",")}`,
+        entityId: `${post.workspaceId}:${nets.join(",")}`,
       });
     }
   } catch (e) {

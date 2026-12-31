@@ -54,10 +54,11 @@ check("an idea still to be drafted stays", settledBy(idea, facts({ ideas: new Ma
 const roll = (d: number) => note({ kind: "generation_failed", entityType: "blog_idea", entityId: "rollup:2026-12-10", createdAt: day(d) });
 check("a day of failures closes after a week", settledBy(roll(18), facts()) === null && !!settledBy(roll(10), facts()));
 const lost = note({ kind: "account_broken", title: "Instagram can't publish", entityType: "zernioAccount" });
-const acc = (broken: boolean, at: number | null) => facts({ accounts: [{ label: "Instagram", broken, checkedAt: at ? day(at) : null }] });
+const acc = (broken: boolean, at: number | null) => facts({ accounts: [{ network: "instagram", label: "Instagram", broken, checkedAt: at ? day(at) : null }] });
 check("⚠ an account counts as back only when it was read since", settledBy(lost, acc(true, 15)) === null && settledBy(lost, acc(false, 9)) === null && settledBy(lost, acc(false, null)) === null && settledBy(lost, acc(false, 15)) === "The account works again.");
 const sendLost = note({ kind: "account_broken", title: "facebook, linkedin needs reconnecting", entityType: "social_account", entityId: "w:1:facebook,linkedin".replace("w:1", "w1") });
 check("⚠ a send proved it lost: every network must have sent since", settledBy(sendLost, facts({ lastSent: new Map([["facebook", day(12)]]) })) === null && settledBy(sendLost, facts({ lastSent: new Map([["facebook", day(12)], ["linkedin", day(8)]]) })) === null && !!settledBy(sendLost, facts({ lastSent: new Map([["facebook", day(12)], ["linkedin", day(13)]]) })));
+check("⚠ …and another account on the network having sent proves nothing while one reads as broken", settledBy(sendLost, facts({ lastSent: new Map([["facebook", day(12)], ["linkedin", day(13)]]), accounts: [{ network: "facebook", label: "Facebook", broken: true, checkedAt: day(13) }] })) === null);
 const wp = note({ kind: "account_broken", entityType: "wordpress", entityId: "w1" });
 check("the website", settledBy(wp, facts({ wordpress: new Map([["w1", { status: "error" }]]) })) === null && settledBy(wp, facts({ wordpress: new Map([["w1", { status: "connected" }]]) })) === "The connection works again.");
 const job = note({ kind: "job_failed", entityType: "job_name", entityId: "blog.x" });
@@ -66,12 +67,14 @@ check("a job: failed and nothing since stays; none failed, or worked since, clos
 check("⚠ a job that gave up yesterday is still said", settledBy(note({ ...job, createdAt: day(19) }), { ...jobs(1, 20), now: day(20) }) === null);
 const task = note({ kind: "assigned", title: "Review: Guide", entityType: "task", url: "/production/tasks" });
 check("a task: open stays, done closes, and only your own counts", settledBy(task, facts({ openTasks: new Set(["u1|Review: Guide"]) })) === null && !!settledBy(task, facts({ openTasks: new Set(["u2|Review: Guide"]) })));
+check("⚠ a task that was renamed is still open", settledBy({ ...task, entityId: "t9" }, facts({ openTasks: new Set(["u1|t9", "u1|Another name"]) })) === null && !!settledBy({ ...task, entityId: "t9" }, facts({ openTasks: new Set(["u1|Review: Guide"]) })));
 const thread = note({ kind: "assigned", entityType: "inbox_conversation", entityId: "t1" });
 check("a thread: yours stays; given on or set aside closes", settledBy(thread, facts({ threadOwner: new Map([["conversation:t1", "u1"]]) })) === null && settledBy(thread, facts({ threadOwner: new Map([["conversation:t1", "u2"]]) })) === "Somebody else has it now." && settledBy(thread, facts({ threadOwner: new Map([["conversation:t1", "u1"]]), setAside: new Set(["conversation:t1"]) })) === "It was set aside.");
 const reply = note({ entityType: "zernio_post", entityId: "z1", url: "/social/engage?post=z1" });
 check("a comment reply", settledBy(reply, facts({ replyDrafts: new Set(["z1"]) })) === null && !!settledBy(reply, facts()));
 const batch = note({ entityType: "caption_batch", entityId: "b1", url: "/social/approvals" });
 check("⚠ a batch stays while a post that old still waits", settledBy(batch, facts({ oldestPending: day(9) })) === null && !!settledBy(batch, facts({ oldestPending: day(11) })) && !!settledBy(batch, facts()));
+check("an imported spreadsheet's notice is a batch, also where it pointed at /social", settledBy(note({ url: "/social" }), facts({ oldestPending: day(9) })) === null && !!settledBy(note({ url: "/social" }), facts()) && settledBy(note({ url: "/elsewhere" }), facts()) === null);
 check("a month's budget closes with the month", settledBy(note({ kind: "ai_budget" }), facts()) === null && settledBy(note({ kind: "ai_budget", createdAt: new Date("2026-11-28T00:00:00Z") }), facts()) === "That month is over.");
 check("⚠ what nobody can tell stays", ["security", "submission", "comment", "job_failed", "account_broken", "assigned", "generation_failed", "something_new"].every((kind) => settledBy(note({ kind, entityType: "client", entityId: "c1" }), facts()) === null));
 

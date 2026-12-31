@@ -1,3 +1,4 @@
+import { approvalsHref } from "@/lib/social/approvals-view";
 import { holdNew, withinRules } from "@/lib/social/brand-hold";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -365,7 +366,7 @@ async function writePostFromIdea(
         ? "A post sharing a new article needs approval"
         : who.actorId ? "A social post was drafted from an idea — it needs approval" : "Autopilot drafted a social post — it needs approval",
       body: text.slice(0, 140),
-      path: "/social/approvals",
+      path: approvalsHref(post.id),
       entityType: "social_post",
       entityId: post.id,
       ...(who.actorId ? { excludeUserId: who.actorId } : {}),

@@ -33,6 +33,8 @@ export function WorkspaceSwitcher({
   };
   // ⚠ What needs this person, never unread notices with it: 5 decisions and 111 old notices read "116 elsewhere" in red.
   const elsewhere = workspaces.filter((w) => w.id !== activeId).reduce((n, w) => n + (w.badge?.needsYou ?? 0), 0);
+  // …but a mention in another workspace, with nothing else waiting there, still shows, quietly.
+  const news = workspaces.filter((w) => w.id !== activeId).reduce((n, w) => n + (w.badge?.unread ?? 0), 0);
 
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -70,6 +72,11 @@ export function WorkspaceSwitcher({
       {elsewhere > 0 && (
         <span className="font-mono text-micro px-1.5 py-0.5 rounded-full shrink-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title={`${elsewhere} thing${elsewhere === 1 ? " needs" : "s need"} you in your other workspaces — open the list to see where`} data-elsewhere>
           {elsewhere} elsewhere
+        </span>
+      )}
+      {elsewhere === 0 && news > 0 && (
+        <span className="font-mono text-micro px-1.5 py-0.5 rounded-full shrink-0 bg-[var(--panel)] text-[var(--mute)]" title={`${news} unread notice${news === 1 ? "" : "s"} in your other workspaces — open the list to see where`} data-news-elsewhere>
+          {news} unread<span className="hidden sm:inline"> elsewhere</span>
         </span>
       )}
     </span>

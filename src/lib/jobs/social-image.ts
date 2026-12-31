@@ -1,3 +1,4 @@
+import { approvalsHref } from "@/lib/social/approvals-view";
 import { db } from "@/lib/db";
 import { jobs } from "@/lib/jobs";
 import { writeJson, readJson } from "@/lib/db/json";
@@ -111,7 +112,7 @@ export function registerSocialImageJobs() {
         kind: "approval_needed",
         title: "An image was added to an approved post — approve it again",
         body: post.text.slice(0, 140),
-        path: "/social/approvals",
+        path: approvalsHref(post.id),
         entityType: "social_post",
         entityId: post.id,
       });

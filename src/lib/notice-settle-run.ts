@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { articleOf, replaced, SAID_AGAIN, settledBy, socialPostOf, type Facts, type Notice } from "@/lib/notice-settle";
+import { articleOf, isBatch, replaced, SAID_AGAIN, settledBy, socialPostOf, type Facts, type Notice } from "@/lib/notice-settle";
 import { networkFor } from "@/lib/social/networks";
 import { troubleWith } from "@/lib/social/overview";
 
@@ -25,9 +25,9 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
     ideas.length ? db.blogIdea.findMany({ where: { workspaceId, id: { in: ideas } }, select: { id: true, status: true } }) : [],
     inArticles.length ? db.blogCitation.findMany({ where: { id: { in: inArticles }, post: { workspaceId } }, select: { id: true, verified: true } }) : [],
     inArticles.length ? db.blogImage.findMany({ where: { id: { in: inArticles }, post: { workspaceId } }, select: { id: true, status: true } }) : [],
-    has((n) => n.entityType === "zernioAccount") ? db.zernioAccount.findMany({ where: { workspaceId } }) : [],
+    has((n) => n.entityType === "zernioAccount" || n.entityType === "social_account") ? db.zernioAccount.findMany({ where: { workspaceId } }) : [],
     Promise.all(nets.map(async (net) => [net, (await db.socialPost.findFirst({
-      where: { workspaceId, publishedAt: { not: null }, targets: { some: { provider: net, status: "posted" } } },
+      where: { workspaceId, publishedAt: { not: null }, targets: { some: { provider: { equals: net, mode: "insensitive" }, status: "posted" } } },
       orderBy: { publishedAt: "desc" }, select: { publishedAt: true },
     }))?.publishedAt ?? null] as const)),
     own("wordpress").length ? db.wordPressConnection.findMany({ where: { workspaceId }, select: { id: true, status: true } }) : [],
@@ -38,19 +38,19 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
       ]);
       return [name, { failed, lastDone: done?.finishedAt ?? null }] as const;
     })),
-    tasks ? db.task.findMany({ where: { workspaceId, status: { not: "done" }, assigneeId: { not: null } }, select: { assigneeId: true, title: true } }) : [],
+    tasks ? db.task.findMany({ where: { workspaceId, status: { not: "done" }, assigneeId: { not: null } }, select: { id: true, assigneeId: true, title: true } }) : [],
     own("zernio_post").length ? db.inboxReplyDraft.findMany({ where: { workspaceId, kind: "comment" }, select: { targetId: true } }) : [],
     threads ? db.engageAssignment.findMany({ where: { workspaceId }, select: { kind: true, targetId: true, assigneeId: true } }) : [],
     threads ? db.socialInboxItemState.findMany({ where: { workspaceId, state: "aside" }, select: { kind: true, targetId: true } }) : [],
-    has((n) => n.kind === "approval_needed" && !!n.url?.startsWith("/social/approvals")) ? db.socialPost.findFirst({ where: { workspaceId, approval: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }) : null,
+    has(isBatch) ? db.socialPost.findFirst({ where: { workspaceId, approval: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }) : null,
   ]);
   const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
   return {
     now, posts: byId(p), articles: byId(a), ideas: byId(i), citations: byId(c), images: byId(img), wordpress: byId(wp),
-    accounts: acc.map((x) => ({ label: networkFor(x.platform)?.label ?? x.platform, broken: troubleWith(x)?.severity === "warn", checkedAt: x.healthCheckedAt })),
+    accounts: acc.map((x) => ({ network: networkFor(x.platform)?.provider ?? x.platform.toLowerCase(), label: networkFor(x.platform)?.label ?? x.platform, broken: troubleWith(x)?.severity === "warn", checkedAt: x.healthCheckedAt })),
     lastSent: new Map(sent.filter((s): s is readonly [string, Date] => !!s[1])),
     jobs: new Map(jobs),
-    openTasks: new Set(open.map((t) => `${t.assigneeId}|${t.title}`)),
+    openTasks: new Set(open.flatMap((t) => [`${t.assigneeId}|${t.id}`, `${t.assigneeId}|${t.title}`])),
     replyDrafts: new Set(drafts.map((d) => d.targetId)),
     threadOwner: new Map(owners.map((o) => [`${o.kind}:${o.targetId}`, o.assigneeId])),
     setAside: new Set(aside.map((s) => `${s.kind}:${s.targetId}`)),

@@ -61,6 +61,17 @@ try {
   await settleNotices(ws.id);
   check("reconnected, and deleted", (await rows(bob.id)).filter((r) => !r.readAt).map((r) => r.kind).join() === "comment");
   check("nothing left to do, nothing done", (await settleNotices(ws.id)) === 0);
+  // One lost connection is one notice, whatever order the legs come back in, and names the networks as people do.
+  const { alertSendFailure } = await import("../src/lib/social/send-alerts");
+  const lost = "HTTP 404: One or more accounts do not belong to this user. Reconnect the account.";
+  for (const order of [["twitter", "facebook"], ["facebook", "twitter"]]) {
+    const p = await db.socialPost.create({ data: { workspaceId: ws.id, text: "Plan early.", status: "failed", targets: { create: order.map((provider, i) => ({ provider, accountId: `x${i}`, status: "failed", error: lost })) } } });
+    await alertSendFailure(p.id);
+  }
+  const broke = (await rows(bob.id)).filter((r) => r.entityType === "social_account");
+  check("one lost connection, one notice, in the networks' own names", broke.length === 1 && broke[0].title === "Facebook and X (Twitter) need reconnecting", broke.map((r) => [r.title, r.entityId]));
+  check("…and the posts' own notices name them too", (await rows(bob.id)).filter((r) => r.kind === "publish_failed").every((r) => r.title === "A social post didn't go out on Facebook and X (Twitter)"), (await rows(bob.id)).filter((r) => r.kind === "publish_failed").map((r) => r.title));
+  await db.notification.deleteMany({ where: { workspaceId: ws.id, userId: bob.id, kind: { not: "comment" } } });
   await db.workspace.update({ where: { id: ws.id }, data: { deletedAt: new Date() } });
   await db.blogPost.delete({ where: { id: article.id } });
   await settleAllNotices();

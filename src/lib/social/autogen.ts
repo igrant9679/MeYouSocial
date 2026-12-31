@@ -1,3 +1,4 @@
+import { approvalsHref } from "@/lib/social/approvals-view";
 import { holdNew, withinRules } from "@/lib/social/brand-hold";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -224,7 +225,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
       kind: "approval_needed",
       title: "Autopilot drafted a social post — it needs approval",
       body: text.slice(0, 140),
-      path: "/social",
+      path: approvalsHref(post.id),
       entityType: "social_post",
       entityId: post.id,
     });

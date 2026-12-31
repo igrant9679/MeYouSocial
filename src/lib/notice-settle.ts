@@ -16,7 +16,7 @@ export type Notice = {
 
 type PostFact = { status: string; approval: string | null };
 type ArticleFact = { status: string; publishedAt: Date | null; retiredAt: Date | null; reviewerId: string | null };
-type AccountFact = { label: string; broken: boolean; checkedAt: Date | null };
+type AccountFact = { /** The network's slug. */ network: string; label: string; broken: boolean; checkedAt: Date | null };
 
 /** One workspace's state. A lookup holds every id asked for that exists, so an id that isn't in it is gone. */
 export type Facts = {
@@ -32,7 +32,7 @@ export type Facts = {
   wordpress: Map<string, { status: string }>;
   /** Background jobs by name: how many stand failed, and when one last finished. */
   jobs: Map<string, { failed: number; lastDone: Date | null }>;
-  /** "<user>|<title>" of every open task. */
+  /** Every open task, as "<user>|<its id>" and "<user>|<title>" (notices before 2027 carry no id). */
   openTasks: Set<string>;
   /** Posts whose comment reply still waits for a yes. */
   replyDrafts: Set<string>;
@@ -54,6 +54,10 @@ export function articleOf(n: Pick<Notice, "url" | "entityType" | "entityId">): s
 /** The id of a social post a notice is about; one with something added ("<id>:reconnect") is news about it. */
 export const socialPostOf = (n: Pick<Notice, "entityType" | "entityId">): string | null =>
   n.entityType === "social_post" && n.entityId && !n.entityId.includes(":") ? n.entityId : null;
+
+/** Posts held in one go (captions, a feed, a spreadsheet). A spreadsheet's notice pointed at /social until 31 December 2026. */
+export const isBatch = (n: Pick<Notice, "kind" | "url" | "entityType">): boolean =>
+  n.kind === "approval_needed" && n.entityType !== "social_post" && n.entityType !== "blog_post" && (n.url === "/social" || !!n.url?.startsWith("/social/approvals"));
 
 /** Kinds where the same thing said again replaces what was said before. A second comment is a second comment. */
 const REPLACED = new Set(["approval_needed", "publish_failed", "account_broken", "generation_failed", "job_failed"]);
@@ -130,7 +134,7 @@ function aboutTheRest(n: Notice, f: Facts): string | null {
     case "approval_needed":
       if (n.entityType === "zernio_post" && id) return f.replyDrafts.has(id) ? null : "The reply has been decided.";
       // A batch: captions, a feed, a spreadsheet. The posts themselves aren't named, so it closes when none that old waits.
-      if (n.entityType !== "social_post" && n.entityType !== "blog_post" && n.url?.startsWith("/social/approvals")) {
+      if (isBatch(n)) {
         return f.oldestPending && !after(f.oldestPending, n) ? null : "The posts have been decided.";
       }
       return null;
@@ -154,7 +158,8 @@ function aboutTheRest(n: Notice, f: Facts): string | null {
       if (n.entityType === "social_account" && id) {
         // A send proved it was lost, so only a send proves it is back.
         const nets = id.slice(id.indexOf(":") + 1).split(",").filter(Boolean);
-        return nets.length && nets.every((net) => after(f.lastSent.get(net), n)) ? "Posts have gone out there since." : null;
+        // ⚠ Another account on the same network may be the one that sent, so none there may read as broken.
+        return nets.length && nets.every((net) => after(f.lastSent.get(net), n) && !f.accounts.some((a) => a.broken && a.network === net.toLowerCase())) ? "Posts have gone out there since." : null;
       }
       return null;
     }
@@ -165,7 +170,7 @@ function aboutTheRest(n: Notice, f: Facts): string | null {
       return after(j.lastDone, n) && f.now.getTime() - n.createdAt.getTime() > 3 * DAY ? "The same kind of job has worked since." : null;
     }
     case "assigned":
-      if (n.entityType === "task") return f.openTasks.has(`${n.userId}|${n.title}`) ? null : "The task is done, or no longer yours.";
+      if (n.entityType === "task") return f.openTasks.has(`${n.userId}|${id ?? n.title}`) ? null : "The task is done, or no longer yours.";
       if (n.entityType?.startsWith("inbox_") && id) {
         const key = `${n.entityType.slice(6)}:${id}`;
         if (f.setAside.has(key)) return "It was set aside.";

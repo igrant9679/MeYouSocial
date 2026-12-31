@@ -68,7 +68,7 @@ async function createUnlessOpen(params: {
   });
   if (exists) return false;
   const dueDate = params.dueInDays ? new Date(Date.now() + params.dueInDays * 86400000) : null;
-  await db.task.create({
+  const task = await db.task.create({
     data: {
       workspaceId: params.workspaceId,
       title: params.title.slice(0, 200),
@@ -85,6 +85,7 @@ async function createUnlessOpen(params: {
       body: params.description.slice(0, 200),
       path: "/production/tasks",
       entityType: "task",
+      entityId: task.id,
       userIds: [params.assigneeId],
     });
   }
