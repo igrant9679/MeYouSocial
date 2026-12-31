@@ -86,7 +86,7 @@ import { askedQuestionsFor } from "@/lib/what-to-write-data";
  */
 
 export const DAILY_AI_BUDGET = 20; // unattended generations per workspace per day
-const GENERATION_ACTIONS = ["blog.draft_generated", "ideas.ai_discovery", "social.variants_generated", "social.post_generated", "social.ideation"];
+const GENERATION_ACTIONS = ["blog.draft_generated", "ideas.ai_discovery", "social.variants_generated", "social.post_generated", "social.ideation", "social.idea_unusable", "ideas.draft_failed"];
 
 const clip = (s: string | null | undefined, n = 600) => (s && s !== "{}" && s !== "[]" ? s.slice(0, n) : null);
 
@@ -1980,12 +1980,13 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
         const { socialIdeasFromArticle } = await import("@/lib/social/ideation");
         // a. Ideas from articles published since the spine arrived that have
         //    none yet — two a sweep. Older articles keep their variants.
-        const bare = await db.blogPost.findMany({
+        const { articlesToAsk } = await import("@/lib/idea-tries-run");
+        const bare = (await articlesToAsk(workspaceId, await db.blogPost.findMany({
           where: { workspaceId, status: "published", socialIdeas: { none: {} }, publishedAt: { gte: new Date("2026-09-21T00:00:00Z") } },
           select: { id: true },
           orderBy: { publishedAt: "desc" },
-          take: 2,
-        });
+          take: 100,
+        }))).slice(0, 2);
         for (const p of bare) {
           try {
             const n = await socialIdeasFromArticle(workspaceId, p.id);

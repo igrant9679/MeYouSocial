@@ -100,17 +100,19 @@ export async function runIdeation(
 
   let cells = await ideationCells(workspaceId, opts.formats);
   if (opts.topicId) cells = cells.filter((c) => c.topicId === opts.topicId);
+  // The sweep leaves a cell alone for a day after a run that kept nothing; a person's own press always runs.
+  const dry = actorId ? new Set<string>() : await (await import("@/lib/idea-tries-run")).dryCells(workspaceId);
   const run: IdeationRun = { created: 0, cells: [], untargeted: false, skipped: [], saturated: false };
 
   if (cells.length === 0) {
     // No Topics: the old workspace-wide run, untagged. The board's empty
     // state names the fix (add a Topic).
     run.untargeted = true;
-    if (opts.formats.includes("article")) run.created += await discoverIdeasCore(workspaceId, null, opts.perCell ?? 6, actorId);
+    if (opts.formats.includes("article") && !dry.has("article:none")) run.created += await discoverIdeasCore(workspaceId, null, opts.perCell ?? 6, actorId);
     return run;
   }
 
-  const eligible = cells.filter((c) => c.open < floor);
+  const eligible = cells.filter((c) => c.open < floor && !dry.has(`${c.format}:${c.topicId}`));
   run.skipped = eligible.filter((c) => c.open >= ceiling);
   const todo = eligible.filter((c) => c.open < ceiling).slice(0, maxCells);
   run.saturated = eligible.length > 0 && todo.length === 0;

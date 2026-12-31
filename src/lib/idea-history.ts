@@ -42,6 +42,12 @@ export async function ideaHistory(workspaceId: string, entityType: "blog_idea" |
       rows.push({ at: r.createdAt, label: was ? `Reworded. It was “${was}”` : "Reworded", who: who(r.actorId) });
       continue;
     }
+    if (r.action === "social.idea_unusable" || r.action === "ideas.draft_failed") {
+      let why = "";
+      try { why = String((JSON.parse(r.meta) as { reason?: unknown }).reason ?? ""); } catch { /* ignore */ }
+      rows.push({ at: r.createdAt, label: why ? `Tried, not used. ${why}` : "Tried, not used", who: who(r.actorId) });
+      continue;
+    }
     const label = LABELS[r.action];
     if (label) rows.push({ at: r.createdAt, label, who: who(r.actorId) });
   }

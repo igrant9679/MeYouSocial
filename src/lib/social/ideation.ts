@@ -138,7 +138,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
     actorId: actorId ?? null,
     action: "social.ideation",
     entityType: "social_idea",
-    meta: { topic: topic.name, created: rows.length, provider: res.provider, by: actorId ? "person" : "sweep", listened: heard.signals.length, grounded: rows.filter((r) => r.evidence).length, ...(heard.notes.length ? { notReached: heard.notes.slice(0, 3) } : {}) },
+    meta: { topic: topic.name, topicId: topic.id, created: rows.length, provider: res.provider, by: actorId ? "person" : "sweep", listened: heard.signals.length, grounded: rows.filter((r) => r.evidence).length, ...(heard.notes.length ? { notReached: heard.notes.slice(0, 3) } : {}) },
   });
   return rows.length;
 }

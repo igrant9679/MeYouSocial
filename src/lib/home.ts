@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
+import { stoppedIdeas } from "@/lib/idea-tries-run";
 import { getSocialOverview, type AttentionItem, type SocialOverview } from "@/lib/social/overview";
 import { readingsForWorkspace } from "@/lib/social/performance";
 import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
@@ -189,6 +190,8 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     const { draftingBlockers } = await import("@/lib/idea-blockers");
     const blockers = await draftingBlockers(workspaceId).catch(() => ({ article: null, social: null }));
     const why = [stuckArticles ? blockers.article?.text : null, stuckSocial ? blockers.social?.text : null].filter((t, i, a): t is string => !!t && a.indexOf(t) === i);
+    const failed = await stoppedIdeas(workspaceId).catch(() => 0);
+    if (failed > 0) why.push(`${failed} approved idea${failed === 1 ? "" : "s"} couldn't be written after several tries, so the engine has stopped trying: the card says why.`);
     const which = [stuckArticles ? `${stuckArticles} article` : "", stuckSocial ? `${stuckSocial} social` : ""].filter(Boolean).join(", ");
     decisions.push({
       module: "Blog",
@@ -196,7 +199,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
       severity: "warn",
       title: `${stuck} approved idea${stuck === 1 ? " hasn't" : "s haven't"} been made in a week${stuckArticles && stuckSocial ? ` — ${which}` : ""}`,
       detail: why.length ? why.join(" ") : "The engine makes approved ideas within its weekly allowance, highest priority first — Draft now makes one straight away, Not yet sends it back to Discovered.",
-      href: "/ideas",
+      href: failed > 0 ? "/ideas?stalled=1" : "/ideas",
       cta: "Open the board",
     });
   }

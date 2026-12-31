@@ -221,6 +221,8 @@ export async function draftIdeaCore(
       await db.blogPost.updateMany({ where: { id: target.id, workspaceId, status: "drafting" }, data: { status: "published", refreshStartedAt: null } });
     }
     await revertRefusedDraft(workspaceId, postId, idea, previousStatus);
+    // A throw is about this idea: it rests before the engine takes it again (lib/idea-tries.ts). No answer at all is the provider's.
+    if (failure) await (await import("@/lib/idea-tries-run")).recordTry(workspaceId, "article", { id: idea.id, title: idea.title, why: idea.angle }, `Drafting failed (${failure}).`, opts.actorId ?? null);
     // A refusing provider is named with its fix (2026-11-13) — "the AI provider is down" hid a month of Google 402s.
     const why = failure ? null : await (await import("@/lib/llm/provider-health")).refusalNote(workspaceId);
     return failure

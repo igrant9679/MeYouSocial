@@ -18,6 +18,7 @@ import { settleRepeats } from "@/lib/social/feed-memory";
 import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, settleInvented } from "@/lib/draft-claims";
 import { ideaVouches } from "@/lib/idea-claims";
+import { notResting, recordTry } from "@/lib/idea-tries-run";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
 /**
@@ -56,19 +57,22 @@ export async function draftSocialIdeasForWorkspace(workspaceId: string): Promise
   });
   if (thisWeek >= target) return false;
 
-  const ideas = await db.socialIdea.findMany({
+  const waiting = await db.socialIdea.findMany({
     // An article's share is written by its own path the moment it's made (lib/social/article-share.ts), never by the
     // weekly sweep — not even in the instant between the two.
     where: { workspaceId, status: "approved", socialPostId: null, source: { not: "share" } },
     orderBy: [{ priority: "desc" }, { approvedAt: "asc" }, { createdAt: "asc" }],
     include: IDEA_INCLUDE,
-    take: TRIES_PER_SWEEP,
+    take: 100,
   });
+  // One whose post couldn't be used rests first (lib/idea-tries.ts), and the ideas behind it get their turn.
+  const ideas = (await notResting(workspaceId, waiting, tryOf)).slice(0, TRIES_PER_SWEEP);
   for (const idea of ideas) {
     const r = await writePostFromIdea(workspaceId, idea, { actorId: null, role: null });
     if (r.ok) return true;
     // Only a text that couldn't be used is this idea's own problem; no account or no provider stops them all.
     if (!r.unusable) return false;
+    await recordTry(workspaceId, "social", tryOf(idea), r.unusable, null);
   }
   return false;
 }
@@ -90,7 +94,9 @@ export async function draftSocialIdeaNow(
   });
   if (!idea) return { ok: false, message: "That idea has already been drafted, or was rejected." };
   try {
-    return await writePostFromIdea(workspaceId, idea, { actorId: actor.id, role: actor.role });
+    const r = await writePostFromIdea(workspaceId, idea, { actorId: actor.id, role: actor.role });
+    if (!r.ok && r.unusable) await recordTry(workspaceId, "social", tryOf(idea), r.unusable, actor.id);
+    return r;
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
@@ -124,7 +130,9 @@ const IDEA_INCLUDE = {
   sourceBlogPost: { select: { id: true, title: true, publishedUrl: true, language: true, body: true } },
 } satisfies Prisma.SocialIdeaInclude;
 
-type DraftResult = { ok: true; postId: string } | { ok: false; message: string; /** The text came back but couldn't be stored. */ unusable?: true };
+type DraftResult = { ok: true; postId: string } | { ok: false; message: string; /** The text came back but couldn't be stored: why, in one sentence. */ unusable?: string };
+const tryOf = (i: { id: string; hook: string; angle: string | null }) => ({ id: i.id, title: i.hook, why: i.angle });
+const unusable = (why: string, advice: string): DraftResult => ({ ok: false, unusable: why, message: `${why} Nothing was saved. ${advice}` });
 
 /** Write the post for one idea and claim the idea for it. `actorId` null = the engine. */
 async function writePostFromIdea(
@@ -242,23 +250,23 @@ async function writePostFromIdea(
   ].join("\n");
   const madeUp = (said: string): DraftResult => {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept stating something nobody gave it — skipped`);
-    return { ok: false, unusable: true, message: `The post kept stating something nobody gave the writer: "${said.slice(0, 140)}". Nothing was saved. Try again, ${idea.sourceBlogPost ? "give the article its source" : "say it's fine on the idea, or put the fact on Brand,"} if it is true, or write it in Compose.` };
+    return unusable(`The post kept stating something nobody gave the writer: "${said.slice(0, 140)}".`, `Try again, ${idea.sourceBlogPost ? "give the article its source" : "say it's fine on the idea, or put the fact on Brand,"} if it is true, or write it in Compose.`);
   };
   const wrong = (text: string): DraftResult | null => {
     const day = wrongDay(text, dates);
     if (!day) { const [said] = inventedIn(text, given); return said ? madeUp(said) : null; }
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept saying it is ${day.name} — skipped`);
-    return { ok: false, unusable: true, message: `The post kept saying it is ${saidDayLine(day, dates)}. Nothing was saved — try again, or change the idea.` };
+    return unusable(`The post kept saying it is ${saidDayLine(day, dates)}.`, "Try again, or change the idea.");
   };
   // First what the latest posts already say (lib/social/feed-memory.ts), so the checks after it read the final words.
   const brief = [idea.hook, idea.angle, idea.topic?.name, idea.sourceBlogPost?.title].filter(Boolean).join("\n");
   const fresh = await settleRepeats(res.content, feed.recent, brief, again);
   if (fresh === null) {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} came back as nearly a recent post, twice — skipped`);
-    return { ok: false, unusable: true, message: "The post came out nearly the same as one you have just sent or planned, twice. Nothing was saved. Try again, or change the idea." };
+    return unusable("The post came out nearly the same as one you have just sent or planned, twice.", "Try again, or change the idea.");
   }
   const dated = await settleDay(fresh, dates, again);
-  if (dated === null) return wrong(fresh) ?? { ok: false, unusable: true, message: "The post named the wrong day. Nothing was saved — try again." };
+  if (dated === null) return wrong(fresh) ?? unusable("The post named the wrong day.", "Try again.");
   const raw = await settleInvented(dated, given, again);
   if (raw === null) return madeUp(inventedIn(dated, given)[0] ?? "");
   const limit = MAX_CHARS + (link ? link.length + 1 : 0);
@@ -274,7 +282,7 @@ async function writePostFromIdea(
   });
   if (!fitted) {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} came back too long to fit without cutting a sentence, twice — skipped`);
-    return { ok: false, unusable: true, message: "The post came out too long to fit without cutting a sentence in half, even after asking for a shorter one. Nothing was saved — try again, or write it in Compose." };
+    return unusable("The post came out too long to fit without cutting a sentence in half, even after asking for a shorter one.", "Try again, or write it in Compose.");
   }
   const targetRows = targets.map((a) => ({
     provider: a.platform,

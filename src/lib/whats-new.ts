@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-idea-tries",
+    date: "2026-12-31",
+    title: "An approved idea that can't be written says why",
+    body: "When the post or article for an approved idea can't be used, its card says why and when the engine tries again. It waits a day, then three, then stops and leaves the idea to you, so the ideas behind it get their turn.",
+    href: "/ideas",
+    cta: "Open Ideas",
+  },
+  {
     id: "2026-12-31-feed-memory",
     date: "2026-12-31",
     title: "Publisher's posts stop repeating themselves, and learn from the ones that did well",

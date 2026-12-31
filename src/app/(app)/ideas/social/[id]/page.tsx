@@ -8,9 +8,14 @@ import { IdeaFacts, IdeaHistory, IdeaPriority } from "@/components/IdeaDetail";
 import { ideaHistory, SOURCE_LABEL } from "@/lib/idea-history";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
 import { REJECT_REASONS, isRejectReason } from "@/lib/reject-reasons";
-import { setSocialIdeaStatusAction, updateSocialIdeaAction } from "@/app/actions/social-ideas";
+import { draftSocialIdeaNowAction, setSocialIdeaStatusAction, updateSocialIdeaAction } from "@/app/actions/social-ideas";
 import { IdeaClaims } from "@/components/IdeaClaims";
 import { ideaSaysOne } from "@/lib/idea-claims-run";
+import { triedIdeas } from "@/lib/idea-tries-run";
+import { draftingBlockers } from "@/lib/idea-blockers";
+import { IdeaTried } from "@/components/IdeaTried";
+import { formatDay } from "@/lib/zoned-dates";
+import { requestNow } from "@/lib/request-time";
 import { evidenceCount } from "@/lib/idea-evidence";
 import { IdeaEvidenceList } from "@/components/IdeaEvidenceList";
 
@@ -36,6 +41,15 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
   const [history, tz] = await Promise.all([ideaHistory(workspace.id, "social_idea", idea.id), getPostingTimeZone(workspace.id)]);
   const bare = await ideaSaysOne(workspace.id, "social", idea.id);
   const live = idea.status !== "drafted";
+  const open = idea.status === "discovered" || idea.status === "approved";
+  const tried = open ? (await triedIdeas(workspace.id, [{ id: idea.id, title: idea.hook, why: idea.angle }])).get(idea.id) : undefined;
+  const engine = !!tried && idea.status === "approved" && !(await draftingBlockers(workspace.id)).social;
+  const draftNow = editor && open ? (
+    <form action={draftSocialIdeaNowAction}>
+      <input type="hidden" name="id" value={idea.id} />
+      <SubmitButton className="btn sm" pendingText="Drafting…" title="Write the post now instead of waiting for the engine">Draft now</SubmitButton>
+    </form>
+  ) : null;
   const field = "w-full mt-0.5 border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs";
   const post = idea.socialPost;
   const from = idea.sourceBlogPost ? <> — <Link href={`/blog/${idea.sourceBlogPost.id}`} className="underline">{idea.sourceBlogPost.title}</Link></>
@@ -58,6 +72,8 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
 
       {bare && <div className="mb-4"><IdeaClaims format="social" id={idea.id} {...bare} editor={editor} sources={evidenceCount(idea.evidence) > 0} /></div>}
 
+      {tried && <IdeaTried tried={tried} now={new Date(requestNow())} engine={engine} day={(d) => formatDay(d, tz)} what="post">{draftNow}</IdeaTried>}
+
       <IdeaFacts facts={[
         { label: "Status", value: <>{idea.status}{idea.status === "rejected" && isRejectReason(idea.rejectReason) ? ` — ${REJECT_REASONS[idea.rejectReason]}` : ""}</> },
         { label: "Came from", value: <>{SOURCE_LABEL[idea.source] ?? idea.source}{from}</> },
@@ -78,6 +94,7 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
         <>
           <div className="card mb-4 flex flex-wrap items-center gap-2" data-social-idea-moves>
             {idea.status !== "approved" && move("approved", idea.status === "rejected" ? "Restore" : "Approve")}
+            {!tried && draftNow}
             {idea.status !== "rejected" && move("rejected", "Reject")}
             {idea.status === "approved" && move("discovered", "Not yet", "Back to Discovered — not rejected, and it won't be drafted until approved again")}
           </div>

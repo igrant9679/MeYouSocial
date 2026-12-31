@@ -57,7 +57,9 @@ export async function ideasToDraft(workspaceId: string, opts: { write?: boolean 
     ? await linkRefreshTargets(workspaceId, await db.blogIdea.findMany({ where: { workspaceId, status: "approved" }, orderBy: DRAFT_ORDER, take: 50 }), opts)
     : [];
   const draftable = pool.filter((i) => ideaChange(i) !== "site_change");
-  return { weekly, draftedThisWeek, allowance, ideas: draftable.slice(0, allowance), waitingForPerson: pool.length - draftable.length };
+  // One whose draft failed rests first (lib/idea-tries.ts), so it can't keep the ones behind it waiting.
+  const ready = await (await import("@/lib/idea-tries-run")).notResting(workspaceId, draftable, (i) => ({ id: i.id, title: i.title, why: i.angle }));
+  return { weekly, draftedThisWeek, allowance, ideas: ready.slice(0, allowance), resting: draftable.length - ready.length, waitingForPerson: pool.length - draftable.length };
 }
 
 /**

@@ -44,11 +44,16 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
             ) : drafting.allowance === 0 ? (
               <p className="m-0 text-[var(--mute)]">Nothing — {drafting.draftedThisWeek} of {drafting.weekly} article{s(drafting.weekly ?? 0)} this week are drafted already.</p>
             ) : drafting.ideas.length === 0 ? (
-              <p className="m-0 text-[var(--mute)]">Nothing — no approved idea is waiting.</p>
+              <p className="m-0 text-[var(--mute)]">Nothing — no approved idea is {drafting.resting || drafting.waitingForPerson ? "ready" : "waiting"}.</p>
             ) : (
               <ul className="m-0 pl-4">
                 {drafting.ideas.map((i) => <li key={i.id} data-sweep-idea={i.id}>{i.title}</li>)}
               </ul>
+            )}
+            {drafting && drafting.resting > 0 && (
+              <p className="m-0 mt-0.5 text-[var(--mute)]" data-sweep-resting>
+                {drafting.resting} approved idea{s(drafting.resting)} couldn&apos;t be drafted and rest{drafting.resting === 1 ? "s" : ""} for now. The Stalled chip on Ideas says why.
+              </p>
             )}
             {drafting && drafting.waitingForPerson > 0 && (
               <p className="m-0 mt-0.5 text-[var(--mute)]">

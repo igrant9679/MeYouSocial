@@ -6853,3 +6853,18 @@ Each post was written as if it were the first: a feed closed on the same sentenc
 - What the writer is shown ends on a whole sentence (`wholeSentences`): posts from before 24 November 2026 went out cut in half.
 - What a person left out is `social:examples_left_out` (ids, `BOOKKEEPING` in `setting-history.ts`; the audit log has its own two lines).
 - A read that fails costs the writer this, never the post.
+
+## ⚠ An idea whose text couldn't be used rests, then stops (2026-12-31, the owner's "Read what you've done so far as a careful reviewer would")
+
+A post that kept stating a made-up claim, named the wrong day or came out nearly the same as a recent one is not stored, and its idea stays approved. Until
+now the only trace was a line in the server log: the sweep took the same top ideas again every 30 minutes, paid for each, and three of them kept every idea
+behind them waiting for good. Now each failed try is an audit row (`social.idea_unusable`, `ideas.draft_failed`) with the reason and the idea's words. The
+rule is pure in `lib/idea-tries.ts` (`npm run eval:idea-tries`); the reads are in `lib/idea-tries-run.ts` (`npm run eval:idea-tries-db`, a throwaway database).
+
+- One day after the first, three after the second, then the engine stops (`RESTS_DAYS`). A person's Draft now is never refused for it.
+- Only tries of the same words count, and only those since the last approval or "It's fine". So every way of rewording clears them, with nothing to remember.
+- ⚠ Only a text that couldn't be used is held against an idea (`DraftResult.unusable`, the reason in one sentence). No account, no provider, a pause: never.
+- A failed try by the engine counts as one of the day's AI runs (`GENERATION_ACTIONS`): it cost as much as one that worked.
+- The engine and its preview pick through the same `notResting` (`draftSocialIdeasForWorkspace`, `ideasToDraft`). A new step that takes ideas uses it too.
+- Discovery that kept nothing had the same fault, and used up the day's 20 runs: `dryCells` leaves that Topic alone for a day, `articlesToAsk` an article. A person's press always runs.
+- An example that is also a recent post is listed once in the writer's prompt, as the example; the finished post is still read against it.
