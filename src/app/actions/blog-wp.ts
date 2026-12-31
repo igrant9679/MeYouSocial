@@ -9,6 +9,7 @@ import { refusedLine, wpTestConnection, type WpCredentials } from "@/lib/wordpre
 import { publishCore } from "@/lib/blog-autopilot";
 import { blockingChecks, publishHold } from "@/lib/blog-gates";
 import { cantOverrideLine } from "@/lib/articles-view";
+import type { WpRefused } from "@/components/WpConnectForm";
 import { writeAudit } from "@/lib/governance";
 import { DEFAULT_SLUG_RULES, SEO_FIELDS, isSeoPlugin, overridesFromForm, type SeoField } from "@/lib/seo-plugins";
 
@@ -33,39 +34,44 @@ async function credentialsFor(workspaceId: string): Promise<WpCredentials | null
   }
 }
 
-export async function connectWordPressAction(formData: FormData) {
+/**
+ * Save and test. ⚠ A site that doesn't let us in is not saved: every place that asks "is a website connected?" would say
+ * yes, and whoever puts the articles up by hand would be told there is nothing for them to do. A refusal comes back with
+ * what was typed, less the password.
+ */
+export async function connectWordPressAction(_: WpRefused | null, formData: FormData): Promise<WpRefused | null> {
   const { workspace } = await requireRole("ADMIN");
   const baseUrl = String(formData.get("baseUrl") ?? "").trim().replace(/\/+$/, "");
   const username = String(formData.get("username") ?? "").trim();
   const appPassword = String(formData.get("appPassword") ?? "").trim();
-  const back = (ok: boolean, text: string): never => redirect(`/website?open=connection&${ok ? "ok" : "err"}=${encodeURIComponent(text)}`);
-  if (!/^https:\/\//i.test(baseUrl)) back(false, "Nothing was saved: the site's address has to start with https://, because the password travels with every request.");
-  if (!username || !appPassword) back(false, "Nothing was saved: give the WordPress username and an application password.");
+  const no = (error: string): WpRefused => ({ error, baseUrl, username });
+  if (!/^https:\/\//i.test(baseUrl)) return no("Nothing was saved: the site's address has to start with https://, because the password travels with every request.");
+  if (!username || !appPassword) return no("Nothing was saved: give the WordPress username and an application password.");
 
   const test = await wpTestConnection({ baseUrl, username, appPassword });
   // ⚠ A mistyped password used to replace a connection that worked, without a word: the next article then failed.
   const had = await db.wordPressConnection.findUnique({ where: { workspaceId: workspace.id }, select: { status: true, baseUrl: true } });
-  if (!test.ok && had?.status === "connected") back(false, `Nothing was changed: ${refusedLine(test.detail)} The connection to ${had.baseUrl.replace(/^https?:\/\//, "")} stays as it was.`);
+  if (!test.ok) return no(had ? `Nothing was changed: ${refusedLine(test.detail)} The ${had.status === "connected" ? "" : "stored "}connection to ${had.baseUrl.replace(/^https?:\/\//, "")} stays as it was.` : `Not connected, and nothing was saved: ${refusedLine(test.detail)}`);
   await db.wordPressConnection.upsert({
     where: { workspaceId: workspace.id },
     update: {
       baseUrl,
       username,
       encAppPassword: JSON.stringify(encryptSecret(appPassword)),
-      status: test.ok ? "connected" : "error",
+      status: "connected",
     },
     create: {
       workspaceId: workspace.id,
       baseUrl,
       username,
       encAppPassword: JSON.stringify(encryptSecret(appPassword)),
-      status: test.ok ? "connected" : "error",
+      status: "connected",
     },
   });
   // Which SEO plugin it runs, so How articles land can say so from the first look.
-  if (test.ok) await (await import("@/lib/wp-health")).refreshSeoDetection(workspace.id);
+  await (await import("@/lib/wp-health")).refreshSeoDetection(workspace.id);
   revalidatePath("/website");
-  back(test.ok, test.ok ? `Connected to ${baseUrl.replace(/^https?:\/\//, "")} as ${username}.` : `Saved, but not connected: ${refusedLine(test.detail)}`);
+  redirect(`/website?open=connection&ok=${encodeURIComponent(`Connected to ${baseUrl.replace(/^https?:\/\//, "")} as ${username}.`)}`);
 }
 
 /**

@@ -3,7 +3,7 @@ import { ChevronDown, Download } from "lucide-react";
 import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
-import { connectWordPressAction, disconnectWordPressAction, resendSeoFieldsAction, savePublishSettingsAction, testWordPressAction } from "@/app/actions/blog-wp";
+import { disconnectWordPressAction, resendSeoFieldsAction, savePublishSettingsAction, testWordPressAction } from "@/app/actions/blog-wp";
 import { lastProbe, lastSeoDetection, latestPublishReport } from "@/lib/wp-health";
 import { liveSeoMismatches } from "@/lib/live-seo";
 import { HELPER_DOWNLOAD, seoPluginAdvice } from "@/lib/wp-seo-detect";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/seo-plugins";
 import { addSitePageAction, deleteSitePageAction, importPublishedAsPagesAction } from "@/app/actions/blog-optimize";
 import { EmptyState } from "@/components/EmptyState";
+import { WpConnectForm } from "@/components/WpConnectForm";
 import { FlashNotice } from "@/components/FlashNotice";
 import { loadInventory } from "@/lib/link-inventory";
 import { readSiteLinksAction } from "@/app/actions/link-inventory";
@@ -158,24 +159,7 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
                       <p className="text-sm text-[var(--mute)] m-0">An admin connects a WordPress site here.</p>
                     ) : (
                       <>
-                        <form action={connectWordPressAction} className="flex flex-col gap-3">
-                          <label className="text-sm flex flex-col gap-1">
-                            <span className="text-xs font-semibold">The site&apos;s address (https)</span>
-                            <input name="baseUrl" type="url" required placeholder="https://example.com" defaultValue={conn?.baseUrl ?? ""} className="w-full" />
-                          </label>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <label className="text-sm flex flex-col gap-1">
-                              <span className="text-xs font-semibold">WordPress username</span>
-                              <input name="username" required defaultValue={conn?.username ?? ""} className="w-full" />
-                            </label>
-                            <label className="text-sm flex flex-col gap-1">
-                              <span className="text-xs font-semibold">Application password{conn ? " (type it again to change it)" : ""}</span>
-                              <input name="appPassword" type="password" required placeholder="xxxx xxxx xxxx xxxx" className="w-full font-code text-xs" autoComplete="off" />
-                            </label>
-                          </div>
-                          <p className="text-xs text-[var(--mute)] m-0">Make one in WordPress under Users → Profile → Application Passwords. It is stored encrypted, and the connection is tested when you save.</p>
-                          <div><SubmitButton className="btn primary" pendingText="Testing…">Save and test</SubmitButton></div>
-                        </form>
+                        <WpConnectForm baseUrl={conn?.baseUrl ?? ""} username={conn?.username ?? ""} connected={Boolean(conn)} />
                         {can.disconnect && (
                           <form action={disconnectWordPressAction} className="border-t border-[var(--line)] pt-3 flex flex-wrap items-center gap-2">
                             <span className="text-xs text-[var(--mute)] flex-1 min-w-48">Disconnecting stops articles publishing to the site until one is connected again.</span>
