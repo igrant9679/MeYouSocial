@@ -12,6 +12,8 @@ import { holdBy } from "@/lib/social/hold";
 import { networkFor } from "@/lib/social/networks";
 import { documentTitle } from "@/lib/social/post-extras";
 import { frameDetails } from "@/lib/social/post-image";
+import { slideWords } from "@/lib/social/picture-words";
+import { keepWords } from "@/lib/social/picture-words-data";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { captionFor, drawnWords, readAnswer, readStored, slideLegs, SLIDES_SYSTEM, slidesProblem, tidySlides, type Slides, type SlidesText } from "@/lib/slides-text";
 import { storage } from "@/lib/storage";
@@ -135,14 +137,15 @@ const prefix = (postId: string) => `slides:${postId}:`;
 const keyOf = (postId: string, t: SlidesText, link: string | null) =>
   prefix(postId) + createHash("sha256").update(JSON.stringify([t.slides, t.caption, link])).digest("hex").slice(0, 24);
 
-/** The newest post made from this article's slides, and whether it holds them as they are now. */
-export async function postOfSlides(workspaceId: string, post: { id: string; slides: string | null; status: string; publishedUrl: string | null; retiredAt: Date | null }): Promise<{ id: string; now: boolean; draft: boolean } | null> {
+/** What the newest post made from this article's slides holds: them as they are now, them without the article's address as it is now, or earlier ones. */
+export async function postOfSlides(workspaceId: string, post: { id: string; slides: string | null; status: string; publishedUrl: string | null; retiredAt: Date | null }): Promise<{ id: string; now: boolean; link: boolean; draft: boolean } | null> {
   const s = readStored(post.slides);
   if (!s) return null;
   const rows = await db.socialPost.findMany({ where: { workspaceId, externalId: { startsWith: prefix(post.id) } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, status: true, externalId: true } });
   const key = keyOf(post.id, s, liveLink(post));
-  const hit = rows.find((r) => r.externalId === key) ?? rows[0];
-  return hit ? { id: hit.id, now: hit.externalId === key, draft: hit.status === "draft" || hit.status === "scheduled" } : null;
+  const bare = keyOf(post.id, s, null);
+  const hit = rows.find((r) => r.externalId === key) ?? rows.find((r) => r.externalId === bare) ?? rows[0];
+  return hit ? { id: hit.id, now: hit.externalId === key, link: hit.externalId === key || hit.externalId !== bare, draft: hit.status === "draft" || hit.status === "scheduled" } : null;
 }
 
 /** The slides as one held draft post: a PDF for LinkedIn, pictures for the networks whose post takes that many. */
@@ -166,6 +169,8 @@ export async function draftFromSlides(workspaceId: string, postId: string, at: s
   const { pictures, pdf, title } = await drawAll(workspaceId, s);
   const stamp = Date.now();
   const mediaKeys = (await Promise.all(pictures.map((b, i) => storage.put(`slide-${stamp}-${i + 1}.jpg`, b, "image/jpeg", workspaceId)))).map((f) => f.key);
+  // The words on each: read out to people who can't see it, and read by the brand check.
+  await keepWords(workspaceId, mediaKeys.map((key, i) => ({ key, words: slideWords(s.slides[i]) })));
   const name = `${title.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Slides"}.pdf`;
   const document = legs.some((l) => l.as === "pdf") ? { key: (await storage.put(name, pdf, "application/pdf", workspaceId)).key, name, title } : null;
 

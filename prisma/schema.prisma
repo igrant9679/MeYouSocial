@@ -2797,6 +2797,8 @@ model StoredObject {
   // key alone doesn't say it is a video (`videosAmong`).
   contentType String?
   durationSec Float?
+  // What a picture shows or says, for people who can't see it (lib/social/picture-words.ts). Null = nobody said.
+  altText     String?
   createdAt   DateTime @default(now())
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
 

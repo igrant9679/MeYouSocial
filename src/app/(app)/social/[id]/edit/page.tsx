@@ -1,4 +1,5 @@
 import { brandReason } from "@/lib/social/brand-hold";
+import { withPictures } from "@/lib/social/picture-words-data";
 import { heldFoot } from "@/lib/social/brand-check";
 import { BrandReason } from "@/components/BrandReason";
 import { getSetting } from "@/lib/settings";
@@ -134,7 +135,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   ]);
 
   const droppedTargets = post.targets.length - selectedIds.length;
-  const brand = post.approval === "pending" || post.approval === "changes" ? brandReason(post) : null;
+  const brand = post.approval === "pending" || post.approval === "changes" ? brandReason((await withPictures(workspace.id, [post]))[0]) : null;
   // The review thread (E-SOC-02), wherever the post is in review or has notes.
   const thread = (await threadsFor([post.id])).get(post.id) ?? [];
 

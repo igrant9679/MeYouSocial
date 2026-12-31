@@ -16,7 +16,7 @@ import { ZERNIO_FAILED } from "@/lib/social/leg-outcome";
 
 export type ZernioApi = "v1" | "v2";
 /** A file as it was handed to Zernio: the repeat of a send must name the same addresses, or its body is another one. */
-export type SentFile = { url: string; type: "image" | "video" | "document" };
+export type SentFile = { url: string; type: "image" | "video" | "document"; altText?: string };
 export type SendAttempt = {
   api: ZernioApi;
   key: string;

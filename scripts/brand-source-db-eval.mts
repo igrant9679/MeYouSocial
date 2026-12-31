@@ -57,6 +57,7 @@ const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/li
 const { publishSocialPost, publishDueSocialPosts } = await import("../src/lib/social/publish");
 const { approvePost, requestChanges } = await import("../src/lib/social/review");
 const { brandReason, checkUpcomingPosts, holdNew, withinRules } = await import("../src/lib/social/brand-hold");
+const { withPictures } = await import("../src/lib/social/picture-words-data");
 const { readBrandCheck } = await import("../src/lib/social/brand-check");
 const { findSourceForClaim } = await import("../src/lib/find-source-run");
 const { readFound } = await import("../src/lib/find-source");
@@ -104,6 +105,21 @@ try {
   const n = checks;
   await checkUpcomingPosts();
   check("nothing changed: nothing is read again", checks === n, checks - n);
+
+  // ── The words on its pictures ───────────────────────────────────────────────
+  const pic = `slide-${stamp}.jpg`;
+  await db.storedObject.create({ data: { key: pic, workspaceId: ws.id, contentType: "image/jpeg", altText: "We leverage grants." } });
+  const drawn = await make("Our five steps.", { mediaKeys: JSON.stringify([pic]) });
+  await checkUpcomingPosts();
+  const heldPic = await get(drawn.id);
+  const asRead = (await withPictures(ws.id, [{ ...heldPic, targets: [] }]))[0];
+  check("a rule broken only by the words on a picture holds the post, and says which", heldPic.approval === "pending" && brandReason(asRead)?.breaks[0]?.quote === "leverage", heldPic.brandCheck);
+  check("…in the Inbox too", (await getInboxLists(ws.id, { admin: true })).socialPosts.find((p) => p.id === drawn.id)?.brand?.breaks[0]?.quote === "leverage");
+  await db.storedObject.update({ where: { key: pic }, data: { altText: "We use grants." } });
+  await checkUpcomingPosts();
+  check("other words on it: read again, and back to its time", (await get(drawn.id)).status === "scheduled", (await get(drawn.id)).brandCheck);
+  await db.socialPost.delete({ where: { id: drawn.id } });
+  await db.storedObject.delete({ where: { key: pic } });
 
   // ── Fixed, or approved ──────────────────────────────────────────────────────
   await db.socialPost.update({ where: { id: bad.id }, data: { text: "We put grants to work for good." } });

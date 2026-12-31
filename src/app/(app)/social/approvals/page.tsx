@@ -15,6 +15,7 @@ import { brandReason } from "@/lib/social/brand-hold";
 import { heldFoot } from "@/lib/social/brand-check";
 import { BrandReason } from "@/components/BrandReason";
 import { threadsFor } from "@/lib/social/post-comments";
+import { withPictures } from "@/lib/social/picture-words-data";
 import { previewPostsFor } from "@/lib/social/post-preview-data";
 import { brandAvatarUrl } from "@/lib/brand-avatar";
 import { APPROVAL_DAYS, clientToken, shareToken } from "@/lib/share-links";
@@ -66,7 +67,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
   const isAdmin = canAdmin(membership.role);
   const now = new Date();
 
-  const [held, tz, requireApproval, autoqueue] = await Promise.all([
+  const [stored, tz, requireApproval, autoqueue] = await Promise.all([
     db.socialPost.findMany({
       where: { workspaceId: workspace.id, approval: { in: ["pending", "changes"] } },
       include: {
@@ -79,6 +80,7 @@ export default async function SocialApprovalsPage({ searchParams }: { searchPara
     getSetting("social:require_approval", workspace.id).catch(() => "").then((v) => v === "true"),
     getSetting("social:autoqueue", workspace.id).catch(() => "").then((v) => v === "true"),
   ]);
+  const held = await withPictures(workspace.id, stored);
   const authorIds = [...new Set(held.map((p) => p.createdById).filter((x): x is string => !!x))];
   const users = authorIds.length ? await db.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true, email: true } }) : [];
   const nameOf = new Map(users.map((u) => [u.id, u.name || u.email]));

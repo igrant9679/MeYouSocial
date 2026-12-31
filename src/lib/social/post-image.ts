@@ -6,6 +6,7 @@ import { loadBrandLogo } from "@/lib/images/lockup";
 import { frameSocialImage } from "@/lib/images/social-frame";
 import type { ImageProvider } from "@/lib/images";
 import { socialImagePrompt } from "@/lib/social/image-prompt";
+import { slideWords } from "@/lib/social/picture-words";
 import { IMAGE_STYLE_KEY, isImageStyleId, parseImageStyle, pickMixStyle, type ImageStyleId } from "@/lib/social/image-styles";
 import {
   FRAME_HANDLE_KEY, FRAME_ICONS_KEY, FRAME_KEY, FRAME_WEBSITE_KEY,
@@ -158,6 +159,11 @@ export async function frameStoredImage(
       colors: details.colors,
     });
     const file = await storage.put(`framed-${Date.now()}.jpg`, framed.bytes, framed.contentType, workspaceId);
+    // What the framed copy shows: the words set on it, and what was said of the picture under it.
+    const { keepWords, wordsOf } = await import("@/lib/social/picture-words-data");
+    const under = (await wordsOf(workspaceId, [baseKey])).get(baseKey) ?? "";
+    const words = slideWords({ heading: frameHasHeadline(framed.layout) ? headline ?? "" : "", text: under });
+    if (words) await keepWords(workspaceId, [{ key: file.key, words }]);
     return { key: file.key, url: file.url, width: framed.width, height: framed.height, layout: framed.layout };
   } catch (e) {
     console.warn(`[post-image] ${workspaceId}: the frame couldn't be added —`, e instanceof Error ? e.message : e);

@@ -22,8 +22,8 @@ export function SlidesCard({ postId, stored, article, live, source, editor, made
   /** The key of the article's text as it is now. */
   source: string;
   editor: boolean;
-  /** The post already made from these slides (`now`), or from earlier ones. */
-  made: { id: string; now: boolean; draft: boolean } | null;
+  /** The post already made from these slides (`now`), from them before the article was live (no `link`), or from earlier ones. */
+  made: { id: string; now: boolean; link: boolean; draft: boolean } | null;
 }) {
   const router = useRouter();
   const [kept, setKept] = useState(stored);
@@ -141,7 +141,7 @@ export function SlidesCard({ postId, stored, article, live, source, editor, made
             {!live && <p className="m-0 text-[var(--mute)]" data-slides-no-link>The article has no address yet, so the post won&apos;t link to it. Make the draft once the article is live if you want the link.</p>}
             {made && (
               <p className="m-0" data-slides-made={made.now ? "now" : "earlier"}>
-                {made.now ? `These slides are ${made.draft ? "in a post that hasn't gone out" : "in a post already"}.` : `A post was made from ${made.draft ? "the slides as they were before; it keeps those" : "earlier slides"}.`}{" "}
+                {!made.link ? `These slides are ${made.draft ? "in a post that hasn't gone out" : "in a post already"}, without the article's address: it wasn't live yet.` : made.now ? `These slides are ${made.draft ? "in a post that hasn't gone out" : "in a post already"}.` : `A post was made from ${made.draft ? "the slides as they were before; it keeps those" : "earlier slides"}.`}{" "}
                 <Link href={made.draft ? `/social/${made.id}/edit?back=/social/drafts` : `/social/${made.id}`} className="underline">Open it</Link>
               </p>
             )}

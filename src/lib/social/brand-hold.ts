@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
+import { withPictures } from "@/lib/social/picture-words-data";
 import { writeAudit } from "@/lib/governance";
 import {
   ARTICLE_CHECK_SYSTEM, BRAND_CHECK_KEY, brandCheckOn, breakLine, breaksToShow, checkKey, checkPrompt, CHECK_SYSTEM, heldHeading, needsCheck, partsOf, readBrandCheck, readVerdict,
@@ -20,12 +21,18 @@ import {
  */
 
 const POST_SELECT = {
-  id: true, workspaceId: true, text: true, firstComment: true, status: true, approval: true, scheduledAt: true, brandCheck: true, createdById: true, updatedAt: true,
-  targets: { select: { provider: true, text: true, firstComment: true, options: true, status: true, providerPostId: true } },
+  id: true, workspaceId: true, text: true, firstComment: true, status: true, approval: true, scheduledAt: true, brandCheck: true, createdById: true, updatedAt: true, mediaKeys: true,
+  targets: { select: { provider: true, text: true, firstComment: true, options: true, mediaKeys: true, status: true, providerPostId: true } },
 } as const;
 type PostRow = CheckablePost & {
   id: string; workspaceId: string; status: string; approval: string | null; scheduledAt: Date | null; brandCheck: string | null; createdById: string | null; updatedAt: Date;
 };
+
+/** One post as the check reads it, the words of its pictures with it. */
+async function postToRead(id: string) {
+  const post = await db.socialPost.findUnique({ where: { id }, select: POST_SELECT });
+  return post && (await withPictures(post.workspaceId, [post]))[0];
+}
 
 /** The workspace's written rules; empty when there are none or the check is off. */
 export async function brandRulesFor(workspaceId: string): Promise<string[]> {
@@ -141,7 +148,7 @@ async function checkOne(post: PostRow, rules: string[], from: string[], timeoutM
  * already "publishing"). Quick, because someone may be waiting on the button.
  */
 export async function holdIfItBreaks(postId: string, claimed: boolean): Promise<BrandBreak[] | null> {
-  const post = await db.socialPost.findUnique({ where: { id: postId }, select: POST_SELECT });
+  const post = await postToRead(postId);
   if (!post || post.targets.some((t) => t.status !== "pending" || t.providerPostId)) return null;
   const rules = await brandRulesFor(post.workspaceId);
   if (!rules.length) return null;
@@ -172,12 +179,12 @@ export async function checkUpcomingPosts(now = Date.now()): Promise<{ read: numb
     if (paused.has(workspaceId)) continue;
     const rules = await brandRulesFor(workspaceId);
     if (!rules.length) continue;
-    const posts = await db.socialPost.findMany({
+    const posts = await withPictures(workspaceId, await db.socialPost.findMany({
       where: { workspaceId, OR: [{ status: "scheduled" }, { status: "draft", approval: "pending" }] },
       select: POST_SELECT,
       orderBy: [{ scheduledAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       take: 500,
-    });
+    }));
     const due = posts.filter((p) => !waitUntil.has(p.id) && (needsCheck(p, checkKey(rules, partsOf(p))) || (p.approval === null && !!readBrandCheck(p.brandCheck)?.breaks.length))).slice(0, PER_WORKSPACE);
     for (const post of due) {
       const r = await checkOne(post, rules, ["draft", "scheduled"]);
@@ -218,7 +225,7 @@ export async function withinRules(input: {
 
 /** Hold a post the engine has just stored with a breach. True when it now waits on Approvals because of it. */
 export async function holdNew(postId: string): Promise<boolean> {
-  const post = await db.socialPost.findUnique({ where: { id: postId }, select: POST_SELECT });
+  const post = await postToRead(postId);
   const check = readBrandCheck(post?.brandCheck);
   // Nobody has read an engine's post, so an approval it was created with (an admin's Draft now) doesn't cover a breach.
   if (!post || !check?.breaks.length || post.approval === "pending" || post.approval === "changes") return false;
@@ -230,7 +237,7 @@ export async function holdNew(postId: string): Promise<boolean> {
  * hold them again. Undefined (leave it) when there are no rules.
  */
 export async function approvedCheck(postId: string): Promise<string | undefined> {
-  const post = await db.socialPost.findUnique({ where: { id: postId }, select: POST_SELECT });
+  const post = await postToRead(postId);
   if (!post) return undefined;
   const rules = await brandRulesFor(post.workspaceId).catch(() => [] as string[]);
   if (!rules.length) return undefined;

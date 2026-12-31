@@ -1,4 +1,5 @@
 import { readSuggested, type Suggested } from "@/lib/ask-expert";
+import { withPictures } from "@/lib/social/picture-words-data";
 import { breaksToShow, heldFoot, heldHeading, type BrandBreak, type CheckablePost } from "@/lib/social/brand-check";
 import { getSetting } from "@/lib/settings";
 import { db } from "@/lib/db";
@@ -189,12 +190,12 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const autonomous = await isFullyAutonomous(workspaceId);
 
   // ── Social posts awaiting approval — each one, with its targets ─────────
-  const pendingPosts = await db.socialPost.findMany({
+  const pendingPosts = await withPictures(workspaceId, await db.socialPost.findMany({
     where: { workspaceId, approval: "pending" },
     orderBy: { createdAt: "asc" },
     take: 12,
-    include: { targets: { select: { provider: true, text: true, firstComment: true, options: true } } },
-  });
+    include: { targets: { select: { provider: true, text: true, firstComment: true, options: true, mediaKeys: true } } },
+  }));
   const workflowOn = (await getSetting("social:require_approval", workspaceId).catch(() => "")) === "true";
   const authorIds = [...new Set(pendingPosts.map((p) => p.createdById).filter((x): x is string => !!x))];
   const authors = authorIds.length

@@ -36,6 +36,8 @@ export type CheckedPart = { where: string; text: string };
 export type CheckablePost = {
   text: string;
   firstComment?: string | null;
+  /** The words of its pictures: a slide's own, a headline set on one, a description (`withPictures`). */
+  pictures?: string[];
   targets: Array<{ provider: string; text?: string | null; firstComment?: string | null; options?: string | null }>;
 };
 
@@ -48,6 +50,7 @@ export function partsOf(post: CheckablePost): CheckedPart[] {
   };
   add("The post", post.text);
   add("First comment", post.firstComment);
+  add("The pictures", post.pictures?.join("\n"));
   // By network, not in the order the rows came back: the same post must always give the same key.
   for (const t of [...post.targets].sort((a, b) => a.provider.localeCompare(b.provider) || (a.text ?? "").localeCompare(b.text ?? ""))) {
     const label = networkFor(t.provider)?.label ?? t.provider;

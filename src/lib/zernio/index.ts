@@ -329,7 +329,8 @@ export async function uploadZernioMedia(opts: {
 
 // ── Posts ────────────────────────────────────────────────────────────────────
 
-export type ZernioMediaItem = { url: string; type: "image" | "video" | "document" };
+/** `altText`: what a picture shows, for people who can't see it; Zernio leaves it out where a network takes none. */
+export type ZernioMediaItem = { url: string; type: "image" | "video" | "document"; altText?: string };
 
 export type ZernioPostTargetSpec = {
   platform: string;

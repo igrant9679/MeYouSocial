@@ -21,6 +21,7 @@ import {
 import { v2UploadMedia } from "@/lib/zernio/v2";
 import { zernioV2 } from "@/lib/zernio/version";
 import { sendOnV2 } from "@/lib/social/send-v2";
+import { wordsOf } from "@/lib/social/picture-words-data";
 import { apiFor, keyFor, readAttempt, type SendAttempt, type SentFile, type ZernioApi } from "@/lib/social/send-attempt";
 import { MAY_HAVE_POSTED, legFailure } from "@/lib/social/unknown-outcome";
 import { threadFor } from "@/lib/social/thread";
@@ -168,6 +169,7 @@ type Watermarker = ((bytes: Uint8Array, contentType: string) => Promise<Uint8Arr
 /** `cache`, by storage key: an image shared by three networks uploads once, and a repeated send names the same files. */
 function makeUploader(workspaceId: string, watermark: Watermarker, api: ZernioApi, cache: Map<string, SentFile>): MediaUploader {
   return async (keys) => {
+    const words = await wordsOf(workspaceId, keys.filter((k) => !cache.has(k)));
     const out: ZernioMediaItem[] = [];
     for (const key of keys) {
       if (!cache.has(key)) {
@@ -194,9 +196,13 @@ function makeUploader(workspaceId: string, watermark: Watermarker, api: ZernioAp
         if (watermark) bytes = await watermark(bytes, contentType);
         let filename = key.split("/").pop() || "media";
         if (!filename.includes(".") && EXT_FOR[contentType]) filename += `.${EXT_FOR[contentType]}`;
+        const type = mediaTypeFor(key, contentType);
+        // With the file, so a repeated send names the words it named the first time.
+        const altText = type === "image" ? words.get(key) : undefined;
         cache.set(key, {
           url: await (api === "v2" ? v2UploadMedia : uploadZernioMedia)({ bytes, filename, contentType, workspaceId }),
-          type: mediaTypeFor(key, contentType),
+          type,
+          ...(altText ? { altText } : {}),
         });
       }
       const item = cache.get(key);

@@ -21,6 +21,7 @@ import { askZernioAction } from "@/app/actions/social-unanswered";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DeleteButton } from "@/components/DeleteButton";
 import { brandReason } from "@/lib/social/brand-hold";
+import { withPictures } from "@/lib/social/picture-words-data";
 import { BrandReason } from "@/components/BrandReason";
 import { MediaThumbs, STATUS_STYLE } from "@/components/SocialPostCard";
 import { PostPreviewButton } from "@/components/PostPreview";
@@ -76,7 +77,7 @@ export default async function SocialPostPage({ params, searchParams }: { params:
   const videos = await videosAmong(workspace.id, [post.mediaKeys, ...post.targets.map((t) => t.mediaKeys)].flatMap((raw) => readJson<string[]>(raw, [])));
   const st = STATUS_STYLE[post.status] ?? STATUS_STYLE.draft;
   const unsent = post.status === "draft" || post.status === "scheduled";
-  const brand = unsent && (post.approval === "pending" || post.approval === "changes") ? brandReason(post) : null;
+  const brand = unsent && (post.approval === "pending" || post.approval === "changes") ? brandReason((await withPictures(workspace.id, [post]))[0]) : null;
   const canRetry = editor && (post.status === "failed" || post.status === "partial");
   const unsure = [...new Set(post.targets.filter((t) => t.status === "failed" && mayHavePosted(t.error)).map((t) => networkFor(t.provider)?.label ?? t.provider))];
   // Only a send with no Zernio id can be looked up in Zernio's list (lib/social/unanswered.ts).

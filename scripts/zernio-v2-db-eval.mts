@@ -261,11 +261,12 @@ try {
 
   // ── 5. No answer in time ──────────────────────────────────────────────────
   acts = ["lost"];
+  await db.storedObject.create({ data: { key: pic, workspaceId: ws.id, altText: "A loaf on a board" } });
   const d = await mk(undefined, undefined, { mediaKeys: JSON.stringify([pic]) });
   await publishSocialPost(d, { decided: true });
   s = await read(d);
   const two = creates().slice(-2);
-  check("a send whose answer is lost is repeated once, word for word, and goes out once", s.status === "posted" && sent(d) === 1 && two[0].key === two[1].key && JSON.stringify(two[0].body) === JSON.stringify(two[1].body) && Array.isArray(two[0].body!.mediaItems), { s, n: sent(d) });
+  check("a send whose answer is lost is repeated once, word for word, and goes out once", s.status === "posted" && sent(d) === 1 && two[0].key === two[1].key && JSON.stringify(two[0].body) === JSON.stringify(two[1].body) && (two[0].body!.mediaItems as Rec[])[0].altText === "A loaf on a board", { s, n: sent(d) });
 
   acts = ["lost", "silent"];
   const e = await mk();

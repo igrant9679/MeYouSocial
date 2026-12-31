@@ -35,6 +35,8 @@ const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/li
 const { llm } = await import("../src/lib/llm");
 const { storage } = await import("../src/lib/storage");
 const { draftFromSlides, postOfSlides, restoreSlides, saveSlides, slidePicture, slidesFile, writeSlides } = await import("../src/lib/slides");
+const { slideWords } = await import("../src/lib/social/picture-words");
+const { withPictures, wordsOf } = await import("../src/lib/social/picture-words-data");
 const { readStored } = await import("../src/lib/slides-text");
 const { legProblem } = await import("../src/lib/social/validate");
 const { previewPostsFor } = await import("../src/lib/social/post-preview-data");
@@ -105,11 +107,18 @@ try {
   check("the preview counts all five pictures", shown.find((p) => p.provider === "instagram")?.media.length === 5 && shown.find((p) => p.provider === "linkedin")?.media.length === 0, shown.map((p) => p.media.length));
   const again = await draftFromSlides(ws.id, post.id, s1.slides.at, ed);
   check("the same slides pressed again open the same post", again.ok && again.already && again.id === d1.id && (await db.socialPost.count({ where: { workspaceId: ws.id } })) === 1, again);
-  check("the article knows its post", JSON.stringify(await postOfSlides(ws.id, await row())) === JSON.stringify({ id: d1.id, now: true, draft: true }));
+  check("the article knows its post", JSON.stringify(await postOfSlides(ws.id, await row())) === JSON.stringify({ id: d1.id, now: true, link: true, draft: true }));
+  const heard = await wordsOf(ws.id, keys);
+  check("each picture keeps the words drawn on it", keys.every((k, i) => heard.get(k) === slideWords(s1.slides.slides[i])) && !(await wordsOf(other.id, keys)).size, [...heard]);
+  check("the brand check reads them with the post", (await withPictures(ws.id, [made]))[0].pictures.length === 5);
+  await db.blogPost.update({ where: { id: post.id }, data: { status: "published", publishedUrl: "https://a.example/bread" } });
+  const linkless = await postOfSlides(ws.id, await row());
+  check("the article went live since: the post holds these slides, without its address", linkless?.id === d1.id && !linkless.now && !linkless.link, linkless);
 
   const s2 = await saveSlides(ws.id, post.id, s1.slides.at, { ...t, slides: t.slides.slice(0, 4) });
   if (!s2.ok) throw new Error(s2.message);
-  check("changed slides: the post is known to hold the earlier ones", (await postOfSlides(ws.id, await row()))?.now === false);
+  const older = await postOfSlides(ws.id, await row());
+  check("changed slides: the post is known to hold the earlier ones", older?.now === false && older.link, older);
   const stale = await draftFromSlides(ws.id, post.id, s1.slides.at, ed);
   check("a draft of slides somebody changed meanwhile is refused", !stale.ok && /Someone else/.test(stale.message));
 

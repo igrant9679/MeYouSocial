@@ -538,13 +538,14 @@ async function assertApprovedForSend(
 async function whatWasSent(postId: string) {
   const after = await db.socialPost.findUnique({
     where: { id: postId },
-    select: { status: true, approval: true, text: true, firstComment: true, brandCheck: true, targets: { select: { provider: true, accountName: true, status: true, error: true, text: true, firstComment: true, options: true } } },
+    select: { workspaceId: true, status: true, approval: true, text: true, firstComment: true, brandCheck: true, mediaKeys: true, targets: { select: { provider: true, accountName: true, status: true, error: true, text: true, firstComment: true, options: true, mediaKeys: true } } },
   });
   if (!after) return { kind: "err" as const, text: "Nothing was sent: that post isn't here any more." };
   // The brand check held it instead of sending it.
   if (after.approval === "pending") {
     const { breaksToShow, notSentLine } = await import("@/lib/social/brand-check");
-    const breaks = breaksToShow(after);
+    const { withPictures } = await import("@/lib/social/picture-words-data");
+    const breaks = breaksToShow((await withPictures(after.workspaceId, [after]))[0]);
     if (breaks.length) return { kind: "err" as const, text: notSentLine(breaks) };
   }
   return sendNotice(after.status, after.targets);

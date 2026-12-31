@@ -64,6 +64,7 @@ try {
   await setWorkspaceSetting(ws.id, "zernio:api_key", `sk_${"0".repeat(64)}`);
   const png = await (await import("sharp")).default({ create: { width: 8, height: 8, channels: 3, background: { r: 200, g: 80, b: 60 } } }).png().toBuffer();
   key = (await storage.put(`step4-${Date.now()}.png`, png, "image/png", ws.id)).key;
+  await db.storedObject.update({ where: { key }, data: { altText: "A loaf on a board" } });
   const long = "Reviewers read every application twice before anybody scores it. ".repeat(12).trim();
   type Leg = { provider: string; accountId: string; options?: object; text?: string };
   const make = (text: string, legs: Leg[], media = true) => db.socialPost.create({
@@ -86,6 +87,7 @@ try {
   const items = (r1.legs.twitter?.platformSpecificData?.threadItems ?? []) as Array<{ content: string; mediaItems?: unknown[] }>;
   check("thread: X is sent every post of it, cut as shown", JSON.stringify(items.map((i) => i.content)) === JSON.stringify(splitThread("twitter", long, FIT)) && items.length > 1, items);
   check("thread: the preview shows the same posts", JSON.stringify(preview.find((p) => p.provider === "twitter")?.thread) === JSON.stringify(items.map((i) => i.content)));
+  check("the picture goes with what it shows, for people who can't see it", (items[0]?.mediaItems?.[0] as Body | undefined)?.altText === "A loaf on a board" && (r1.body?.mediaItems as Body[])[0]?.altText === "A loaf on a board", r1.body);
   check("thread: the picture is on the first post only", items[0]?.mediaItems?.length === 1 && items.slice(1).every((i) => !i.mediaItems), items);
   check("thread: LinkedIn gets the whole post", !!r1.legs.linkedin && !r1.legs.linkedin.platformSpecificData, r1.legs.linkedin);
   const blue = r1.targets.find((t) => t.provider === "bluesky");

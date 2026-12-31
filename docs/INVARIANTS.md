@@ -7058,3 +7058,8 @@ throwaway DB only), `SlidesCard.tsx`, `/api/blog/<id>/slides/<n>.jpg` and `/slid
 - Who gets what is `slideLegs`: LinkedIn the PDF, a network whose `PICTURE_NETWORKS` limit fits the pictures, the rest named with why.
 - ⚠ More than 4 pictures on X or Bluesky is a `legProblem`: ticked by hand in the editor, it is refused before the send.
 - A post's previews show up to 10 files; they stopped at 4, and an eight-picture post said "1/4".
+- ⚠ The words drawn on a slide are the post. They are kept with each picture (`StoredObject.altText`,
+  `lib/social/picture-words.ts`) when the draft is made, and the brand check reads them: anything that asks `partsOf` or
+  `breaksToShow` about a stored post gets it through `withPictures`, or a breach on a picture is read and never shown.
+- A post made before the article was live holds the same slides without its address (`postOfSlides(…).link` false), and the
+  card says that, not "as they were before".
