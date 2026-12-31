@@ -1,5 +1,7 @@
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
+import { endAtSentence } from "@/lib/sentence-cut";
+import { VOICE_CHARS, voiceForWriter } from "@/lib/voice-brief";
 
 /**
  * The active channel, as the assistant should know it — the preamble the old
@@ -28,7 +30,7 @@ export async function channelBrief(workspaceId: string, channelId: string | null
     ch.nicheDescription ? `Niche: ${ch.nicheDescription.slice(0, 400)}` : "",
     ch.differentiation ? `Differentiation: ${ch.differentiation.slice(0, 300)}` : "",
     keyQuestions.length ? `Audience key questions: ${keyQuestions.slice(0, 5).join(" · ")}` : "",
-    voice?.data ? `Voice profile (truncated): ${voice.data.slice(0, 600)}` : "",
+    voice?.data ? `Voice (truncated): ${endAtSentence(voiceForWriter(voice.data), VOICE_CHARS.outline)}` : "",
     ch.memory.length ? `Channel memory (durable facts — always respect these):\n${ch.memory.map((m) => `- ${m.body.slice(0, 200)}`).join("\n")}` : "",
     ch.research.length ? `Starred research:\n${ch.research.map((r) => `### ${r.title ?? r.ref}\n${(r.content ?? "").slice(0, 500)}`).join("\n\n")}` : "",
   ].filter(Boolean);
