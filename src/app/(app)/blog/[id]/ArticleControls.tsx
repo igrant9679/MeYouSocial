@@ -9,16 +9,19 @@ import { useEffect, useState } from "react";
  *
  * SaveBar says "Unsaved changes" once a field of that form is typed in (the text itself saves on its own after a pause,
  * so its input doesn't count), and as it submits writes which group is open into the form's `open` field, so the save
- * comes back with that group still open. A new `version` (the article's updatedAt after the save) clears both.
+ * comes back with that group still open. A new `version` (the article's updatedAt) after a press clears both. ⚠ One without
+ * a press is the text saving itself, or the page reloading: a setting typed in since is still unsaved, and it goes on saying so.
  */
 export function SaveBar({ formId, version }: { formId: string; version: string }) {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [sent, setSent] = useState(false);
   const [seen, setSeen] = useState(version);
   if (seen !== version) {
     setSeen(version);
-    setDirty(false);
     setSaving(false);
+    if (sent) setDirty(false);
+    setSent(false);
   }
   useEffect(() => {
     const onEdit = (e: Event) => {
@@ -27,6 +30,7 @@ export function SaveBar({ formId, version }: { formId: string; version: string }
       // ⚠ Not `t.form.id`: the form holds an input NAMED "id", which a form's named-field lookup returns instead.
       if (t.form?.getAttribute("id") !== formId || t.name === "body" || t.type === "hidden") return;
       setDirty(true);
+      setSent(false);
     };
     const form = document.getElementById(formId);
     let stop: ReturnType<typeof setTimeout> | undefined;
@@ -36,6 +40,7 @@ export function SaveBar({ formId, version }: { formId: string; version: string }
       const field = form.elements.namedItem("open");
       if (field instanceof HTMLInputElement) field.value = open?.dataset.group ?? "";
       setSaving(true);
+      setSent(true);
       // A save that never comes back (an error page) mustn't leave the button saying Saving… for good.
       clearTimeout(stop);
       stop = setTimeout(() => setSaving(false), 30_000);
