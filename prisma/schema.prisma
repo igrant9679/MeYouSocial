@@ -668,6 +668,9 @@ model BlogFinding {
   anchor       String?   // text of the h2 the proposal belongs after; null/"" = end of article
   questions    String    @default("[]") // knowledge: JSON [{q, intakeId}]
   answers      String?   // knowledge: JSON string[] once answered
+  // Sent by someone outside through a link: JSON ({a, by, at} | null)[], one per question. Shown in the boxes, never used
+  // until an editor saves them (lib/ask-expert.ts).
+  suggested    String?
   status       String    @default("open") // open | answered | applied | added | dismissed
   reason       String?   // dismiss reason, or why weaving is pending
   fingerprint  String
@@ -1034,8 +1037,8 @@ model ReportSchedule {
 model ShareLink {
   id           String    @id @default(cuid())
   workspaceId  String
-  kind         String    // report | post-approval | article-approval
-  targetKey    String    // the report's key
+  kind         String    // report | post-approval | article-approval | article-questions
+  targetKey    String    // the report's key, or the post's or article's id
   label        String?   // who it's for, in the admin's words
   expiresAt    DateTime
   revokedAt    DateTime?

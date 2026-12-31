@@ -2,6 +2,8 @@ import { SourceFinder } from "@/components/SourceFinder";
 import { BrandReason } from "@/components/BrandReason";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
+import { AskSomeone, SentBy } from "@/components/AskSomeone";
+import type { Asked } from "@/lib/ask-expert";
 import { CopyButton } from "@/components/CopyButton";
 import { Tag } from "@/components/IdeaChips";
 import { networkFor } from "@/lib/social/networks";
@@ -55,6 +57,8 @@ type Props = Who & {
   inbox: Pick<InboxData, "autonomous" | "assignees">;
   timeZone: string;
   origin: string;
+  /** Who has a link to answer this article's questions. */
+  asked: Asked | null;
   /** Queue-on-approval (`social:autoqueue`): an approved post with no time of its own takes the next free slot. */
   autoqueue: boolean;
   /** When the page was read — "has its time passed?" and the days Not now offers. */
@@ -91,19 +95,24 @@ export function itemTitle(item: QueueItem): string {
 }
 
 /** The small print beside a row's chip: where it is and how it stands — only what the row's own data says. */
-export function itemStatus(item: QueueItem, timeZone: string): string {
+export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | null = null): string {
+  // Questions a colleague was asked, or has answered, through a link.
+  const others = (findings: InboxQuestion[]) => {
+    const sent = findings.flatMap((f) => f.suggested).find(Boolean);
+    return sent ? ` · ${sent.by} answered` : asked && findings.length ? ` · ${asked.name} was asked` : "";
+  };
   switch (item.kind) {
     case "post": {
       const nets = networks(item.post.providers);
       return `${nets.length ? nets.join(" · ") : "no network yet"} · ${item.post.scheduledAt ? formatZonedMoment(item.post.scheduledAt, timeZone) : "no time yet"}`;
     }
-    case "questions": return `${plural(item.findings.length, "question", "questions")} · asked ${formatShortDay(new Date(item.since), timeZone)}`;
+    case "questions": return `${plural(item.findings.length, "question", "questions")} · asked ${formatShortDay(new Date(item.since), timeZone)}${others(item.findings)}`;
     case "claim": return item.citation.unsourceable ? "search found no source" : `no source · ${formatShortDay(item.citation.createdAt, timeZone)}`;
     case "image": return `${imageRole(item.image.role)} · made ${formatShortDay(item.image.createdAt, timeZone)}`;
     case "article":
       return item.article.failing.length
-        ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(item.findings.length, "question", "questions")}` : ""}`
-        : item.findings.length ? plural(item.findings.length, "question", "questions") : "passes every check";
+        ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(item.findings.length, "question", "questions")}` : ""}${others(item.findings)}`
+        : item.findings.length ? `${plural(item.findings.length, "question", "questions")}${others(item.findings)}` : "passes every check";
     case "invite": return `expires ${formatShortDay(item.invitation.expiresAt, timeZone)}`;
   }
 }
@@ -168,6 +177,7 @@ type Parts = { bar: React.ReactNode; where: string[]; origin: string; title: str
 
 function partsFor(p: Props): Parts {
   const { item, admin, editor, timeZone, decideBack } = p;
+  const ask = { editor, back: decideBack, admin, asked: p.asked, origin: p.origin, stayBack: p.stayBack, timeZone };
   switch (item.kind) {
     case "post": {
       const post = item.post;
@@ -228,7 +238,7 @@ function partsFor(p: Props): Parts {
         bar: editor
           ? <AnswerForm findings={item.findings} back={decideBack} primary />
           : <p className={READ_ONLY} data-read-only>An editor answers {item.findings.length > 1 ? "these" : "this"}.</p>,
-        body: <Questions findings={item.findings} editor={editor} back={decideBack} />,
+        body: <Questions findings={item.findings} {...ask} />,
         links: <Link href={`/blog/${item.postId}?open=improve`} className="underline">Open the article at Improve it</Link>,
       };
 
@@ -369,7 +379,7 @@ function partsFor(p: Props): Parts {
                 </ul>
               )}
             </Panel>
-            {item.findings.length > 0 && <Questions findings={item.findings} editor={editor} back={decideBack} />}
+            {item.findings.length > 0 && <Questions findings={item.findings} {...ask} />}
             {canOverride && (
               <label className="text-xs flex flex-col gap-1">
                 <span className="font-semibold">Why you are overriding the checks</span>
@@ -430,7 +440,9 @@ function AnswerForm({ findings, back, primary }: { findings: InboxQuestion[]; ba
  * An article's open questions. The boxes post with the Answer button in the
  * top row (`form`); each question's Dismiss is its own form, a sibling.
  */
-function Questions({ findings, editor, back }: { findings: InboxQuestion[]; editor: boolean; back: string }) {
+function Questions({ findings, editor, admin, back, stayBack, asked, origin, timeZone }: {
+  findings: InboxQuestion[]; editor: boolean; admin: boolean; back: string; stayBack: string; asked: Asked | null; origin: string; timeZone: string;
+}) {
   return (
     <div className="flex flex-col gap-3" data-inbox-questions={findings.length}>
       {findings.map((f) => (
@@ -442,10 +454,13 @@ function Questions({ findings, editor, back }: { findings: InboxQuestion[]; edit
           {editor && f.questions.map((qq, i) => (
             <label key={i} className="text-xs flex flex-col gap-1">
               <span>{qq.q}</span>
+              {f.suggested[i] && <SentBy by={f.suggested[i].by} at={f.suggested[i].at} timeZone={timeZone} />}
               <textarea
+                key={f.suggested[i]?.at}
+                defaultValue={f.suggested[i]?.a}
                 name={`a_${f.findingId}_${i}`}
                 form={MAIN}
-                rows={2}
+                rows={f.suggested[i] ? 5 : 2}
                 className="w-full text-sm"
                 placeholder="In your own words — only what you can stand behind if quoted."
               />
@@ -461,6 +476,10 @@ function Questions({ findings, editor, back }: { findings: InboxQuestion[]; edit
           )}
         </div>
       ))}
+      {editor && (
+        <AskSomeone postId={findings[0].postId} title={findings[0].postTitle} questions={findings.reduce((n, f) => n + f.questions.length, 0)}
+          asked={asked} admin={admin} origin={origin} back={stayBack} timeZone={timeZone} />
+      )}
     </div>
   );
 }

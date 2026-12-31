@@ -245,6 +245,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `An admin sets it under Settings → Workspace, "Language for articles and posts" (/admin/settings). New ideas, articles, search titles, posts and captions are written in it; English is the default. A text that exists keeps its own language. To have an article in another one, a person opens it, unfolds "Another language" under the text, picks the language and presses Make it (editors and admins; you can't press it for them). A few minutes later there is a new article with the same text, keywords, checked sources and pictures; the original doesn't change. The new one stays in Drafting, under full autonomy too, until someone presses Send to review, and lists figures to check. Each language once; if it can't keep the article whole nothing is made and the card says why. Video scripts, voices and thumbnails follow the channel's own language. The app's pages, the reviews and you stay as they are: answer a person in the language they write to you in. Reading ease is scored for English only.`,
   },
   {
+    id: "ask-someone",
+    title: "Someone without an account answers an article's questions",
+    keywords: ["ask someone", "colleague", "expert question", "question link", "no account", "who can answer", "outside expert"],
+    body: `An article's open questions can be answered by a colleague through a link. An admin does it (you can't): on the question in the Inbox, or under Improve it on the article, "Someone else knows the answer? Ask them", a name, 7, 14 or 30 days, "Make a link", then "Copy the message" and send it themselves; Publisher sends nothing. The person sees the article's title and the questions only, may leave some blank, and sends once. Their answers come back into the question's boxes under their name, and the admin who made the link is told. Nothing goes into the article until an editor reads them and presses "Save the answers and write"; unchanged words are kept under that person's name in the Experts profile. "Turn off the link", or a new link for the same article, ends the old one.`,
+  },
+  {
     id: "newsletter-email",
     title: "An email to subscribers written from an article",
     keywords: ["newsletter", "email", "subscribers", "mailing list", "mailchimp", "constant contact", "subject line"],

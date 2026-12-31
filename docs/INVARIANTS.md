@@ -6582,3 +6582,22 @@ against RFC 8291's worked example; `lib/device-alerts.ts` is who gets what; `pub
 - A device the push service calls gone is marked `stoppedAt`, not deleted, so its owner sees that it stopped.
 - ⚠ **The service worker has no `fetch` handler.** One that kept pages would show an old release after a deploy. A pressed alert opens a new
   window: someone may be writing in the one already open.
+
+## ⚠ An article's questions can go to someone without an account (2026-12-30, the owner's "How could this be better for the people who use it?")
+
+Under the open questions, in the Inbox and in Improve it: **Someone else knows the answer? Ask them** (`AskSomeone.tsx`). `lib/ask-expert.ts`
+is the pure half (`npm run eval:ask-expert`), `lib/ask-expert-data.ts` the rest (`eval:ask-expert-db`, a throwaway database), and
+`/q/<token>` the page.
+
+- ⚠ **What they send is outside text.** It waits in `BlogFinding.suggested` and shows in the question's boxes under their name. No writer,
+  no Experts profile and no check reads it until an editor presses Save; the question stays open until then.
+- ⚠ **They see the article's title and the questions**, never the article, and never the card's heading or detail: those are notes about
+  the draft, written for the editor.
+- Making a link is an ADMIN's, like every link that opens without an account. Publisher sends nothing.
+- One link per article at a time (`makeApprovalLink` turns the older off). The link is spent and the answers are kept in one transaction,
+  so two presses give one answer; a refusal or empty boxes leave it open, and what was typed stays (the browser keeps it until it is sent).
+- Words saved as they were sent are the colleague's, changed ones the editor's (`saidBy`): in the Experts profile's line, in the name of a
+  profile made from them, and in the audit log.
+- The admin who made the link is told (`assigned`); if they have left, the admins and editors are.
+- ⚠ A card's Dismiss is never inside its answer form (`FindingCards.tsx`): a nested form is dropped, and Dismiss then sent the answers.
+- A new reader of `ShareLink` names the kinds it takes. `article-questions` opens at `/q` only.

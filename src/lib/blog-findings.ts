@@ -6,6 +6,7 @@ import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { sanitizeRichHtml, unwrapBlockParagraphs } from "@/lib/richtext";
 import { INTAKE_IDS, parseAnswers, selectSmeProfile } from "@/lib/sme";
 import { cleanTitle } from "@/lib/list-marker";
+import { readSuggested, saidBy } from "@/lib/ask-expert";
 
 /**
  * Optimize → "Address these" (One-Loop redesign, step 1).
@@ -336,7 +337,9 @@ export async function applyFindingCore(
  * Save the author's answers, bank them in the Experts profile (the post's
  * expert, else the best match, else a profile created for the person
  * answering), then weave a proposal from them. The answers are the person's
- * own words and are stored before the model is involved at all.
+ * own words and are stored before the model is involved at all. An answer a
+ * colleague sent through a link (lib/ask-expert.ts) and nobody changed is kept
+ * as theirs, not as the words of the editor who saved it.
  */
 export async function answerFindingCore(
   workspaceId: string,
@@ -351,8 +354,12 @@ export async function answerFindingCore(
   if (!post) return { ok: false, reason: "article not found" };
   let questions: FindingQuestion[] = [];
   try { questions = JSON.parse(finding.questions) as FindingQuestion[]; } catch { questions = []; }
+  const sent = readSuggested(finding.suggested, questions.length);
   const pairs = questions
-    .map((q, i) => ({ ...q, a: (answers[i] ?? "").trim().slice(0, 2000) }))
+    .map((q, i) => {
+      const a = (answers[i] ?? "").trim().slice(0, 2000);
+      return { ...q, a, by: saidBy(sent[i], a) };
+    })
     .filter((p) => p.a.length > 0);
   if (pairs.length === 0) return { ok: false, reason: "no answers given" };
 
@@ -373,10 +380,11 @@ export async function answerFindingCore(
     if (match) profile = await db.smeProfile.findFirst({ where: { id: match.id }, select: pick });
   }
   if (!profile) {
+    const by = pairs.every((p) => p.by === pairs[0].by) ? pairs[0].by : null;
     profile = await db.smeProfile.create({
       data: {
         workspaceId,
-        name: actor.name?.trim() || actor.email,
+        name: by || actor.name?.trim() || actor.email,
         topics: JSON.stringify(post.focusKeyword ? [post.focusKeyword] : []),
         // The Topic they just answered on is one they speak on (E-IDE-14).
         ...(post.topicId ? { topicLinks: { connect: [{ id: post.topicId }] } } : {}),
@@ -386,7 +394,7 @@ export async function answerFindingCore(
   }
   const bank = parseAnswers(profile.answers);
   for (const p of pairs) {
-    const line = `On “${post.title.slice(0, 80)}” — ${p.q}\n${p.a}`;
+    const line = `On “${post.title.slice(0, 80)}” — ${p.q}${p.by ? ` (answered by ${p.by})` : ""}\n${p.a}`;
     bank[p.intakeId] = bank[p.intakeId] ? `${bank[p.intakeId]}\n\n${line}` : line;
   }
   await db.smeProfile.update({ where: { id: profile.id }, data: { answers: JSON.stringify(bank), version: profile.version + 1 } });
@@ -397,7 +405,7 @@ export async function answerFindingCore(
     action: "blog.finding_answered",
     entityType: "blog_post",
     entityId: post.id,
-    meta: { findingId: finding.id, answers: pairs.length, profileId: profile.id, intakeIds: pairs.map((p) => p.intakeId) },
+    meta: { findingId: finding.id, answers: pairs.length, profileId: profile.id, intakeIds: pairs.map((p) => p.intakeId), by: [...new Set(pairs.flatMap((p) => p.by ?? []))] },
   });
 
   const woven = await weaveFindingCore(workspaceId, finding.id);

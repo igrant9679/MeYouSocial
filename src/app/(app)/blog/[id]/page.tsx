@@ -74,6 +74,8 @@ import {
   addKeyTakeawaysAction,
 } from "@/app/actions/blog-optimize";
 import { FindingCards } from "@/components/FindingCards";
+import { askedFor } from "@/lib/ask-expert-data";
+import { getPublicUrl } from "@/lib/public-url";
 import { getSearchProvider } from "@/lib/search";
 import { SubmitButton } from "@/components/SubmitButton";
 import { UseInPostButton } from "@/components/UseInPostButton";
@@ -755,7 +757,8 @@ export default async function BlogPostPage({
               {post.body && (
                 <div className="card mt-3">
                   <h2 className="text-sm font-semibold mb-2">Address these</h2>
-                  <FindingCards postId={post.id} findings={findings} searchReal={searchInfo.real} canEdit={editor} />
+                  <FindingCards postId={post.id} findings={findings} searchReal={searchInfo.real} canEdit={editor}
+                    ask={{ title: post.title, asked: (await askedFor(workspace.id, [post.id])).get(post.id) ?? null, admin, origin: await getPublicUrl(), timeZone: tz }} />
                 </div>
               )}
               {/* E-ART-11: each section against the target reading level, with what pulls it down. */}

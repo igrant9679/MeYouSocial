@@ -1,0 +1,49 @@
+"use client";
+
+import { useActionState, useEffect, useRef } from "react";
+import { answerByLinkAction } from "@/app/actions/ask-expert";
+import { ANSWER_MAX } from "@/lib/ask-expert";
+
+/**
+ * The boxes a colleague fills in (app/q/[token]). What they type is kept in their own browser until it is sent, so a
+ * phone that drops the page, or a Send that is refused, loses nothing.
+ */
+export function AnswerByLink({ token, linkId, questions }: {
+  token: string; linkId: string; questions: { name: string; ask: string }[];
+}) {
+  const [state, action, pending] = useActionState(answerByLinkAction, null);
+  const form = useRef<HTMLFormElement>(null);
+  const key = `mys:answers:${linkId}`;
+
+  const boxes = () => [...(form.current?.querySelectorAll("textarea") ?? [])];
+  const keep = () => {
+    try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(boxes().map((b) => [b.name, b.value])))); } catch { /* private browsing */ }
+  };
+  // On opening, and after a refusal (React empties a form once its action returns).
+  useEffect(() => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
+      for (const b of form.current?.querySelectorAll("textarea") ?? []) if (!b.value && typeof kept[b.name] === "string") b.value = kept[b.name] as string;
+    } catch { /* nothing kept */ }
+  }, [key, state]);
+
+  return (
+    <form ref={form} action={action} onChange={keep} className="flex flex-col gap-3" data-answer-form>
+      <input type="hidden" name="token" value={token} />
+      {questions.map((q, i) => (
+        <label key={q.name} className="card text-base flex flex-col gap-2 min-w-0">
+          <span>{questions.length > 1 && <b>{i + 1}. </b>}{q.ask}</span>
+          <textarea name={q.name} rows={4} maxLength={ANSWER_MAX} className="w-full text-base" />
+        </label>
+      ))}
+      {state?.error && <p role="alert" className="card text-sm m-0" style={{ borderColor: "var(--rose)", color: "var(--rose-on)" }} data-answer-error>{state.error}</p>}
+      <button type="submit" disabled={pending} className="btn primary w-full !text-base !py-3">{pending ? "Sending…" : "Send your answers"}</button>
+    </form>
+  );
+}
+
+/** Once sent, the browser's copy goes. */
+export function ForgetAnswers({ linkId }: { linkId: string }) {
+  useEffect(() => { try { localStorage.removeItem(`mys:answers:${linkId}`); } catch { /* private browsing */ } }, [linkId]);
+  return null;
+}

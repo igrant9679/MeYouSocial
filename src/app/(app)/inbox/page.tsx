@@ -1,3 +1,5 @@
+import type { Asked } from "@/lib/ask-expert";
+import { askedFor } from "@/lib/ask-expert-data";
 import { Suspense } from "react";
 import { stop } from "@/lib/sentence";
 import Link from "next/link";
@@ -165,7 +167,7 @@ async function NeedsYou({
   inbox: InboxData; all: QueueItem[]; left: [InboxGroup, number][]; sp: SP; workspace: { id: string; name: string }; role: Role; joinedAt: Date;
   userId: string; admin: boolean; editor: boolean; nothing: boolean; warn: HomeDecision[]; firstDays: FirstDayView | null;
 }) {
-  const [origin, auditOpen, hasMailbox, autoqueue] = await Promise.all([
+  const [origin, auditOpen, hasMailbox, autoqueue, askedMap] = await Promise.all([
     getPublicUrl(),
     // Same count the strip badges (lib/stage-counts.ts) — kept in step so the
     // Inbox link and the Articles → Audit badge never disagree.
@@ -173,7 +175,9 @@ async function NeedsYou({
     db.unipileAccount.count({ where: { workspaceId: workspace.id, status: "connected" } }).then((n) => n > 0, () => false),
     // Queue-on-approval, read as lib/social/review.ts reads it: what Approve will do to a post with no time of its own.
     getSetting("social:autoqueue", workspace.id).then((v) => v === "true", () => false),
+    askedFor(workspace.id, [...new Set(inbox.questions.map((q) => q.postId))]),
   ]);
+  const asked = (i: QueueItem) => askedMap.get(i.key.replace(/^article:/, "")) ?? null;
   const { timeZone } = inbox.home.social;
   const info = inbox.conditions.filter((d) => d.severity === "info");
   // When this page was read: whether a post's asked-for time has passed, and the days Not now offers.
@@ -318,11 +322,11 @@ async function NeedsYou({
       {item ? (
         <div className="grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_20rem] gap-3 items-start">
           <div className="order-3 lg:order-none lg:row-span-2 xl:row-span-1 min-w-0">
-            <Queue items={shown} cur={cur} editor={editor} timeZone={timeZone} hrefFor={(k) => href({ at: k })} behind={behind} />
+            <Queue items={shown} cur={cur} editor={editor} timeZone={timeZone} asked={asked} hrefFor={(k) => href({ at: k })} behind={behind} />
           </div>
           <div className="order-1 lg:order-none min-w-0">
             <InboxItem
-              item={item} inbox={inbox} admin={admin} editor={editor} me={editor ? userId : undefined}
+              item={item} asked={asked(item)} inbox={inbox} admin={admin} editor={editor} me={editor ? userId : undefined}
               timeZone={timeZone} origin={origin} autoqueue={autoqueue} now={now} decideBack={decideBack} stayBack={stayBack}
             />
           </div>
@@ -356,9 +360,9 @@ function Kbd({ children }: { children: React.ReactNode }) {
 
 /** The list: who each stretch waits on, then the rows; its own scrolling box from `lg`, so the item stays in sight. */
 function Queue({
-  items, cur, editor, timeZone, hrefFor, behind,
+  items, cur, editor, timeZone, asked, hrefFor, behind,
 }: {
-  items: QueueItem[]; cur: string | null; editor: boolean; timeZone: string; hrefFor: (key: string) => string;
+  items: QueueItem[]; cur: string | null; asked: (item: QueueItem) => Asked | null; editor: boolean; timeZone: string; hrefFor: (key: string) => string;
   behind: ReadonlyArray<readonly [InboxGroup, number, string | null]>;
 }) {
   return (
@@ -383,7 +387,7 @@ function Queue({
             >
               <span className="flex flex-wrap items-center gap-1.5">
                 <Tag hue={tag.hue}>{tag.label}</Tag>
-                <span className="font-mono text-micro text-[var(--mute)]" data-row-status>{itemStatus(i, timeZone)}</span>
+                <span className="font-mono text-micro text-[var(--mute)]" data-row-status>{itemStatus(i, timeZone, asked(i))}</span>
               </span>
               <span className="text-xs font-semibold leading-snug break-words">{itemTitle(i)}</span>
             </Link>

@@ -8,7 +8,8 @@ import {
   generateFindingsAction,
   weaveFindingAction,
 } from "@/app/actions/blog-findings";
-import type { FindingQuestion } from "@/lib/blog-findings";
+import { AskSomeone, SentBy } from "@/components/AskSomeone";
+import { parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
 
 /**
  * The recommendation card — Optimize → "Address these". One shape for every
@@ -32,6 +33,7 @@ export type FindingRow = {
   anchor: string | null;
   questions: string;
   answers: string | null;
+  suggested: string | null;
   status: string;
   reason: string | null;
 };
@@ -46,10 +48,6 @@ const SOURCE_LABEL: Record<string, string> = {
   content_gap: "Content gap",
   entity_coverage: "Entity coverage",
 };
-
-function parseQuestions(json: string): FindingQuestion[] {
-  try { return JSON.parse(json) as FindingQuestion[]; } catch { return []; }
-}
 
 function Proposal({ html, anchor }: { html: string; anchor: string | null }) {
   return (
@@ -81,13 +79,17 @@ export function FindingCards({
   findings,
   searchReal,
   canEdit,
+  ask,
 }: {
   postId: string;
   findings: FindingRow[];
   searchReal: boolean;
   canEdit: boolean;
+  /** For "Someone else knows the answer? Ask them" under the open questions. */
+  ask: { title: string; asked: Asked | null; admin: boolean; origin: string; timeZone: string };
 }) {
   const open = findings.filter((f) => f.status === "open" || f.status === "answered");
+  const waiting = open.filter((f) => f.kind === "knowledge" && f.status === "open");
   const done = findings.filter((f) => f.status !== "open" && f.status !== "answered");
   const order = { knowledge: 0, mechanical: 1, strategic: 2 } as Record<string, number>;
   open.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9));
@@ -115,11 +117,18 @@ export function FindingCards({
         <p className="text-xs text-[var(--mute)]">Nothing reviewed yet. Findings you dismiss won&apos;t come back for this article.</p>
       )}
 
+      {canEdit && waiting.length > 0 && (
+        <div className="mb-2">
+          <AskSomeone postId={postId} questions={waiting.reduce((n, f) => n + parseQuestions(f.questions).length, 0)} {...ask} />
+        </div>
+      )}
+
       {open.length > 0 && (
         <ul className="flex flex-col gap-2 m-0 p-0">
           {open.map((f) => {
             const style = KIND_STYLE[f.kind] ?? KIND_STYLE.mechanical;
             const questions = parseQuestions(f.questions);
+            const sent = readSuggested(f.suggested, questions.length);
             return (
               <li key={f.id} className="rounded-xl border border-[var(--line)] p-3">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -142,7 +151,8 @@ export function FindingCards({
                     {questions.map((q, i) => (
                       <label key={i} className="text-xs flex flex-col gap-1">
                         <span>{q.q}</span>
-                        <textarea name={`a${i}`} rows={2} className="w-full text-sm" placeholder="In your own words — only what you can stand behind if quoted." />
+                        {sent[i] && <SentBy by={sent[i].by} at={sent[i].at} timeZone={ask.timeZone} />}
+                        <textarea key={sent[i]?.at} defaultValue={sent[i]?.a} name={`a${i}`} rows={sent[i] ? 5 : 2} className="w-full text-sm" placeholder="In your own words — only what you can stand behind if quoted." />
                       </label>
                     ))}
                     <div className="flex items-center gap-2 flex-wrap">

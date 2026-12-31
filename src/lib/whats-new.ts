@@ -41,6 +41,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-30-ask-someone",
+    date: "2026-12-30",
+    title: "Ask someone else an article's questions",
+    body: "When the writer asks something only a colleague knows, open the question in the Inbox and press Someone else knows the answer? Ask them. You get a link and a message to send. They answer on their phone, without an account, and their answers come back into the boxes for you to read before you save.",
+    href: "/inbox?only=questions",
+    cta: "Open the questions",
+    admin: true,
+  },
+  {
     id: "2026-12-30-newsletter",
     date: "2026-12-30",
     title: "An email to your subscribers from an article",
