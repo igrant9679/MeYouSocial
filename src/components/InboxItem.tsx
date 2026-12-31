@@ -100,6 +100,9 @@ export function itemTitle(item: QueueItem): string {
   }
 }
 
+/** How many questions there are to answer: a finding may ask three. */
+const asks = (findings: InboxQuestion[]) => findings.reduce((n, f) => n + f.questions.length, 0);
+
 /** The small print beside a row's chip: where it is and how it stands — only what the row's own data says. */
 export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | null = null): string {
   // Questions a colleague was asked, or has answered, through a link.
@@ -113,14 +116,14 @@ export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | nul
       const nets = networks(item.post.providers);
       return `${nets.length ? nets.join(" · ") : "no network yet"} · ${item.post.scheduledAt ? formatZonedMoment(item.post.scheduledAt, timeZone) : "no time yet"}`;
     }
-    case "questions": return `${plural(item.findings.length, "question", "questions")} · asked ${formatShortDay(new Date(item.since), timeZone)}${others(item.findings)}`;
+    case "questions": return `${plural(asks(item.findings), "question", "questions")} · asked ${formatShortDay(new Date(item.since), timeZone)}${others(item.findings)}`;
     case "claim": return item.citation.unsourceable ? "search found no source" : `no source · ${formatShortDay(item.citation.createdAt, timeZone)}`;
     case "image": return `${imageRole(item.image.role)} · made ${formatShortDay(item.image.createdAt, timeZone)}`;
     case "article":
       return item.article.failing.length
-        ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(item.findings.length, "question", "questions")}` : ""}${others(item.findings)}`
-        : item.findings.length ? `${plural(item.findings.length, "question", "questions")}${others(item.findings)}` : "passes every check";
-    case "website": return `${handoffStatus(item.article.handoff)}${item.findings.length ? ` · ${plural(item.findings.length, "question", "questions")}` : ""}${others(item.findings)}`;
+        ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`
+        : item.findings.length ? `${plural(asks(item.findings), "question", "questions")}${others(item.findings)}` : "passes every check";
+    case "website": return `${handoffStatus(item.article.handoff)}${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`;
     case "invite": return `expires ${formatShortDay(item.invitation.expiresAt, timeZone)}`;
   }
 }
@@ -452,7 +455,7 @@ function partsFor(p: Props): Parts {
             {!live && send}
             {item.findings.length > 0 && (
               <>
-                <p className="text-xs text-[var(--mute)] m-0">No check holds it, but read {item.findings.length === 1 ? "this question" : "these questions"} before it goes out: the article may say something nobody has backed up yet.</p>
+                <p className="text-xs text-[var(--mute)] m-0">No check holds it, but read {asks(item.findings) === 1 ? "this question" : "these questions"} before it goes out: the article may say something nobody has backed up yet.</p>
                 <Questions findings={item.findings} {...ask} />
               </>
             )}
@@ -505,7 +508,7 @@ function AnswerForm({ findings, back, primary }: { findings: InboxQuestion[]; ba
       {findings.map((f) => <input key={f.findingId} type="hidden" name={`seen_${f.findingId}`} value={lastSent(f.suggested)} />)}
       <Back to={back} />
       <SubmitButton className={(primary ? "btn primary" : "btn") + " group/ask"} pendingText="Saving and writing…" title="Saved to the Experts profile — asked once. Anything left blank is skipped" data-inbox-key={primary ? "a" : undefined} data-inbox-confirm={sent ? `Press A again to save ${waitingWords}` : undefined}>
-        <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">{findings.length > 1 ? "Save the answers and write" : "Save the answer and write"}{primary && <> <BtnKey>A</BtnKey></>}</span>
+        <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">{asks(findings) > 1 ? "Save the answers and write" : "Save the answer and write"}{primary && <> <BtnKey>A</BtnKey></>}</span>
         {sent && <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again to save {waitingWords}</span>}
       </SubmitButton>
     </form>
