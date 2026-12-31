@@ -58,7 +58,7 @@ export async function writeNewsletter(workspaceId: string, postId: string, actor
       system: `${NEWSLETTER_SYSTEM}\n${todayRule(new Date(), timeZone)}`,
       messages: [{ role: "user", content: attempt ? `${prompt}\n\nYour last answer couldn't be used. Give every key of the JSON, and no web address or placeholder.` : prompt }],
     });
-    const none = placeholderProblem(res, "no email was written");
+    const none = await placeholderProblem(res, "No email was written.", workspaceId);
     if (none) return { ok: false, message: none };
     answer = readAnswer(res.content);
   }

@@ -36,7 +36,7 @@ export async function remixTitles(input: { title: string; subject: string; works
     messages: [{ role: "user", content: `Title: ${input.title}\nNew subject: ${input.subject}` }],
     workspaceId: input.workspaceId,
   });
-  const problem = placeholderProblem(res, "no titles were suggested");
+  const problem = await placeholderProblem(res, "No titles were suggested.", input.workspaceId);
   if (problem) return { error: problem };
   // The other channel's own figure isn't ours to state; only what the Topic itself says may stay.
   const titles = parseRemixes(res.content, input.title).filter((t) => !inventedIn(t, input.subject).length);

@@ -8,10 +8,15 @@ import type { LLMResponse } from "@/lib/llm";
 /** Long-form studio calls need more than the router's 45 s default. */
 export const STUDIO_TIMEOUT_MS = { short: 60_000, outline: 120_000, rewrite: 180_000, script: 240_000 } as const;
 
-/** Why `res` mustn't be written, as a sentence ending in `outcome` — or null when it's real. */
-export function placeholderProblem(res: Pick<LLMResponse, "provider" | "content">, outcome: string): string | null {
+/**
+ * Why `res` mustn't be written — or null when it's real: `outcome` ("The script is unchanged.") and then the reason,
+ * which provider refused and what to do about it. ⚠ It said "no usable key, or the call failed or timed out" at 21
+ * places until 2026-12-31, and left the person to find out which.
+ */
+export async function placeholderProblem(res: Pick<LLMResponse, "provider" | "content">, outcome: string, workspaceId: string): Promise<string | null> {
   if (res.provider !== "mock" && res.content.trim()) return null;
-  return `The AI didn't answer (no usable key for this workspace, or the call failed or timed out), so ${outcome}.`;
+  const { noAnswerSays } = await import("@/lib/press-says");
+  return noAnswerSays(workspaceId, outcome, true);
 }
 
 type TemplateLike = { name: string; structure: string | null } | null | undefined;

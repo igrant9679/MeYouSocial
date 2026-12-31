@@ -68,7 +68,7 @@ const elevenLabsTts = (workspaceId?: string): TtsProvider => ({
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
-      throw new Error(`ElevenLabs HTTP ${res.status}: ${detail.slice(0, 150)}`);
+      throw new Error(`ElevenLabs HTTP ${res.status}: ${detail.slice(0, 400)}`);
     }
     const body = (await res.json()) as { audio_base64?: string; alignment?: CharAlignment | null };
     if (!body.audio_base64) throw new Error("ElevenLabs answered without audio.");

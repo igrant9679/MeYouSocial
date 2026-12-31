@@ -91,7 +91,7 @@ export async function translateArticle(i: { workspaceId: string; postId: string;
       let problem = "";
       for (let attempt = 0; attempt < 2; attempt++) {
         const res = await ask(attempt ? `${bodyAsk(piece)}\n\nYour last answer couldn't be used: ${problem}. Keep every tag, address and marker.` : bodyAsk(piece), 8_000);
-        const none = placeholderProblem(res, `no version in ${name} was made`);
+        const none = await placeholderProblem(res, `No version in ${name} was made.`, i.workspaceId);
         if (none) throw new Error(none);
         const out = unfenced(res.content);
         const bad = pieceProblem(piece, out);
@@ -112,7 +112,7 @@ export async function translateArticle(i: { workspaceId: string; postId: string;
   const short = await ctx.once(`${text0}:short:${bodyKey(JSON.stringify(asked)).slice(0, 8)}`, async () => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const res = await ask(shortAsk(asked), 4_000);
-      const none = placeholderProblem(res, `no version in ${name} was made`);
+      const none = await placeholderProblem(res, `No version in ${name} was made.`, i.workspaceId);
       if (none) throw new Error(none);
       const read = readShort(unfenced(res.content), asked);
       if (read) return read;

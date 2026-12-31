@@ -105,7 +105,7 @@ export async function reword(workspaceId: string, scriptId: string, claim: strin
     system: REWORD_SYSTEM,
     messages: [{ role: "user", content: `The script around it:\n${body.slice(Math.max(0, at - 600), at + 900)}\n\nThe sentence to rewrite:\n${claim}` }],
   });
-  const none = placeholderProblem(res, "the script is unchanged");
+  const none = await placeholderProblem(res, "The script is unchanged.", workspaceId);
   if (none) return { ok: false, reason: none };
   const text = res.content.replace(/\s+/g, " ").trim();
   if (text.length > claim.length * 3 + 80 || inventedIn(text, r.facts).length) return { ok: false, reason: "The AI's sentence still stated something nobody gave it, so the script is unchanged. Edit the sentence yourself, or try again." };

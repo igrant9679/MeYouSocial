@@ -85,7 +85,7 @@ State no figure, study, quotation or customer's result that isn't in the script.
     workspaceId: workspace.id,
     timeoutMs: STUDIO_TIMEOUT_MS.rewrite,
   });
-  const problem = placeholderProblem(result, "nothing was saved");
+  const problem = await placeholderProblem(result, "Nothing was saved.", workspace.id);
   if (problem) (await import("next/navigation")).redirect(`/scripts/${script.id}/publish?flashErr=${encodeURIComponent(problem)}`);
 
   // Stash the latest assets on the script outline JSON under a publish slot.

@@ -168,7 +168,7 @@ export async function generateOutlineAction(formData: FormData) {
     workspaceId: script.channel.workspaceId,
     timeoutMs: STUDIO_TIMEOUT_MS.outline,
   });
-  const problem = placeholderProblem(result, "the outline is unchanged");
+  const problem = await placeholderProblem(result, "The outline is unchanged.", script.channel.workspaceId);
   if (problem) redirect(`/scripts/${script.id}?tab=plan&flashErr=${encodeURIComponent(problem)}`);
 
   // Keep what was there (hand edits included) before the new outline lands.
@@ -229,7 +229,7 @@ export async function generateScriptAction(formData: FormData) {
     timeoutMs: STUDIO_TIMEOUT_MS.script,
     maxTokens: 8000,
   });
-  const problem = placeholderProblem(result, "the script is unchanged");
+  const problem = await placeholderProblem(result, "The script is unchanged.", script.channel.workspaceId);
   if (problem) redirect(`/scripts/${script.id}?tab=script&flashErr=${encodeURIComponent(problem)}`);
 
   const words = countWords(result.content);
@@ -322,7 +322,7 @@ export async function humanizeAction(formData: FormData) {
     timeoutMs: STUDIO_TIMEOUT_MS.rewrite,
     maxTokens: 8000,
   });
-  const problem = placeholderProblem(result, "the script is unchanged");
+  const problem = await placeholderProblem(result, "The script is unchanged.", script.channel.workspaceId);
   if (problem) redirect(`/scripts/${script.id}?tab=script&flashErr=${encodeURIComponent(problem)}`);
 
   await db.scriptVersion.create({
@@ -364,7 +364,7 @@ export async function improveSelectionAction(formData: FormData) {
     workspaceId: script.channel.workspaceId,
     timeoutMs: STUDIO_TIMEOUT_MS.short,
   });
-  const problem = placeholderProblem(result, "the passage is unchanged");
+  const problem = await placeholderProblem(result, "The passage is unchanged.", script.channel.workspaceId);
   if (problem) redirect(`/scripts/${script.id}?tab=script&flashErr=${encodeURIComponent(problem)}`);
 
   const newBody = script.body.slice(0, start) + result.content.trim() + script.body.slice(end);

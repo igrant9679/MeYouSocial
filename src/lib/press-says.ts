@@ -46,6 +46,17 @@ export async function noAnswerSays(workspaceId: string, outcome: string, unsure 
   return `${outcome} ${await whyNoAiReply(workspaceId, unsure)}`;
 }
 
+/** A provider's own words out of its error: "ElevenLabs HTTP 401: {json}" was shown as it came (until 2026-12-31). */
+function plainFailure(raw: string): string {
+  const text = raw.replace(/\s+/g, " ").trim();
+  const who = text.match(/ElevenLabs|OpenAI|Google/)?.[0] ?? "The provider";
+  // The detail can be cut off by whoever threw it, so the closing quote may be missing.
+  const said = text.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)/)?.[1]?.replace(/\\n/g, " ").replace(/\\(.)/g, "$1").trim();
+  // ⚠ ElevenLabs answers 401 for a used-up quota too: only a word about the key makes it the key.
+  if (/HTTP 401/.test(text) && (!said || /api.?key|unauthori|authenticat/i.test(said))) return `${who} rejected the key. Check it under Settings → Keys.`;
+  return (said ? `${who} answered: ${said}` : text).slice(0, 220);
+}
+
 /** What a picture or a voice maker said when it failed, short enough to show. */
 export const failureSays = (outcome: string, e: unknown): string =>
-  `${outcome} ${(e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").trim().slice(0, 220)}`.trim();
+  `${outcome} ${plainFailure(e instanceof Error ? e.message : String(e))}`.trim();

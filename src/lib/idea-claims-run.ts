@@ -140,7 +140,7 @@ export async function ideaWithout(workspaceId: string, format: IdeaFormat, id: s
   if (says.title) {
     const [{ llm }, { placeholderProblem }] = await Promise.all([import("@/lib/llm"), import("@/lib/studio-ai")]);
     const res = await llm.complete({ purpose: "ideas.remix", model: "", workspaceId, timeoutMs: 60_000, system: RETITLE_SYSTEM, messages: [{ role: "user", content: `The title:\n${was.title}` }] });
-    const none = placeholderProblem(res, "the idea is unchanged");
+    const none = await placeholderProblem(res, "The idea is unchanged.", workspaceId);
     if (none) return { ok: false, said: none };
     title = cleanTitle(res.content.trim().split(/\r?\n/)[0] ?? "", LONGEST[format].title);
     const facts = (await given(workspaceId, [was]))(was);

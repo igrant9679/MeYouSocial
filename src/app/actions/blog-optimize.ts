@@ -59,7 +59,7 @@ export async function addFaqSectionAction(formData: FormData) {
     faq = [];
   }
   const pairs = faq.filter((f) => typeof f.q === "string" && typeof f.a === "string").slice(0, 5);
-  const placeholder = placeholderProblem(res, "no FAQ was added");
+  const placeholder = await placeholderProblem(res, "No FAQ was added.", workspace.id);
   if (placeholder) backToOptimize(id, placeholder, "err");
   if (!pairs.length) backToOptimize(id, "The AI's answer had no usable questions, so nothing was added — try again.", "err");
 
@@ -99,7 +99,7 @@ export async function addKeyTakeawaysAction(formData: FormData) {
   } catch {
     items = [];
   }
-  const placeholder = placeholderProblem(res, "no takeaways were added");
+  const placeholder = await placeholderProblem(res, "No takeaways were added.", workspace.id);
   if (placeholder) backToOptimize(id, placeholder, "err");
   if (!items.length) backToOptimize(id, "The AI's answer had no usable takeaways, so nothing was added — try again.", "err");
 
@@ -194,7 +194,7 @@ export async function suggestInternalLinksAction(formData: FormData) {
     .filter((s) => pages.some((p) => p.url === s.url))
     .slice(0, 5);
   // A placeholder keeps the suggestions already shown rather than wiping them.
-  const placeholder = placeholderProblem(res, "no links were suggested");
+  const placeholder = await placeholderProblem(res, "No links were suggested.", workspace.id);
   if (placeholder) backToOptimize(id, placeholder, "err");
   await db.setting.upsert({
     where: { key: `blog:links:${post.id}` },

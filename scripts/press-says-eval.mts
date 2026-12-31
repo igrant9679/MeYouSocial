@@ -19,6 +19,9 @@ check("a plain page", goesTo("/blog/a1", "ok", "Done & dusted.") === "/blog/a1?f
 check("⚠ an address with a query and an anchor keeps both, the anchor last", goesTo("/blog/a1?open=search#group-search", "err", "No.") === "/blog/a1?open=search&flashErr=No.#group-search", goesTo("/blog/a1?open=search#group-search", "err", "No."));
 check("a long reason is cut, not refused", decodeURIComponent(goesTo("/x", "err", "a".repeat(900))).length < 420);
 check("what a maker said, on one line", failureSays("Not made.", new Error("a\n  b")) === "Not made. a b" && failureSays("Not made.", "why") === "Not made. why");
+check("a rejected key is said in words", failureSays("Not made.", new Error('ElevenLabs HTTP 401: {"error":{"message":"invalid x-api-key"}}')) === "Not made. ElevenLabs rejected the key. Check it under Settings → Keys."
+  && failureSays("Not made.", new Error('OpenAI image generation failed (HTTP 401): {"error":{"message":"Incorrect API key provided"')).includes("OpenAI rejected the key"));
+check("⚠ a used-up quota isn't called a bad key", failureSays("Not made.", new Error('ElevenLabs HTTP 401: {"detail":{"status":"quota_exceeded","message":"This request exceeds your quota of 10000."}}')) === "Not made. ElevenLabs answered: This request exceeds your quota of 10000.");
 
 const WAS = '<h2>Flour</h2><p>Use <a href="https://a.example/rye">rye</a>.</p><figure><img src="/x/loaf.jpg" alt="A loaf"><figcaption>Day one</figcaption></figure><img src="/x/oven.jpg">';
 const k = keepFromSection(WAS, "<h2>Flour</h2><p>Weigh it.</p><p>Then mix.</p>");

@@ -27,8 +27,8 @@ async function onlyBacked(workspaceId: string, scriptId: string, list: string[],
 }
 
 /** Stop before writing a placeholder (VID-05): back to the builder, saying why. */
-async function refusePlaceholder(scriptId: string, res: LLMResponse, what: string): Promise<void> {
-  const problem = placeholderProblem(res, what);
+async function refusePlaceholder(workspaceId: string, scriptId: string, res: LLMResponse, what: string): Promise<void> {
+  const problem = await placeholderProblem(res, what, workspaceId);
   if (problem) (await import("next/navigation")).redirect(`/scripts/${scriptId}/builder?flashErr=${encodeURIComponent(problem)}`);
 }
 
@@ -145,7 +145,7 @@ export async function suggestBuilderTitlesAction(formData: FormData) {
     messages: [{ role: "user", content: `Niche: ${script.channel.nicheDescription}\nFraming: ${JSON.stringify(state.frame)}\nResearch summary: ${state.research.items.map((i) => i.title).join("; ")}\nCurrent working title: ${script.title}` }],
     workspaceId: script.channel.workspaceId,
   });
-  await refusePlaceholder(scriptId, completion, "no titles were suggested");
+  await refusePlaceholder(script.channel.workspaceId, scriptId, completion, "No titles were suggested.");
   // cleanTitle, not /^[*\-\d.\s]+/: the greedy class also ate the sign off a
   // title that opens with one ("-40% in 30 days" → "40% in 30 days"), and left
   // wrapping quotes and ** alone (audit A3).
@@ -176,7 +176,7 @@ export async function suggestBuilderHooksAction(formData: FormData) {
     messages: [{ role: "user", content: `Title: ${state.title || script.title}\nNiche: ${script.channel.nicheDescription}\nFraming: ${JSON.stringify(state.frame)}` }],
     workspaceId: script.channel.workspaceId,
   });
-  await refusePlaceholder(scriptId, completion, "no hooks were suggested");
+  await refusePlaceholder(script.channel.workspaceId, scriptId, completion, "No hooks were suggested.");
   state.hookVariants = await onlyBacked(script.channel.workspaceId, scriptId, completion.content.split(/---+/).map((s) => s.trim()).filter(Boolean).slice(0, 5), "hook");
   await save(scriptId, state);
 }
@@ -237,7 +237,7 @@ export async function generateBuilderDraftAction(formData: FormData) {
       timeoutMs: STUDIO_TIMEOUT_MS.outline,
     });
     // Nothing is written until every section is real.
-    await refusePlaceholder(scriptId, completion, "the draft was not written");
+    await refusePlaceholder(script.channel.workspaceId, scriptId, completion, "The draft was not written.");
     sections.push({ title: heading, content: completion.content });
     lastPass = passStamp(completion);
   }
@@ -291,7 +291,7 @@ export async function regenerateBuilderSectionAction(formData: FormData) {
     workspaceId: script.channel.workspaceId,
     timeoutMs: STUDIO_TIMEOUT_MS.outline,
   });
-  await refusePlaceholder(scriptId, completion, "the section is unchanged");
+  await refusePlaceholder(script.channel.workspaceId, scriptId, completion, "The section is unchanged.");
   const content = completion.content.trim();
   state.sections[sectionIndex] = { ...section, content };
 
@@ -322,7 +322,7 @@ export async function generateBuilderPublishAction(formData: FormData) {
     messages: [{ role: "user", content: `Title: ${backed.title}\nScript:\n${backed.body.slice(0, 6000)}` }],
     workspaceId: script.channel.workspaceId,
   });
-  await refusePlaceholder(scriptId, completion, "the publishing copy was not written");
+  await refusePlaceholder(script.channel.workspaceId, scriptId, completion, "The publishing copy was not written.");
   state.publish = { ...(state.publish ?? {}), description: completion.content };
   await save(scriptId, state);
 }

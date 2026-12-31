@@ -159,7 +159,7 @@ ${QUOTED_MATERIAL_RULE}`,
     workspaceId: workspace.id,
   });
 
-  const problem = placeholderProblem(completion, "no report was saved");
+  const problem = await placeholderProblem(completion, "No report was saved.", workspace.id);
   // What couldn't be reached is part of the report: a reader must know a source was missing.
   const foot = notReached.length ? `\n\n---\n_Not reached while researching: ${notReached.slice(0, 8).join("; ")}._` : "";
   if (problem) refuse(problem);

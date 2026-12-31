@@ -73,7 +73,7 @@ export async function writeSlides(workspaceId: string, postId: string, actorId: 
       system: `${SLIDES_SYSTEM}\n${todayRule(new Date(), timeZone)}`,
       messages: [{ role: "user", content: attempt ? `${prompt}\n\nYour last answer couldn't be used. Give every key of the JSON, keep every slide short, and write no web address or placeholder.` : prompt }],
     });
-    const none = placeholderProblem(res, "no slides were written");
+    const none = await placeholderProblem(res, "No slides were written.", workspaceId);
     if (none) return { ok: false, message: none };
     answer = readAnswer(res.content);
   }

@@ -60,7 +60,7 @@ LABELs should cover 4 proven formats: 1) Face + reaction, 2) Object + tight crop
     workspaceId: workspace.id,
   });
   // Mock concepts would be drawn — and paid for — as four real images (VID-05).
-  const problem = placeholderProblem(completion, "no concepts were drawn and nothing was paid for");
+  const problem = await placeholderProblem(completion, "No concepts were drawn and nothing was paid for.", workspace.id);
   if (problem) (await import("next/navigation")).redirect(`/thumbnails?flashErr=${encodeURIComponent(problem)}`);
 
   // stripListMarker, not the greedy class: the em-dash split below needs the

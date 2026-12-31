@@ -87,7 +87,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         // The mock's text is never saved (VID-05, E-VID-13): no key, or the real
         // provider failed part-way and the mock finished the stream.
         const { placeholderProblem } = await import("@/lib/studio-ai");
-        const problem = placeholderProblem({ provider: answered.provider, content: buffer }, stage === "outline" ? "the outline is unchanged" : "the script is unchanged");
+        const problem = await placeholderProblem({ provider: answered.provider, content: buffer }, stage === "outline" ? "The outline is unchanged." : "The script is unchanged.", workspace.id);
         if (problem) {
           controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ error: problem })}\n\n`));
           controller.close();

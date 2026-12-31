@@ -71,7 +71,7 @@ ${transcripts.length > 1 ? "Synthesize across all references — extract the com
     workspaceId: workspace.id,
     timeoutMs: STUDIO_TIMEOUT_MS.outline,
   });
-  const problem = placeholderProblem(completion, "no template was made");
+  const problem = await placeholderProblem(completion, "No template was made.", workspace.id);
   if (problem) (await import("next/navigation")).redirect(`${back}?flashErr=${encodeURIComponent(problem)}`);
 
   const template = await db.template.create({
