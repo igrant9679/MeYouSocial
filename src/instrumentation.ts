@@ -47,6 +47,7 @@ export async function register() {
   const globals = globalThis as unknown as {
     __autopilotTimer?: ReturnType<typeof setInterval>;
     __socialTimer?: ReturnType<typeof setInterval>;
+    __noticesTimer?: ReturnType<typeof setInterval>;
     __brandCheckTimer?: ReturnType<typeof setInterval>;
     __metricsTimer?: ReturnType<typeof setInterval>;
     __accountHealthTimer?: ReturnType<typeof setInterval>;
@@ -146,6 +147,15 @@ export async function register() {
     if (articles.read) console.log(`[brand-check] read ${articles.read} article(s)`);
   });
   globals.__brandCheckTimer = setInterval(brandSweep, 60 * 1000);
+
+  // Notices whose matter is settled close themselves. Reads and marks only: it runs while the engine is paused too.
+  const noticesSweep = guarded("notices", 5 * 60_000, async () => {
+    const { settleAllNotices } = await import("@/lib/notice-settle-run");
+    const n = await settleAllNotices();
+    if (n) console.log(`[notices] closed ${n} settled notice(s)`);
+  });
+  setTimeout(noticesSweep, 60 * 1000);
+  globals.__noticesTimer = setInterval(noticesSweep, 3 * 60 * 1000);
 
   // Background-job worker. Two responsibilities, both impossible before the
   // queue became durable: requeue jobs abandoned mid-run (a redeploy kills the

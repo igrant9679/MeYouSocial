@@ -31,7 +31,8 @@ export function WorkspaceSwitcher({
     const parts = [w.badge?.needsYou ? `${w.badge.needsYou} need${w.badge.needsYou === 1 ? "s" : ""} you` : null, w.badge?.unread ? `${w.badge.unread} unread` : null].filter(Boolean);
     return parts.length ? `${w.name} — ${parts.join(" · ")}` : w.name;
   };
-  const elsewhere = workspaces.filter((w) => w.id !== activeId).reduce((n, w) => n + (w.badge?.needsYou ?? 0) + (w.badge?.unread ?? 0), 0);
+  // ⚠ What needs this person, never unread notices with it: 5 decisions and 111 old notices read "116 elsewhere" in red.
+  const elsewhere = workspaces.filter((w) => w.id !== activeId).reduce((n, w) => n + (w.badge?.needsYou ?? 0), 0);
 
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -67,7 +68,7 @@ export function WorkspaceSwitcher({
         <ChevronDown className="w-3.5 h-3.5 text-[var(--mute)] pointer-events-none absolute right-0" aria-hidden />
       </span>
       {elsewhere > 0 && (
-        <span className="font-mono text-micro px-1.5 py-0.5 rounded-full shrink-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title="Waiting for you in your other workspaces — open the list to see where" data-elsewhere>
+        <span className="font-mono text-micro px-1.5 py-0.5 rounded-full shrink-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title={`${elsewhere} thing${elsewhere === 1 ? " needs" : "s need"} you in your other workspaces — open the list to see where`} data-elsewhere>
           {elsewhere} elsewhere
         </span>
       )}

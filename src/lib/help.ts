@@ -939,6 +939,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["alert", "alerts", "push", "phone", "mobile", "iphone", "android", "desktop", "notification", "notifications", "device", "lock screen"],
       },
       {
+        q: "Why did a notice close by itself?",
+        a: "Because what it asked for is settled. Every few minutes, and each time you open **Notifications**, Publisher looks at your unread notices:\n\n· **Needs approval** closes once the post or article was approved, sent back or deleted, by anyone.\n· **A failed send or publish** closes once the post went out or the article was published.\n· **No source for a claim**, **a picture that kept failing review** and **an article that couldn't be written** close once that is sorted out.\n· **A broken account** closes once it works again.\n· **The same notice said again** leaves one unread, the newest.\n\nNothing is deleted: the notice stays in the list with **Settled** and the reason. If the same thing is asked for again, it opens again or a new one comes. Comments, mentions, decisions and security changes never close by themselves while what they are about exists, because only you can say you have read them.",
+        links: [{ label: "Notifications →", href: "/notifications" }],
+        tags: ["notifications", "notice", "bell", "unread", "read", "settled", "closed", "disappeared", "count", "badge"],
+      },
+      {
         q: "What happens when I open a notice email?",
         a: "It opens the notice through the bell: that notice is marked read, Publisher switches to the workspace it is about, and you land on the page it points to. If you are signed out, you sign in first and then land there. Which notices email you is yours to choose on **Notifications**; a notice you turned off in the bell still emails you if email is on, and that email goes straight to the page.",
         links: [{ label: "Notifications →", href: "/notifications" }],

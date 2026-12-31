@@ -150,6 +150,8 @@ for (const f of ["src/lib/workspace-badges.ts", "src/lib/operator-console.ts"]) 
   check(`${f} counts with the Inbox's own number`, /inboxNumber\(/.test(src) && !/stripCounts/.test(src));
 }
 
+check("the red number beside the menu counts what needs the person, never unread notices too", !/unread/.test(readFileSync("src/components/WorkspaceSwitcher.tsx", "utf8").match(/const elsewhere =.*/)![0]));
+
 // ── Which item is shown ──────────────────────────────────────────────────────
 const [A, B, C, D] = [`post:${id("a")}`, `article:${id("b")}`, `citation:${id("c")}`, `image:${id("d")}`];
 const keys = [A, B, C, D];

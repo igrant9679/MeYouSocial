@@ -17,6 +17,7 @@ import {
 } from "@/app/actions/notifications";
 import { ALERT_DEFAULT, KIND_LABELS, NOTIFICATION_KINDS, type NotificationKind } from "@/lib/notify";
 import { resolveEmailSender } from "@/lib/unipile/accounts";
+import { settleNotices } from "@/lib/notice-settle-run";
 import { listNotifications, notificationsHref, parseNotificationQuery, safeNotificationTarget, unreadElsewhere } from "@/lib/notification-list";
 
 // FR-16 — the in-app inbox plus per-kind delivery preferences. Email rides the
@@ -52,6 +53,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const q = { ...parsed, scope: multi ? parsed.scope : ("here" as const) };
   const names = new Map(memberships.map((m) => [m.workspaceId, m.workspace.name]));
   const workspaceIds = q.scope === "all" ? memberships.map((m) => m.workspaceId) : [workspace.id];
+  // What was settled since the last sweep closes before it is counted here. A failure leaves them unread.
+  await Promise.all(workspaceIds.map((id) => settleNotices(id, user.id).catch(() => 0)));
   const [list, prefs, sender, elsewhere, devices, thisDevice, keys] = await Promise.all([
     listNotifications(user.id, workspaceIds, q),
     db.notificationPreference.findMany({ where: { workspaceId: workspace.id, userId: user.id } }),
@@ -87,6 +90,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <p className="text-xs text-[var(--mute)]" data-unread={list.unread}>
             {list.unread ? `${list.unread} unread` : "All caught up"} · {q.scope === "all" ? `all ${memberships.length} workspaces` : workspace.name}
           </p>
+          <p className="text-xs text-[var(--mute)]">A notice closes itself once its matter is settled, and stays here with the reason.</p>
         </div>
       </div>
 
@@ -188,6 +192,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                     {formatZonedMoment(n.createdAt, mine ?? zones.get(n.workspaceId) ?? "UTC")}
                     {n.emailedAt ? " · emailed" : ""}
                   </p>
+                  {n.settled && <p className="text-xs mt-0.5" style={{ color: "var(--green-on)" }} data-settled>Settled: {n.settled}</p>}
                 </div>
                 {!n.readAt && (
                   <form action={markNotificationReadAction}>

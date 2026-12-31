@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-settled-notices",
+    date: "2026-12-31",
+    title: "The bell counts only what is still open",
+    body: "A notice now closes itself once its matter is settled: the post was approved, the article was published, the claim got a source. It stays under Notifications with the reason. The same notice said day after day is one unread notice, the newest. And the red number beside the workspace menu counts only what needs you in your other workspaces, no longer old notices with it.",
+    href: "/notifications",
+    cta: "Open Notifications",
+  },
+  {
     id: "2026-12-31-whole-descriptions",
     date: "2026-12-31",
     title: "Search descriptions no longer stop in the middle of a sentence",

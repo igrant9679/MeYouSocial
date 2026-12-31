@@ -218,15 +218,19 @@ export async function notify(input: NotifyInput): Promise<number> {
         workspaceId: input.workspaceId, kind: input.kind, entityId: input.entityId,
         title: input.title.slice(0, 200), createdAt: { gte: new Date(Date.now() - dedupeHours * 3_600_000) },
       };
-      const seen = await db.notification.findMany({ where: same, select: { id: true, body: true } });
+      const seen = await db.notification.findMany({ where: same, select: { id: true, body: true, settled: true } });
       if (seen.length) {
         // Counted on the item already there, and back to unread so the bell shows it again — no second email.
         if (COUNT_REPEATS.has(input.kind)) {
           for (const n of seen) {
             const base = (n.body ?? "").replace(REPEATED, "");
             const times = Number((n.body ?? "").match(REPEATED)?.[1] ?? 1) + 1;
-            await db.notification.update({ where: { id: n.id }, data: { body: `${base} (repeated ${times} times today)`.trim(), readAt: null } });
+            await db.notification.update({ where: { id: n.id }, data: { body: `${base} (repeated ${times} times today)`.trim(), readAt: null, settled: null } });
           }
+        } else {
+          // It had closed itself (lib/notice-settle.ts) and is asked for again: open once more, still without a second email.
+          const closed = seen.filter((n) => n.settled).map((n) => n.id);
+          if (closed.length) await db.notification.updateMany({ where: { id: { in: closed } }, data: { readAt: null, settled: null } });
         }
         return 0;
       }

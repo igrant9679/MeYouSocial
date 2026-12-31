@@ -1123,6 +1123,8 @@ model Notification {
   entityType  String?
   entityId    String?
   readAt      DateTime?
+  // Why it closed itself, in a sentence (lib/notice-settle.ts); readAt is set with it. Null = a person read it, or nobody has.
+  settled     String?
   emailedAt   DateTime?
   createdAt   DateTime  @default(now())
 

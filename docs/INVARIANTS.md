@@ -1478,7 +1478,7 @@ before changing code in that area.
 ## ⚠ The workspace switcher shows what waits elsewhere and keeps your place (2026-11-02, audit Phase 5, growth part at)
 - **Each other workspace's option says what needs this person there** (E-SHL-05, `lib/workspace-badges.ts`): the number
   its Inbox would show them, and their unread notifications: "AT two — 2 need you · 2 unread". A pill beside the
-  switcher totals the others ("4 elsewhere"). The active workspace's own option stays plain. Stops after 8 workspaces.
+  switcher totals what needs them in the others ("2 elsewhere"; unread notices aren't in it since 2026-12-31). The active workspace's own option stays plain. Stops after 8 workspaces.
 - ⚠ **"Need you" is one number, the Inbox's** (2026-12-14, the owner's "Yes, fix it"): `inboxNumber`
   (`lib/inbox-queue.ts`) over `getInboxLists` (`lib/inbox.ts`: the Inbox page's own lists, without Home's content). It
   follows the person's role there and what they have set aside. Never `stripCounts` added up: those red badges include
@@ -6709,6 +6709,23 @@ makes us different, admins) reads the site's own pages and offers what they stat
   or the draft check takes out figures the company did give.
 - It is a route (`POST /api/brand/site-facts`), not a server action: actions run one at a time, and Save would wait behind a minute of reading.
 - `lib/site-fact.ts` holds the little the browser needs; `lib/site-facts.ts` must not be imported by a client component.
+
+## ⚠ A notice closes itself once its matter is settled (2026-12-31, the owner's "How could this be better for the people who use it?")
+
+134 unread notices on the owner's account, nearly all about posts long approved, articles long published and one claim said again every day: the bell always
+read 9+, and the menu said "116 elsewhere" where 5 things waited. `lib/notice-settle.ts` (pure, `npm run eval:notice-settle`) says why a notice is done with,
+`lib/notice-settle-run.ts` (`eval:notice-settle-db`, a throwaway database) reads the state and marks it: `readAt` and `Notification.settled`, the reason in a
+sentence. Every 3 minutes for everybody (`instrumentation.ts`, paused or not) and for the person opening Notifications.
+
+- ⚠ Null when the matter is open or nobody can tell. A lookup holds every id that exists, so an id missing from it means deleted: a new lookup must
+  ask for every id its notices name, or open matters close as "deleted".
+- ⚠ News is never settled (published, comment, mentioned, approval_decided, security, submission), except when its post or article is gone.
+- An article published BEFORE the notice settles nothing: answers and pictures come in for live articles too. An account is back only when it was read
+  since; one that a SEND proved lost, only when a post went out there since.
+- Said again: same person, kind, matter and title, the newest stays (`replaced`). Two comments are two comments.
+- Asked for again within the day (`notify`'s dedupe): the closed notice opens again, without a second email. One a person read stays read.
+- A new notice kind that asks for something gets its rule here; without one it waits for the person, as before.
+- The red number beside the workspace menu is `needsYou` only, never unread notices added to it.
 
 ## ⚠ A search description is whole, never cut at a number of characters (2026-12-31, the owner's "choose the improvement that is worth most and make it")
 

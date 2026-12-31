@@ -50,6 +50,8 @@
     "eval:take-out": "tsx scripts/take-out-eval.mts",
     "eval:draft-claims": "tsx scripts/draft-claims-eval.mts",
     "eval:draft-claims-db": "tsx scripts/draft-claims-db-eval.mts",
+    "eval:notice-settle": "tsx scripts/notice-settle-eval.mts",
+    "eval:notice-settle-db": "tsx scripts/notice-settle-db-eval.mts",
     "eval:search-text": "tsx scripts/search-text-eval.mts",
     "eval:search-text-db": "tsx scripts/search-text-db-eval.mts",
     "eval:unsourced-db": "tsx scripts/unsourced-db-eval.mts",
