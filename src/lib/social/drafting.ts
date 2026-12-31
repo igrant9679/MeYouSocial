@@ -366,7 +366,7 @@ async function writePostFromIdea(
     action: who.share ? "social.article_shared" : "social.post_generated",
     entityType: "social_post",
     entityId: post.id,
-    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, provider: res.provider, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}), ...(who.placement ? { placement: who.placement, status } : {}), ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
+    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, provider: res.provider, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}), ...(who.placement ? { placement: who.placement, status } : {}), ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
   });
   if (approval === "pending") {
     await notify({

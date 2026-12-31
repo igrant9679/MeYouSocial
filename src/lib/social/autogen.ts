@@ -226,7 +226,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     action: "social.post_generated",
     entityType: "social_post",
     entityId: post.id,
-    meta: { topic: topic.name, provider: res.provider, scheduled: Boolean(scheduledAt) && !brandHeld, ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}) },
+    meta: { topic: topic.name, provider: res.provider, scheduled: Boolean(scheduledAt) && !brandHeld, ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}) },
   });
   if (requireApproval) {
     await notify({

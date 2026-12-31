@@ -46,7 +46,9 @@ export async function feedMemory(workspaceId: string, topicId: string | null): P
   try {
     const [worked, recent] = await Promise.all([workedPosts(workspaceId), recentPosts(workspaceId)]);
     const shown = examplesFor(worked.examples, topicId);
-    return { block: [workedBlock(shown, worked.usual), recentBlock(recent)].filter(Boolean).join("\n\n"), recent, examples: shown.length };
+    // One that did well and is recent is listed once, as the example; the new post is still read against it.
+    const told = new Set(shown.map((e) => e.text));
+    return { block: [workedBlock(shown, worked.usual), recentBlock(recent.filter((t) => !told.has(t)))].filter(Boolean).join("\n\n"), recent, examples: shown.length };
   } catch (e) {
     console.warn(`[feed-memory] ${workspaceId}:`, e instanceof Error ? e.message : e);
     return { block: "", recent: [], examples: 0 };
