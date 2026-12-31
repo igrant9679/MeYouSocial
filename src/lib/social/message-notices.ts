@@ -36,7 +36,8 @@ export function threadLink(e: Pick<Arrival, "kind" | "threadId" | "accountId">):
   return kind === "review" ? `/social/engage?review=${id}` : `/social/engage?${kind === "comment" ? "post" : "dm"}=${id}&acct=${encodeURIComponent(e.accountId)}`;
 }
 
-const net = (platform: string) => (platform === "googlebusiness" ? "Google" : networkFor(platform)?.label ?? (platform ? platform[0].toUpperCase() + platform.slice(1) : "a social network"));
+/** A network as people call it. */
+export const net = (platform: string) => (platform === "googlebusiness" ? "Google" : networkFor(platform)?.label ?? (platform ? platform[0].toUpperCase() + platform.slice(1) : "a social network"));
 const words = (preview: string | null) => (preview ? `“${preview.length > 160 ? `${preview.slice(0, 159).trimEnd()}…` : preview}”` : "");
 const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
 

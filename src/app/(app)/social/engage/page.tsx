@@ -98,6 +98,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   const state = readState(sp);
   const ok = first(sp.ok);
   const err = first(sp.err);
+  const outcome = err ? "err" : first(sp.ok) ? "ok" : null;
   const readNow = first(sp.fresh) === "1";
   const net = state.net ?? undefined;
   const open = state.open;
@@ -460,6 +461,8 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                     <InboxReply
                       // ⚠ One box for each person: without this, words typed for one stood ready to send to the next one opened.
                       key={`${openConvo.accountId}:${openConvo.id}`}
+                      keepAs={`${openConvo.accountId}:${openConvo.id}`}
+                      outcome={outcome}
                       action={sendInboxReplyAction}
                       hidden={{ conversationId: openConvo.id, accountId: openConvo.accountId, back: here }}
                       asLabel={openConvo.accountUsername ?? netLabel(openConvo.platform)}
@@ -553,6 +556,8 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
               const pending = pendingOn(openPost.id);
               const mode = replyMode({ kind: "comment", admin: isAdmin, requireApproval, pending: !!pending, replied: false });
               const as = openPost.accountUsername ?? netLabel(openPost.platform);
+              // Refused, the page comes back still answering this person: a second try once went out as a new comment on the post.
+              const backTo = replyTo ? `${here}${here.includes("?") ? "&" : "?"}to=${encodeURIComponent(replyTo.id)}` : here;
               const answering: Record<string, string> = replyTo ? { commentId: replyTo.id, commentAuthor: replyTo.authorName ?? "" } : {};
               // The AI answers a person: a new comment on our own post has nobody to answer.
               const about = replyTo ? { kind: "comment" as const, id: openPost.id, accountId: openPost.accountId, commentId: replyTo.id } : undefined;
@@ -603,11 +608,13 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                     {answerLine}
                     <InboxReply
                       key={`${openPost.id}:${replyTo?.id ?? ""}:${pending?.updatedAt.toISOString() ?? "no-pending"}`}
+                      keepAs={`${openPost.id}:${replyTo?.id ?? ""}:${pending?.updatedAt.toISOString() ?? "no-pending"}`}
+                      outcome={outcome}
                       draftAction={submitCommentForApprovalAction}
                       draftLabel="Submit for approval"
                       draftTitle="An admin approves it before it's posted. Nothing is public yet."
                       initialText={pending?.message}
-                      hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here, ...answering }}
+                      hidden={{ postId: openPost.id, accountId: openPost.accountId, back: backTo, ...answering }}
                       asLabel={as}
                       placeholder={replyTo ? `Write an answer to ${replyTo.authorName ?? "them"} for an admin to approve…` : "Write a comment for an admin to approve…"}
                       publicNote={replyTo ? "posts publicly once approved, as an answer to this comment" : "posts publicly once approved, as a new comment on the post"}
@@ -622,8 +629,10 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                   {answerLine}
                   <InboxReply
                     key={`${openPost.id}:${replyTo?.id ?? ""}`}
+                    keepAs={`${openPost.id}:${replyTo?.id ?? ""}`}
+                    outcome={outcome}
                     action={replyOnPostAction}
-                    hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here, ...answering }}
+                    hidden={{ postId: openPost.id, accountId: openPost.accountId, back: backTo, ...answering }}
                     asLabel={as}
                     placeholder={replyTo ? `Answer ${replyTo.authorName ?? "them"}…` : "Add a comment on this post…"}
                     // Which of the two it is: under one person's comment, or a new one on the post.
@@ -676,6 +685,8 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       // Remounted when the saved draft changes, so discarding one clears the box instead of leaving its
                       // text behind under a note that has just disappeared.
                       key={`${r.id}:${draftFor.get(r.id)?.updatedAt.toISOString() ?? "no-draft"}`}
+                      keepAs={`${r.id}:${draftFor.get(r.id)?.updatedAt.toISOString() ?? "no-draft"}`}
+                      outcome={outcome}
                       action={mode === "send-or-draft" ? replyToReviewAction : undefined}
                       draftAction={saveReviewReplyDraftAction}
                       discardDraftAction={discardReviewReplyDraftAction}

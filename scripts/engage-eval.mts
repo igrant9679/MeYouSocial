@@ -10,6 +10,7 @@
 
 // ENGAGE_VIEW_MODULE points the checks at another copy (a mutation test); nothing else sets it.
 const V: typeof import("../src/lib/social/engage-view") = await import(process.env.ENGAGE_VIEW_MODULE ?? "../src/lib/social/engage-view");
+const { comesBack, overAfterOk, readKept } = await import("../src/lib/social/reply-keep");
 const {
   ENGAGE_PATH, NO_STATE, readState, engageHref, freshHref, engageReturn, STATE_KIND, buildRows, visibleRows, chipCounts,
   CHIP_LABEL, KIND_LABEL, isOpen, openRef, netOptions, coverage, listsToRead, listNotes, readLine, waitingLine, unseenLine, eventVerb,
@@ -69,6 +70,14 @@ check("back to the view, the thread still open", engageReturn("/social/engage?dm
 check("an old answer and a refresh are left behind", engageReturn("/social/engage?ok=old&err=older&fresh=1&review=r1", "err", "No.") === "/social/engage?review=r1&err=No.");
 check("anywhere else is refused", ["/social/engagex", "/social/engage/../admin", "//evil.example/social/engage", "https://evil.example/social/engage", "/social/approvals", "social/engage", "", " /social/engage"]
   .every((b) => engageReturn(b, "ok", "x") === null));
+check("⚠ refused, the next try still answers the same comment; sent, it is over", engageReturn("/social/engage?post=p1&acct=a1&to=c1", "err", "No.") === "/social/engage?post=p1&acct=a1&to=c1&err=No." && engageReturn("/social/engage?post=p1&acct=a1&to=c1", "ok", "Sent.") === "/social/engage?post=p1&acct=a1&ok=Sent.");
+const kept = (o: object) => readKept(JSON.stringify(o));
+check("⚠ a refused reply comes back into the box", comesBack(kept({ text: "Hi", sent: true }), "err")?.text === "Hi");
+check("⚠ one that went out never does", comesBack(kept({ text: "Hi", sent: true }), "ok") === null);
+check("words not sent stand through another button's answer", comesBack(kept({ text: "Hi" }), "ok")?.text === "Hi" && comesBack(kept({ text: "Hi" }), null)?.unsure === false);
+check("pressed, and the page never said: they come back with a warning", comesBack(kept({ text: "Hi", sent: true }), null)?.unsure === true);
+check("⚠ submitted for approval: its words are over with the ok, another reply half written stays", overAfterOk([["mys:reply:p1::no-pending", '{"text":"Hi","sent":true}'], ["mys:reply:t2", '{"text":"Half"}'], ["mys:keep:x", '{"text":"Hi","sent":true}'], ["mys:reply:t3", "{"]]).join() === "mys:reply:p1::no-pending");
+check("nothing kept, or something else there: an empty box", [null, "", "{", "null", "[]", '{"text":5}', '{"text":""}'].every((r) => comesBack(readKept(r), null) === null));
 check("only a string", engageReturn(null, "ok", "x") === null && engageReturn(undefined, "ok", "x") === null && engageReturn(42, "ok", "x") === null);
 check("the answer is capped", (engageReturn("/social/engage", "err", "e".repeat(400)) ?? "").length === "/social/engage?err=".length + 300);
 check("a fragment never rides along", engageReturn("/social/engage?review=r1#top", "ok", "x") === "/social/engage?review=r1&ok=x");

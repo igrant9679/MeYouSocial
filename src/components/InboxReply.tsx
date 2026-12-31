@@ -6,6 +6,7 @@ import { ReplyDraft } from "@/components/ReplyDraft";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatWindowLeft, WINDOW_WARN_MS, type SavedReply } from "@/lib/inbox-team-shared";
 import type { ReplyInput } from "@/lib/social/reply-draft-run";
+import { comesBack, overAfterOk, readKept, REPLY_PREFIX } from "@/lib/social/reply-keep";
 
 /**
  * The reply box in Engage.
@@ -42,6 +43,8 @@ export function InboxReply({
   savedReplies,
   windowClosesAt,
   about,
+  keepAs,
+  outcome,
 }: {
   /**
    * The send. OMIT IT to get a draft-only box — that is what an editor sees
@@ -73,8 +76,32 @@ export function InboxReply({
   windowClosesAt?: string | null;
   /** What is being answered: turns on "Write a reply". Omit it where nobody in particular is (a new comment on our post). */
   about?: Pick<ReplyInput, "kind" | "id" | "accountId" | "commentId">;
+  /** Whose box this is: its words are kept in this browser tab under that name until they are sent (lib/social/reply-keep.ts). */
+  keepAs: string;
+  /** How the last press went, when the page came back with an answer. */
+  outcome: "ok" | "err" | null;
 }) {
   const [text, setText] = useState(initialText ?? "");
+  const [unsure, setUnsure] = useState(false);
+  const slot = REPLY_PREFIX + keepAs;
+  const keep = (t: string, sent = false) => {
+    try { if (t) sessionStorage.setItem(slot, JSON.stringify({ text: t, sent })); else sessionStorage.removeItem(slot); } catch { /* a browser that keeps nothing */ }
+  };
+  const write = (t: string) => { setText(t); setUnsure(false); keep(t); };
+  useEffect(() => {
+    let back: ReturnType<typeof comesBack> = null;
+    try {
+      back = comesBack(readKept(sessionStorage.getItem(slot)), outcome);
+      if (!back) sessionStorage.removeItem(slot);
+      if (outcome === "ok") for (const k of overAfterOk(Object.keys(sessionStorage).map((k) => [k, sessionStorage.getItem(k)]))) sessionStorage.removeItem(k);
+    } catch { /* a browser that keeps nothing */ }
+    if (!back) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server can't know what this browser kept
+    setText(back.text);
+    setUnsure(back.unsure);
+    // Once, as the box opens: `outcome` is about the press that opened it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const box = useRef<HTMLTextAreaElement>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -94,7 +121,7 @@ export function InboxReply({
     const start = el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? text.length;
     const next = text.slice(0, start) + body + text.slice(end);
-    setText(next);
+    write(next);
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(start + body.length, start + body.length);
@@ -104,7 +131,7 @@ export function InboxReply({
   // Enter-to-submit and a bare click both fall through to the form's own
   // action, so the DEFAULT must be the safe one when there is no Send button.
   return (
-    <form action={action ?? draftAction} className="mt-3 pt-3 border-t border-[var(--line)]">
+    <form action={action ?? draftAction} onSubmit={() => keep(text, true)} className="mt-3 pt-3 border-t border-[var(--line)]">
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
@@ -158,18 +185,21 @@ export function InboxReply({
         <ReplyDraft
           about={about}
           typed={text}
-          onUse={(t) => { setText(t); requestAnimationFrame(() => box.current?.focus()); }}
+          onUse={(t) => { write(t); requestAnimationFrame(() => box.current?.focus()); }}
         />
       )}
       <textarea
         ref={box}
         name="message"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => write(e.target.value)}
         placeholder={placeholder}
         rows={about ? 5 : 3}
         className="w-full text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5 resize-y"
       />
+      {unsure && (
+        <p className="m-0 mt-1 text-xs" style={{ color: "var(--amber-on)" }} data-reply-unsure>You pressed a button on this, and the page never said how it went. Look above whether it was sent before you send it again.</p>
+      )}
       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
         <span className="text-micro text-[var(--mute)]">
           {action ? "Sends as" : "Would send as"} <b>{asLabel}</b>

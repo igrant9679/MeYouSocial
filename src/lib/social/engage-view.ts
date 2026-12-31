@@ -87,6 +87,8 @@ export function engageReturn(raw: unknown, kind: "ok" | "err", msg: string): str
   try { u = new URL(raw, "http://engage.local"); } catch { return null; }
   if (u.origin !== "http://engage.local" || u.pathname !== ENGAGE_PATH) return null;
   for (const k of ["ok", "err", "fresh"]) u.searchParams.delete(k);
+  // Done answering that comment; refused, the next try is still an answer to it.
+  if (kind === "ok") u.searchParams.delete("to");
   u.searchParams.set(kind, msg.slice(0, 300));
   return u.pathname + u.search;
 }

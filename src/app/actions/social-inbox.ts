@@ -8,6 +8,7 @@ import { getSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import { sendInboxMessage, replyOnPost, replyToInboxReview, explainInboxSendError } from "@/lib/zernio/inbox";
 import { markInboxStale } from "@/lib/zernio/inbox-cache";
+import { net } from "@/lib/social/message-notices";
 import { markAnswered } from "@/lib/social/message-notices-run";
 import { engageReturn } from "@/lib/social/engage-view";
 
@@ -117,7 +118,7 @@ export async function sendInboxReplyAction(formData: FormData) {
   await markAnswered(workspace.id, conversationId);
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
-  back(`Sent on ${account.platform}.`, "ok");
+  back(`Sent on ${net(account.platform)}.`, "ok");
 }
 
 /**
@@ -171,7 +172,7 @@ export async function replyToReviewAction(formData: FormData) {
   await markAnswered(workspace.id, reviewId);
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
-  back(`Replied on ${account.platform}.`, "ok");
+  back(`Replied on ${net(account.platform)}.`, "ok");
 }
 
 /**
@@ -304,7 +305,7 @@ export async function replyOnPostAction(formData: FormData) {
   if (commentId && commentAuthor) await markAnswered(workspace.id, postId, commentAuthor);
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
-  back(commentId ? `Your answer${commentAuthor ? ` to ${commentAuthor}` : ""} is posted on ${account.platform}.` : `Comment posted on ${account.platform}.`, "ok");
+  back(commentId ? `Your answer${commentAuthor ? ` to ${commentAuthor}` : ""} is posted on ${net(account.platform)}.` : `Comment posted on ${net(account.platform)}.`, "ok");
 }
 
 // ── Team inbox (E-SOC-17) ─────────────────────────────────────────────────────
@@ -440,7 +441,7 @@ export async function approveCommentReplyAction(formData: FormData) {
   }
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
-  back(`Approved — comment posted on ${account.platform}.`, "ok");
+  back(`Approved — comment posted on ${net(account.platform)}.`, "ok");
 }
 
 /** ADMIN: send a waiting reply back. Nothing is posted; the author is told why. */

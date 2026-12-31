@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-reply-kept",
+    date: "2026-12-31",
+    title: "A reply you are writing in Engage is kept",
+    body: "When a network refuses a reply, your words are back in the box to try again; before, they were gone. What you type also stays while you look at another conversation, in the same browser tab, until it is sent.",
+    href: "/social/engage",
+    cta: "Open Engage",
+  },
+  {
     id: "2026-12-31-new-here",
     date: "2026-12-31",
     title: "See what changed on the page you are using",
