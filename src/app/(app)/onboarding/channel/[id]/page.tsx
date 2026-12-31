@@ -68,7 +68,7 @@ function StepTwoCustom({ channelId, error }: { channelId: string; error?: string
   return (
     <div className="max-w-2xl mx-auto">
       <StepHeader step={2} total={5} title="Describe your new channel" subtitle="No videos yet? Give us a name and detailed niche description." />
-      <form action={customChannelAction} className="card flex flex-col gap-4 mt-5">
+      <form data-keep={`channel-custom:${channelId}`} action={customChannelAction} className="card flex flex-col gap-4 mt-5">
         <input type="hidden" name="channelId" value={channelId} />
         {error && <p className="text-sm text-[var(--brand-on)]">Name (2+ chars) and description (20+ chars) are required.</p>}
         <label className="flex flex-col gap-1">
@@ -106,7 +106,7 @@ async function StepThreeCompetitors({ channel, path, error }: { channel: { id: s
   return (
     <div className="max-w-2xl mx-auto">
       <StepHeader step={3} total={5} title="Pick competitors & inspirations" subtitle="3–5 channels in your niche. Optional — you can skip and add later." />
-      <form action={saveCompetitorsAction} className="card flex flex-col gap-4 mt-5">
+      <form data-keep={`channel-competitors:${channel.id}`} action={saveCompetitorsAction} className="card flex flex-col gap-4 mt-5">
         <input type="hidden" name="channelId" value={channel.id} />
         <input type="hidden" name="path" value={path} />
         {error && <p className="text-sm text-[var(--brand-on)]">Failed to save.</p>}
@@ -136,7 +136,7 @@ function StepFourDifferentiation({ channelId, error }: { channelId: string; erro
   return (
     <div className="max-w-2xl mx-auto">
       <StepHeader step={4} total={5} title="What makes you different?" subtitle="A short differentiation statement (≥ 20 chars) shapes everything we generate next." />
-      <form action={differentiationAction} className="card flex flex-col gap-4 mt-5">
+      <form data-keep={`channel-apart:${channelId}`} action={differentiationAction} className="card flex flex-col gap-4 mt-5">
         <input type="hidden" name="channelId" value={channelId} />
         {error && <p className="text-sm text-[var(--brand-on)]">Must be at least 20 characters.</p>}
         <label className="flex flex-col gap-1">

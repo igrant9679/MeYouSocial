@@ -196,7 +196,7 @@ function Open({ m, editor, here, closed }: { m: MediaLike; editor: boolean; here
         // The form is `display: contents`, so Save, Use in a new post and Delete share one row — Delete draws its own
         // confirmation form, which can't sit inside this one.
         <div className="flex flex-wrap items-center gap-2">
-          <form key={m.id} action={updateMediaAction} className="contents">
+          <form data-keep={`media:${m.id}`} key={m.id} action={updateMediaAction} className="contents">
             <input type="hidden" name="id" value={m.id} />
             <input type="hidden" name="back" value={here} />
             <label className="basis-full flex flex-col gap-1 text-xs font-semibold">

@@ -46,7 +46,7 @@ export function AssistantComposer({ threadId, autoFocus, defaultText, channelId 
     el.focus();
   };
   return (
-    <form action={sendAssistantMessageAction} className="card flex flex-col gap-2">
+    <form data-keep={`elsie:${threadId ?? "new"}`} action={sendAssistantMessageAction} className="card flex flex-col gap-2">
       {threadId && <input type="hidden" name="threadId" value={threadId} />}
       <textarea
         ref={ref}

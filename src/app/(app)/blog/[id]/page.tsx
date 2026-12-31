@@ -607,7 +607,7 @@ export default async function BlogPostPage({
                 <span className="text-2xs text-[var(--mute)]">Insert, the text&apos;s modes and its own tools are in the editor&apos;s bar below.</span>
               </div>
             )}
-            <form id={FORM} action={updateBlogPostAction} className="flex flex-col gap-3">
+            <form data-keep={`article:${post.id}`} id={FORM} action={updateBlogPostAction} className="flex flex-col gap-3">
               <input type="hidden" name="id" value={post.id} />
               {/* Which group was open when Save was pressed (SaveBar fills it), so the save comes back with it open. */}
               <input type="hidden" name="open" defaultValue={groupOpen ?? ""} />
@@ -703,9 +703,9 @@ export default async function BlogPostPage({
               {editor && (
                 <details>
                   <summary className="text-xs text-[var(--mute)] cursor-pointer">Edit outline as JSON</summary>
-                  <form action={saveOutlineAction} className="mt-1 flex flex-col gap-1">
+                  <form data-keep={`outline:${post.id}`} action={saveOutlineAction} className="mt-1 flex flex-col gap-1">
                     <input type="hidden" name="id" value={post.id} />
-                    <textarea name="outline" rows={5} defaultValue={JSON.stringify(outline, null, 1)} className="w-full font-mono text-micro" />
+                    <textarea name="outline" aria-label="Outline" rows={5} defaultValue={JSON.stringify(outline, null, 1)} className="w-full font-mono text-micro" />
                     <button className="btn sm self-start">Save outline</button>
                   </form>
                 </details>

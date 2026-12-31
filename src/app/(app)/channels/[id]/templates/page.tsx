@@ -37,7 +37,7 @@ export default async function ChannelTemplatesPage({ params, searchParams }: { p
       </div>
 
       {/* Clone from video(s) */}
-      <form action={cloneTemplateAction} className="card mb-5">
+      <form data-keep={`template-new:${id}`} action={cloneTemplateAction} className="card mb-5">
         <h3 className="font-mono font-bold text-sm mb-2 flex items-center gap-2"><Sparkles className="w-4 h-4" style={{ color: "var(--indigo-on)" }} /> Clone a template from a video</h3>
         <p className="text-xs text-[var(--mute)] mb-3">Paste 1 YouTube URL/handle to clone its structure, or 2-3 to synthesize a hybrid template.</p>
         <input type="hidden" name="channelId" value={id} />
@@ -90,7 +90,7 @@ export default async function ChannelTemplatesPage({ params, searchParams }: { p
               <p className="text-xs text-[var(--mute)] mb-2 font-mono">Sources: {focusedStructure.sources.join(" · ")}</p>
             )}
             {isCustom ? (
-              <form action={updateTemplateAction} className="flex flex-col gap-2">
+              <form data-keep={`template:${focused.id}`} action={updateTemplateAction} className="flex flex-col gap-2">
                 <input type="hidden" name="id" value={focused.id} />
                 <input type="hidden" name="channelId" value={id} />
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">

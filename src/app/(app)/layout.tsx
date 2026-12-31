@@ -40,6 +40,7 @@ import { UnreadBell } from "@/components/UnreadBell";
 import { WorkspaceGuard } from "@/components/WorkspaceGuard";
 import { AssistantDock, AssistantDockButton } from "@/components/AssistantDock";
 import { FlashBanner } from "@/components/FlashBanner";
+import { TypedKeeper } from "@/components/TypedKeeper";
 import { getGuideState } from "@/app/actions/guide";
 import { relevantSteps, outstandingSetup, availableTracks, type SetupState } from "@/lib/guide/steps";
 import { BRAND, PRODUCT } from "@/lib/product";
@@ -509,6 +510,8 @@ html[data-theme="dark"] .ws-brand {
           />
           <NavPendingVeil />
           <Suspense fallback={null}><FlashBanner /></Suspense>
+          {/* What was typed and not saved (lib/typed-keep.ts). ⚠ Before the page: it first clears what another person left in this tab. */}
+          <Suspense fallback={null}><TypedKeeper key={workspace.id} who={user.id} scope={workspace.id} /></Suspense>
           {children}
         </main>
         {/* Keyed by workspace and scoped to the person: a switch starts on that

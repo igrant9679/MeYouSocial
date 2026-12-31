@@ -70,6 +70,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
   return (
     <BrandEditor
       key={version}
+      keepAs={workspace.id}
       workspaceName={workspace.name}
       saved={saved}
       facts={{

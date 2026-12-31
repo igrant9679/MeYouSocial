@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { openShare, brandingFor, clientToken } from "@/lib/share-links";
+import { TypedKeeper } from "@/components/TypedKeeper";
 import { ClientNote } from "@/components/ClientNote";
 import { clientPost } from "@/lib/social/client-post";
 import { ClientFile } from "@/components/ClientFile";
@@ -57,6 +59,7 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
           </div>
         </header>
         {err && <p className="card text-sm" style={{ borderColor: "var(--rose)", color: "var(--rose-on)" }}>{err}</p>}
+        <Suspense fallback={null}><TypedKeeper scope={share.id} /></Suspense>
         {differs && <p className="text-sm mt-0 mb-3" data-approval-differs="">This post isn&apos;t the same everywhere. There are {post.versions.length} versions below, and your answer covers all of them.</p>}
         {post.versions.map((v, i) => (
           <article key={i} className="card mb-4" data-approval-post="">
@@ -84,7 +87,7 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
             <input type="hidden" name="token" value={token} />
             <SubmitButton className="btn primary w-full" pendingText="Approving…">Approve</SubmitButton>
           </form>
-          <form action={clientRequestChangesAction} className="flex flex-col gap-2" data-approval-changes="">
+          <form data-keep={"note"} action={clientRequestChangesAction} className="flex flex-col gap-2" data-approval-changes="">
             <input type="hidden" name="token" value={token} />
             <textarea name="note" rows={3} maxLength={500} placeholder="What should change?" className="w-full text-sm border border-[var(--line-2)] rounded-lg p-2" aria-label="What should change" />
             <SubmitButton className="btn w-full" pendingText="Sending…">Ask for changes</SubmitButton>
@@ -118,6 +121,7 @@ async function ArticleApproval({ token, share, err }: { token: string; share: No
           </div>
         </header>
         {err && <p className="card text-sm" style={{ borderColor: "var(--rose)", color: "var(--rose-on)" }}>{err}</p>}
+        <Suspense fallback={null}><TypedKeeper scope={share.id} /></Suspense>
         <div className="grid gap-4 lg:grid-cols-[1fr_20rem] items-start">
           <section className="card !p-2" data-approval-article="">
             <p className="text-sm font-semibold m-0 px-2 pt-1 pb-2">{post.title}</p>
@@ -140,7 +144,7 @@ async function ArticleApproval({ token, share, err }: { token: string; share: No
               <input type="hidden" name="token" value={token} />
               <SubmitButton className="btn primary w-full" pendingText="Approving…">Approve</SubmitButton>
             </form>
-            <form action={clientSendBackArticleAction} className="flex flex-col gap-2" data-approval-changes="">
+            <form data-keep={"note"} action={clientSendBackArticleAction} className="flex flex-col gap-2" data-approval-changes="">
               <input type="hidden" name="token" value={token} />
               <textarea name="note" rows={5} maxLength={1000} placeholder="What should change? Quote the words if it helps." className="w-full text-sm border border-[var(--line-2)] rounded-lg p-2" aria-label="What should change" />
               <SubmitButton className="btn w-full" pendingText="Sending…">Send back with this note</SubmitButton>

@@ -575,7 +575,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       <b>{pending.authorName ?? "An editor"}</b>&apos;s{" "}{pending.commentId ? `answer to ${pending.commentAuthor ?? "a comment"}` : "reply"}, waiting for your approval
                       <span className="text-[var(--mute)]"> · {at(pending.updatedAt.toISOString())} · nothing is public yet</span>
                     </p>
-                    <form action={approveCommentReplyAction} className="flex flex-col gap-1.5" data-approve-reply="">
+                    <form data-keep={`reply-approve:${pending.id}`} action={approveCommentReplyAction} className="flex flex-col gap-1.5" data-approve-reply="">
                       <input type="hidden" name="draftId" value={pending.id} />
                       <input type="hidden" name="back" value={here} />
                       <textarea name="message" defaultValue={pending.message} rows={3} className="w-full text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5 resize-y" aria-label="The reply, as it will be posted" />

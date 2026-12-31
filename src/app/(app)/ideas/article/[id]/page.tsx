@@ -129,7 +129,7 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
         </div>
       ) : (
         <>
-          <form action={updateBlogIdeaAction} className="card flex flex-col gap-2 mb-4">
+          <form data-keep={`article-idea:${idea.id}`} action={updateBlogIdeaAction} className="card flex flex-col gap-2 mb-4">
             <h2 className="font-mono font-bold text-sm m-0">Tags</h2>
             <input type="hidden" name="id" value={idea.id} />
             <input type="hidden" name="back" value="edit" />

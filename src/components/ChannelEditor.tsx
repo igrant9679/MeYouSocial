@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { KeptNotice } from "@/components/KeptNotice";
 import { AiAssist } from "@/components/AiAssist";
 import { CopyButton } from "@/components/CopyButton";
 import { ModelChoiceNote, ModelOptions } from "@/components/ModelOptions";
 import type { ModelChoice } from "@/lib/llm";
+import { useKeptDraft } from "@/lib/use-kept-draft";
 import { saveChannelAction, type ChannelSaveState } from "@/app/actions/channel-page";
 import { relinkYoutubeAction } from "@/app/actions/channel-extras";
 import {
@@ -116,6 +118,9 @@ export function ChannelEditor({
   const payload = useMemo(() => JSON.stringify(savePayload(saved, draft)), [saved, draft]);
   const canChange = (g: GroupKey) => (groupDef(g).admin ? admin : editor);
 
+  // Unsaved changes stay when a link is pressed, and come back with the page.
+  const { kept: keptDraft, hide: hideKept } = useKeptDraft({ slot: `channel:${facts.channelId}`, saved, draft, dirty: changes.length > 0, pending, ok: notice?.kind === "ok", restore: setDraftRaw });
+
   // A link to /channels/<id>#… opens its group (the old tabs' names included: #memory, #settings…) and scrolls to
   // it. With no anchor, the first missing part opens, else nothing.
   useEffect(() => {
@@ -145,7 +150,7 @@ export function ChannelEditor({
     setErrCleared(true);
   }, []);
 
-  // Leaving with unsaved changes asks first (a reload or a closed tab; links inside the app don't ask).
+  // Leaving with unsaved changes asks first (a reload or a closed tab; a link inside the app doesn't, since what was typed stays: useKeptDraft).
   useEffect(() => {
     if (!changes.length || pending) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -221,6 +226,8 @@ export function ChannelEditor({
           <Link href={resume} className={`${SMALL_BTN} no-underline`}>Resume the wizard</Link>
         </div>
       )}
+
+      {keptDraft && <KeptNotice {...keptDraft} onHide={hideKept} onDiscard={() => { setDraft(saved); hideKept(); }} />}
 
       {message && (
         <div role="alert" className="rounded-xl border px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ ...(hint && !hint.group ? TONES.ok : TONES.err), borderColor: "currentColor" }} data-channel-error>

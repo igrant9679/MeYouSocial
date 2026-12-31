@@ -187,7 +187,7 @@ function MentionTextarea({ members }: { members: MentionOption[] }) {
     <div className="relative">
       <textarea
         ref={ref}
-        id="comment-body"
+        id="comment-body" aria-label="Your comment"
         name="body"
         required
         rows={3}
@@ -281,13 +281,13 @@ export function AnchoredCommentForm({
           </div>
         </details>
       )}
-      <form action={addBlogCommentAction} onReset={() => setHasAnchor(false)} className="flex flex-col gap-2" data-comment-form>
+      <form data-keep={`comment:${postId}`} action={addBlogCommentAction} onReset={() => setHasAnchor(false)} className="flex flex-col gap-2" data-comment-form>
         <input type="hidden" name="postId" value={postId} />
         <div className="flex items-center gap-2">
           <input
             ref={anchorRef}
             id="comment-anchor"
-            name="anchor"
+            name="anchor" aria-label="Passage the comment is about"
             onInput={(e) => setHasAnchor(!!e.currentTarget.value)}
             maxLength={MAX_ANCHOR}
             placeholder="the passage or heading this is about — select it above, or type it (optional)"

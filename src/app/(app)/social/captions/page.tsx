@@ -135,7 +135,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
                   </form>
                 )}
                 {view.add === "paste" && (
-                  <form action={pasteSpecialDaysAction} className="flex flex-col gap-2 p-3 my-2 rounded-lg bg-[var(--zebra)]" data-add-form="paste">
+                  <form data-keep={"special-days"} action={pasteSpecialDaysAction} className="flex flex-col gap-2 p-3 my-2 rounded-lg bg-[var(--zebra)]" data-add-form="paste">
                     <input type="hidden" name="month" value={month} />
                     <label className="text-xs"><span className={lbl}>Paste a list — one per line, with its date (“Nov 19 — Women&apos;s Entrepreneurship Day”, “11/26 Thanksgiving | thank our donors”)</span>
                       <textarea name="text" rows={4} className={`${inputCls} w-full`} placeholder={"Nov 3 — Election Day\nNov 13 — World Kindness Day\nNov 26 — Thanksgiving | thank our volunteers"} /></label>
@@ -243,7 +243,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
                 </form>
               )}
 
-              <form action={generateBatchAction} className="card flex flex-wrap items-end gap-2" data-write-days>
+              <form data-keep={"captions-days"} action={generateBatchAction} className="card flex flex-wrap items-end gap-2" data-write-days>
                 <input type="hidden" name="scenario" value="special_days" />
                 <input type="hidden" name="month" value={month} />
                 <label className="text-xs flex-1 min-w-64"><span className={lbl}>Notes for the whole month (optional)</span><input name="notes" maxLength={2000} className={`${inputCls} w-full`} placeholder="e.g. keep a warm, community tone; mention the new office" /></label>
@@ -256,7 +256,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
 
           {/* ── Weekly campaign ──────────────────────────────────────────── */}
           {controls.write && scenario === "campaign" && (
-            <form action={generateBatchAction} className="card flex flex-col gap-3" data-write="campaign">
+            <form data-keep={"captions-campaign"} action={generateBatchAction} className="card flex flex-col gap-3" data-write="campaign">
               <input type="hidden" name="scenario" value="campaign" />
               <CampaignPicker campaigns={campaigns} />
               <div className="flex flex-wrap items-end gap-2">
@@ -273,7 +273,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
 
           {/* ── From image descriptions ──────────────────────────────────── */}
           {controls.write && scenario === "images" && (
-            <form action={generateBatchAction} encType="multipart/form-data" className="card flex flex-col gap-3" data-write="images">
+            <form data-keep={"captions-images"} action={generateBatchAction} encType="multipart/form-data" className="card flex flex-col gap-3" data-write="images">
               <input type="hidden" name="scenario" value="images" />
               <CampaignPicker campaigns={campaigns} />
               <p className="text-2xs text-[var(--mute)] m-0">One caption per picture, written from its description — the doc&apos;s Adult Continuing Education flow. The picture is attached to its post.</p>
@@ -295,7 +295,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
                 <div key={i} className="flex flex-wrap items-start gap-2 border-t border-[var(--line)] pt-2">
                   <span className="font-mono text-2xs text-[var(--mute)] w-14 pt-1.5">Image {i + 1}</span>
                   <input type="file" name={`img_${i}`} accept="image/png,image/jpeg,image/gif,image/webp" className="text-xs min-w-0 max-w-full" />
-                  <textarea name={`desc_${i}`} rows={2} maxLength={600} placeholder="The description that came with the picture" className={`${inputCls} flex-1 min-w-0 basis-64`} />
+                  <textarea name={`desc_${i}`} aria-label="Description of the picture" rows={2} maxLength={600} placeholder="The description that came with the picture" className={`${inputCls} flex-1 min-w-0 basis-64`} />
                 </div>
               ))}
               <label className="text-xs"><span className={lbl}>Post at, when scheduled ({tz})</span><input type="time" name="postAt" defaultValue="08:00" className={inputCls} /></label>
@@ -309,7 +309,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
 
           {/* ── Event countdown ──────────────────────────────────────────── */}
           {controls.write && scenario === "countdown" && (
-            <form action={generateBatchAction} className="card flex flex-col gap-3" data-write="countdown">
+            <form data-keep={"captions-countdown"} action={generateBatchAction} className="card flex flex-col gap-3" data-write="countdown">
               <input type="hidden" name="scenario" value="countdown" />
               <div className="flex flex-wrap items-end gap-2">
                 <label className="text-xs flex-1 min-w-56"><span className={lbl}>Event name</span><input name="eventName" required maxLength={120} className={`${inputCls} w-full`} placeholder="Spring Open House" /></label>

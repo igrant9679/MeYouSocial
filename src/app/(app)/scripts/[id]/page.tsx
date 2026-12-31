@@ -405,7 +405,7 @@ function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: {
   return (
     <div className="flex flex-col gap-4">
       {/* Planning questions */}
-      <form action={savePlanQuestionsAction}>
+      <form data-keep={`plan:${script.id}`} action={savePlanQuestionsAction}>
         <h3 className="font-mono font-bold text-sm mb-3 flex items-center gap-2"><ListTree className="w-4 h-4" style={{ color: "var(--accent-on)" }} /> Planning questions</h3>
         <input type="hidden" name="scriptId" value={script.id} />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -433,10 +433,10 @@ function PlanTab({ script, hasBody, editor }: { script: { id: string; outline: {
 
         {script.outline.markdown ? (
           <>
-            <form action={saveOutlineAction} className="flex flex-col gap-2">
+            <form data-keep={`script-outline:${script.id}`} action={saveOutlineAction} className="flex flex-col gap-2">
               <input type="hidden" name="scriptId" value={script.id} />
               <textarea
-                name="markdown"
+                name="markdown" aria-label="Outline"
                 rows={16}
                 defaultValue={script.outline.markdown}
                 className="border border-[var(--line-2)] rounded-lg p-3 text-sm font-mono leading-[1.6]"

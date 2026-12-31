@@ -102,7 +102,7 @@ export default async function ChannelResearchPage({ params, searchParams }: { pa
   return (
     <div data-deep-research>
       {editor ? (
-        <form id="ask" action={deepResearchAction} className="card mb-4 flex flex-col gap-1.5 scroll-mt-20" aria-label="Ask a question" data-ask>
+        <form id="ask" data-keep={`research:${id}`} action={deepResearchAction} className="card mb-4 flex flex-col gap-1.5 scroll-mt-20" aria-label="Ask a question" data-ask>
           <input type="hidden" name="channelId" value={id} />
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono font-bold text-xl leading-tight m-0 mr-1">Deep research</h1>

@@ -63,7 +63,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
       {sp.ok && <Banner kind="ok" text={sp.ok} />}
       {sp.err && <Banner kind="err" text={sp.err} />}
 
-      <form id={formId} action={saveBatchAction} encType="multipart/form-data">
+      <form data-keep={`captions:${batch.id}`} id={formId} action={saveBatchAction} encType="multipart/form-data">
         <input type="hidden" name="id" value={batch.id} />
         <ol className="flex flex-col gap-3 m-0 p-0 list-none">
           {items.map((it, i) => {
@@ -107,9 +107,9 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
                 ) : (
                   <div className="grid gap-2 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px]">
                     <div className="flex flex-col gap-1.5 min-w-0">
-                      <input name={`h_${i}`} defaultValue={it.header} maxLength={200} placeholder="Header / tagline" className={`${inputCls} font-semibold`} />
-                      <textarea name={`b_${i}`} defaultValue={it.body} rows={4} maxLength={2000} className={inputCls} />
-                      <input name={`t_${i}`} defaultValue={it.hashtags.join(" ")} maxLength={200} placeholder="#Two #Hashtags" className={`${inputCls} font-mono`} />
+                      <input name={`h_${i}`} aria-label={`Caption ${i + 1}, header`} defaultValue={it.header} maxLength={200} placeholder="Header / tagline" className={`${inputCls} font-semibold`} />
+                      <textarea name={`b_${i}`} aria-label={`Caption ${i + 1}`} defaultValue={it.body} rows={4} maxLength={2000} className={inputCls} />
+                      <input name={`t_${i}`} aria-label={`Caption ${i + 1}, hashtags`} defaultValue={it.hashtags.join(" ")} maxLength={200} placeholder="#Two #Hashtags" className={`${inputCls} font-mono`} />
                       <label className="text-micro text-[var(--mute)]">X (Twitter) version — sent to X instead of the full caption
                         <textarea name={`x_${i}`} defaultValue={it.x} rows={2} maxLength={400} className={`${inputCls} w-full mt-0.5`} />
                       </label>

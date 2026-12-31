@@ -187,7 +187,7 @@ function StepResearch({ scriptId, state, main }: { scriptId: string; state: Buil
         </div>
       </form>
 
-      <form action={addBuilderResearchItemAction} className="card">
+      <form data-keep={`builder-source:${scriptId}`} action={addBuilderResearchItemAction} className="card">
         <h3 className="font-mono text-xs uppercase tracking-wider text-[var(--mute)] mb-2">Add a research item</h3>
         <input type="hidden" name="scriptId" value={scriptId} />
         <div className="flex flex-wrap gap-2 items-end">
@@ -197,8 +197,8 @@ function StepResearch({ scriptId, state, main }: { scriptId: string; state: Buil
             <option value="text">Pasted text</option>
             <option value="pdf">PDF (uploaded)</option>
           </select>
-          <input name="title" placeholder="Title (optional)" className="border border-[var(--line-2)] rounded-lg p-2 text-sm flex-1 min-w-[180px]" />
-          <input name="ref" required placeholder="URL or paste" className="border border-[var(--line-2)] rounded-lg p-2 text-sm flex-1 min-w-[200px] font-mono" />
+          <input name="title" placeholder="Title (optional)" aria-label="Title of the source" className="border border-[var(--line-2)] rounded-lg p-2 text-sm flex-1 min-w-[180px]" />
+          <input name="ref" aria-label="Source link or text" required placeholder="URL or paste" className="border border-[var(--line-2)] rounded-lg p-2 text-sm flex-1 min-w-[200px] font-mono" />
           <SubmitButton className={main}>Add</SubmitButton>
         </div>
       </form>
@@ -219,7 +219,7 @@ function StepResearch({ scriptId, state, main }: { scriptId: string; state: Buil
 // ── Step 2 — Frame ──────────────────────────────────────────────────────
 function StepFrame({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
-    <form action={setBuilderFrameAction} className="flex flex-col gap-3 max-w-2xl">
+    <form data-keep={`builder-frame:${scriptId}`} action={setBuilderFrameAction} className="flex flex-col gap-3 max-w-2xl">
       <input type="hidden" name="scriptId" value={scriptId} />
       <p className="text-sm text-[var(--mute)]">Choose a narrative framework, define your specific angle, and set goals.</p>
       <FormField name="framework" label="Narrative framework" defaultValue={state.frame.framework} placeholder="e.g. WHY-WHAT-HOW, 3-act, P-A-S, listicle" />
@@ -245,7 +245,7 @@ function StepTitle({ scriptId, state, fallback, main }: { scriptId: string; stat
     <div className="flex flex-col gap-4 max-w-2xl">
       <p className="text-sm text-[var(--mute)]">Pick a title. Generate variants or write your own.</p>
 
-      <form action={pickBuilderTitleAction} className="card flex flex-col gap-2">
+      <form data-keep={`builder-title:${scriptId}`} action={pickBuilderTitleAction} className="card flex flex-col gap-2">
         <input type="hidden" name="scriptId" value={scriptId} />
         <label className="flex flex-col gap-1">
           <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Working title</span>
@@ -308,7 +308,7 @@ function StepHook({ scriptId, state, main }: { scriptId: string; state: BuilderS
     <div className="flex flex-col gap-4 max-w-2xl">
       <p className="text-sm text-[var(--mute)]">Pick an opening hook that delivers on the title.</p>
 
-      <form action={pickBuilderHookAction} className="card flex flex-col gap-2">
+      <form data-keep={`builder-hook:${scriptId}`} action={pickBuilderHookAction} className="card flex flex-col gap-2">
         <input type="hidden" name="scriptId" value={scriptId} />
         <label className="flex flex-col gap-1">
           <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Selected hook</span>
@@ -344,10 +344,10 @@ function StepHook({ scriptId, state, main }: { scriptId: string; state: BuilderS
 // ── Step 6 — Payoffs ────────────────────────────────────────────────────
 function StepPayoffs({ scriptId, state, main }: { scriptId: string; state: BuilderState; main: string }) {
   return (
-    <form action={setBuilderPayoffsAction} className="flex flex-col gap-3 max-w-2xl">
+    <form data-keep={`builder-payoffs:${scriptId}`} action={setBuilderPayoffsAction} className="flex flex-col gap-3 max-w-2xl">
       <input type="hidden" name="scriptId" value={scriptId} />
       <p className="text-sm text-[var(--mute)]">List the 3-8 key information payoffs your video will deliver, in order.</p>
-      <textarea name="payoffs" rows={10} defaultValue={state.payoffs.join("\n")} placeholder="One payoff per line, e.g.\nWhy this approach typically fails\nThe 80/20 of what works\nA simple test you can run today" className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" />
+      <textarea name="payoffs" aria-label="Payoffs" rows={10} defaultValue={state.payoffs.join("\n")} placeholder="One payoff per line, e.g.\nWhy this approach typically fails\nThe 80/20 of what works\nA simple test you can run today" className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" />
       <div><SubmitButton className={main}>Save the payoffs</SubmitButton></div>
     </form>
   );

@@ -179,7 +179,7 @@ export function FindingCards({
                   // ⚠ Dismiss is a sibling form, never inside this one: a nested form is dropped by the parser and its
                   // button would send the answers.
                   <div className="mt-2 flex flex-col gap-2">
-                    <form action={answerFindingAction} className="flex flex-col gap-2">
+                    <form data-keep={`finding:${f.id}`} action={answerFindingAction} className="flex flex-col gap-2">
                     <input type="hidden" name="id" value={f.id} />
                     <input type="hidden" name="seen" value={lastSent(sent)} />
                     {questions.map((q, i) => (

@@ -318,12 +318,12 @@ export default async function StoryboardPage({
                 {scenes.length > 1 && scene.outputUrl && (
                   <video src={scene.outputUrl} controls preload="none" className="w-full rounded-lg border border-[var(--line)]" />
                 )}
-                <form action={updateSceneAction} className="flex flex-col gap-2 flex-1">
+                <form data-keep={`scene:${render.id}:${i}`} action={updateSceneAction} className="flex flex-col gap-2 flex-1">
                   <input type="hidden" name="id" value={render.id} />
                   <input type="hidden" name="index" value={i} />
                   <textarea name="prompt" defaultValue={scene.prompt} rows={4} className="w-full text-2xs" aria-label={`Scene ${i + 1} prompt`} />
                   <AiAssist field="scene.prompt" target="prompt" label="Draft" className="!mt-0" />
-                  <input name="text" defaultValue={scene.text ?? ""} placeholder="on-screen text (≤8 words)" className="w-full text-2xs" />
+                  <input name="text" aria-label={`Scene ${i + 1} on-screen text`} defaultValue={scene.text ?? ""} placeholder="on-screen text (≤8 words)" className="w-full text-2xs" />
                   <div className="flex items-center gap-2">
                     {/* Gemini Omni Flash renders 3–15 seconds, 10 at most when the scene starts on a picture (VID-11). */}
                     <select key={`seconds:${scene.seconds}`} name="seconds" defaultValue={scene.seconds} className="w-16 font-mono text-2xs" aria-label="Seconds">
@@ -456,12 +456,12 @@ export default async function StoryboardPage({
         ))}
 
         {editable && scenes.length < 6 && (
-          <form action={addSceneAction} className="card border-dashed flex flex-col gap-2 justify-center" style={{ borderStyle: "dashed" }}>
+          <form data-keep={`scene-new:${render.id}`} action={addSceneAction} className="card border-dashed flex flex-col gap-2 justify-center" style={{ borderStyle: "dashed" }}>
             <input type="hidden" name="id" value={render.id} />
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--mute)]"><Plus className="w-4 h-4" /> Add scene</div>
-            <textarea name="prompt" rows={3} placeholder="Visual prompt…" className="w-full text-2xs" />
+            <textarea name="prompt" rows={3} aria-label="New scene" placeholder="Visual prompt…" className="w-full text-2xs" />
             <AiAssist field="scene.prompt" target="prompt" label="Draft" className="!mt-0" />
-            <input name="text" placeholder="on-screen text" className="w-full text-2xs" />
+            <input name="text" aria-label="New scene, on-screen text" placeholder="on-screen text" className="w-full text-2xs" />
             <div><SubmitButton className="btn sm">Add</SubmitButton></div>
           </form>
         )}

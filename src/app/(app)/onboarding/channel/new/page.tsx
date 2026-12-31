@@ -62,7 +62,7 @@ export default async function OnboardingStartPage({ searchParams }: { searchPara
         </section>
       )}
 
-      <form action={startOnboardingAction} className="card flex flex-col gap-5 mt-5">
+      <form data-keep={"channel-new"} action={startOnboardingAction} className="card flex flex-col gap-5 mt-5">
         {error && <p className="text-sm text-[var(--brand-on)]">Please fill in every field — at least 10 characters for the niche.</p>}
 
         <label className="flex flex-col gap-1">

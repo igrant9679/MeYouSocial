@@ -74,10 +74,10 @@ export default async function ChatThreadPage({ params }: { params: Promise<{ id:
         </div>
 
         {/* Composer */}
-        <form action={postMessageAction} className="border-t border-[var(--line)] p-3 flex items-end gap-2">
+        <form data-keep={`chat:${chat.id}`} action={postMessageAction} className="border-t border-[var(--line)] p-3 flex items-end gap-2">
           <input type="hidden" name="chatId" value={chat.id} />
           <textarea
-            id="composer-textarea"
+            id="composer-textarea" aria-label="Your message"
             name="content"
             required
             rows={2}

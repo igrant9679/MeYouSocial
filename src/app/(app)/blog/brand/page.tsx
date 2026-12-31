@@ -127,7 +127,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
                   <span className="font-mono text-micro text-[var(--mute)]">v{d.version}</span>
                 </summary>
                 <div className="px-3 pb-3 pt-1 border-t border-[var(--line)]">
-                  <form action={saveMotifDirectiveAction} className="flex flex-col gap-2">
+                  <form data-keep={`motif:${d.key}`} action={saveMotifDirectiveAction} className="flex flex-col gap-2">
                     <input type="hidden" name="key" value={d.key} />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <label className="text-sm">
@@ -284,7 +284,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
       {view.show === "kit" && (
         <div className="max-w-5xl" data-tone-section="kit">
       {/* ---- Brand kit ---- */}
-      <form action={saveBrandKitAction} className="card flex flex-col gap-4">
+      <form data-keep={"tone-kit"} action={saveBrandKitAction} className="card flex flex-col gap-4">
         <div>
           <h2 className="sr-only">Brand kit</h2>
           <p className="text-xs text-[var(--mute)]">

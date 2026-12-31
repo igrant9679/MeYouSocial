@@ -69,7 +69,7 @@ export function ApprovalActions({
       )}
 
       {mode === "back" && (
-        <form action={requestChangesSocialPostAction} className="mt-2 card !p-3 flex flex-col gap-2 text-xs" data-decide-form="changes">
+        <form data-keep={`post-changes:${id}`} action={requestChangesSocialPostAction} className="mt-2 card !p-3 flex flex-col gap-2 text-xs" data-decide-form="changes">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="back" value={changesBack} />
           <label className="flex flex-col gap-0.5">

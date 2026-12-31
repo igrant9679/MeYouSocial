@@ -337,7 +337,7 @@ export function PostThread({ postId, thread, timeZone, back, open }: { postId: s
           ))}
         </ul>
       )}
-      <form action={addSocialPostCommentAction} className="flex items-end gap-1.5 mt-1.5">
+      <form data-keep={`post-comment:${postId}`} action={addSocialPostCommentAction} className="flex items-end gap-1.5 mt-1.5">
         <input type="hidden" name="id" value={postId} />
         <input type="hidden" name="back" value={back} />
         <textarea name="body" rows={1} required maxLength={1000} placeholder="A note for the author or the reviewers" aria-label="Comment" className="flex-1 text-xs" />

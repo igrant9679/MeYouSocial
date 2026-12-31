@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-typed-kept",
+    on: ["/blog", "/ideas"],
+    date: "2026-12-31",
+    title: "What you type stays until you save it",
+    body: "Open another page halfway through and your words are back when you return: on Brand, on a channel's page, in an article's settings and questions, in comments, ideas and scripts. A line at the top says what is back, with Discard it. If a save is refused, your words are still in the box.",
+    href: "/brand",
+    cta: "Open Brand",
+  },
+  {
     id: "2026-12-31-reply-kept",
     date: "2026-12-31",
     title: "A reply you are writing in Engage is kept",

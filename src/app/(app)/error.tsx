@@ -1,7 +1,9 @@
 "use client"; // Error boundaries must be Client Components
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, KeyRound } from "lucide-react";
+import { TYPED_FAILED } from "@/components/TypedKeeper";
 import { OWN_KEY_SENTENCE, ownKeyKindOf } from "@/lib/own-key-words";
 
 /**
@@ -18,6 +20,8 @@ import { OWN_KEY_SENTENCE, ownKeyKindOf } from "@/lib/own-key-words";
  */
 export default function AppError({ error, unstable_retry }: { error: Error & { digest?: string }; unstable_retry: () => void }) {
   const needsKey = ownKeyKindOf(error.digest);
+  // What was typed in the form that ended here is not saved as far as anyone knows: it comes back with the page.
+  useEffect(() => { window.dispatchEvent(new Event(TYPED_FAILED)); }, []);
   if (needsKey) {
     return (
       <div className="p-6 w-full max-w-2xl">

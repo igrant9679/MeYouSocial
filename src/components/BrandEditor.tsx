@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { RichTextEditor } from "@/components/RichTextEditor";
+import { KeptNotice } from "@/components/KeptNotice";
 import { AiAssist } from "@/components/AiAssist";
+import { useKeptDraft } from "@/lib/use-kept-draft";
 import { richTextToPlainText } from "@/lib/richtext";
 import { IMAGE_STYLES } from "@/lib/social/image-styles";
 import { FRAME_LAYOUTS } from "@/lib/social/frame";
@@ -63,10 +65,14 @@ const TONES = {
   err: { background: "var(--rose-soft)", color: "var(--rose-on)" },
 } as const;
 
+/** A browser can't keep a chosen file; words pasted for a document stay. */
+const withoutFile = (d: BrandDraft): BrandDraft => (d.newDoc?.fileName ? { ...d, newDoc: d.newDoc.text ? { ...d.newDoc, fileName: null, fileBytes: 0 } : null } : d);
+
 let seq = 0;
 const newKey = () => `new-${Date.now().toString(36)}-${++seq}`;
 
 export function BrandEditor({
+  keepAs,
   workspaceName,
   saved,
   facts,
@@ -79,6 +85,8 @@ export function BrandEditor({
   docMaxBytes,
   children,
 }: {
+  /** Whose unsaved changes these are, for lib/use-kept-draft.ts. */
+  keepAs: string;
   workspaceName: string;
   saved: BrandDraft;
   facts: BrandFacts;
@@ -111,6 +119,12 @@ export function BrandEditor({
   const payload = useMemo(() => JSON.stringify(savePayload(saved, draft)), [saved, draft]);
   const canChange = (g: GroupKey) => (BRAND_GROUPS.find((x) => x.key === g)!.admin ? admin : editor);
 
+  // Unsaved changes stay when a link is pressed, and come back with the page. The description's editor keeps the text
+  // it was mounted with, so a change made around it mounts it anew.
+  const [seed, setSeed] = useState({ n: 0, from: saved });
+  const putBack = (d: BrandDraft) => { setDraftRaw(d); setSeed((s) => ({ n: s.n + 1, from: d })); };
+  const { kept: keptDraft, hide: hideKept } = useKeptDraft({ slot: `brand:${keepAs}`, saved, draft, dirty: changes.length > 0, pending, ok: notice !== null && notice.kind !== "err", restore: putBack, strip: withoutFile });
+
   // A link to /brand#… opens its group (the old section anchors included), or the customers' panel, and then
   // scrolls to it: an old anchor (#context) names no element, and opening a group moves the ones below it.
   useEffect(() => {
@@ -142,7 +156,7 @@ export function BrandEditor({
     setErrCleared(true);
   }, []);
 
-  // Leaving with unsaved changes asks first (a reload or a closed tab; links inside the app don't ask).
+  // Leaving with unsaved changes asks first (a reload or a closed tab; a link inside the app doesn't, since what was typed stays: useKeptDraft).
   useEffect(() => {
     if (!changes.length || pending) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -232,6 +246,8 @@ export function BrandEditor({
         <span className={CHIP} style={ready.complete ? TONES.ok : TONES.gap} data-brand-ready>{ready.line}</span>
       </div>
 
+      {keptDraft && <KeptNotice {...keptDraft} onHide={hideKept} onDiscard={() => { putBack(saved); hideKept(); }} />}
+
       {message && (
         <div role="alert" className="rounded-xl border px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ ...(hint && !hint.group ? TONES.ok : TONES.err), borderColor: "currentColor" }} data-brand-error>
           <span className="flex-1 basis-60 min-w-0 text-sm font-semibold">{message}</span>
@@ -262,7 +278,7 @@ export function BrandEditor({
               {c.key === "colours" && <Colours draft={draft} set={set} can={admin} />}
               {c.key === "logo" && <Logo draft={draft} set={set} can={admin} facts={facts} />}
               {c.key === "images" && <Images draft={draft} set={set} can={admin} facts={facts} />}
-              {c.key === "company" && <Company draft={draft} saved={saved} set={set} setDraft={setDraft} can={editor} />}
+              {c.key === "company" && <Company key={seed.n} draft={draft} saved={seed.from} set={set} setDraft={setDraft} can={editor} />}
               {(c.key === "diffs" || c.key === "products") && <Facts list={c.key} draft={draft} setDraft={setDraft} can={admin} />}
               {c.key === "diffs" && admin && <SiteFacts look={look} setLook={setLook} full={draft.diffs.length >= FACT_LIMITS.perList} onAdd={(f) => setDraft((d) => ({ ...d, diffs: [...d.diffs, { id: null, key: newKey(), subject: "", title: f.text, detail: factSource(f).slice(0, FACT_LIMITS.detail) }] }))} />}
               {c.key === "docs" && <Documents draft={draft} setDraft={setDraft} can={admin} fileRef={fileRef} accept={docAccept} maxBytes={docMaxBytes} />}

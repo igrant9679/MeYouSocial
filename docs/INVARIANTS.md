@@ -6970,3 +6970,24 @@ throwaway database); the button is `components/ReplyDraft.tsx`, inside `InboxRep
 - One file for each range of letters, each a family of its own with its `unicode-range`, joined in the order of `--font-sans`, `--font-mono` and `--font-code`. A new range or weight is a file there, a `localFont` call and its variable in those three lines.
 - `next/font` reads the calls while building: every value stays a literal, no loop and no shared constant.
 - The fallbacks (`Jakarta Fallback`, `Plex Mono Fallback` in `globals.css`) are Arial at the face's own size, so text doesn't jump when the face arrives.
+
+## What is typed and not saved stays — 2026-12-31
+
+Pressing a link threw away whatever stood in a box: nine changes on Brand, an answer to an article's question, a wiki page. A refused save emptied most boxes too. Compose
+(`composer-keep.ts`), Engage (`reply-keep.ts`), an article's text and the script editor already kept theirs. Now every form does. `lib/typed-keep.ts` holds the decisions
+(pure, `npm run eval:typed-keep`).
+
+- **A plain form** says `data-keep={`<what>:<record id>`}`. `components/TypedKeeper.tsx` listens for the whole page: a box that differs from what the server put in it is kept in
+  `sessionStorage` under the workspace, the form and the box's name, with what was stored when it was typed. Only boxes React does not control; never hidden, password or file inputs. A box
+  that keeps its own words says `data-keep-own`.
+- ⚠ **Words that were saved never come back**, or a comment would be posted twice. A submit marks the form's words as sent. They come back only when the page shows a refusal (`err`, `flashErr`,
+  `error` or `failed` in the address, or a `role="alert"` in the form) or the press ended on the error page (`TYPED_FAILED`); any other answer drops them.
+- ⚠ **A press takes the old refusal out of the address** (`withoutRefusal`). Many actions only redraw the page, and an old refusal still standing there would call the new press refused.
+- ⚠ **Older words never go over what somebody saved since.** The box keeps what is stored; the words are shown at the top, and stay kept until the line is closed.
+- While the box holds anything but its stored text, nothing is decided: somebody is typing, or the press isn't answered.
+- `TypedKeeper` stands BEFORE the page in the layout: it first clears what another person left in the tab (`WHO_KEY`), and an effect of an earlier sibling runs first.
+- **A page with one draft and one Save** (Brand, a channel) calls `useKeptDraft`. `mergeKept` puts each changed field back where nobody saved since and counts the rest. ⚠ Call it before the
+  effect that writes: the reading must come first. Brand's description editor is mounted anew when a change is put back (`seed`), since it reads its text once.
+- The client's approval page (`/a/<token>`) has a keeper of its own, under the link's id.
+- The eval reads the code: a file with a large text box says `data-keep`, or stands on its list with the reason; no form with a password or a key keeps anything.
+- Every kept box has a name a person can read (`aria-label`, its label, else its placeholder): the line at the top is written with it.

@@ -12,7 +12,7 @@ export default async function NewWikiPage() {
   return (
     <div className="w-full">
       <Link href="/production/wiki" className="text-xs font-mono text-[var(--mute)] hover:text-[var(--accent-on)] flex items-center gap-1 mb-3"><ArrowLeft className="w-3 h-3" /> Wiki</Link>
-      <form action={upsertWikiDocAction} className="card flex flex-col gap-3">
+      <form data-keep={"wiki-new"} action={upsertWikiDocAction} className="card flex flex-col gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Title</span>
           <input name="title" required className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-semibold" />

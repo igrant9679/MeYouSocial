@@ -130,7 +130,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
       {editor && (
         <details className="mb-3 text-xs" data-asset-import>
           <summary className="cursor-pointer text-[var(--mute)] inline-flex items-center gap-1.5"><Upload className="w-3.5 h-3.5" /> Import a shot list or markers (Premiere Pro, Frame.io, CSV)</summary>
-          <form action={importMarkersAction} className="card flex flex-col gap-2 mt-2">
+          <form data-keep={"asset-markers"} action={importMarkersAction} className="card flex flex-col gap-2 mt-2">
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex flex-col gap-1 min-w-0 max-w-full">
                 <span className={label}>Source</span>

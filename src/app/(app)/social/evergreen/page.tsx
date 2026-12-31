@@ -178,7 +178,7 @@ export default async function EvergreenLibrary({ searchParams }: { searchParams:
           {s.category ? ` · ${s.category}` : ""}
         </p>
         {controls.includes("settings") && (
-          <form key={s.id} action={saveEvergreenSettingsAction} className="flex flex-col gap-3 border-t border-[var(--line)] pt-3" data-evergreen-settings>
+          <form data-keep={`evergreen:${s.id}`} key={s.id} action={saveEvergreenSettingsAction} className="flex flex-col gap-3 border-t border-[var(--line)] pt-3" data-evergreen-settings>
             <input type="hidden" name="id" value={s.id} />
             <input type="hidden" name="back" value={back} />
             <div className="flex flex-wrap items-end gap-3">

@@ -107,7 +107,7 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
             {idea.status !== "rejected" && move("rejected", "Reject")}
             {idea.status === "approved" && move("discovered", "Not yet", "Back to Discovered — not rejected, and it won't be drafted until approved again")}
           </div>
-          <form action={updateSocialIdeaAction} className="card flex flex-col gap-2" data-social-idea-edit>
+          <form data-keep={`post-idea:${idea.id}`} action={updateSocialIdeaAction} className="card flex flex-col gap-2" data-social-idea-edit>
             <h2 className="font-mono font-bold text-sm m-0">Edit</h2>
             <input type="hidden" name="id" value={idea.id} />
             <label className="text-2xs text-[var(--mute)]">The post in one line<textarea name="hook" defaultValue={idea.hook} rows={2} maxLength={240} className={field} /></label>

@@ -277,6 +277,7 @@ export function BlogBodyEditor({
 
       {mode === "source" && (
         <textarea
+          data-keep-own
           name="body"
           value={body}
           onChange={(e) => setBody(e.target.value)}

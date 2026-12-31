@@ -172,10 +172,10 @@ export default async function ChannelVoicePage({
           <section className="card">
             <h2 className="font-mono text-sm font-bold mb-3 flex items-center gap-2"><Sparkles className="w-4 h-4" style={{ color: "var(--accent-on)" }} /> Simple mode</h2>
             <p className="text-xs text-[var(--mute)] mb-3">Refine your voice with plain-language instructions.</p>
-            <form action={refineVoiceSimpleAction} className="flex flex-col gap-2">
+            <form data-keep={`voice-refine:${active.id}`} action={refineVoiceSimpleAction} className="flex flex-col gap-2">
               <input type="hidden" name="channelId" value={id} />
               <input type="hidden" name="voiceId" value={active.id} />
-              <input name="instruction" placeholder="e.g. more casual, shorter sentences" className="border border-[var(--line-2)] rounded-lg p-2 text-sm" required />
+              <input name="instruction" aria-label="How the voice should change" placeholder="e.g. more casual, shorter sentences" className="border border-[var(--line-2)] rounded-lg p-2 text-sm" required />
               <div className="flex justify-end"><SubmitButton className="btn primary sm">Apply</SubmitButton></div>
             </form>
             {data._lastInstruction && (
@@ -199,11 +199,11 @@ export default async function ChannelVoicePage({
           <section className="card">
             <h2 className="font-mono text-sm font-bold mb-3">Advanced mode</h2>
             <p className="text-xs text-[var(--mute)] mb-3">Edit the structured voice payload directly.</p>
-            <form action={updateVoiceAdvancedAction} className="flex flex-col gap-2">
+            <form data-keep={`voice:${active.id}`} action={updateVoiceAdvancedAction} className="flex flex-col gap-2">
               <input type="hidden" name="channelId" value={id} />
               <input type="hidden" name="voiceId" value={active.id} />
               <textarea
-                name="data"
+                name="data" aria-label="Voice settings"
                 rows={16}
                 defaultValue={JSON.stringify(data, null, 2)}
                 className="border border-[var(--line-2)] rounded-lg p-2 text-xs font-mono"
@@ -226,10 +226,10 @@ export default async function ChannelVoicePage({
             </form>
           )}
 
-          <form action={addVoiceSampleAction} className="flex flex-col gap-2 mb-4">
+          <form data-keep={`voice-sample:${active.id}`} action={addVoiceSampleAction} className="flex flex-col gap-2 mb-4">
             <input type="hidden" name="voiceId" value={active.id} />
-            <input name="label" placeholder="Sample label (e.g. Newsletter Aug 2025)" className="border border-[var(--line-2)] rounded-lg p-2 text-sm" />
-            <textarea name="body" required rows={5} maxLength={50_000} placeholder="Paste up to 50,000 characters…" className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" />
+            <input name="label" placeholder="Sample label (e.g. Newsletter Aug 2025)" aria-label="Name of the sample" className="border border-[var(--line-2)] rounded-lg p-2 text-sm" />
+            <textarea name="body" aria-label="Writing sample" required rows={5} maxLength={50_000} placeholder="Paste up to 50,000 characters…" className="border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" />
             <div className="flex justify-end"><SubmitButton className="btn primary sm">Add sample</SubmitButton></div>
           </form>
 

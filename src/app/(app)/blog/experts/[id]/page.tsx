@@ -89,7 +89,7 @@ export default async function SmeProfilePage({ params }: { params: Promise<{ id:
         )}
       </div>
 
-      <form action={saveSmeProfileAction} className="card flex flex-col gap-4">
+      <form data-keep={`expert:${profile.id}`} action={saveSmeProfileAction} className="card flex flex-col gap-4">
         <input type="hidden" name="id" value={profile.id} />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="text-sm">
@@ -200,11 +200,11 @@ export default async function SmeProfilePage({ params }: { params: Promise<{ id:
             )}
           </div>
           {INTAKE_QUESTIONS.filter((q) => pending[q.id]).map((q) => (
-            <form key={q.id} action={resolvePendingAnswerAction} className="flex flex-col gap-1.5 border-t border-[var(--line)] pt-2" data-pending={q.id}>
+            <form data-keep={`expert-answer:${profile.id}:${q.id}`} key={q.id} action={resolvePendingAnswerAction} className="flex flex-col gap-1.5 border-t border-[var(--line)] pt-2" data-pending={q.id}>
               <input type="hidden" name="id" value={profile.id} />
               <input type="hidden" name="q" value={q.id} />
               <span className="text-xs font-semibold">{q.question}</span>
-              <textarea name="text" defaultValue={pending[q.id]} rows={3} className="w-full text-xs" disabled={!editor} />
+              <textarea name="text" aria-label="The proposed answer" defaultValue={pending[q.id]} rows={3} className="w-full text-xs" disabled={!editor} />
               {editor && (
                 <div className="flex gap-1.5">
                   <SubmitButton className="btn sm primary" name="verdict" value="accept" pendingText="…">Accept as written above</SubmitButton>
@@ -236,7 +236,7 @@ export default async function SmeProfilePage({ params }: { params: Promise<{ id:
 
       {/* Seed from existing material (FR-3) */}
       {editor && (
-        <form action={seedSmeFromSourceAction} className="card mt-5 flex flex-col gap-2">
+        <form data-keep={`expert-seed:${profile.id}`} action={seedSmeFromSourceAction} className="card mt-5 flex flex-col gap-2">
           <h2 className="text-sm font-semibold">Seed from existing material</h2>
           <p className="text-xs text-[var(--mute)]">
             Pull draft answers out of a services page, portfolio, or prior article. They wait above for {profile.name} to
@@ -244,8 +244,8 @@ export default async function SmeProfilePage({ params }: { params: Promise<{ id:
             drafted, and extraction can only surface what the source actually says.
           </p>
           <input type="hidden" name="id" value={profile.id} />
-          <input name="sourceUrl" type="url" placeholder="https://…" className="w-full font-mono text-xs" />
-          <textarea name="sourceText" rows={3} placeholder="…or paste the text here" className="w-full text-xs" />
+          <input name="sourceUrl" aria-label="Page to read" type="url" placeholder="https://…" className="w-full font-mono text-xs" />
+          <textarea name="sourceText" aria-label="Text to read" rows={3} placeholder="…or paste the text here" className="w-full text-xs" />
           <div>
             <SubmitButton className="btn" pendingText="Reading…">
               <Sparkles className="w-3.5 h-3.5" /> Draft answers from source

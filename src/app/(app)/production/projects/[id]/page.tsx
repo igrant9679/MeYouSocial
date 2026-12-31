@@ -321,7 +321,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
             ) : uploadSources.videos.length === 0 ? (
               <p className="text-xs text-[var(--mute)] m-0">This project has no video file to send yet — a take recorded at the teleprompter, a video Asset linked to it, or a finished storyboard cut of its script.</p>
             ) : (
-              <form action={startYoutubeUploadAction} className="flex flex-col gap-2 text-xs">
+              <form data-keep={`youtube:${project.id}`} action={startYoutubeUploadAction} className="flex flex-col gap-2 text-xs">
                 <input type="hidden" name="projectId" value={project.id} />
                 <label className="flex flex-col gap-1">Video
                   <select name="source" required className="border border-[var(--line-2)] rounded-lg px-2 py-1">
@@ -462,7 +462,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
           {!editor ? (
             <p className="text-sm m-0"><span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)] flex items-center gap-1"><Hash className="w-3 h-3" /> Target keywords</span>{keywords.length ? keywords.join(", ") : "—"}</p>
           ) : (
-          <form action={setProjectKeywordsAction} className="flex flex-col gap-2">
+          <form data-keep={`project-keywords:${project.id}`} action={setProjectKeywordsAction} className="flex flex-col gap-2">
             <input type="hidden" name="id" value={project.id} />
             <label className="flex flex-col gap-1">
               <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)] flex items-center gap-1"><Hash className="w-3 h-3" /> Target keywords (comma-separated)</span>

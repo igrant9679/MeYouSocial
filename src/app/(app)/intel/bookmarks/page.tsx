@@ -156,7 +156,7 @@ export default async function BookmarksPage({ searchParams }: { searchParams: Pr
         )}
 
         {parts.includes("notes") && (
-          <form action={updateBookmarkAction} className="flex flex-col gap-2" data-bookmark-notes>
+          <form data-keep={`bookmark:${r.b.id}`} action={updateBookmarkAction} className="flex flex-col gap-2" data-bookmark-notes>
             <input type="hidden" name="id" value={r.b.id} />
             <label className="text-xs">
               <span className="block text-micro text-[var(--mute)] mb-1">Tags (comma-separated)</span>
