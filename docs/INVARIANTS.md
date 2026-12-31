@@ -6680,6 +6680,7 @@ Dismiss and Drop both closed the item and left the invented figure for readers.
 - The body as it was is kept as a version, and a title or search text that changed is quoted in the version's name; the audit log has `blog.take_out_looked` and `blog.taken_out`. A protected article is refused.
 - "No place found" and "couldn't read it" are different lines (`problem`). Never say nothing rests on a claim when no model answered.
 - Dismiss and Drop still leave the sentence, and their words say so.
+- ⚠ Equal cells and items are told apart (`Edit.only`: which one, of how many; a cell names its row): "40%" in two rows was changed in both, and a person had seen one. A sentence standing twice is still changed in both. A cell more or less since: nothing is changed.
 
 ## ⚠ A fresh draft is read for made-up claims before it is kept (2026-12-31, the owner's "choose the improvement that is worth most and make it")
 

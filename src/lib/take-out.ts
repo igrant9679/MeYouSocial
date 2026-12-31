@@ -15,17 +15,19 @@ import { jsonList } from "@/lib/find-answers";
 export const FIELDS = { title: "Title", metaTitle: "Search title", metaDescription: "Search description", ogTitle: "Title when shared", ogDescription: "Description when shared" } as const;
 export type Field = keyof typeof FIELDS;
 /** `before` and `after` are what the field or the block holds: a block's inner HTML with its tags around it. "" = it goes whole. */
-export type Edit = { where: Field | "body"; before: string; after: string };
+export type Edit = { where: Field | "body"; before: string; after: string; only?: Only };
+/** ⚠ A cell that says "40%" stands in a table more than once, and only one of them was shown: which one, of how many. */
+export type Only = { nth: number; of: number };
 export type TakeOut = { at: string; edits: Edit[]; /** Why nothing could be looked at; null when the article was read. */ problem: string | null; /** Places that say it too and can't be changed by taking words away: a person rewords them. */ left?: Left[] };
 export type Left = {
   where: string; now: string;
   /** New words the AI offers for it; missing when it offered none that can be used. */
   then?: string;
   /** What a person's own words replace: a field, or a heading or cell with its tags. Missing on a place that needs the editor (a paragraph, with its links). */
-  put?: { where: Field | "body"; before: string; open: string; close: string };
+  put?: { where: Field | "body"; before: string; open: string; close: string; only?: Only };
 };
 export type Article = { body: string } & Partial<Record<Field, string | null>>;
-export type Part = { where: Field | "body"; tag: string; open: string; inner: string; close: string; whole: string; /** Its tags hold more than its words (an item with a list in it): they stay when the words go. */ keep?: boolean };
+export type Part = { where: Field | "body"; tag: string; open: string; inner: string; close: string; whole: string; /** Its tags hold more than its words (an item with a list in it): they stay when the words go. */ keep?: boolean; only?: Only; /** What its row is about. */ row?: string };
 
 export const MAX_EDITS = 8;
 /** A heading or a title somebody writes anew. */
@@ -33,6 +35,14 @@ export const WORDS_MAX = 200;
 const BLOCK = "p|li|h[1-6]|td|th|blockquote|figcaption|dt|dd|div";
 const HOLDS = "ul|ol|dl|table|thead|tbody|tr|section|figure";
 const strip = (html: string) => html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+
+const SHORT = /^(t[dh]|li|d[dt])$/;
+/** Where exactly these words stand in the text. */
+const placesOf = (body: string, words: string): number[] => {
+  const out: number[] = [];
+  for (let i = body.indexOf(words); words && i >= 0; i = body.indexOf(words, i + words.length)) out.push(i);
+  return out;
+};
 
 /** Every place the article says something: its titles and descriptions, then its innermost blocks in order. */
 export function partsOf(a: Article): Part[] {
@@ -44,7 +54,12 @@ export function partsOf(a: Article): Part[] {
     ...found(`(<(${BLOCK})(?:\\s[^>]*)?>)${words}(</\\2>)`, false),
     // The words of an item before the list inside it. ⚠ It ends at the list's tag, which is no part's own.
     ...found(`(<(li|td|th|dd|blockquote|div)(?:\\s[^>]*)?>)${words}(<(?:ul|ol|dl|table)\\b[^>]*>)`, true),
-  ].sort((x, y) => x.at - y.at).map((x): Part => x.part);
+  ].sort((x, y) => x.at - y.at).map((x): Part => {
+    const all = SHORT.test(x.part.tag) && strip(x.part.inner).length < 40 ? placesOf(a.body, x.part.whole) : [];
+    const tr = /^t[dh]$/.test(x.part.tag) ? a.body.slice(a.body.toLowerCase().lastIndexOf("<tr", x.at), x.at) : "";
+    const row = strip(tr.match(/<t([dh])\b[^>]*>([\s\S]*?)<\/t\1>/i)?.[2] ?? "").slice(0, 60);
+    return { ...x.part, ...(all.length > 1 && all.includes(x.at) ? { only: { nth: all.indexOf(x.at), of: all.length } } : {}), ...(row ? { row } : {}) };
+  });
   return [...fields, ...blocks.filter((b) => strip(b.inner))];
 }
 
@@ -92,7 +107,7 @@ export function editsFrom(raw: string, parts: Part[], clean: (html: string) => s
     const words = new Set(plain(was).match(/[\p{L}\p{N}]+/gu) ?? []);
     const kept = plain(now).match(/[\p{L}\p{N}]+/gu) ?? [];
     if (kept.filter((w) => !words.has(w)).length > Math.max(2, kept.length * 0.15)) continue;
-    out.set(n, { where: part.where, before: part.whole, after: !now ? emptied(part) : part.where === "body" ? `${part.open}${text}${part.close}` : text });
+    out.set(n, { where: part.where, before: part.whole, ...(part.only ? { only: part.only } : {}), after: !now ? emptied(part) : part.where === "body" ? `${part.open}${text}${part.close}` : text });
   }
   const use = [...out].sort((a, b) => a[0] - b[0]).slice(0, MAX_EDITS);
   left.push(...[...refused].filter(([n]) => !use.some(([u]) => u === n)).sort((a, b) => a[0] - b[0]).map(([n, then]) => ({ ...parts[n], ...(then ? { then } : {}) })));
@@ -105,19 +120,19 @@ export const tidyShells = (html: string) => html.replace(/<(li|blockquote)(?:\s[
 /** The article with the changes made. Null when it no longer says exactly what the person was shown. */
 export function applyEdits(a: Article, edits: Edit[]): Article | null {
   const next: Article = { ...a };
-  const made = new Set<string>();
+  const made = new Map<number, Edit>();
   for (const e of edits) {
-    // The same words in two places are changed together, the first time.
-    if (e.where === "body" && made.has(e.before)) continue;
-    made.add(e.before);
     if (e.where !== "body") {
       if ((next[e.where] ?? "") !== e.before) return null;
       next[e.where] = e.after || null;
       continue;
     }
-    if (!next.body.includes(e.before)) return null;
-    next.body = next.body.split(e.before).join(e.after);
+    const at = placesOf(a.body, e.before);
+    if (!at.length || (e.only && at.length !== e.only.of)) return null;
+    // The same sentence in two places is changed together, the first time; one of several equal cells by itself.
+    for (const i of e.only ? [at[e.only.nth]] : at) if (!made.has(i)) made.set(i, e);
   }
+  for (const [i, e] of [...made].sort((x, y) => y[0] - x[0])) next.body = next.body.slice(0, i) + e.after + next.body.slice(i + e.before.length);
   next.body = tidyShells(next.body);
   return next;
 }
@@ -131,7 +146,7 @@ export function readTakeOut(raw: string | null | undefined): TakeOut | null {
     return {
       ...(left.length ? { left } : {}),
       at: v.at, problem: typeof v.problem === "string" ? v.problem : null,
-      edits: v.edits.filter((e): e is Edit => !!e && (e.where === "body" || e.where in FIELDS) && typeof e.before === "string" && typeof e.after === "string"),
+      edits: v.edits.filter((e): e is Edit => !!e && (e.where === "body" || e.where in FIELDS) && typeof e.before === "string" && typeof e.after === "string" && (!e.only || (Number.isInteger(e.only.nth) && Number.isInteger(e.only.of)))),
     };
   } catch { return null; }
 }
@@ -140,10 +155,10 @@ export function readTakeOut(raw: string | null | undefined): TakeOut | null {
 export const leftOver = (parts: LeftPart[], about = ""): Left[] => {
   const said = new Set(figuresIn(about));
   return parts.slice(0, MAX_EDITS).map((p) => ({
-    where: p.where !== "body" ? FIELDS[p.where] : HEADING.test(p.tag) ? "Heading" : CELL.test(p.tag) ? "In a table" : "In the text",
+    where: p.where !== "body" ? FIELDS[p.where] : HEADING.test(p.tag) ? "Heading" : CELL.test(p.tag) ? (p.row ? `In a table, beside “${p.row}”` : "In a table") : "In the text",
     now: strip(p.inner).slice(0, 300),
     ...(p.then && !figuresIn(p.then).some((f) => said.has(f)) ? { then: p.then } : {}),
-    ...((oneLine(p) || CELL.test(p.tag)) && !p.keep ? { put: { where: p.where, before: p.whole, open: p.open, close: p.close } } : {}),
+    ...((oneLine(p) || CELL.test(p.tag)) && !p.keep ? { put: { where: p.where, before: p.whole, open: p.open, close: p.close, ...(p.only ? { only: p.only } : {}) } } : {}),
   }));
 };
 
@@ -152,7 +167,7 @@ const escaped = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").re
 export const reworded = (left: Left[], words: string[]): Edit[] => left.flatMap((l, i): Edit[] => {
   const w = (words[i] ?? "").replace(/\s+/g, " ").trim().slice(0, WORDS_MAX);
   if (!l.put || !w || w === l.now) return [];
-  return [{ where: l.put.where, before: l.put.before, after: l.put.where === "body" ? `${l.put.open}${escaped(w)}${l.put.close}` : w }];
+  return [{ where: l.put.where, before: l.put.before, ...(l.put.only ? { only: l.put.only } : {}), after: l.put.where === "body" ? `${l.put.open}${escaped(w)}${l.put.close}` : w }];
 });
 
 /** One change as a person reads it: where, what it says now, what it would say. */

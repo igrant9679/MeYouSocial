@@ -58,6 +58,12 @@ check("⚠ what a person typed goes in as words, never as code, and the tags sta
 check("an empty box, or the words as they were, changes nothing", T.reworded(lefts, ["", " Why 40% of renewals get lost "]).length === 0);
 const twice: T.Article = { title: "T", body: "<h2>The 40% problem</h2><p>a</p><h2>The 40% problem</h2>" };
 check("the same heading twice is changed in both places", T.applyEdits(twice, [{ where: "body", before: "<h2>The 40% problem</h2>", after: "<h2>A</h2>" }, { where: "body", before: "<h2>The 40% problem</h2>", after: "<h2>A</h2>" }])?.body === "<h2>A</h2><p>a</p><h2>A</h2>");
+const grid: T.Article = { title: "T", body: "<table><tr><th>Item</th><th>Cut</th></tr><tr><td>Lost renewals</td><td>40%</td></tr><tr><td>Discount</td><td>40%</td></tr></table>" }, cells = T.partsOf(grid);
+const cell = (part: number) => T.leftOver([cells[part]])[0];
+check("⚠ of two equal cells only the one that was shown is changed", T.applyEdits(grid, T.reworded([cell(4)], ["Not measured"]))?.body === grid.body.replace("40%", "Not measured"), T.applyEdits(grid, T.reworded([cell(4)], ["Not measured"])));
+check("⚠ …and each gets its own words", T.applyEdits(grid, T.reworded([cell(4), cell(6)], ["Not measured", "Ask us"]))?.body === grid.body.replace("40%", "Not measured").replace("40%", "Ask us"));
+check("a cell says which row it is in, and that is kept", cell(4).where === "In a table, beside “Lost renewals”" && T.readTakeOut(JSON.stringify({ at: "x", edits: [], problem: null, left: [cell(6)] }))!.left?.[0].put?.only?.nth === 1, cell(4));
+check("⚠ a row more or less since then: nothing is changed", T.applyEdits({ ...grid, body: grid.body.replace("</table>", "<tr><td>New</td><td>40%</td></tr></table>") }, T.reworded([cell(4)], ["x"])) === null);
 check("the offered words are kept with the rest", T.readTakeOut(JSON.stringify({ at: "x", edits: [], problem: null, left: lefts }))!.left?.[0].then === head.left!.then && T.readTakeOut(JSON.stringify({ at: "x", edits: [], problem: null, left: [{ where: "Heading", now: "a", put: { where: "slug" } }] }))!.left === undefined);
 const deep: T.Article = { title: "T", body: "<ul><li>40% lost<ul><li>Plan</li></ul></li></ul>" }, deepParts = T.partsOf(deep);
 check("an item's own words go without the list inside it", T.applyEdits(deep, T.editsFrom(reply([{ part: 2, text: "" }]), deepParts, same)!)!.body === "<ul><li><ul><li>Plan</li></ul></li></ul>");
