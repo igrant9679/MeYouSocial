@@ -50,7 +50,6 @@ const EXCUSED: Record<string, string> = {
   "src/app/submit/[channelId]/page.tsx": "a public form, sent once",
   "src/components/AnswerByLink.tsx": "keeps its own, for a week",
   "src/components/IdeaClaims.tsx": "one title, written over what stands there",
-  "src/components/InboxItem.tsx": "one optional line; the item moves on with the press",
   "src/components/InboxReply.tsx": "keeps its own (reply-keep.ts)",
   "src/components/SocialComposer.tsx": "keeps its own (composer-keep.ts)",
   "src/components/BrandEditor.tsx": "use-kept-draft.ts",
@@ -62,9 +61,11 @@ const EXCUSED: Record<string, string> = {
 };
 const files = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? files(p) : p.endsWith(".tsx") ? [p.replace(/\\/g, "/")] : []; });
 const all = files("src");
-const boxed = all.filter((f) => /<textarea[^>]*\sname=/.test(readFileSync(f, "utf8").replace(/=>/g, "")));
+/** AnswerBox draws one for whoever uses it, tied to that file's form. */
+const boxed = all.filter((f) => /<textarea[^>]*\sname=|<AnswerBox\s/.test(readFileSync(f, "utf8").replace(/=>/g, "")));
 const bare = boxed.filter((f) => !/data-keep(=|-own)/.test(readFileSync(f, "utf8")) && !EXCUSED[f]);
 check("⚠ every page with a large text box keeps its words, or says why not", !bare.length, bare);
+check("⚠ the Inbox draws new boxes for each item", /<InboxItem\s+key=\{item\.key\}/.test(readFileSync("src/app/(app)/inbox/page.tsx", "utf8")));
 check("nobody is excused for a file that is gone", Object.keys(EXCUSED).every((f) => all.includes(f)), Object.keys(EXCUSED).filter((f) => !all.includes(f)));
 const secret = all.filter((f) => /data-keep=/.test(readFileSync(f, "utf8")) && /type="password"|api_key|service_account/.test(readFileSync(f, "utf8")));
 check("⚠ no form with a password or a key keeps anything", !secret.length, secret);

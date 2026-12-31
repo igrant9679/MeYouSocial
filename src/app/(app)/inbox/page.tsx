@@ -325,7 +325,9 @@ async function NeedsYou({
             <Queue items={shown} cur={cur} editor={editor} timeZone={timeZone} asked={asked} hrefFor={(k) => href({ at: k })} behind={behind} />
           </div>
           <div className="order-1 lg:order-none min-w-0">
+            {/* ⚠ The key: React kept the boxes from one item to the next, and an address typed for one article stood under another. */}
             <InboxItem
+              key={item.key}
               item={item} asked={asked(item)} inbox={inbox} admin={admin} editor={editor} me={editor ? userId : undefined}
               timeZone={timeZone} origin={origin} autoqueue={autoqueue} now={now} decideBack={decideBack} stayBack={stayBack}
             />

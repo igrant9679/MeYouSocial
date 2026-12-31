@@ -207,7 +207,7 @@ function partsFor(p: Props): Parts {
                 <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again to approve</span>
               </SubmitButton>
             </form>
-            <form id={SECOND} action={requestChangesSocialPostAction}>
+            <form id={SECOND} data-keep={`post-changes:${post.id}`} action={requestChangesSocialPostAction}>
               <input type="hidden" name="id" value={post.id} />
               <Back to={decideBack} />
               <SubmitButton className="btn" pendingText="Sending back…" title="Sends it back to its author with the note under the post">Request changes</SubmitButton>
@@ -258,7 +258,7 @@ function partsFor(p: Props): Parts {
         title: `“${c.claim}”`,
         bar: editor ? (
           <>
-            <form id={MAIN} action={verifyCitationAction}>
+            <form id={MAIN} data-keep={`source:${c.id}`} action={verifyCitationAction}>
               <input type="hidden" name="id" value={c.id} />
               <Back to={decideBack} />
               <SubmitButton className="btn primary" pendingText="Verifying…" data-inbox-key="a">Verify the source <BtnKey>A</BtnKey></SubmitButton>
@@ -353,7 +353,7 @@ function partsFor(p: Props): Parts {
               ? <Link href={`/blog/${a.id}`} className="btn primary" data-inbox-key="a">Open the article <BtnKey>A</BtnKey></Link>
               : null}
             {canOverride && (
-              <form id={OVERRIDE} action={overrideGateAction}>
+              <form id={OVERRIDE} data-keep={`override:${a.id}`} action={overrideGateAction}>
                 <input type="hidden" name="id" value={a.id} />
                 <Back to={decideBack} />
                 {a.status === "final_approval"
@@ -417,7 +417,7 @@ function partsFor(p: Props): Parts {
           <>
             {admin && !live && file}
             {admin && (
-              <form id={SECOND} action={markPublishedManuallyAction}>
+              <form id={SECOND} data-keep={`live:${a.id}`} action={markPublishedManuallyAction}>
                 <input type="hidden" name="id" value={a.id} />
                 <Back to={decideBack} />
                 {/* ⚠ A asks first: this press may announce the article on the social accounts, and has no undo here. */}
@@ -500,7 +500,7 @@ function AnswerForm({ findings, back, primary }: { findings: InboxQuestion[]; ba
   const by = answeredBy(findings.flatMap((f) => f.suggested));
   const waitingWords = by ? `${by}'s answers` : "the words found";
   return (
-    <form id={MAIN} action={answerFindingsAction}>
+    <form id={MAIN} data-keep={`answers:${findings[0]?.postId}`} action={answerFindingsAction}>
       <input type="hidden" name="ids" value={findings.map((f) => f.findingId).join(",")} />
       {findings.map((f) => <input key={f.findingId} type="hidden" name={`seen_${f.findingId}`} value={lastSent(f.suggested)} />)}
       <Back to={back} />

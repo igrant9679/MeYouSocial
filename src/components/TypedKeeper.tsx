@@ -76,6 +76,13 @@ export function TypedKeeper({ who, scope }: { who?: string; scope: string }) {
     };
     const look = () => {
       const keys = store.keys().filter((k) => readKey(k, scope));
+      // The line speaks of boxes on the page that hold unsaved words: saved, or another item opened, and it goes.
+      setBack((b) => {
+        if (!b) return b;
+        const boxes = b.boxes.filter((x) => store.get(x.key) && boxFor(x.key)), clashes = b.clashes.filter((x) => boxFor(x.key));
+        if (boxes.length === b.boxes.length && clashes.length === b.clashes.length) return b;
+        return boxes.length || clashes.length ? { ...b, boxes, clashes } : null;
+      });
       if (!keys.length) return;
       const came: { key: string; name: string }[] = [], clashes: { key: string; name: string; words: string }[] = [];
       for (const key of keys) {

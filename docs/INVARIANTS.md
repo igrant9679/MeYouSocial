@@ -6990,4 +6990,5 @@ Pressing a link threw away whatever stood in a box: nine changes on Brand, an an
   effect that writes: the reading must come first. Brand's description editor is mounted anew when a change is put back (`seed`), since it reads its text once.
 - The client's approval page (`/a/<token>`) has a keeper of its own, under the link's id.
 - The eval reads the code: a file with a large text box says `data-keep`, or stands on its list with the reason; no form with a password or a key keeps anything.
+- ⚠ The Inbox gives its open item a `key`: without one React kept the boxes from one item to the next, and an address or a note typed for one stood under another.
 - Every kept box has a name a person can read (`aria-label`, its label, else its placeholder): the line at the top is written with it.
