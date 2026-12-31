@@ -5360,6 +5360,7 @@ editors and admins, `data-new-post`), one toolbar line (`components/PostListTool
   so the group forms (pictures, citations, comments, schedule…) are never nested in it. SaveBar says "Unsaved changes" once
   a setting is typed in, and as it submits writes the open group into the form's `open` field;
   `updateBlogPostAction` comes back with `?open=<group>`, so the group stays open.
+  Only a version that follows a press of Save says "Saved": the text saves itself and the page can reload under a setting typed in since.
   ⚠ **Never `form.id`** in a script on this page: the form holds an input NAMED `id`, and a form's named fields shadow its
   properties — `form.id` is that input. Read `form.getAttribute("id")` (SaveBar, `SearchSocialPreview`), as
   `DeepResearchBits` already did.
@@ -6527,12 +6528,14 @@ The **Another language** card on an article (`LanguageVersions.tsx`) queues `blo
   clears that.) Articles → Needs doing says who it waits for, and the person who pressed Make it is told when it is there.
 - ⚠ **All or nothing.** The text goes in pieces cut between sections (`cutForTranslation`; joined, they are the article). A piece must
   keep its tags, links, pictures and [NEEDS SOURCE] markers (`pieceProblem`), else it is asked for once more, else nothing is written.
+  Every spelling of the marker is made that one first (`markerRegex`): the gate knows them all, the translator is told to keep one.
 - **Claims:** checked ones come across with their source; open ones are read from the new text's markers, so sourcing one finds its
   sentence; an open claim with no marker comes across too and goes on holding the article.
 - **Figures** in the original that the new text doesn't have are listed for a person (`missingFigures`), never a reason to refuse: a
   language may write a number as a word.
 - One version per language: `@@unique([translationOfId, language])`, and every version points at the FIRST article. `translationNote`
-  holds the original text's key, so a version says when the original has changed. Nothing updates it.
+  holds the article it was made `from`, which may itself be a version, and that text's key, so it says when THAT text has changed.
+  Nothing updates it.
 - ⚠ Whatever is written into a version later, or from it, is in its own language (`LLMRequest.language`), whatever the workspace's is: a
   rewrite, an FAQ, search texts, alt text, its social posts. An English workspace's router adds no rule, so a call that leaves it out
   writes English into a Spanish article.
@@ -6549,9 +6552,13 @@ eval:newsletter`), `lib/newsletter.ts` the call and what is kept in `BlogPost.ne
   placeholder or a [NEEDS SOURCE] marker is refused. No address (not live, or retired) means nothing to copy.
 - ⚠ **Every write leaves `updatedAt` alone** (a raw UPDATE): the page's Save compares it, and an email isn't a change to the article. The
   same UPDATE asks that the stored email is still the one that was read, so two people can't write over each other.
-- The writer gets `soundText`: the article without the sentences marked [NEEDS SOURCE], whichever side of the full stop the marker is.
+- The writer gets `soundText`: the article without the sentences marked [NEEDS SOURCE], whichever side of the full stop the marker is
+  and however it is spelled. After an abbreviation ("in the U.S.") the next sentence goes too, never half a claim.
 - A new one keeps one before it. Nothing writes or changes an email but a person's press: a changed article only says so.
 - Leaving a box saves. ⚠ A save never greys out a button: the press that left the box would be lost.
+- A retired article and one that isn't live yet each say why there is nothing to copy; one being revised warns that the live page still has
+  the earlier text.
+- Figures to check are listed as they are written ("3.5"), compared by their digits (`figuresIn`, shared with the translations).
 
 ## ⚠ Alerts go to a person's own devices, turned on by them (2026-12-30, the owner's "Choose the best improvement and make it")
 
@@ -6565,8 +6572,8 @@ against RFC 8291's worked example; `lib/device-alerts.ts` is who gets what; `pub
 - An alert is the bell's notice, sent from `notify()` after its dedupe. A new notice needs nothing here but its line in `ALERT_DEFAULT`:
   true only for what waits on a person.
 - Signing out drops that browser's device (the auth `signOut` event), someone else signing in there does too (`signIn`: a session can also
-  just run out), "sign everyone out" drops every older one, and someone who left the
-  workspace gets nothing from it.
+  just run out), "sign everyone out" ends every older one (`devicesOf`
+  shows it as stopped then, so its owner turns it on again), and someone who left the workspace gets nothing from it.
 - A device the push service calls gone is marked `stoppedAt`, not deleted, so its owner sees that it stopped.
 - ⚠ **The service worker has no `fetch` handler.** One that kept pages would show an old release after a deploy. A pressed alert opens a new
   window: someone may be writing in the one already open.

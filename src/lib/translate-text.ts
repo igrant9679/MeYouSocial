@@ -1,3 +1,4 @@
+import { decodeEntities } from "@/lib/html-safety";
 import { cutAtWord, isLanguage, languageName, LANGUAGES } from "@/lib/writing-language";
 
 /**
@@ -73,25 +74,36 @@ export function pieceProblem(source: string, out: string): string | null {
   const la = addresses(source), lb = addresses(out);
   if (la.length !== lb.length || la.some((x, i) => x !== lb[i])) return "a link or a picture changed";
   if (markers(source) !== markers(out)) return "a [NEEDS SOURCE] marker was lost or added";
-  if (a.length > 200 && b.length < a.length * 0.25) return "part of the text is missing";
+  // Chinese and Japanese say the same in about a quarter of the characters.
+  if (a.length > 200 && b.length < a.length * (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(b) ? 0.1 : 0.25)) return "part of the text is missing";
   if (a.length > 200 && a === b) return "it came back untranslated";
   return null;
 }
 
-/** Digits only, so 1,250.50 and 1.250,50 are the same figure. */
-export const figuresIn = (html: string) =>
-  [...plain(html).replace(/(\d)[.,\u00a0\u202f'’](?=\d)/g, "$1").replace(/(\d) (?=\d{3}(?!\d))/g, "$1").matchAll(/\p{Nd}+/gu)].map((m) => m[0].normalize("NFKC"));
+/** Any script's digit as 0 to 9: each has its ten in a row, in order. */
+function digit(d: string): string {
+  const at = d.codePointAt(0)!;
+  let zero = at;
+  while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+  return String((at - zero) % 10);
+}
+
+/** The figures in a text: `key` is the digits only, so 1,250.50 and 1.250,50 are the same one; `shown` is how it is written. */
+export const figuresIn = (html: string): { key: string; shown: string }[] =>
+  // Decoded first: the 8217 of &#8217; is an apostrophe, not a figure.
+  [...decodeEntities(plain(html)).matchAll(/\p{Nd}+(?:[.,٫٬\u00a0\u202f'’]\p{Nd}+| \p{Nd}{3}(?!\p{Nd}))*/gu)]
+    .map((m) => ({ key: m[0].replace(/\P{Nd}/gu, "").replace(/\p{Nd}/gu, digit), shown: m[0] }));
 
 /** Figures in the original that the translation doesn't have: each once, for a person to look at. A language may write one as a word. */
 export function missingFigures(source: string, out: string): string[] {
-  const have = figuresIn(out);
-  const missing: string[] = [];
+  const have = figuresIn(out).map((f) => f.key);
+  const missing = new Map<string, string>();
   for (const f of figuresIn(source)) {
-    const i = have.indexOf(f);
+    const i = have.indexOf(f.key);
     if (i >= 0) have.splice(i, 1);
-    else if (!missing.includes(f)) missing.push(f);
+    else if (!missing.has(f.key)) missing.set(f.key, f.shown);
   }
-  return missing;
+  return [...missing.values()];
 }
 
 /** The model's answer without a code fence around it. */

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { claimsFromMarkers } from "@/lib/citations-extract";
+import { claimsFromMarkers, markerRegex, NEEDS_SOURCE } from "@/lib/citations-extract";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { stripExecutableHtml } from "@/lib/html-safety";
@@ -26,12 +26,12 @@ export const translateRef = (rootId: string, to: string) => `${rootId}:${to}`;
 export const rootOf = (p: { id: string; translationOfId: string | null }) => p.translationOfId ?? p.id;
 
 /** What `translationNote` holds: the text it was made from (to say when that has changed), and figures that aren't in the translation. */
-export type TranslationNote = { source: string; figures: string[] };
+export type TranslationNote = { source: string; figures: string[]; /** The article it was made from, which may itself be a version. */ from?: string };
 export const bodyKey = (body: string | null) => createHash("md5").update(body ?? "").digest("hex");
 export function readTranslationNote(raw: string | null): TranslationNote | null {
   try {
     const n = JSON.parse(raw ?? "") as Partial<TranslationNote>;
-    return typeof n.source === "string" ? { source: n.source, figures: Array.isArray(n.figures) ? n.figures.filter((f): f is string => typeof f === "string") : [] } : null;
+    return typeof n.source === "string" ? { source: n.source, figures: Array.isArray(n.figures) ? n.figures.filter((f): f is string => typeof f === "string") : [], ...(typeof n.from === "string" ? { from: n.from } : {}) } : null;
   } catch {
     return null;
   }
@@ -72,7 +72,8 @@ export async function translateArticle(i: { workspaceId: string; postId: string;
   if (there) return there.id;
   const why = cantTranslate({ body: post.body, to: i.to, own: v.own, made: [] });
   if (why) throw new Error(why);
-  const body = post.body!;
+  // Every spelling of the marker holds an article; the translator is told to keep one, so the text it gets has only that one.
+  const body = post.body!.replace(markerRegex(), NEEDS_SOURCE);
   const name = languageName(i.to);
   const [citations, images] = await Promise.all([
     db.blogCitation.findMany({ where: { postId: post.id }, orderBy: { createdAt: "asc" } }),
@@ -133,7 +134,7 @@ export async function translateArticle(i: { workspaceId: string; postId: string;
     role: x.role, url: x.url, altText: x.altText ? short.alts[alt++] : x.altText, width: x.width, height: x.height, source: x.source, status: x.status, branded: x.branded, brief: x.brief,
   }));
   const slug = slugOf(short.slug ?? short.title).slice(0, 80);
-  const note: TranslationNote = { source: bodyKey(body), figures: missingFigures(body, text).slice(0, 20) };
+  const note: TranslationNote = { source: bodyKey(post.body), from: post.id, figures: missingFigures(body, text).slice(0, 20) };
 
   const made = await db.blogPost.create({
     data: {

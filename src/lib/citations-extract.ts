@@ -9,7 +9,7 @@
  * `…donor-advised fund." [NEEDS SOURCE]` — yielded a claim of `"`, which the
  * length filter dropped: no row, no search, no Inbox card, and the article
  * was held for good (LSI, 2026-09-04 → 06). A boundary here is terminal
- * punctuation, then any closing quotes or brackets, then whitespace.
+ * punctuation, then any closing quotes or brackets, then whitespace (which Chinese and Japanese don't put there).
  */
 export const NEEDS_SOURCE = "[NEEDS SOURCE]";
 
@@ -46,7 +46,7 @@ export function claimsFromMarkers(plainText: string, max = 3): string[] {
     // for the sentence boundary, or the second of two markers would carry the
     // first one's text.
     const before = plainText.slice(Math.max(0, m.index - 600), m.index).replace(markerRegex(), " ").replace(/\s+/g, " ").trimEnd();
-    const boundaries = [...before.matchAll(/[.!?]["'”’)\]]*\s+/g)];
+    const boundaries = [...before.matchAll(/[.!?]["'”’)\]]*\s+|[。！？।]["”’」』）\]]*\s*/g)];
     const last = boundaries.length ? boundaries[boundaries.length - 1] : null;
     let claim = before;
     if (last && last.index !== undefined) {

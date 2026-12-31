@@ -5,7 +5,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { SubmitButton } from "@/components/SubmitButton";
 import { STEP_LABEL, type Step } from "@/lib/articles-view";
 import { db } from "@/lib/db";
-import { readTranslationNote, TRANSLATE_JOB, versionsOf } from "@/lib/translate-article";
+import { bodyKey, readTranslationNote, TRANSLATE_JOB, versionsOf } from "@/lib/translate-article";
 import { languagesLeft } from "@/lib/translate-text";
 import { languageName } from "@/lib/writing-language";
 
@@ -23,20 +23,22 @@ export async function TranslationNotice({ workspaceId, postId }: { workspaceId: 
   // The note, not the link: deleting the original takes the link away, and the text still has to be read.
   const note = readTranslationNote(v?.post.translationNote ?? null);
   if (!v || !note) return null;
-  const from = v.post.translationOfId ? v.others.find((o) => o.id === v.root) : undefined;
+  // A version can be made from another version; one from before that was noted was made from the first article.
+  const source = note.from ?? v.post.translationOfId;
+  const from = source ? await db.blogPost.findFirst({ where: { id: source, workspaceId }, select: { id: true, title: true, body: true } }) : null;
   const waiting = v.post.status === "drafting" && !v.post.publishedAt;
-  const changed = !!from && from.key !== note.source;
+  const changed = !!from && bodyKey(from.body) !== note.source;
   return (
     <div className="card mb-4 text-xs" style={waiting ? { borderColor: "var(--amber-on)" } : undefined} data-translation-notice={waiting ? "waiting" : "on"}>
       <p className="m-0">
         <Languages className="w-4 h-4 inline-block mr-1.5 align-text-bottom" aria-hidden />
         Made in {languageName(v.own)} from {from ? <Link href={`/blog/${from.id}`} className="underline font-semibold">{from.title}</Link> : "an article that has since been deleted"}.
         {waiting && <> <strong>It waits here until someone sends it to review.</strong> Have a person who knows {languageName(v.own)} read it first.</>}
-        {changed && " The original has changed since this was made, and the changes aren't in it."}
+        {changed && " That article has changed since this was made, and the changes aren't in it."}
       </p>
       {waiting && note.figures.length > 0 && (
         <p className="m-0 mt-1.5" style={{ color: "var(--amber-on)" }} data-figures>
-          Check these figures. They are in the original and weren&apos;t found here, perhaps because they are written as words: {note.figures.join(", ")}.
+          Check these figures. They are in that article and weren&apos;t found here, perhaps because they are written as words: {note.figures.join(", ")}.
         </p>
       )}
     </div>

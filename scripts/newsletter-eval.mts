@@ -16,6 +16,10 @@ const check = (name: string, ok: boolean, got?: unknown) => {
 const said = soundText("<h2>Budgets &amp; plans</h2><p>Start early. About 40% of forms are late [NEEDS SOURCE]. Ask for help.</p><p>Half are new. [NEEDS SOURCE] The rest come back.</p><p>All of it [NEEDS SOURCE]</p><ul><li>One</li></ul>");
 check("a claim nobody sourced is left out, whichever side of its full stop the marker is", said === "Budgets & plans\nStart early. Ask for help.\nThe rest come back.\nOne", said);
 check("a decimal doesn't split a claim", soundText("<p>It rose 3.5% last year [NEEDS SOURCE]. Good.</p>") === "Good.", soundText("<p>It rose 3.5% last year [NEEDS SOURCE]. Good.</p>"));
+check("an abbreviation doesn't save half a claim", ["Giving fell 12% in the U.S. last year [NEEDS SOURCE].", "Giving fell 12% in the U.S. last year. [NEEDS SOURCE]", "Giving fell 12%, says Dr. Lee of Acme Inc. today [citation needed]."].every((c) => soundText(`<p>Boards matter. ${c} Ask your board.</p>`) === "Boards matter. Ask your board."), soundText("<p>Boards matter. Giving fell 12%, says Dr. Lee of Acme Inc. today [citation needed]. Ask your board.</p>"));
+check("a claim in Chinese goes, its neighbours stay", soundText("<p>预算很重要。大约一半迟交[NEEDS SOURCE]。请寻求帮助。</p>").replace(/\s/g, "") === "预算很重要。请寻求帮助。", soundText("<p>预算很重要。大约一半迟交[NEEDS SOURCE]。请寻求帮助。</p>"));
+check("an answer with any spelling of the marker is refused", readAnswer(JSON.stringify({ subjects: ["a"], preview: "b", body: ["c [citation needed]"], button: "d" })) === null);
+check("it is told to write in the article's language", NEWSLETTER_SYSTEM.includes("the language the article is written in"));
 check("an ordinary text comes whole", soundText("<p>A. B? C!</p>") === "A. B? C!");
 check("the writer is told: nothing invented, no address, no greeting", /Never invent/.test(NEWSLETTER_SYSTEM) && /no web address/.test(NEWSLETTER_SYSTEM) && /No greeting/.test(NEWSLETTER_SYSTEM) && /not for you/.test(NEWSLETTER_SYSTEM));
 
@@ -35,6 +39,8 @@ check("a long subject ends on a word", (readAnswer(JSON.stringify({ ...good, sub
 // ── Figures ──
 const n = { subject: "3 steps", preview: "Before 15 May", body: "Up to 1,250 dollars.\n\n- 40% are late", button: "Read" };
 check("figures the article doesn't have are listed once", figuresToCheck(n, { title: "3 steps to a grant", body: "<p>Up to 1.250 dollars by 15 May.</p>" }).join() === "40", figuresToCheck(n, { title: "3 steps to a grant", body: "<p>Up to 1.250 dollars by 15 May.</p>" }));
+
+check("a figure is listed as it is written, not as bare digits", figuresToCheck({ ...n, body: "Up 3.5% to 12,000 or 7,250." }, { title: "", body: "<p>To 12 000.</p>" }).join("; ") === "3; 15; 3.5; 7,250", figuresToCheck({ ...n, body: "Up 3.5% to 12,000 or 7,250." }, { title: "", body: "<p>To 12 000.</p>" }));
 
 // ── The email ──
 check("paragraphs and points, as typed", JSON.stringify(blocksOf("One\ntwo\r\n\r\n- a\n\n- b\nThree")) === JSON.stringify([{ kind: "p", text: "One two" }, { kind: "list", items: ["a", "b"] }, { kind: "p", text: "Three" }]), blocksOf("One\ntwo\r\n\r\n- a\n\n- b\nThree"));

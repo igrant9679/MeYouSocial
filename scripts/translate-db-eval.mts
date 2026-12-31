@@ -38,7 +38,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { llm } = await import("../src/lib/llm");
-const { readTranslationNote, translateArticle, versionsOf } = await import("../src/lib/translate-article");
+const { bodyKey, readTranslationNote, translateArticle, versionsOf } = await import("../src/lib/translate-article");
 let pass = 0, fail = 0;
 function check(name: string, ok: boolean, got?: unknown) {
   if (ok) { pass++; return; }
@@ -99,7 +99,9 @@ try {
   check("asked again, it is the same one, with no call", (await translateArticle({ workspaceId: ws.id, postId: src.id, to: "es", actorId: null }, ctx)) === id && asks.length === 0);
   check("the original is known as English", (await versionsOf(ws.id, id))?.others[0]?.language === "en" && (await versionsOf(ws.id, id))?.own === "es");
   const fr = await translateArticle({ workspaceId: ws.id, postId: id, to: "fr", actorId: null }, { ...ctx, once: (_k, fn) => fn() });
+  const french = await db.blogPost.findUniqueOrThrow({ where: { id: fr } });
   check("one made from a version points at the first article", (await db.blogPost.findUniqueOrThrow({ where: { id: fr } })).translationOfId === src.id);
+  check("…and says which text it was made from", (() => { const n = readTranslationNote(french.translationNote); return n?.from === id && n.source === bodyKey(made.body); })(), french.translationNote);
   check("another workspace's article isn't there", /isn't here/.test(await error(translateArticle({ workspaceId: "other", postId: src.id, to: "de", actorId: null }, ctx))));
 
   // The engine leaves it alone.

@@ -2,6 +2,7 @@
 //
 //   npx tsx scripts/translate-eval.mts        (npm run eval:translate)
 import { readdirSync, readFileSync } from "node:fs";
+import { claimsFromMarkers } from "../src/lib/citations-extract";
 import { JOB_LABELS } from "../src/lib/jobs/admin";
 import { cutAtWord } from "../src/lib/writing-language";
 import { bodyAsk, cantTranslate, cutForTranslation, languagesLeft, missingFigures, pieceProblem, readShort, shortAsk, translatorRules, unfenced, type ShortTexts } from "../src/lib/translate-text";
@@ -61,6 +62,14 @@ check("no title, or no JSON, is refused", readShort(JSON.stringify({ ...answer, 
 check("a fence is taken off", unfenced("```html\n<p>Hola</p>\n```") === "<p>Hola</p>" && unfenced("<p>Hola</p>") === "<p>Hola</p>");
 
 check("the search texts of every article are cut that way", !/meta\.meta(Title|Description)\.slice/.test(readFileSync("src/lib/blog-seo.ts", "utf8")) && !readFileSync("src/app/actions/blog-craft.ts", "utf8").includes("title.slice(0, 60)"));
+
+check("an apostrophe's code is no figure, and one is listed as it is written", missingFigures("<p>It&#8217;s 3.5% of 1,250</p>", "<p>Es 1.250</p>").join() === "3.5", missingFigures("<p>It&#8217;s 3.5% of 1,250</p>", "<p>Es 1.250</p>"));
+
+check("figures in Arabic, Hindi or full-width digits are the same figures", missingFigures("<p>1,250 of 3.5 in 2026</p>", "<p>١٬٢٥٠ ٣٫٥ ٢٠٢٦</p>").length === 0 && missingFigures("<p>25 in 2026</p>", "<p>२५ ２０２６</p>").length === 0 && missingFigures("<p>25</p>", "<p>٢٤</p>").join() === "25", missingFigures("<p>1,250 of 3.5 in 2026</p>", "<p>١٬٢٥٠ ٣٫٥ ٢٠٢٦</p>"));
+const dense = "Nonprofit organizations that communicate consistently with their supporters throughout the year generally retain considerably more donors than organizations that communicate only when they are requesting contributions. ";
+check("a dense text in Chinese isn't taken for a cut one", pieceProblem(`<p>${dense}</p>`, "<p>全年持续与支持者沟通的非营利组织，通常比只在募捐时联系的组织留住更多捐赠者。</p>") === null && pieceProblem(`<p>${dense.repeat(3)}</p>`, "<p>全年沟通很重要。</p>") === "part of the text is missing");
+check("every spelling of the marker is made the one the translator keeps", /post\.body!\.replace\(markerRegex\(\), NEEDS_SOURCE\)/.test(readFileSync("src/lib/translate-article.ts", "utf8")));
+check("a claim in Chinese is its own sentence", claimsFromMarkers("预算很重要，请尽早开始。大约有一半的申请都迟交了[NEEDS SOURCE]。").join() === "大约有一半的申请都迟交了");
 
 // ── What it is told, and when ──
 check("the language, the marker and the claims are in the rules", ["Spanish", "[NEEDS SOURCE]", "Add nothing", "not for you"].every((w) => translatorRules("es").includes(w)));
