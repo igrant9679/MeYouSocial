@@ -1,5 +1,6 @@
 import { hasRow } from "@/lib/citations-extract";
-import { inventedIn, sentencesOf, titleSubject } from "@/lib/draft-claims";
+import { inventedIn, titleSubject } from "@/lib/draft-claims";
+import { sentencesOf } from "@/lib/sentences";
 
 /**
  * Ideas that state a figure, a study or a result nobody has a source for (2026-12-31): an idea's title becomes the headline, the script's title or the

@@ -8,6 +8,8 @@ import { TakeOut } from "@/components/TakeOut";
 import { outLine, takenOutOf } from "@/lib/draft-claims";
 import { unsourcedArticles } from "@/lib/unsourced";
 import { UnsourcedList } from "@/components/Unsourced";
+import { BrokenDescription } from "@/components/BrokenDescriptions";
+import { brokenDescriptions } from "@/lib/broken-descriptions";
 import Link from "next/link";
 import { DiffRows } from "@/components/DiffView";
 import { compareWithLive } from "@/lib/wp-update";
@@ -374,6 +376,7 @@ export default async function BlogPostPage({
   // What the check of the fresh draft took out (lib/draft-claims.ts), until the article is drafted again.
   const drafted = open === "review" ? await db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: "blog.draft_generated", entityId: post.id }, orderBy: { createdAt: "desc" }, select: { meta: true } }) : null;
   const takenOut = takenOutOf(drafted?.meta);
+  const [brokenOff] = await brokenDescriptions(workspace.id, post.id);
   const unsourced = open === "review" ? (await unsourcedArticles(workspace.id, post.id))[0] : undefined;
   const commentHtml = open === "review" && post.body ? stripExecutableHtml(post.body) : null;
   const commentMarks = post.comments.filter((c) => !c.resolved && c.anchor && anchorPresent(post.body, c.anchor)).map((c) => ({ id: c.id, text: c.anchor! }));
@@ -449,7 +452,7 @@ export default async function BlogPostPage({
   const featuredSpec = specFor("featured", brand);
   const ogSpec = specFor("og", brand);
   const groups: Record<GroupKey, GroupState> = {
-    search: searchGroup({ slug: post.slug, metaTitle: post.metaTitle, failing: failingIn(checks, "search") }),
+    search: searchGroup({ slug: post.slug, metaTitle: post.metaTitle, failing: failingIn(checks, "search"), brokenOff: !!brokenOff }),
     share: shareGroup({ ogTitle: post.ogTitle, ogDescription: post.ogDescription }),
     pictures: picturesGroup({ featured: pictureState("featured"), og: pictureState("og"), featuredSize: `${featuredSpec.width}×${featuredSpec.height}`, ogSize: `${ogSpec.width}×${ogSpec.height}`, failing: failingIn(checks, "pictures") }),
     writing: writingGroup({ topic: post.topic?.name ?? null, template: BLOG_TEMPLATES.find((t) => t.key === post.templateKey)?.name ?? null, model: post.model }),
@@ -610,7 +613,7 @@ export default async function BlogPostPage({
               <input type="hidden" name="open" defaultValue={groupOpen ?? ""} />
               <label className="text-sm">
                 <span className="block text-xs text-[var(--mute)] mb-1">Title</span>
-                <input name="title" defaultValue={post.title} required className="w-full font-semibold" disabled={!editor} />
+                <input key={`title:${post.title}`} name="title" defaultValue={post.title} required className="w-full font-semibold" disabled={!editor} />
               </label>
               <BlogBodyEditor postId={post.id} initialBody={post.body ?? ""} serverHash={bodyHash(post.body)} disabled={!editor} extras={editorExtras} />
             </form>
@@ -935,7 +938,8 @@ export default async function BlogPostPage({
             </label>
             <label className={lab}>
               URL slug
-              <input name="slug" form={FORM} defaultValue={post.slug ?? ""} placeholder="my-post-slug" className={`${inp} font-code`} disabled={!editor} />
+              {/* ⚠ Keyed on what is stored: a press that writes one (Generate meta tags, a title picked, Keep the whole sentences) must show here, or the next Save puts the old one back. */}
+              <input key={`slug:${post.slug ?? ""}`} name="slug" form={FORM} defaultValue={post.slug ?? ""} placeholder="my-post-slug" className={`${inp} font-code`} disabled={!editor} />
             </label>
             {editor && (
               <div className="flex flex-wrap items-center gap-2 -mt-1">
@@ -950,19 +954,20 @@ export default async function BlogPostPage({
             )}
             <label className={lab}>
               <span>Meta title <span className="font-mono text-[var(--mute)]">({(post.metaTitle ?? "").length} of 60)</span></span>
-              <input name="metaTitle" form={FORM} defaultValue={post.metaTitle ?? ""} maxLength={60} className={inp} disabled={!editor} />
+              <input key={`metaTitle:${post.metaTitle ?? ""}`} name="metaTitle" form={FORM} defaultValue={post.metaTitle ?? ""} maxLength={60} className={inp} disabled={!editor} />
             </label>
             <label className={lab}>
               <span>Meta description <span className="font-mono text-[var(--mute)]">({(post.metaDescription ?? "").length} of 155)</span></span>
-              <textarea name="metaDescription" form={FORM} defaultValue={post.metaDescription ?? ""} maxLength={155} rows={3} className={inp} disabled={!editor} />
+              <textarea key={`metaDescription:${post.metaDescription ?? ""}`} name="metaDescription" form={FORM} defaultValue={post.metaDescription ?? ""} maxLength={155} rows={3} className={inp} disabled={!editor} />
             </label>
+            {brokenOff && <BrokenDescription of={brokenOff} editor={editor} />}
             {/* FR-7: canonical. */}
             <label className={lab}>
               Canonical URL
               <input name="canonicalUrl" form={FORM} type="url" defaultValue={post.canonicalUrl ?? ""} placeholder="Blank: the article's own address" className={`${inp} font-code`} disabled={!editor} />
             </label>
             {/* E-ART-06: the Google result, live as the fields are typed. */}
-            <SearchSocialPreview initial={previewInitial} site={previewSite} excerpt={previewExcerpt} ogImage={previewCard} formId={FORM} show="search" />
+            <SearchSocialPreview key={JSON.stringify(previewInitial)} initial={previewInitial} site={previewSite} excerpt={previewExcerpt} ogImage={previewCard} formId={FORM} show="search" />
           </Group>
 
           {/* ── Share cards ── */}
@@ -975,7 +980,7 @@ export default async function BlogPostPage({
               OG description
               <input name="ogDescription" form={FORM} defaultValue={post.ogDescription ?? ""} maxLength={200} placeholder="Blank: the meta description" className={inp} disabled={!editor} />
             </label>
-            <SearchSocialPreview initial={previewInitial} site={previewSite} excerpt={previewExcerpt} ogImage={previewCard} formId={FORM} show="social" />
+            <SearchSocialPreview key={JSON.stringify(previewInitial)} initial={previewInitial} site={previewSite} excerpt={previewExcerpt} ogImage={previewCard} formId={FORM} show="social" />
           </Group>
 
           {/* ── Pictures (FR-8): featured + branded OG, at the workspace's dimensions ── */}

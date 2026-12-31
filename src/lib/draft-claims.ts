@@ -1,7 +1,8 @@
 import { plain } from "@/lib/find-source";
 import { decodeEntities } from "@/lib/html-safety";
 import { jsonList } from "@/lib/find-answers";
-import { claimKey, endsSentence, endsWithClaim, hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
+import { sentencesOf } from "@/lib/sentences";
+import { claimKey, endsWithClaim, hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
 import { editsFrom, emptied, FIELDS, partsOf, tidyShells, type Article, type Field, type Part } from "@/lib/take-out";
 
 /**
@@ -74,25 +75,6 @@ export type Claim = { n: number; part: number; sentence: string; hard: boolean; 
 export type Given = { /** What the company told the writer, and the live version of a refresh. */ facts: string; /** Title, outline, angle: may be a person's words, may be the AI's. */ brief: string };
 
 const text = (html: string) => decodeEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;|&ldquo;|&rdquo;/g, '"').replace(/&#39;|&rsquo;|&lsquo;/g, "'")).replace(/\s+/g, " ").trim();
-/** A block's sentences with their markup. A marker written after the full stop stays with the sentence it is about. */
-export function sentencesOf(inner: string): string[] {
-  const out: string[] = [];
-  const pieces: string[] = [];
-  let from = 0;
-  for (const m of inner.matchAll(/(?<=[.!?]["'”’)\]]*(?:<\/[a-z]+>)*)\s+|(?<=[。！？])/gi)) {
-    if (m[0] && !endsSentence(inner.slice(from, m.index), inner.slice(m.index))) continue;
-    pieces.push(inner.slice(from, m.index));
-    from = m.index + m[0].length;
-  }
-  pieces.push(inner.slice(from));
-  for (const s of pieces.filter((x) => x.trim())) {
-    const lead = s.match(/^\s*(?:(?:<a\b[^>]*>\s*)?\[\s*(?:needs?|citations?|sources?|references?)\b[^\]]*\](?:\s*<\/a>)?[.!?]?\s*)+/i)?.[0];
-    if (!lead || !out.length) { out.push(s); continue; }
-    out[out.length - 1] += ` ${lead.trim()}`;
-    if (s.slice(lead.length).trim()) out.push(s.slice(lead.length));
-  }
-  return out;
-}
 
 const UNITS: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9, trillion: 1e12 };
 const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];

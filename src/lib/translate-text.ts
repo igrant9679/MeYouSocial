@@ -1,4 +1,5 @@
 import { decodeEntities } from "@/lib/html-safety";
+import { settleDescription, settleTitle } from "@/lib/search-text";
 import { cutAtWord, isLanguage, languageName, LANGUAGES } from "@/lib/writing-language";
 
 /**
@@ -137,7 +138,7 @@ export type ShortTexts = {
 
 export const shortAsk = (t: ShortTexts) =>
   `Translate the values of this JSON, the short texts of one article. Answer with JSON alone: the same keys, null where it is null, lists the same length and in the same order, and one more key "slug": the title as a web address in the new language, plain letters a to z without accents, hyphens between words, at most 6 words. ` +
-  `focusKeyword and secondaryKeywords are what people type into Google: give what people searching in the new language would type for the same thing, and use focusKeyword word for word in title and metaTitle. metaTitle is at most 60 characters, metaDescription at most 155.\n\n${JSON.stringify(t)}`;
+  `focusKeyword and secondaryKeywords are what people type into Google: give what people searching in the new language would type for the same thing, and use focusKeyword word for word in title and metaTitle. metaTitle is at most 60 characters, metaDescription at most 150 and ends its last sentence.\n\n${JSON.stringify(t)}`;
 
 /** Reads the short texts back. Null when the title is missing or a list lost an item: nothing is guessed. */
 export function readShort(raw: string, asked: ShortTexts): (ShortTexts & { slug: string | null }) | null {
@@ -147,9 +148,9 @@ export function readShort(raw: string, asked: ShortTexts): (ShortTexts & { slug:
   } catch {
     return null;
   }
-  const str = (k: string, was: string | null, max: number) => {
+  const str = (k: string, was: string | null, max: number, fit = cutAtWord) => {
     const v = o[k];
-    return was == null ? null : typeof v === "string" && v.trim() ? cutAtWord(v.trim(), max) : null;
+    return was == null ? null : typeof v === "string" && v.trim() ? fit(v.trim(), max) : null;
   };
   const list = (k: string, was: string[]) => {
     const v = o[k];
@@ -160,12 +161,12 @@ export function readShort(raw: string, asked: ShortTexts): (ShortTexts & { slug:
   if (!title || !secondaryKeywords || !claims || !alts) return null;
   return {
     title,
-    metaTitle: str("metaTitle", asked.metaTitle, 60),
-    metaDescription: str("metaDescription", asked.metaDescription, 155),
+    metaTitle: str("metaTitle", asked.metaTitle, 60, settleTitle),
+    metaDescription: str("metaDescription", asked.metaDescription, 155, settleDescription),
     focusKeyword: str("focusKeyword", asked.focusKeyword, 200),
     secondaryKeywords,
     ogTitle: str("ogTitle", asked.ogTitle, 200),
-    ogDescription: str("ogDescription", asked.ogDescription, 300),
+    ogDescription: str("ogDescription", asked.ogDescription, 300, settleDescription),
     claims,
     alts,
     slug: typeof o.slug === "string" ? o.slug : null,

@@ -13,6 +13,7 @@ import { advanceBlogStatusAction } from "@/app/actions/blog";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { StateChip } from "@/components/StageShell";
 import { EmptyState } from "@/components/EmptyState";
+import { BrokenDescriptionsSection } from "@/components/BrokenDescriptions";
 import { UnsourcedSection } from "@/components/Unsourced";
 import { AddLiveLink } from "@/components/AddLiveLink";
 import { handoffStatus } from "@/lib/web-handoff";
@@ -245,6 +246,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
 
       {/* Reads every article's text, so the page doesn't wait for it. */}
       <Suspense fallback={null}><UnsourcedSection workspaceId={workspace.id} total={n.draft_review + n.final_approval + n.published} /></Suspense>
+      <Suspense fallback={null}><BrokenDescriptionsSection workspaceId={workspace.id} editor={editor} /></Suspense>
 
       <section className="card mb-4" aria-labelledby="published" data-published>
         <div className="flex flex-wrap items-baseline gap-x-3 mb-2">

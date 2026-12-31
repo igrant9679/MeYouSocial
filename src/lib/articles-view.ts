@@ -562,10 +562,10 @@ export function passLine<C extends Check>(checks: C[]): string {
 export type GroupState = { summary: string; state: string; warn: boolean };
 const fix = (n: number) => `${n} to fix`;
 
-export function searchGroup(i: { slug: string | null; metaTitle: string | null; failing: number }): GroupState {
+export function searchGroup(i: { slug: string | null; metaTitle: string | null; failing: number; /** Its search description stops mid-sentence. */ brokenOff?: boolean }): GroupState {
   return {
-    summary: `${i.slug || "no slug yet"} · meta title ${(i.metaTitle ?? "").length} of 60`,
-    state: i.failing ? fix(i.failing) : "In place", warn: i.failing > 0,
+    summary: `${i.slug || "no slug yet"} · meta title ${(i.metaTitle ?? "").length} of 60${i.brokenOff ? " · the description breaks off" : ""}`,
+    state: i.failing ? fix(i.failing) : i.brokenOff ? "Look at it" : "In place", warn: i.failing > 0 || !!i.brokenOff,
   };
 }
 

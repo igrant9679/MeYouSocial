@@ -1,5 +1,6 @@
 import { hasRow } from "@/lib/citations-extract";
-import { inventedIn, sentencesOf } from "@/lib/draft-claims";
+import { inventedIn } from "@/lib/draft-claims";
+import { sentencesOf } from "@/lib/sentences";
 import { decodeEntities } from "@/lib/html-safety";
 
 /**

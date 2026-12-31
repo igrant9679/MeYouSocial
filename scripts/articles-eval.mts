@@ -260,6 +260,7 @@ check("the trail lights the article's step only", same(trail("draft_review").map
 
 const sg = searchGroup({ slug: "ai-marketing-trends-2026", metaTitle: "AI Marketing Trends 2026: Drive Real ROI", failing: 1 });
 check("Search: slug and meta title length, one to fix, amber", sg.summary === "ai-marketing-trends-2026 · meta title 40 of 60" && sg.state === "1 to fix" && sg.warn && stateHue(sg) === "amber", sg);
+check("Search says when the description breaks off", (() => { const g = searchGroup({ slug: "a", metaTitle: "A", failing: 0, brokenOff: true }); return g.warn && g.state === "Look at it" && g.summary.endsWith("the description breaks off"); })());
 check("Search in place, green; no slug said", (() => { const g = searchGroup({ slug: null, metaTitle: null, failing: 0 }); return g.summary === "no slug yet · meta title 0 of 60" && g.state === "In place" && stateHue(g) === "green"; })());
 check("Share cards: the meta ones when blank", shareGroup({ ogTitle: "", ogDescription: null }).summary === "OG title and description: the meta ones");
 check("Share cards: their own when both set; one of each said", shareGroup({ ogTitle: "t", ogDescription: "d" }).summary === "Their own OG title and description" && shareGroup({ ogTitle: "t", ogDescription: " " }).summary === "Its own OG title; the meta description" && shareGroup({ ogTitle: null, ogDescription: "d" }).summary === "The meta title; its own OG description");

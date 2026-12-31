@@ -6710,6 +6710,22 @@ makes us different, admins) reads the site's own pages and offers what they stat
 - It is a route (`POST /api/brand/site-facts`), not a server action: actions run one at a time, and Save would wait behind a minute of reading.
 - `lib/site-fact.ts` holds the little the browser needs; `lib/site-facts.ts` must not be imported by a client component.
 
+## ⚠ A search description is whole, never cut at a number of characters (2026-12-31, the owner's "choose the improvement that is worth most and make it")
+
+Every article of one company ended mid-word in Google: the AI wrote past 155 characters and the text was sliced. `lib/search-text.ts` (pure,
+`npm run eval:search-text`) and `lib/blog-seo.ts`; the stored ones are `lib/broken-descriptions.ts` (`npm run eval:search-text-db`, a throwaway database).
+
+- ⚠ Never `slice` or `cutAtWord` a description: `settleDescription` keeps whole sentences, else ends the cut with "…". Titles go through `settleTitle`.
+- Too long, broken off or stating what nobody gave (`metaRequest`): asked for once more in the same conversation, then settled. A mock second answer
+  is dropped and the first one settled.
+- ⚠ `generateSeoMetaCore` never changes the slug of a live article. "Generate meta tags" used to.
+- `breaksOff` = 135 characters or more with no sentence end. A shorter phrase is somebody's own; Thai marks no sentence ends and is never listed.
+- ⚠ The article's title, slug, meta title and meta description fields are keyed on what is stored. Without a key the field kept the old words after a press
+  that wrote new ones, and the next Save put them back.
+- `lib/search-text.ts` reaches the browser (translation card): it may import only `lib/sentences.ts` and `lib/writing-language.ts`.
+- Listed, never changed by itself. A press sends the text the person saw (`was`), and one that changed since is left alone. What it said is in the audit
+  log (`blog.description_mended`). The button for all leaves out articles live on WordPress: each would go back through review.
+
 ## ⚠ Articles that state something with no source are listed, never changed (2026-12-31, the owner's "What's the next enhancement? Choose it yourself and build it")
 
 The check of fresh drafts left everything written before it, or by hand, unread. `unsourcedIn` (`lib/draft-claims.ts`, pure) reads a stored article with the

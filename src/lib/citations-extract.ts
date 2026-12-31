@@ -1,4 +1,5 @@
 import { decodeEntities } from "@/lib/html-safety";
+import { endsSentence } from "@/lib/sentences";
 
 /**
  * The claim behind each [NEEDS SOURCE] marker in a body: the sentence that
@@ -58,19 +59,6 @@ export const endsWithClaim = (key: string, tail: string): boolean =>
 export function hasRow(rows: Array<{ claim: string }>, claim: string): boolean {
   const t = claimKey(claim);
   return rows.some((r) => { const k = claimKey(r.claim); return endsWithClaim(k, t) || endsWithClaim(t, k); });
-}
-
-const STARTER = /^(?:The|An?|In|We|It|This|That|These|Those|Our|But|And|They|You|If|For|One|Some|Most|Many|Its|Then|Here|Now|So|When|As|At|On|To|There|He|She|His|Her|Their|Your)\b/;
-/** Whether a full stop, question or exclamation mark ends the sentence, or only an abbreviation ("the U.S. Department", "Dr. Lee", "Acme Inc. cut …"). `before` runs up to it, HTML or text. */
-export function endsSentence(before: string, after: string): boolean {
-  const last = before.replace(/(?:<[^>]+>|["'”’)\]])+$/, "").slice(-24);
-  const next = after.replace(/^(?:\s|<[^>]+>|["'“‘(])+/, "");
-  if (/^\p{Ll}/u.test(next) && !/^source\)/.test(next)) return false;
-  if (/(?:^|[^\p{L}])(?:Dr|Mr|Mrs|Ms|Prof|St|Sen|Rep|Gov|Gen|vs|[Aa]pprox|Fig|e\.g|i\.e)\.$/u.test(last)) return false;
-  if (/^\s*\d{1,3}\.$/.test(before)) return false; // "2. Plan early" is an item's number
-  if (/^\d/.test(next) && /(?:^|[^\p{L}])[Nn]o\.$/u.test(last)) return false;
-  // "U.S. Department", "J. Lee"; but "… in the U.S. The rate …" is two sentences.
-  return !/(?:^|[^\p{L}])(?:\p{Lu}\.)+$/u.test(last) || !next || STARTER.test(next) || !/^\p{L}/u.test(next);
 }
 
 export function claimsFromMarkers(plainText: string, max = 3): string[] {

@@ -1,0 +1,30 @@
+/** An article's search description, whole: `npm run eval:search-text`. Pure; made-up texts. */
+import { breaksOff, DESC_MAX, metaRequest, settleDescription, settleTitle, wholeSentences } from "../src/lib/search-text";
+
+let bad = 0, n = 0;
+const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
+const long = "Plan every renewal before the spring rush starts. Remind people twice and keep one list. Your team gets its evenings back, and nobody loses an award they earned because of a missing form.";
+const cut = long.slice(0, 155);
+check("a cut at the limit breaks off", breaksOff(cut) && !breaksOff(long));
+check("a cut at a word does too", breaksOff(cut.replace(/\s\S*$/, "")));
+check("a short phrase without a full stop is somebody's own", !breaksOff("Grants software for nonprofits and community foundations") && !breaksOff("") && !breaksOff(null));
+for (const end of [".", "!", "?", "…", ".”", ".)", "。"]) check(`whole: ends in ${end}`, !breaksOff("a".repeat(140) + end));
+check("Thai marks no sentence ends", !breaksOff("ก".repeat(150)));
+check("the whole sentences, exactly as written", wholeSentences(cut) === "Plan every renewal before the spring rush starts. Remind people twice and keep one list.", wholeSentences(cut));
+check("⚠ none when the first sentence is the broken one", wholeSentences("word ".repeat(31).trim()) === null);
+check("none when what is left says too little", wholeSentences(`Plan early. ${"word ".repeat(28).trim()}`) === null);
+check("an abbreviation ends no sentence", wholeSentences(`The U.S. Department of Forms counts what arrives late each and every spring and then it adds up all of the ones that nobody ever signed or sent ba`) === null);
+check("Japanese", wholeSentences(`${"字".repeat(40)}。${"字".repeat(120)}`) === `${"字".repeat(40)}。`);
+check("one that fits is left alone", settleDescription("  Plan early.  ") === "Plan early." && settleDescription(long.slice(0, 88)) === long.slice(0, 88));
+check("too long: its whole sentences", settleDescription(long) === wholeSentences(cut));
+const one = settleDescription("word ".repeat(60).trim());
+check("one endless sentence: a cut that says so, within the limit", one.length <= DESC_MAX && one.endsWith("word…") && !breaksOff(one), one);
+check("one that fits and breaks off says so too", settleDescription("word ".repeat(30).trim()).endsWith("word…"));
+check("a title loses the word left hanging", settleTitle("Milestone Tracking and Reporting Software for Small and Large Foundations") === "Milestone Tracking and Reporting Software for Small", settleTitle("Milestone Tracking and Reporting Software for Small and Large Foundations"));
+check("a title that fits is left alone", settleTitle("What to Look For") === "What to Look For");
+check("nothing to put right", metaRequest({ metaTitle: "A", metaDescription: "Plan early." }, []) === null && metaRequest({}, []) === null);
+const r = metaRequest({ metaTitle: "x".repeat(70), metaDescription: long }, ["About 40% are late."]) ?? "";
+check("each fault is named with its length", r.includes("70 characters") && r.includes(`${long.length} characters`) && r.includes('"About 40% are late."'), r);
+check("a broken one is asked for again", (metaRequest({ metaDescription: cut }, []) ?? "").includes("middle of a sentence"));
+console.log(bad ? `${bad} of ${n} failed` : `search-text: all ${n} passed`);
+process.exit(bad ? 1 : 0);

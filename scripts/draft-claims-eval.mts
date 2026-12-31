@@ -1,5 +1,6 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { amountsIn, linkAfterClaim, unsourcedFields, unsourcedIn, withoutClaims, unwrap, claimsIn, inventedIn, outLine, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { amountsIn, linkAfterClaim, unsourcedFields, unsourcedIn, withoutClaims, unwrap, claimsIn, inventedIn, outLine, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { sentencesOf } from "../src/lib/sentences";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 

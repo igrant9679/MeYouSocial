@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-whole-descriptions",
+    date: "2026-12-31",
+    title: "Search descriptions no longer stop in the middle of a sentence",
+    body: "The text Google shows under an article's title used to be cut at 155 characters, often in the middle of a word. New ones are written to fit and end on a whole sentence. Articles lists the ones that break off: keep their whole sentences with one press, or have a new one written.",
+    href: "/publish#descriptions",
+    cta: "Open Articles",
+  },
+  {
     id: "2026-12-31-headline-claims",
     date: "2026-12-31",
     title: "Headlines are checked for figures the article doesn't back",

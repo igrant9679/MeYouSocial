@@ -1,4 +1,7 @@
-import { cutAtWord, slugOf } from "@/lib/writing-language";
+import { slugOf } from "@/lib/writing-language";
+import { inventedIn } from "@/lib/draft-claims";
+import { sentencesOf } from "@/lib/sentences";
+import { DESC_MAX, metaRequest, settleDescription, settleTitle, type Meta } from "@/lib/search-text";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
@@ -19,7 +22,7 @@ import { brandContextBlock, motifPromptFor } from "@/lib/motifs";
 
 export type SeoMetaResult =
   | { ok: true; wrote: string[] }
-  | { ok: false; reason: "paused" | "not-found" | "mock" | "unparseable" | "nothing-to-write" };
+  | { ok: false; reason: "paused" | "not-found" | "mock" | "unparseable" | "nothing-to-write" | "changed" };
 
 export async function generateSeoMetaCore(
   workspaceId: string,
@@ -32,6 +35,8 @@ export async function generateSeoMetaCore(
      * "Generate" is asking for regeneration.
      */
     onlyFillEmpty?: boolean;
+    /** Write the description alone, and only while it still reads like this: the person saw this one (lib/broken-descriptions.ts). */
+    descriptionInPlaceOf?: string;
   },
 ): Promise<SeoMetaResult> {
   if (await isGloballyPaused(workspaceId)) return { ok: false, reason: "paused" };
@@ -40,60 +45,78 @@ export async function generateSeoMetaCore(
   const workspace = await db.workspace.findUnique({ where: { id: workspaceId } });
   if (!workspace) return { ok: false, reason: "not-found" };
 
-  const [motifs, guardrails, backed] = await Promise.all([
+  const { backedBody, backedTitle, companyFacts } = await import("@/lib/unsourced");
+  const [motifs, guardrails, backed, title, company] = await Promise.all([
     motifPromptFor(workspaceId, post, "short"),
     brandContextBlock(workspaceId),
     // ⚠ Never `post.body`: what nobody has a source for would go on into Google's result.
-    import("@/lib/unsourced").then((m) => m.backedBody(workspaceId, post)),
+    backedBody(workspaceId, post),
+    backedTitle(workspaceId, post),
+    companyFacts(workspaceId),
   ]);
 
-  const res = await llm.complete({
+  const prompt = [
+    `Title: "${post.title}"`,
+    motifs,
+    guardrails,
+    post.focusKeyword ? `Focus keyword (must appear in metaTitle and slug): ${post.focusKeyword}` : null,
+    backed.trim() ? `Content: ${backed.replace(/<[^>]+>/g, " ").slice(0, 800)}` : null,
+  ].filter(Boolean).join("\n");
+  const ask = (more: { role: "user" | "assistant"; content: string }[]) => llm.complete({
     purpose: "article.seo",
     language: post.language,
     model: post.model ?? "",
     system:
-      'Generate SEO metadata. Respond ONLY with JSON: {"metaTitle": string (≤60 chars), "metaDescription": string (≤155 chars, compelling, ends with a benefit), "slug": string (lowercase-hyphenated, ≤6 words)}.',
-    messages: [
-      {
-        role: "user",
-        content: [
-          `Title: "${post.title}"`,
-          motifs,
-          guardrails,
-          post.focusKeyword ? `Focus keyword (must appear in metaTitle and slug): ${post.focusKeyword}` : null,
-          backed.trim() ? `Content: ${backed.replace(/<[^>]+>/g, " ").slice(0, 800)}` : null,
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      },
-    ],
+      'Generate SEO metadata. Respond ONLY with JSON: {"metaTitle": string (≤60 chars), "metaDescription": string (one or two short, complete sentences, at most 140 characters together, compelling, ends with a benefit), "slug": string (lowercase-hyphenated, ≤6 words)}. ' +
+      "State no figure, study or result that isn't in the content.",
+    messages: [{ role: "user", content: prompt }, ...more],
     maxTokens: 300,
     workspaceId,
   });
+  const read = (raw: string): Meta => {
+    try {
+      const m = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as Record<string, unknown>;
+      const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+      return { metaTitle: str(m.metaTitle), metaDescription: str(m.metaDescription), slug: str(m.slug) };
+    } catch {
+      return {};
+    }
+  };
+  const res = await ask([]);
   // The router's silent mock fallback writes fluent nonsense into fields the
   // publish gate then happily passes — worse than leaving them empty, because
   // empty fails loudly at review and mock text sails through to a real site.
   if (res.provider === "mock") return { ok: false, reason: "mock" };
 
-  let meta: { metaTitle?: string; metaDescription?: string; slug?: string } = {};
-  try {
-    const m = res.content.match(/\{[\s\S]*\}/);
-    meta = m ? JSON.parse(m[0]) : {};
-  } catch {
-    meta = {};
+  const given = [title, company, guardrails ?? "", backed].join("\n");
+  const invented = (m: Meta) => inventedIn(m.metaDescription ?? "", given);
+  let meta = read(res.content);
+  // Too long, broken off or made up: asked for once more. It used to be cut at 155 characters, in the middle of a word.
+  const wrong = metaRequest(meta, invented(meta));
+  if (wrong) {
+    const second = await ask([{ role: "assistant", content: res.content }, { role: "user", content: wrong }]);
+    const next = second.provider === "mock" ? {} : read(second.content);
+    meta = { ...meta, ...(next.metaTitle ? { metaTitle: next.metaTitle } : {}), ...(next.metaDescription ? { metaDescription: next.metaDescription } : {}) };
+    const still = invented(meta);
+    const sound = still.length ? sentencesOf(meta.metaDescription!).filter((x) => !inventedIn(x, given).length).join(" ") : "";
+    // Nothing left without it: kept, and listed under Statements with no source for a person.
+    if (sound.length >= 50) meta.metaDescription = sound;
   }
-  const slug =
-    typeof meta.slug === "string"
-      ? slugOf(meta.slug).slice(0, 80)
-      : null;
+  if (opts?.descriptionInPlaceOf !== undefined) {
+    if (!meta.metaDescription) return { ok: false, reason: "unparseable" };
+    const kept = await db.blogPost.updateMany({ where: { id: post.id, metaDescription: opts.descriptionInPlaceOf }, data: { metaDescription: settleDescription(meta.metaDescription) } });
+    return kept.count ? { ok: true, wrote: ["metaDescription"] } : { ok: false, reason: "changed" };
+  }
+  // ⚠ A live article's address is where readers and Google find it: it is never written over here.
+  const slug = meta.slug && !(post.slug && (post.publishedUrl || post.status === "published")) ? slugOf(meta.slug).slice(0, 80).replace(/-+$/, "") : null;
 
   const fill = opts?.onlyFillEmpty === true;
   const data: { metaTitle?: string; metaDescription?: string; slug?: string } = {};
-  if (typeof meta.metaTitle === "string" && meta.metaTitle.trim() && (!fill || !post.metaTitle)) {
-    data.metaTitle = cutAtWord(meta.metaTitle.trim(), 60);
+  if (meta.metaTitle && (!fill || !post.metaTitle)) {
+    data.metaTitle = settleTitle(meta.metaTitle);
   }
-  if (typeof meta.metaDescription === "string" && meta.metaDescription.trim() && (!fill || !post.metaDescription)) {
-    data.metaDescription = cutAtWord(meta.metaDescription.trim(), 155);
+  if (meta.metaDescription && (!fill || !post.metaDescription)) {
+    data.metaDescription = settleDescription(meta.metaDescription, DESC_MAX);
   }
   if (slug && (!fill || !post.slug)) {
     data.slug = slug;
