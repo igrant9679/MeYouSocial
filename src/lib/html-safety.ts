@@ -243,3 +243,13 @@ export function stripExecutableHtml(input: string | null | undefined): string {
   }
   return out;
 }
+
+/** An article's HTML as the lines a reader sees: a heading, a paragraph or a list item each on its own. */
+export function readerText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<(?:\/(?:p|h[1-6]|li|tr|td|th|blockquote|figcaption|div)|br)\b[^>]*>/gi, "\n")
+      .replace(/<[^>]+>/g, ""),
+  ).split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+}

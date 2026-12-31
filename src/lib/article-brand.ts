@@ -1,5 +1,5 @@
 import type { CheckResult } from "@/lib/blog-checks";
-import { decodeEntities } from "@/lib/html-safety";
+import { readerText } from "@/lib/html-safety";
 import { breakLine, checkKey, readBrandCheck, stillThere, type BrandBreak, type CheckedPart } from "@/lib/social/brand-check";
 
 /**
@@ -17,16 +17,6 @@ export const ARTICLE_CHECK_ID = "brand-rules";
 export type CheckableArticle = {
   title: string; body?: string | null; metaTitle?: string | null; metaDescription?: string | null; ogTitle?: string | null; ogDescription?: string | null; brandCheck?: string | null;
 };
-
-/** An article's HTML as the lines a reader sees: a heading, a paragraph or a list item each on its own. */
-export function readerText(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<(?:\/(?:p|h[1-6]|li|tr|td|th|blockquote|figcaption|div)|br)\b[^>]*>/gi, "\n")
-      .replace(/<[^>]+>/g, ""),
-  ).split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
-}
 
 /** Everything a reader will see of the article, each different text once. */
 export function partsOfArticle(a: CheckableArticle): CheckedPart[] {

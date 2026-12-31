@@ -244,6 +244,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `An admin sets it under Settings → Workspace, "Language for articles and posts" (/admin/settings). New ideas, articles, search titles, posts and captions are written in it; English is the default. A text that exists keeps its own language. To have an article in another one, a person opens it, unfolds "Another language" under the text, picks the language and presses Make it (editors and admins; you can't press it for them). A few minutes later there is a new article with the same text, keywords, checked sources and pictures; the original doesn't change. The new one stays in Drafting, under full autonomy too, until someone presses Send to review, and lists figures to check. Each language once; if it can't keep the article whole nothing is made and the card says why. Video scripts, voices and thumbnails follow the channel's own language. The app's pages, the reviews and you stay as they are: answer a person in the language they write to you in. Reading ease is scored for English only.`,
   },
   {
+    id: "newsletter-email",
+    title: "An email to subscribers written from an article",
+    keywords: ["newsletter", "email", "subscribers", "mailing list", "mailchimp", "constant contact", "subject line"],
+    body: `On an article's page, the card "Email to subscribers" under the text (#newsletter). An editor or admin presses "Write the email" (you can't press it for them): up to a minute later there are subject lines, a preview line, a short email and the words on its link, all editable; changes are saved on leaving a box. "Write a new one" replaces it and "Put the last one back" undoes that. Publisher never sends it and holds no list of subscribers: once the article is live, "Copy the email" puts it on the clipboard to paste into the company's own email tool, which adds the greeting and unsubscribe line. Copying waits for the article's address. It uses only the article, leaves out claims marked [NEEDS SOURCE], lists figures that aren't in the article, and says when the article has changed since. The link is tagged as email for Google Analytics. The brand rules check doesn't read it.`,
+  },
+  {
     id: "model-tiers",
     title: "A model for each kind of job (Light, Standard, Best) and DeepSeek",
     keywords: ["model", "models", "tier", "tiers", "light", "standard", "best", "cheaper", "cost", "haiku", "sonnet", "opus", "flash", "deepseek", "which model"],

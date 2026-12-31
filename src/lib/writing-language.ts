@@ -40,6 +40,7 @@ export const FOR_READERS: Record<string, boolean> = {
   "article.optimize": true,
   "article.variants": true,
   "article.images": true, // the alt text
+  "article.newsletter": true,
   "article.video": true, // the words on screen
   "ideas.discover": true,
   "social.draft": true,

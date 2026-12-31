@@ -957,6 +957,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["translate", "translation", "spanish", "version", "another language", "french", "portuguese"],
       },
       {
+        q: "Can Publisher write a newsletter email about an article?",
+        a: "Yes. Open the article, unfold **Email to subscribers** under the text and press **Write the email**. Up to a minute later you have a choice of subject lines, the preview line an inbox shows after the subject, and a short email that leads to the article.\n\n· **Publisher doesn't send it.** When the article is live, press **Copy the email** and paste it into the tool that holds your list, such as Mailchimp, Constant Contact or HubSpot. That tool adds the greeting and the unsubscribe line.\n· **Change anything.** Your changes are saved when you leave the box, and the picture beside it shows how the email looks.\n· **Write a new one** replaces it; **Put the last one back** undoes that.\n· It uses only what the article says. A claim marked **[NEEDS SOURCE]** is left out, and a figure that isn't in the article is listed for you to check.\n· If the article changes later, the card says so. The email isn't changed by itself.\n· The link is tagged, so Google Analytics counts those visits as email.\n· It is written in the article's language. The brand rules check doesn't read it, so read it yourself before you send it.",
+        links: [{ label: "Articles →", href: "/blog" }],
+        tags: ["newsletter", "email", "subscribers", "mailing list", "mailchimp", "constant contact", "hubspot", "subject line"],
+      },
+      {
         q: "Can we use our own logo and colors?",
         a: "Settings → **Workspace** → *Branding*: pick an accent color (presets or any hex) and upload a logo. The whole app chrome — buttons, active states, sidebar mark and menu — re-tints for members of your workspace only; other companies keep their own look. Note this styles the **app**; the brand used in generated content lives separately on Brand (colours, logo, frame) and under Brand → Tone & motifs (tone).",
         links: [{ label: "Settings → Workspace →", href: "/admin/settings" }],

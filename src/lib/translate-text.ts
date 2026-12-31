@@ -79,14 +79,14 @@ export function pieceProblem(source: string, out: string): string | null {
 }
 
 /** Digits only, so 1,250.50 and 1.250,50 are the same figure. */
-const figures = (html: string) =>
+export const figuresIn = (html: string) =>
   [...plain(html).replace(/(\d)[.,\u00a0\u202f'’](?=\d)/g, "$1").replace(/(\d) (?=\d{3}(?!\d))/g, "$1").matchAll(/\p{Nd}+/gu)].map((m) => m[0].normalize("NFKC"));
 
 /** Figures in the original that the translation doesn't have: each once, for a person to look at. A language may write one as a word. */
 export function missingFigures(source: string, out: string): string[] {
-  const have = figures(out);
+  const have = figuresIn(out);
   const missing: string[] = [];
-  for (const f of figures(source)) {
+  for (const f of figuresIn(source)) {
     const i = have.indexOf(f);
     if (i >= 0) have.splice(i, 1);
     else if (!missing.includes(f)) missing.push(f);

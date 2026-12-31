@@ -6538,6 +6538,21 @@ The **Another language** card on an article (`LanguageVersions.tsx`) queues `blo
   writes English into a Spanish article.
 - An article with no language recorded, in an English workspace, whose text isn't English is "not in English": it is never called English.
 
+## ⚠ An article's email to subscribers is written and copied, never sent (2026-12-30, the owner's "Choose it yourself and build it")
+
+The **Email to subscribers** card on an article (`NewsletterCard.tsx`). `lib/newsletter-text.ts` is the pure half (`npm run
+eval:newsletter`), `lib/newsletter.ts` the call and what is kept in `BlogPost.newsletter` (`eval:newsletter-db`, a throwaway database).
+
+- ⚠ **Publisher holds no list and sends nothing.** Sending to subscribers needs consent, unsubscribes and a sender's own reputation; that
+  is the company's email tool. The eval fails if a mailbox or a notice is imported there.
+- ⚠ **The link is added in code** (`newsletterLink`, tagged `newsletter` / `email`), never by the model; an answer with an address, a
+  placeholder or a [NEEDS SOURCE] marker is refused. No address (not live, or retired) means nothing to copy.
+- ⚠ **Every write leaves `updatedAt` alone** (a raw UPDATE): the page's Save compares it, and an email isn't a change to the article. The
+  same UPDATE asks that the stored email is still the one that was read, so two people can't write over each other.
+- The writer gets `soundText`: the article without the sentences marked [NEEDS SOURCE], whichever side of the full stop the marker is.
+- A new one keeps one before it. Nothing writes or changes an email but a person's press: a changed article only says so.
+- Leaving a box saves. ⚠ A save never greys out a button: the press that left the box would be lost.
+
 ## ⚠ Alerts go to a person's own devices, turned on by them (2026-12-30, the owner's "Choose the best improvement and make it")
 
 Notifications → **Alerts on your phone or computer** (`DeviceAlerts.tsx`). `lib/web-push.ts` is the protocol on node's crypto, checked

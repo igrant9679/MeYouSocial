@@ -41,6 +41,8 @@
     "eval:device-alerts-db": "tsx scripts/device-alerts-db-eval.mts",
     "eval:translate": "tsx scripts/translate-eval.mts",
     "eval:translate-db": "tsx scripts/translate-db-eval.mts",
+    "eval:newsletter": "tsx scripts/newsletter-eval.mts",
+    "eval:newsletter-db": "tsx scripts/newsletter-db-eval.mts",
     "eval:writing-language": "tsx scripts/writing-language-eval.mts",
     "eval:writing-language-db": "tsx scripts/writing-language-db-eval.mts",
     "eval:own-key": "tsx scripts/own-key-eval.mts",

@@ -320,6 +320,7 @@ model BlogPost {
   // The article this one is a version of; every version points at the first.
   translationOfId    String?
   translationNote    String?   // JSON: the text it was made from, and figures to check
+  newsletter         String?   // JSON: the email to subscribers written from it (lib/newsletter-text.ts); never sent from here
   // When full autonomy's auto-review last worked on this article. The review
   // window takes the least recently reviewed first, so articles it can't clear
   // no longer fill the window for good (audit ART-08).

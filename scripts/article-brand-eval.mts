@@ -7,6 +7,7 @@
 
 process.env.DATABASE_URL ??= "postgres://nobody@localhost:1/none";
 const A = await import("../src/lib/article-brand");
+const { readerText } = await import("../src/lib/html-safety");
 const { ARTICLE_CHECK_SYSTEM, CHECK_SYSTEM, checkKey, readVerdict, rulesFrom } = await import("../src/lib/social/brand-check");
 const { publishStops, runBlogChecks } = await import("../src/lib/blog-checks");
 const { groupForCheck } = await import("../src/lib/articles-view");
@@ -20,8 +21,8 @@ const rules = rulesFrom("Never promise that an applicant will win funding.\nNeve
 const body = `<style>.x{}</style><h2>Applying &amp; winning</h2><p>Start early. With our help you&#8217;ll be <strong>sure to get</strong> the grant! Then report back.</p><ul><li>One</li><li>Two</li></ul><script>leverage()</script>`;
 const art = { title: "Grant tips", metaTitle: "Grant tips", metaDescription: "How to apply.", ogTitle: null, ogDescription: "", body };
 const parts = A.partsOfArticle(art);
-check("a reader's text: no markup, no script, one line a paragraph", A.readerText(body) === "Applying & winning\nStart early. With our help you’ll be sure to get the grant! Then report back.\nOne\nTwo", A.readerText(body));
-check("words split by a tag stay one word", A.readerText("<p>lev<em>er</em>age</p>") === "leverage");
+check("a reader's text: no markup, no script, one line a paragraph", readerText(body) === "Applying & winning\nStart early. With our help you’ll be sure to get the grant! Then report back.\nOne\nTwo", readerText(body));
+check("words split by a tag stay one word", readerText("<p>lev<em>er</em>age</p>") === "leverage");
 check("title, text and descriptions, each once", parts.map((p) => p.where).join() === "Title,The article,Search description", parts.map((p) => p.where));
 
 const key = checkKey(rules, parts);

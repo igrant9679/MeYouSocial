@@ -1,4 +1,7 @@
 import { LanguageVersions, TranslationNotice } from "./LanguageVersions";
+import { NewsletterCard } from "./NewsletterCard";
+import { inkOn, normHex } from "@/lib/images/social-frame";
+import { EMAIL_COLOR, readNewsletter } from "@/lib/newsletter-text";
 import { SourceFinder } from "@/components/SourceFinder";
 import Link from "next/link";
 import { DiffRows } from "@/components/DiffView";
@@ -441,6 +444,8 @@ export default async function BlogPostPage({
     results: resultsGroup({ status: post.status, publishedAt: post.publishedAt, tz }),
   };
   const words = wordsIn(post.body);
+  const newsletter = readNewsletter(post.newsletter);
+  const emailColor = normHex(brand.primaryColor) ?? EMAIL_COLOR;
   // Download HTML in Going out at final approval, unless the head already offers it with the by-hand publish.
   const downloadInGoing = post.status === "final_approval" && !buttons.byHand;
 
@@ -780,6 +785,13 @@ export default async function BlogPostPage({
           )}
 
           <LanguageVersions workspaceId={workspace.id} postId={post.id} editor={editor} />
+
+          {post.body && (editor || newsletter) && (
+            <NewsletterCard
+              postId={post.id} stored={newsletter} article={{ title: post.title, body: post.body }} publishedUrl={post.retiredAt ? null : post.publishedUrl}
+              source={bodyHash(post.body)} editor={editor} colors={{ bg: emailColor, ink: inkOn(emailColor) }}
+            />
+          )}
 
           {/* E-ART-17: the article in a real page of the site, as readers will see it — loaded when opened. */}
           {open === "preview" ? (
