@@ -7063,3 +7063,22 @@ throwaway DB only), `SlidesCard.tsx`, `/api/blog/<id>/slides/<n>.jpg` and `/slid
   `breaksToShow` about a stored post gets it through `withPictures`, or a breach on a picture is read and never shown.
 - A post made before the article was live holds the same slides without its address (`postOfSlides(…).link` false), and the
   card says that, not "as they were before".
+
+## What a post's pictures show, for people who can't see them — 2026-12-31
+
+The step after the owner's "Read what you've done so far as a careful reviewer would": no picture Publisher sent carried a
+description, which schools, public bodies and their contractors are often required to give. `lib/social/picture-words.ts`
+(pure, `npm run eval:picture-words`), `picture-words-data.ts` (`npm run eval:picture-words-db`, throwaway DB only),
+`components/PictureWords.tsx`, `app/actions/picture-words.ts`.
+
+- The words are the FILE's (`StoredObject.altText`), so clones, evergreen copies and slides keep them. A copy to another workspace takes them along.
+- ⚠ Never invented and never sent unseen: typed by a person, proposed by an AI on **Describe it** and left in the box to be read, or
+  words Publisher drew itself (a slide's, a frame's headline). A Media description is put in the box, never sent behind it;
+  the ones the app writes about where a file came from are not offered (`fromDescription`). An empty box sends nothing.
+- ⚠ `keepWords` checks who owns the file: the keys come from a browser.
+- 500 characters (Pinterest's limit, the shortest), one text for every network. Zernio's field is `altText` on a media item, in both versions
+  of its API; it goes on pictures only. It is in `SentFile`, so a repeated version 2 send names the same bytes.
+- A file still on the device is named by `fileId`; the form's hidden `pictureWords` gives its words by the upload's place in its field.
+  Typed words are kept in the browser with the rest of the post (`KeptState.words`).
+- Changing them on an approved post sends it back for approval, like its text; the brand check reads the new words.
+- A new screen that shows a post to somebody who decides about it shows them too (`heardLines`, `clientPost`).

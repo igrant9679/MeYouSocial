@@ -44,6 +44,7 @@
     "eval:newsletter": "tsx scripts/newsletter-eval.mts",
     "eval:slides": "tsx scripts/slides-eval.mts",
     "eval:picture-words": "tsx scripts/picture-words-eval.mts",
+    "eval:picture-words-db": "tsx scripts/picture-words-db-eval.mts",
     "eval:ask-expert": "tsx scripts/ask-expert-eval.mts",
     "eval:link-group": "tsx scripts/link-group-eval.mts",
     "eval:link-group-db": "tsx scripts/link-group-db-eval.mts",

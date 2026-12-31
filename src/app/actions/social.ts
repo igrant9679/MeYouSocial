@@ -13,6 +13,7 @@ import { sendNotice } from "@/lib/social/send-notice";
 import { probeVideo, VIDEO_BYTES, VIDEO_TYPES, videoKind, type VideoFacts } from "@/lib/media-probe";
 import { pdfProblem } from "@/lib/social/post-extras";
 import { networkFor } from "@/lib/social/networks";
+import { formWords, keepWords } from "@/lib/social/picture-words-data";
 import { normaliseSubFormat, subFormatsFor } from "@/lib/social/sub-formats";
 import { DOCUMENT_STORED, networkOptionsFromForm, readTargetOptions, supportsFirstComment, tiktokOptionsFromForm, tiktokRefusal } from "@/lib/social/platform-options";
 import { setUsualBoard } from "@/lib/social/pinterest-boards";
@@ -372,9 +373,11 @@ export async function createSocialPostAction(formData: FormData) {
   // Per-network image overrides: media_<PROVIDER>. Stored once per provider so
   // two accounts on the same network share the upload.
   const mediaByProvider = new Map<string, string | null>();
+  const own: Record<string, string[]> = { media: uploaded };
   for (const provider of new Set(accounts.map((a) => a.provider.toUpperCase()))) {
     const files = formData.getAll(`media_${provider}`);
     const keys = await storeMedia(files, workspace.id, fresh, backTo);
+    own[`media_${provider}`] = keys;
     mediaByProvider.set(provider, keys.length ? writeJson(keys) : null);
   }
 
@@ -457,6 +460,7 @@ export async function createSocialPostAction(formData: FormData) {
   // once the post is saved, so a refused one leaves nothing there. Videos go
   // with what was read from them, before a send that reads them (E-SOC-08).
   await keepFresh(workspace.id, user.id, fresh);
+  await keepWords(workspace.id, formWords(formData.get("pictureWords"), own));
   await keepUsualBoards(workspace.id, membership.role, formData, accounts);
   const images = uploaded.filter((k) => !fresh.has(k));
   if (images.length) {
@@ -668,7 +672,8 @@ export async function updateSocialPostAction(formData: FormData) {
   let mediaKeys = readJson<string[]>(post!.mediaKeys, []);
   if (String(formData.get("clearMedia") ?? "") === "on") mediaKeys = [];
   const fresh: FreshVideos = new Map();
-  const added = [...(await storeMedia(formData.getAll("media"), workspace.id, fresh, backTo)), ...generatedKeysFrom(formData)];
+  const own: Record<string, string[]> = { media: await storeMedia(formData.getAll("media"), workspace.id, fresh, backTo) };
+  const added = [...own.media, ...generatedKeysFrom(formData)];
   if (added.length) mediaKeys = added;
   await storeDocument(formData, workspace.id, backTo);
   if (!text && mediaKeys.length === 0) backTo("Write something or attach an image.");
@@ -740,6 +745,7 @@ export async function updateSocialPostAction(formData: FormData) {
   const mediaByProvider = new Map<string, string | null | undefined>();
   for (const provider of new Set(accounts.map((a) => a.provider.toUpperCase()))) {
     const keys = await storeMedia(formData.getAll(`media_${provider}`), workspace.id, fresh, backTo);
+    own[`media_${provider}`] = keys;
     // A new upload replaces. No upload: a network switched back to "Use base"
     // loses its own images (null); one still customized keeps them (undefined).
     // Only forms that mark their customized networks get the clear (SOC-18).
@@ -788,6 +794,8 @@ export async function updateSocialPostAction(formData: FormData) {
     );
   }
 
+  // What the pictures show is read out to people, so a change to it is a change to what was approved.
+  const reworded = await keepWords(workspace.id, formWords(formData.get("pictureWords"), own));
   const keepIds = new Set(accounts.map((a) => a.accountId));
   let sentForReview = false;
   await db.$transaction(async (tx) => {
@@ -843,7 +851,7 @@ export async function updateSocialPostAction(formData: FormData) {
     });
     if (reviewable) {
       const after = await tx.socialPost.findUnique({ where: { id: post!.id }, include: { targets: true } });
-      const changed = !!after && reviewedContent(after) !== before;
+      const changed = reworded || (!!after && reviewedContent(after) !== before);
       if (changed || (post!.approval === null && status !== "draft")) {
         // The requested time stays on scheduledAt for the approver to honour.
         await tx.socialPost.update({

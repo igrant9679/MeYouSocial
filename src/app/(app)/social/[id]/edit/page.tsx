@@ -1,5 +1,6 @@
 import { brandReason } from "@/lib/social/brand-hold";
-import { withPictures } from "@/lib/social/picture-words-data";
+import { keysOf } from "@/lib/social/picture-words";
+import { withPictures, wordsOf } from "@/lib/social/picture-words-data";
 import { heldFoot } from "@/lib/social/brand-check";
 import { BrandReason } from "@/components/BrandReason";
 import { getSetting } from "@/lib/settings";
@@ -80,8 +81,8 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
   // "Add link" and "Preview as posted" (2026-11-21).
   const extras = await composerExtras(workspace);
   // Media's record says which files are videos: a Drive key has no extension.
-  const videos = await videosAmong(workspace.id, [post.mediaKeys, ...post.targets.map((t) => t.mediaKeys)].flatMap((raw) => readJson<string[]>(raw, [])));
-  const previewOf = (keys: string[]) => keys.slice(0, 10).map((k) => ({ url: storage.url(k), video: k in videos }));
+  const [videos, words] = await Promise.all([videosAmong(workspace.id, keysOf(post)), wordsOf(workspace.id, keysOf(post))]);
+  const previewOf = (keys: string[]) => keys.slice(0, 10).map((k) => ({ url: storage.url(k), video: k in videos, alt: words.get(k), key: k }));
 
   const variants: Record<string, string> = {};
   for (const t of post.targets) if (t.text) variants[t.provider.toUpperCase()] = t.text;

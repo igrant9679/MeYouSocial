@@ -20,6 +20,8 @@ import { DeleteButton } from "@/components/DeleteButton";
 import { composerExtras } from "@/lib/social/composer-extras";
 import { PROMO_POSTS, promoSeed } from "@/lib/script-promo";
 import { networkFor } from "@/lib/social/networks";
+import { fromDescription } from "@/lib/social/picture-words";
+import { wordsOf } from "@/lib/social/picture-words-data";
 
 // Composing, and the bulk path that skips composing. Everything that CREATES a
 // post lives here; everything that manages one lives on the other tabs.
@@ -32,7 +34,7 @@ export default async function SocialComposePage({ searchParams }: { searchParams
   // ?media=<id>&media=<id> — images and videos picked on Distribute → Media.
   const mediaIds = (Array.isArray(media) ? media : media ? [media] : []).slice(0, 4);
   const picked = mediaIds.length
-    ? await db.mediaItem.findMany({ where: { id: { in: mediaIds }, workspaceId: workspace.id }, select: { key: true, contentType: true } })
+    ? await db.mediaItem.findMany({ where: { id: { in: mediaIds }, workspaceId: workspace.id }, select: { key: true, contentType: true, description: true } })
     : [];
 
   // E-SOC-09: the previews show links as the send will tag them.
@@ -79,7 +81,9 @@ export default async function SocialComposePage({ searchParams }: { searchParams
   const template = templateId ? templates.find((t) => t.id === templateId) ?? null : null;
   // Only images still in this workspace's library come along.
   const templateKeys = template ? readJson<string[]>(template.mediaKeys, []).slice(0, 4) : [];
-  const templateMedia = templateKeys.length ? await db.mediaItem.findMany({ where: { workspaceId: workspace.id, key: { in: templateKeys } }, select: { key: true, contentType: true } }) : [];
+  const templateMedia = templateKeys.length ? await db.mediaItem.findMany({ where: { workspaceId: workspace.id, key: { in: templateKeys } }, select: { key: true, contentType: true, description: true } }) : [];
+  const preload = template ? templateMedia : picked;
+  const words = await wordsOf(workspace.id, preload.map((m) => m.key));
   const snippets = await db.socialSnippet.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" }, select: { id: true, name: true, body: true, category: true } });
   const [categories, watermarkAvailable, optimal] = await Promise.all([
     listCategories(workspace.id, slotCategories),
@@ -128,7 +132,7 @@ export default async function SocialComposePage({ searchParams }: { searchParams
         approvalNotice={requireApproval && !canAdmin(membership.role)}
         queue={{ nextFree: nextFreeLabel, hasSlots, timeZone: queue.timeZone }}
         watermarkAvailable={watermarkAvailable}
-        preloadMedia={(template ? templateMedia : picked).map((m) => ({ key: m.key, url: storage.url(m.key), video: !!m.contentType?.startsWith("video/") }))}
+        preloadMedia={preload.map((m) => ({ key: m.key, url: storage.url(m.key), video: !!m.contentType?.startsWith("video/"), words: words.get(m.key) ?? fromDescription(m.description) }))}
         seed={template ? { text: template.text, firstComment: template.firstComment, category: template.category } : promoted ? { ...promoted, firstComment: null, category: null } : undefined}
         canKeepBoard={canAdmin(membership.role)}
         optimal={optimal.ok ? { label: optimal.label, why: optimal.why } : { reason: optimal.reason }}

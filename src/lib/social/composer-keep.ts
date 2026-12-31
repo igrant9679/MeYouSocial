@@ -115,6 +115,8 @@ export type KeptState = {
   watermark: string;
   clearMedia: boolean;
   images: KeptImage[];
+  /** What each picture shows, as typed: by storage key, or `fileId` for one still on the device. Absent = nothing typed. */
+  words?: Record<string, string>;
   /** Files picked from the computer: only their number survives. */
   deviceFiles: number;
 };

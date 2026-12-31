@@ -328,6 +328,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `On an article's page, the card "Email to subscribers" under the text (#newsletter). An editor or admin presses "Write the email" (you can't press it for them): up to a minute later there are subject lines, a preview line, a short email and the words on its link, all editable; changes are saved on leaving a box. "Write a new one" replaces it and "Put the last one back" undoes that. Publisher never sends it and holds no list of subscribers: once the article is live, "Copy the email" puts it on the clipboard to paste into the company's own email tool, which adds the greeting and unsubscribe line. Copying waits for the article's address. It uses only the article, leaves out claims marked [NEEDS SOURCE], lists figures that aren't in the article, and says when the article has changed since. The link is tagged as email for Google Analytics. The brand rules check doesn't read it.`,
   },
   {
+    id: "picture-words",
+    title: "Describing a post's pictures for people who can't see them (alt text)",
+    keywords: ["alt text", "accessibility", "screen reader", "describe picture", "image description", "section 508", "wcag", "blind"],
+    body: `In Social posts → Compose and in a post's editor, "What the picture shows" has a box per picture (at most 500 characters). The words are read out by screen readers on Instagram's feed, Facebook, Threads, X, LinkedIn, Bluesky and Pinterest; not on Stories, Reels, videos, TikTok or YouTube. A person types them, or presses "Describe it" (you can't press it for them): an AI looks at the picture and puts a suggestion in the box, to be read before sending; it needs a Google or OpenAI key. Slides made from an article, a branded picture's headline and a description from Media are filled in already. An empty box sends nothing. The words belong to the picture, so they come along in every post that uses it. A post the engine writes gets only its picture's headline. The brand check reads the words, the preview and a client's approval page show them, and changing them on an approved post sends it for approval again where posts need approval.`,
+  },
+  {
     id: "article-slides",
     title: "Slides to swipe (a carousel) made from an article",
     keywords: ["slides", "carousel", "swipe", "slideshow", "pdf", "linkedin document", "instagram carousel"],

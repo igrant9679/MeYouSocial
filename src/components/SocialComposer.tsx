@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Send, CalendarClock, ImagePlus, X, Pencil, RotateCcw, Tags, Plus, ListPlus, Megaphone, Recycle, Sparkles, Loader2, Eye, Wand2, Check, Hash, Link2, RefreshCw, ChevronDown } from "lucide-react";
-import { PostPreviewDialog, type PreviewPost } from "@/components/PostPreview";
+import { PictureWords, type DescribedPicture } from "@/components/PictureWords";
+import { PostPreviewDialog, type PreviewMedia, type PreviewPost } from "@/components/PostPreview";
+import { fileId, reheaded, slideWords } from "@/lib/social/picture-words";
 import { ComposerNetworkFields } from "@/components/ComposerNetworkFields";
 import { threadFor, tooLong } from "@/lib/social/thread";
 import { suggestHashtagsAction, type HashtagSuggestion } from "@/app/actions/social-hashtags";
@@ -35,8 +37,6 @@ type GenImage = {
   /** AI images since 2026-11-23: the picture without its frame (for a new headline), the frame, its headline, the style. */
   baseKey?: string; frame?: FrameLayout; headline?: string | null; style?: string;
 };
-/** What a preview shows for one attachment. */
-type PreviewMedia = { url: string; video: boolean };
 
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/gif,image/webp";
 const MEDIA_ACCEPT = `${IMAGE_ACCEPT},video/mp4,video/quicktime,video/webm`;
@@ -260,7 +260,7 @@ function ComposerForm({
   watermarkAvailable?: boolean;
   optimal?: ComposerOptimal;
   /** Library images picked on Distribute → Media, attached as base media. */
-  preloadMedia?: Array<{ key: string; url: string; video?: boolean }>;
+  preloadMedia?: Array<{ key: string; url: string; video?: boolean; words?: string }>;
   /** Saved hashtag sets and snippets (E-SOC-10); a category narrows where one is offered. */
   snippets?: Array<{ id: string; name: string; body: string; category: string | null }>;
   /** A template's content to start a NEW post from (E-SOC-23) — unlike `initial`, this isn't editing. */
@@ -346,6 +346,9 @@ function ComposerForm({
   // Library images arrive like AI images: already stored, attached on submit
   // through the same hidden generatedKeys inputs (and the same server check).
   const [genImages, setGenImages] = useState<GenImage[]>(preloadMedia.slice(0, 4).map((m) => ({ key: m.key, url: m.url, provider: "library", video: m.video })));
+  // What each picture shows (2026-12-31), as typed, by storage key or `fileId`; a saved post's own words are in its preview data.
+  const [words, setWords] = useState<Record<string, string>>(Object.fromEntries(preloadMedia.flatMap((m) => (m.words ? [[m.key, m.words]] : []))));
+  const say = (id: string, w: string) => setWords((prev) => ({ ...prev, [id]: w }));
   const [genBusy, setGenBusy] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [genGuidance, setGenGuidance] = useState("");
@@ -413,8 +416,31 @@ function ComposerForm({
   /** What a network's preview should show, mirroring effectiveMediaCount. */
   const previewImagesFor = (p: string): PreviewMedia[] =>
     customizing.has(p) && (variantFiles[p]?.length ?? 0) > 0
-      ? (variantFileUrls[p] ?? []).map((url, i) => ({ url, video: isVideoFile(variantFiles[p][i]) }))
-      : [...fileUrls.map((url, i) => ({ url, video: isVideoFile(files[i]) })), ...genImages.map((g) => ({ url: g.url, video: !!g.video }))];
+      ? (variantFileUrls[p] ?? []).map((url, i) => ({ url, video: isVideoFile(variantFiles[p][i]), alt: words[fileId(variantFiles[p][i])] }))
+      : [...fileUrls.map((url, i) => ({ url, video: isVideoFile(files[i]), alt: words[fileId(files[i])] })), ...genImages.map((g) => ({ url: g.url, video: !!g.video, alt: words[g.key] }))];
+  /** A saved post's own files, with what was typed here since. */
+  const saved = (list: PreviewMedia[]): PreviewMedia[] => list.map((m) => (m.key && m.key in words ? { ...m, alt: words[m.key] } : m));
+  /** The pictures this post will carry, each once: what "What the pictures show" asks about. */
+  const described: DescribedPicture[] = [];
+  const ask = (id: string, url: string, shown: string | undefined, more: { file?: File; where?: string } = {}) => {
+    if (!described.some((d) => d.id === id)) described.push({ id, url, words: words[id] ?? shown ?? "", ...more });
+  };
+  const askSaved = (list: PreviewMedia[] | undefined, where?: string) => (list ?? []).forEach((m) => { if (m.key && !m.video) ask(m.key, m.url, m.alt, { where }); });
+  files.forEach((f, i) => { if (!isVideoFile(f)) ask(fileId(f), fileUrls[i], undefined, { file: f }); });
+  genImages.forEach((g) => { if (!g.video) ask(g.key, g.url, undefined); });
+  if (editing && !clearMedia && !files.length && !genImages.length) askSaved(initial?.existingMediaPreview);
+  for (const p of selectedProviders) {
+    if (!customizing.has(p)) continue;
+    const where = networkFor(p)?.label ?? p, mine = variantFiles[p] ?? [];
+    if (mine.length) mine.forEach((f, i) => { if (!isVideoFile(f)) ask(fileId(f), variantFileUrls[p]?.[i] ?? "", undefined, { file: f, where }); });
+    else askSaved(initial?.ownMediaPreview?.[p], where);
+  }
+  /** Posted with the form: what was typed here, by stored picture and by each upload's place in its field. */
+  const typedFor = (fs: File[]) => fs.filter((f) => f.size > 0).map((f) => words[fileId(f)] ?? "");
+  const wordsField = JSON.stringify({
+    stored: Object.fromEntries(described.flatMap((d) => (!d.file && d.id in words ? [[d.id, words[d.id]]] : []))),
+    files: { media: typedFor(files), ...Object.fromEntries(Object.entries(variantFiles).map(([p, fs]) => [`media_${p}`, typedFor(fs)])) },
+  });
   // Said before the upload starts: over the server's cap the whole save fails.
   const uploadBytes = [...files, ...[...customizing].flatMap((p) => variantFiles[p] ?? [])].reduce((n, f) => n + f.size, 0) + (fields.documentPicked?.bytes ?? 0);
   const tooBig = uploadBytes > UPLOAD_LIMIT;
@@ -482,6 +508,7 @@ function ComposerForm({
       const next = files.filter((_, j) => j !== i);
       setFiles(next);
       syncInput(baseInput.current, next);
+      say(res.key, slideWords({ heading: res.headline ?? "", text: words[fileId(f)] ?? "" }));
       setGenImages((g) => [...g, { key: res.key, url: res.url, provider: "your photo", baseKey: res.baseKey, frame: res.frame, headline: res.headline }].slice(0, 4));
     } catch {
       setGenError("Couldn't add the frame — try again.");
@@ -497,6 +524,7 @@ function ComposerForm({
     try {
       const res = await frameStoredPhotoAction({ key, headline: genHeadline, text });
       if (!res.ok) { setGenError(res.error); return; }
+      say(res.key, slideWords({ heading: res.headline ?? "", text: words[key] ?? "" }));
       setGenImages((prev) => prev.map((g) => (g.key === key ? { ...g, key: res.key, url: res.url, baseKey: res.baseKey, frame: res.frame, headline: res.headline } : g)));
     } catch {
       setGenError("Couldn't add the frame — try again.");
@@ -513,6 +541,7 @@ function ComposerForm({
     try {
       const res = await reframeComposerImageAction({ baseKey: img.baseKey, headline: headlineEdit.value });
       if (res.ok) {
+        say(res.key, reheaded(words[img.key] ?? "", img.headline, res.headline));
         setGenImages((prev) => prev.map((g) => (g.key === img.key ? { ...g, key: res.key, url: res.url, frame: res.frame, headline: res.headline } : g)));
         setHeadlineEdit(null);
       } else {
@@ -532,6 +561,8 @@ function ComposerForm({
       const square = accounts.some((a) => selected.has(a.id) && squareFirst.has(a.provider.toLowerCase()));
       const res = await generateComposerImageAction({ text, guidance: genGuidance, square, style: genStyle, frame: genFrame, headline: genHeadline });
       if (res.ok) {
+        // Its headline is known; what the picture itself shows is for a person, or "Describe it".
+        if (res.headline) say(res.key, slideWords({ heading: res.headline, text: "" }));
         setGenImages((g) => [...g, { key: res.key, url: res.url, provider: res.provider, baseKey: res.baseKey, frame: res.frame, headline: res.headline, style: res.style }].slice(0, 4));
         setGenNote(res.note);
       } else {
@@ -618,10 +649,10 @@ function ComposerForm({
   const previewMediaFor = (p: string): PreviewMedia[] => {
     if (customizing.has(p) && (variantFiles[p]?.length ?? 0) > 0) return previewImagesFor(p);
     const ownSaved = customizing.has(p) ? initial?.ownMediaPreview?.[p] : undefined;
-    if (ownSaved?.length) return ownSaved;
+    if (ownSaved?.length) return saved(ownSaved);
     const fresh = previewImagesFor(p);
     if (fresh.length) return fresh;
-    return editing && !clearMedia ? initial?.existingMediaPreview ?? [] : [];
+    return editing && !clearMedia ? saved(initial?.existingMediaPreview ?? []) : [];
   };
   /** One post per network: the ticked ones, else every connected one, else the main networks (nothing connected yet). */
   const previewPosts = (): PreviewPost[] => {
@@ -731,10 +762,13 @@ function ComposerForm({
   // ── Kept in this browser (2026-12-18, lib/social/composer-keep.ts) ──
   // Everything a person changed, saved as it changes and on leaving; brought back when the screen opens again.
   const deviceFiles = files.length + (fields.documentPicked ? 1 : 0) + Object.values(variantFiles).reduce((n, fs) => n + fs.length, 0);
+  // A picture taken off the post takes its words along; a file from the device may be picked again, and finds them.
+  const typedWords = Object.fromEntries(Object.entries(words).filter(([id]) => id.startsWith("file:") || described.some((d) => d.id === id)));
   const snapshot: KeptState = {
     selected: [...selected], text, topicId, campaignId, evergreen, recycleEveryDays, variants,
     customizing: [...customizing], when, scheduledAt, category, categoryNew, firstComment, linkToComment, ownComments,
     subFormats, tiktok, fields, watermark, clearMedia, images: genImages.map((g) => ({ ...g })), deviceFiles,
+    ...(Object.keys(typedWords).length ? { words: typedWords } : {}),
   };
   // The screen as it opened: nothing is kept until something differs from it.
   const [start] = useState(snapshot);
@@ -781,7 +815,7 @@ function ComposerForm({
     setOwnComments(s.ownComments); setSubFormats(s.subFormats); setTiktok(s.tiktok); setFields(s.fields ?? NO_FIELDS);
     setWatermark(watermarkAvailable ? s.watermark : ""); setClearMedia(s.clearMedia);
     setGenImages(s.images.map((g) => ({ ...g, frame: g.frame as FrameLayout | undefined })));
-    setFiles([]); setVariantFiles({});
+    setFiles([]); setVariantFiles({}); setWords(s.words ?? {});
   };
   const restoredNote = (entry: KeptEntry, now: number) => ({
     kind: "restored" as const,
@@ -1190,6 +1224,8 @@ function ComposerForm({
             {headlineEdit.error && <span className="text-2xs basis-full" style={{ color: "var(--amber-on)" }}>{headlineEdit.error}</span>}
           </div>
         )}
+        <PictureWords pictures={described} onWords={say} />
+        <input type="hidden" name="pictureWords" value={wordsField} />
       </div>
 
       {/* Options — UNDER the message since 2026-12-05 (the owner's new layout): what files the post and what happens

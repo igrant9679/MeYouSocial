@@ -45,6 +45,13 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-picture-words",
+    date: "2026-12-31",
+    title: "Describe a post's pictures for people who can't see them",
+    body: "Compose and the post editor now have a box for each picture that says what it shows. A screen reader reads it out on Instagram, Facebook, Threads, X, LinkedIn, Bluesky and Pinterest. Type it, or press Describe it and an AI looks at the picture and suggests the words. Slides made from an article come described already, and your brand rules are checked against the words on pictures too.",
+    href: "/social/compose",
+  },
+  {
     id: "2026-12-31-slides",
     date: "2026-12-31",
     title: "Slides to swipe, made from an article",

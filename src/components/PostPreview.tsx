@@ -9,6 +9,7 @@ import {
   skinForFormat, richParts, displayLink, firstLink, domainOf, untagged, foldCaption, feedAspect, type Skin,
 } from "@/lib/social/preview-skins";
 import { networkFor } from "@/lib/social/networks";
+import { heardLines } from "@/lib/social/picture-words";
 import { lengthNote, postLength } from "@/lib/social/text-length";
 import { linkCardAction, type LinkCard } from "@/app/actions/social-links";
 
@@ -23,7 +24,8 @@ import { linkCardAction, type LinkCard } from "@/app/actions/social-links";
  * pixels — fonts, a cached card — which the footnote says once, plainly.
  */
 
-export type PreviewMedia = { url: string; video: boolean };
+/** `alt`: what a picture shows, for people who can't see it. `key`: its stored file, where it has one. */
+export type PreviewMedia = { url: string; video: boolean; alt?: string; key?: string };
 export type PreviewPost = {
   /** Zernio slug, any case. */
   provider: string;
@@ -158,6 +160,7 @@ export function PostPreviewPane({
 
   if (!post) return null;
   const skin = skinForFormat(post.provider, post.subFormat);
+  const extras = [...(post.extras ?? []), ...heardLines(post.provider, post.subFormat, post.media)];
   const card = wantsCard && cardKey ? cards[cardKey] ?? { state: "loading" as const } : null;
   const vertical = skin.layout === "vertical";
   // Counted the way the network counts (X weights links and wide characters), the same count the composer and the send use.
@@ -198,9 +201,9 @@ export function PostPreviewPane({
           ) : (
             <NetworkPost key={`${post.provider}-${tab}`} post={post} skin={skin} avatarUrl={avatarUrl} brandName={brandName} card={card} />
           )}
-          {!!post.extras?.length && (
+          {extras.length > 0 && (
             <dl className="card !p-3 mt-2 mb-0 text-xs" data-preview-extras="">
-              {post.extras.map((e) => <div key={e.label} className="mb-1 last:mb-0"><dt className="inline font-semibold">{e.label}: </dt><dd className="inline m-0 break-words">{e.value}</dd></div>)}
+              {extras.map((e) => <div key={e.label} className="mb-1 last:mb-0"><dt className="inline font-semibold">{e.label}: </dt><dd className="inline m-0 break-words">{e.value}</dd></div>)}
             </dl>
           )}
         </div>
@@ -275,7 +278,7 @@ function Shot({ m, skin, aspect, fill }: { m: PreviewMedia; skin: Skin; aspect?:
     <video src={m.url} muted controls playsInline preload="metadata" style={style} onLoadedMetadata={(e) => setNatural(e.currentTarget.videoWidth / (e.currentTarget.videoHeight || 1))} />
   ) : (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={m.url} alt="" style={style} onLoad={(e) => setNatural(e.currentTarget.naturalWidth / (e.currentTarget.naturalHeight || 1))} />
+    <img src={m.url} alt={m.alt ?? ""} style={style} onLoad={(e) => setNatural(e.currentTarget.naturalWidth / (e.currentTarget.naturalHeight || 1))} />
   );
 }
 

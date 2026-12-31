@@ -9,6 +9,7 @@ import { readJson } from "@/lib/db/json";
 import { writeAudit } from "@/lib/governance";
 import { storage } from "@/lib/storage";
 import { resolveApprovalForCreate } from "@/lib/social/approval-for-create";
+import { keepWords, wordsOf } from "@/lib/social/picture-words-data";
 
 // Post templates and copying a post to another workspace (E-SOC-23). A
 // template keeps a post's content — words, first comment, images, category —
@@ -47,6 +48,7 @@ export async function copyPostToWorkspaceAction(formData: FormData) {
   // Images and videos: read each and store it again, owned by the target
   // workspace — a video with the length Media measured (E-SOC-08).
   const keys = readJson<string[]>(post!.mediaKeys, []);
+  const words = await wordsOf(workspace.id, keys);
   const copied: string[] = [];
   let lost = 0;
   for (const key of keys) {
@@ -57,6 +59,7 @@ export async function copyPostToWorkspaceAction(formData: FormData) {
     const type = item?.contentType ?? (await db.storedObject.findFirst({ where: { key, workspaceId: workspace.id }, select: { contentType: true } }))?.contentType ?? TYPES[path.extname(name).toLowerCase()] ?? "application/octet-stream";
     const stored = await storage.put(name, bytes, type, target!.workspace.id);
     copied.push(stored.key);
+    await keepWords(target!.workspace.id, [{ key: stored.key, words: words.get(key) ?? "" }]);
     await db.mediaItem.create({ data: { workspaceId: target!.workspace.id, key: stored.key, name: name.slice(0, 200), description: item?.description ?? null, contentType: type, durationSec: item?.durationSec ?? null, width: item?.width ?? null, height: item?.height ?? null, createdById: user.id } }).catch(() => undefined);
   }
   // The target's own categories decide whether this one carries over.

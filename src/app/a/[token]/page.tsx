@@ -69,7 +69,7 @@ export default async function ClientApprovalPage({ params, searchParams }: { par
               <div className="grid grid-cols-2 gap-2 mt-3">
                 {v.files.map((n) => post.files[n].pdf
                   ? <a key={n} href={`/api/client-media/${encodeURIComponent(token)}/${n}`} target="_blank" rel="noreferrer" className="btn col-span-2" data-approval-file="pdf">Open the PDF</a>
-                  : <ClientFile key={n} src={`/api/client-media/${encodeURIComponent(token)}/${n}`} video={post.files[n].video} />)}
+                  : <ClientFile key={n} src={`/api/client-media/${encodeURIComponent(token)}/${n}`} video={post.files[n].video} words={post.files[n].words} />)}
               </div>
             )}
             {v.extras.map((e) => (

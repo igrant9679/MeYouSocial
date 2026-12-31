@@ -4,6 +4,7 @@ import { networkFor } from "@/lib/social/networks";
 import { formatLabel, readTargetOptions, supportsFirstComment } from "@/lib/social/platform-options";
 import { videosAmong } from "@/lib/social/validate";
 import { extrasLines, legFiles } from "@/lib/social/post-extras";
+import { wordsOf } from "@/lib/social/picture-words-data";
 import { clientVersions, type ClientExtra } from "@/lib/social/client-media";
 import type { OpenShare } from "@/lib/share-links";
 
@@ -50,8 +51,9 @@ export async function clientPost(share: OpenShare | null) {
     };
   });
   const base = keysOf(post.mediaKeys);
-  const known = await videosAmong(share.workspaceId, [...base, ...legs.flatMap((l) => l.files)]);
+  const files = [...base, ...legs.flatMap((l) => l.files)];
+  const [known, words] = await Promise.all([videosAmong(share.workspaceId, files), wordsOf(share.workspaceId, files)]);
   const pdfs = new Set(post.targets.flatMap((t) => readTargetOptions(t.options).document?.key ?? []));
   const shown = clientVersions({ text: post.text, files: base, extras: extra("First comment", post.firstComment) }, legs, (k) => k in known);
-  return { scheduledAt: post.scheduledAt, versions: shown.versions, files: shown.files.map((f) => ({ ...f, pdf: pdfs.has(f.key) })) };
+  return { scheduledAt: post.scheduledAt, versions: shown.versions, files: shown.files.map((f) => ({ ...f, pdf: pdfs.has(f.key), words: words.get(f.key) ?? null })) };
 }
