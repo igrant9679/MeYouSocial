@@ -40,9 +40,11 @@ export async function generateSeoMetaCore(
   const workspace = await db.workspace.findUnique({ where: { id: workspaceId } });
   if (!workspace) return { ok: false, reason: "not-found" };
 
-  const [motifs, guardrails] = await Promise.all([
+  const [motifs, guardrails, backed] = await Promise.all([
     motifPromptFor(workspaceId, post, "short"),
     brandContextBlock(workspaceId),
+    // ⚠ Never `post.body`: what nobody has a source for would go on into Google's result.
+    import("@/lib/unsourced").then((m) => m.backedBody(workspaceId, post)),
   ]);
 
   const res = await llm.complete({
@@ -59,7 +61,7 @@ export async function generateSeoMetaCore(
           motifs,
           guardrails,
           post.focusKeyword ? `Focus keyword (must appear in metaTitle and slug): ${post.focusKeyword}` : null,
-          post.body ? `Content: ${post.body.replace(/<[^>]+>/g, " ").slice(0, 800)}` : null,
+          backed.trim() ? `Content: ${backed.replace(/<[^>]+>/g, " ").slice(0, 800)}` : null,
         ]
           .filter(Boolean)
           .join("\n"),

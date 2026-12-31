@@ -75,7 +75,9 @@ export const EXTRA_TOOLS: ExtraTool[] = [
         `Last changed ${p.updatedAt.toISOString().slice(0, 10)}`,
       ].filter(Boolean).join("\n");
       const body = withoutInlinePictures(p.body ?? "").trim();
-      return `${head}\n\n${body ? piece(body, a.from) : "(no text yet)"}`;
+      const [bare] = await (await import("@/lib/unsourced")).unsourcedArticles(ctx.workspaceId, p.id);
+      const unsourced = bare ? `\nStatements in it with no source, never to be repeated as fact:\n${bare.claims.slice(0, 20).map((c) => `- ${c.slice(0, 240)}`).join("\n")}` : "";
+      return `${head}${unsourced}\n\n${body ? piece(body, a.from) : "(no text yet)"}`;
     },
   },
   {

@@ -1199,7 +1199,7 @@ export async function packageVideoCore(workspaceId: string, blogPostId: string):
   const workspace = await db.workspace.findUnique({ where: { id: workspaceId } });
   if (!workspace) return null;
 
-  const summary = post.body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1200);
+  const summary = (await (await import("@/lib/unsourced")).backedBody(workspaceId, post)).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1200);
   // The video channel's mapped motif shapes the hook's mood and text.
   const [articleWeights, platformMap] = await Promise.all([
     resolveMotifs(workspaceId, post),
