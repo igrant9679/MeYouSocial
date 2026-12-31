@@ -1,5 +1,5 @@
 import { hasRow } from "@/lib/citations-extract";
-import { inventedIn, sentencesOf } from "@/lib/draft-claims";
+import { inventedIn, sentencesOf, titleSubject } from "@/lib/draft-claims";
 
 /**
  * Ideas that state a figure, a study or a result nobody has a source for (2026-12-31): an idea's title becomes the headline, the script's title or the
@@ -24,15 +24,11 @@ const MEASURED = /\b(?:search(?:es|ed)?|views?|clicks?|impressions?|rank(?:s|ed|
 
 const lines = (why: string) => why.split(/\n+/).map((l) => sentencesOf(l).map((s) => s.trim()));
 const unsaid = (s: string, given: string, fine: { claim: string }[]) => inventedIn(s, given).length > 0 && !hasRow(fine, s);
-/** "How to Win a $5,000 Grant": in a how-to title a plain amount says which kind of thing it is about. Millions are still a claim. */
-const subject = (title: string) =>
-  /^(?:how (?:to|do|can|should)|what to|when to|\d+ (?:ways|steps|tips) (?:to|for))\b/i.test(title) ? title.replace(/\b(an?|your|the) \$\d[\d,]*(?![\d.,]*\s?(?:[mbk]\b|million|billion|\d))/gi, "$1") : title;
-
 export function ideaSays(i: IdeaText, given: string, fine: { claim: string }[]): IdeaSays {
   if (i.source !== null && KNOWN.has(i.source)) return { title: false, why: [] };
   const checkWhy = i.source === null ? !i.fromVideo : PROPOSED.has(i.source);
   return {
-    title: unsaid(subject(i.title), given, fine),
+    title: unsaid(titleSubject(i.title), given, fine),
     why: checkWhy && i.why ? lines(i.why).flat().filter((s) => !MEASURED.test(s) && unsaid(s, given, fine)) : [],
   };
 }
@@ -45,7 +41,7 @@ export const whyWithout = (why: string | null, said: string[]): string | null =>
 
 /** A freshly proposed idea as it is stored: null when its title rests on something made up, and never with a "why" that does. */
 export function keptIdea<T extends { title: string; why: string | null }>(i: T, given: string): T | null {
-  if (inventedIn(subject(i.title), given).length) return null;
+  if (inventedIn(titleSubject(i.title), given).length) return null;
   return i.why && inventedIn(i.why, given).length ? { ...i, why: whyWithout(i.why, lines(i.why).flat().filter((s) => inventedIn(s, given).length > 0)) } : i;
 }
 

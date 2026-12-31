@@ -2,7 +2,7 @@ import { plain } from "@/lib/find-source";
 import { decodeEntities } from "@/lib/html-safety";
 import { jsonList } from "@/lib/find-answers";
 import { claimKey, endsSentence, endsWithClaim, hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
-import { editsFrom, emptied, partsOf, tidyShells, type Part } from "@/lib/take-out";
+import { editsFrom, emptied, FIELDS, partsOf, tidyShells, type Article, type Field, type Part } from "@/lib/take-out";
 
 /**
  * A fresh draft is read before it is kept (2026-12-31): the writer is told never to invent a figure, a study or a client
@@ -255,8 +255,9 @@ const ADVICE = /^[^\p{L}\d]*(?:aim (?:for|at|to)|set (?:aside|a|an)|take \d+|try
 
 /** What a post states that nobody gave its writer. `facts` = everything the writer may lean on, as text or HTML. */
 export const inventedIn = (post: string, facts: string): string[] =>
-  post.replace(/https?:\/\/\S+/gi, " ").split(/\n+/).flatMap(sentencesOf).filter((s) => open(s, { facts: factsText(facts), brief: "" }) && (hardIn(text(s)) || !ADVICE.test(text(s)))).map((s) => text(s).slice(0, 240));
-const factsText = (s: string) => s.replace(/<\/(?:p|li|h[1-6]|td|th|blockquote)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
+  post.replace(/https?:\/\/\S+/gi, " ").split(/\n+/).flatMap(sentencesOf).filter((s) => open(s, { facts: linesOf(facts), brief: "" }) && (hardIn(text(s)) || !ADVICE.test(text(s)))).map((s) => text(s).slice(0, 240));
+/** A body's words, a line for each block: "…each year.</li><li>40%…" is two sentences. */
+export const linesOf = (html: string) => decodeEntities(html.replace(/<\/(?:p|li|h[1-6]|td|th|blockquote|figcaption|dt|dd|div)>|<(?:ul|ol|dl|table|br)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&"));
 
 export const withoutInvented = (said: string[]): string =>
   `Nobody gave you a source for this, so it can't go out: ${said.map((s) => `"${s}"`).join(" ")} ` +
@@ -334,6 +335,28 @@ export function unsourcedIn(body: string, facts: string, settled: { claim: strin
       if (!hardIn(said) && amountsIn(said).join() === "100%") continue;
       if (words(said).size < 2 || !open(s, { facts, brief: "" }) || (!hardIn(said) && ADVICE.test(said))) continue;
       if (!hasRow(settled, said) && !out.includes(said)) out.push(said);
+    }
+  }
+  return out;
+}
+
+/** "How to Win a $5,000 Grant": in a how-to title a plain amount says which kind of thing it is about. Millions are still a claim. */
+export const titleSubject = (title: string) =>
+  /^(?:how (?:to|do|can|should)|what to|when to|\d+ (?:ways|steps|tips) (?:to|for))\b/i.test(title) ? title.replace(/\b(an?|your|the) \$\d[\d,]*(?![\d.,]*\s?(?:[mbk]\b|million|billion|\d))/gi, "$1") : title;
+
+/**
+ * What an article's headline, search and share texts state that its text doesn't say either. ⚠ What the text says too is dealt with there: linked,
+ * marked, listed or called fine. A writer told not to invent often leaves the headline's figure out of the text, and then only the headline states it.
+ */
+export function unsourcedFields(a: Article, given: string[], settled: { claim: string }[]): { where: Field; claim: string }[] {
+  const out: { where: Field; claim: string }[] = [];
+  // A heading vouches for nothing: what it says should be said under it.
+  const sources = ["", ...given, linesOf(a.body.replace(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1>/gi, "\n"))];
+  for (const where of Object.keys(FIELDS) as Field[]) {
+    const v = text(a[where] ?? "");
+    for (const s of where === "metaDescription" || where === "ogDescription" ? sentencesOf(v).map((x) => x.trim()) : [v]) {
+      if (!s || hasRow(settled, s) || out.some((o) => o.claim === s) || (!hardIn(s) && amountsIn(s).join() === "100%")) continue;
+      if (sources.every((from) => inventedIn(titleSubject(s), from).length)) out.push({ where, claim: s });
     }
   }
   return out;

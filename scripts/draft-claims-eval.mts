@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { amountsIn, linkAfterClaim, unsourcedIn, withoutClaims, unwrap, claimsIn, inventedIn, outLine, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { amountsIn, linkAfterClaim, unsourcedFields, unsourcedIn, withoutClaims, unwrap, claimsIn, inventedIn, outLine, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -121,5 +121,14 @@ const nest = "<ul><li>About 40% of forms are late<ul><li>Plan early</li></ul></l
 check("words before a list inside an item, and a bare block's, are read", old(nest).length === 2, old(nest));
 check("⚠ taking them out leaves the list whole", withoutClaims(nest, old(nest).map((claim) => ({ claim }))) === "<ul><li><ul><li>Plan early</li></ul></li></ul>", withoutClaims(nest, old(nest).map((claim) => ({ claim }))));
 check("marking them does too", settleDraft(nest, none, null, id).body === "<ul><li>About 40% of forms are late [NEEDS SOURCE]<ul><li>Plan early</li></ul></li></ul><div>About 30% of forms are lost. [NEEDS SOURCE]</div>", settleDraft(nest, none, null, id).body);
+const f = (a: object, given: string[] = [], settled: string[] = []) => unsourcedFields({ body: "<p>Plan early.</p>", ...a }, given, settled.map((claim) => ({ claim }))).map((x) => `${x.where}: ${x.claim}`).join("|");
+const T = "Why 60% of Forms Come Late";
+check("a headline's figure the text doesn't say is found", f({ title: T }) === `title: ${T}`, f({ title: T }));
+check("not when the text says it: it is dealt with there", !f({ title: T, body: "<p>About 60% of forms come late.</p>" }));
+check("⚠ a heading that repeats it is no proof", !!f({ title: T, body: "<h2>Why 60% of forms come late</h2><p>Plan early.</p>" }));
+check("nor when Brand says it, or somebody settled it", !f({ title: T }, ["60% of forms come late."]) && !f({ title: T }, [], [T]));
+check("the same words in two places are one statement", f({ title: T, metaTitle: T, ogTitle: T }) === `title: ${T}`);
+check("a description is read by the sentence", f({ title: "Plan Early", metaDescription: "Plan early. About 60% of forms come late." }) === "metaDescription: About 60% of forms come late.", f({ title: "Plan Early", metaDescription: "Plan early. About 60% of forms come late." }));
+for (const t of ["How to Write a $500 Award Letter", "7 Ways to Plan a Renewal", "Give 100% to Your Members", "Grants in 2027"]) check(`an ordinary headline: ${t}`, !f({ title: t }), f({ title: t }));
 console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);
 process.exit(bad ? 1 : 0);

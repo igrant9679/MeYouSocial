@@ -3,11 +3,13 @@ import { settleUnsourcedAction } from "@/app/actions/unsourced";
 import { SubmitButton } from "@/components/SubmitButton";
 import { StateChip } from "@/components/StageShell";
 import { STEP_HUE, STEP_LABEL, articleHref, type Step } from "@/lib/articles-view";
-import { READ_AT_MOST, unsourcedArticles } from "@/lib/unsourced";
+import { FIELDS } from "@/lib/take-out";
+import { READ_AT_MOST, unsourcedArticles, type Unsourced } from "@/lib/unsourced";
 
 /** On an article: what it states with nothing to show for it, each with a person's two answers. ⚠ Never inside another form. */
-export function UnsourcedList({ postId, claims, status, editor }: { postId: string; claims: string[]; status: string; editor: boolean }) {
-  if (!claims.length) return null;
+export function UnsourcedList({ of, editor }: { of: Unsourced; editor: boolean }) {
+  const { id: postId, claims, status, fields } = of;
+  const at = (c: string) => { const f = fields.find((x) => x.claim === c); return f && <b>{FIELDS[f.where]}: </b>; };
   const say = (list: string[], what: "ask" | "fine", label: string, title: string) => (
     <form action={settleUnsourcedAction}>
       <input type="hidden" name="id" value={postId} />
@@ -21,12 +23,13 @@ export function UnsourcedList({ postId, claims, status, editor }: { postId: stri
       <h3 className="text-xs font-semibold m-0">{claims.length === 1 ? "One statement has no source" : `${claims.length} statements have no source`}</h3>
       <p className="m-0 text-[var(--mute)]">
         The article states {claims.length === 1 ? "this" : "these"} with no link beside it, and it isn&apos;t on Brand or in an expert&apos;s answers. A figure about your own company belongs on <Link href="/brand#different">Brand</Link>: it leaves every article&apos;s list then.
+        {fields.length > 0 && " The text of the article doesn't say what its title or its search and share texts state here: change those, or give them a source."}
         {status !== "published" && " A statement you list as needing a source holds the article until it is sourced or taken out."}
       </p>
       <ul className="m-0 p-0 list-none flex flex-col gap-2">
         {claims.map((c) => (
           <li key={c} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-2" data-unsourced-claim>
-            <span className="flex-[1_1_100%] break-words">{c}</span>
+            <span className="flex-[1_1_100%] break-words">{at(c)}{c}</span>
             {editor && say([c], "ask", "It needs a source", "Lists it under Citations, where you can find a source or take it out")}
             {editor && say([c], "fine", "It's fine", "An example, or common knowledge. It won't be listed again")}
           </li>

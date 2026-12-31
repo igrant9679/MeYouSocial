@@ -164,8 +164,9 @@ export async function socialIdeasFromArticle(workspaceId: string, postId: string
   ]);
   if (!workspace) return 0;
   // Without what the article states and nobody has a source for, in what it reads and in what it may say.
-  const backed = await (await import("@/lib/unsourced")).backedBody(workspaceId, post);
-  const given = [post.title, org?.description ?? "", guardrails ?? "", backed].join("\n");
+  const { backedBody, backedTitle } = await import("@/lib/unsourced");
+  const [backed, title] = await Promise.all([backedBody(workspaceId, post), backedTitle(workspaceId, post)]);
+  const given = [title, org?.description ?? "", guardrails ?? "", backed].join("\n");
   const summary = backed.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1500);
   const want = Math.max(1, Math.min(5, Math.round(count)));
 

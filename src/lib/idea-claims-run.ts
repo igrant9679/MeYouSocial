@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { linesOf } from "@/lib/draft-claims";
 import { writeAudit } from "@/lib/governance";
 import { ideaSays, RETITLE_SYSTEM, saysAny, whyWithout, type IdeaSays } from "@/lib/idea-claims";
 import { parseEvidence } from "@/lib/idea-evidence";
@@ -56,7 +57,7 @@ export async function ideasSay(workspaceId: string, rows: Row[]): Promise<Map<st
     // An angle on an article may say what the article has a source for.
     if (saysAny(says) && r.postId) {
       const post = await db.blogPost.findFirst({ where: { id: r.postId, workspaceId }, select: { id: true, body: true } });
-      if (post) { facts += `\n${(await backedBody(workspaceId, post)).replace(/<\/(?:p|li|h[1-6]|td|th|blockquote)>/gi, "\n").replace(/<[^>]+>/g, "")}`; says = ideaSays(r, facts, fine); }
+      if (post) { facts += `\n${linesOf(await backedBody(workspaceId, post))}`; says = ideaSays(r, facts, fine); }
     }
     if (saysAny(says)) out.set(r.key, says);
   }

@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-headline-claims",
+    date: "2026-12-31",
+    title: "Headlines are checked for figures the article doesn't back",
+    body: "Statements with no source now also lists a figure or result that stands only in an article's title, or in its search and share texts. A new draft whose headline states one waits for a source, and posts about the article don't repeat it.",
+    href: "/publish",
+    cta: "Open Articles",
+  },
+  {
     id: "2026-12-31-idea-claims",
     date: "2026-12-31",
     title: "See which ideas state something with no source",

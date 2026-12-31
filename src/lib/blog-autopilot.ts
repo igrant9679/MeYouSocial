@@ -58,7 +58,7 @@ import { articleCompanyLine } from "@/lib/brand-context-text";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { isFullyAutonomous } from "@/lib/autonomy";
 import { claimsFromMarkers, markerText } from "@/lib/citations-extract";
-import { settleInvented } from "@/lib/draft-claims";
+import { settleInvented, unsourcedFields } from "@/lib/draft-claims";
 import { keptIdea } from "@/lib/idea-claims";
 import { keptOnRegenerate } from "@/lib/social/variant-share";
 import { variantShares } from "@/lib/social/variant-share-data";
@@ -525,11 +525,17 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
   // The rule above is only a request: what the draft states and nobody gave the writer is taken out or marked before
   // anyone reads it (lib/draft-claims.ts).
   const { checkDraft } = await import("@/lib/draft-claims-run");
-  const fine = (await (await import("@/lib/unsourced")).fineForArticles(workspaceId, [post.id])).get(post.id) ?? [];
+  const { fineForArticles, fineOnArticles } = await import("@/lib/unsourced");
+  const [fine, settled, listed] = await Promise.all([
+    fineForArticles(workspaceId, [post.id]).then((m) => m.get(post.id) ?? []),
+    fineOnArticles(workspaceId, [post.id]).then((m) => m.get(post.id) ?? []),
+    db.blogCitation.findMany({ where: { postId: post.id, verified: true }, select: { claim: true } }),
+  ]);
+  const facts = [articleCompanyLine(org), sme, guardrails, brief.refreshOf, ...fine].filter(Boolean).join("\n");
   const checked = await checkDraft({
     workspaceId, model: post.model, body: res.content,
     given: {
-      facts: [articleCompanyLine(org), sme, guardrails, brief.refreshOf, ...fine].filter(Boolean).join("\n"),
+      facts,
       brief: [post.title, brief.angle, ...outline.flatMap((s) => [s.heading, ...s.points])].filter(Boolean).join("\n"),
     },
   });
@@ -553,6 +559,8 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
   // any marker whose sentence ended in a closing quote, leaving a marker with
   // no row that held the article for good.
   const claims = claimsFromMarkers(markerText(body), 20);
+  // A headline that states what the text left out goes to nobody unseen: it is a claim too, and holds the article. Not a refresh's, which has been live.
+  if (!brief.refreshOf) claims.push(...unsourcedFields({ title: post.title, body }, [facts], [...settled, ...listed, ...claims.map((claim) => ({ claim }))]).map((f) => f.claim));
   if (claims.length) {
     await db.blogCitation.createMany({ data: claims.map((claim) => ({ postId: post.id, claim })) });
   }
@@ -717,7 +725,7 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
   }
   const platforms = ["linkedin", "x", "instagram", "facebook"] as const;
   // Read back like every other post: one that names a wrong day, or states what nobody gave the writer, is rewritten once, else left out.
-  const given = [post.title, org?.description ?? "", guardrails ?? "", backed].join("\n");
+  const given = [await (await import("@/lib/unsourced")).backedTitle(workspaceId, post), org?.description ?? "", guardrails ?? "", backed].join("\n");
   const rewrite = async (text: string, request: string): Promise<string | null> => {
     const r = await llm.complete({
       purpose: "article.variants", language: post.language, model: "", workspaceId, maxTokens: 8000, timeoutMs: 60_000,

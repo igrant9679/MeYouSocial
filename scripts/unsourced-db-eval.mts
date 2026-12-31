@@ -6,7 +6,7 @@ globalThis.fetch = (async () => { out++; return new Response("not in this test",
 
 const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
-const { settleUnsourced, unsourcedArticles } = await import("../src/lib/unsourced");
+const { backedTitle, settleUnsourced, unsourcedArticles } = await import("../src/lib/unsourced");
 const { syncMarkerRows } = await import("../src/lib/citation-rows");
 const { linkMarkerForClaim, linkVerifiedMarkers, removeMarkerForClaim } = await import("../src/lib/blog-autoreview");
 const { getInboxLists } = await import("../src/lib/inbox");
@@ -46,6 +46,16 @@ try {
   const inbox = await getInboxLists(ws.id, { admin: true, userId: user.id });
   check("⚠ a claim listed on an article at final approval reaches the Inbox, where it can be sourced", inbox.citations.some((c) => c.claim === schools), inbox.citations);
   check("the other is fine: not listed again, and no claim is made", (await settleUnsourced(ws.id, last.id, [video], false, user.id)) === 1 && !(await unsourcedArticles(ws.id, last.id)).length && (await db.blogCitation.count({ where: { postId: last.id } })) === 1);
+
+  // A headline that states what the text doesn't.
+  const head = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Why 60% of Forms Come Late", metaTitle: "Forms on time", status: "draft_review", body: "<p>Plan early.</p>" } });
+  const [h] = await unsourcedArticles(ws.id, head.id);
+  check("a headline's figure is listed, and says where it stands", h?.fields.length === 1 && h.fields[0].where === "title" && h.claims[0] === head.title, h);
+  check("⚠ and vouches for no post about the article", (await backedTitle(ws.id, head)) === "" && (await backedTitle(ws.id, { ...head, title: head.title })) === "");
+  check("asked for: a claim, still no proof", (await settleUnsourced(ws.id, head.id, [head.title], true, user.id)) === 1 && !(await unsourcedArticles(ws.id, head.id)).length && (await backedTitle(ws.id, head)) === "");
+  await db.blogCitation.updateMany({ where: { postId: head.id }, data: { verified: true, sourceUrl: "https://nces.example/r" } });
+  check("verified: posts may quote it", (await backedTitle(ws.id, head)) === head.title);
+  await db.blogPost.delete({ where: { id: head.id } });
 
   // A claim with no marker beside another claim's marker: neither may end up with the other's.
   const marked = "<p>About 40% of schools lose a renewal.</p><p>The federal rate is 15%. [NEEDS SOURCE]</p>";

@@ -6722,6 +6722,9 @@ same patterns; `lib/unsourced.ts` runs it over articles at review, final approva
   paragraph with a link to ANOTHER site's page (never a home page or its own site); headings; advice; "100% of".
 - ⚠ What somebody decided stays decided: `blog.citation_dropped` and the draft check's "fine" (`blog.draft_generated`) carry `fineClaims` too. A new way
   to drop a claim writes it, or the sentence comes back.
+- The title and the search and share texts are read too (`unsourcedFields`), and listed only when the TEXT doesn't state it: what the text says is dealt with
+  there. ⚠ A heading in the text is no proof. A fresh draft's title that does so is a `BlogCitation` at once, so it holds the article; not a refresh's.
+- ⚠ An article's title vouches for a post only through `backedTitle`: "It promotes the article …" used to count as given, so a made-up headline went on.
 - Only what is on the list now can be settled (`settleUnsourced` reads again), so a browser can't list a claim the article doesn't make.
 - ⚠ A claim listed here has no marker. Its source goes after its own sentence (`linkAfterClaim`), and dropping it removes nothing. "The only marker
   left" is taken only when the claim's sentence is gone and no other row owns that marker (`resolveMarkerIn`): before 2026-12-31 a source could land on

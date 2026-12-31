@@ -230,10 +230,10 @@ async function writePostFromIdea(
   // ⚠ Not the article's own unsourced statements: a post would carry them further (lib/unsourced.ts).
   const backed = idea.sourceBlogPost ? await (await import("@/lib/unsourced")).backedBody(workspaceId, idea.sourceBlogPost) : "";
   // What a person called fine on the idea may be said, whoever found it.
-  const { companyFacts, fineOnIdeas } = await import("@/lib/unsourced");
-  const [company, fine] = await Promise.all([companyFacts(workspaceId), fineOnIdeas(workspaceId, [idea.id])]);
+  const { backedTitle, companyFacts, fineOnIdeas } = await import("@/lib/unsourced");
+  const [company, fine, title] = await Promise.all([companyFacts(workspaceId), fineOnIdeas(workspaceId, [idea.id]), idea.sourceBlogPost ? backedTitle(workspaceId, idea.sourceBlogPost) : ""]);
   const given = [
-    ...facts.filter((f) => ideaVouches(idea.source) || !f.startsWith("The post's idea:")),
+    ...facts.filter((f) => (ideaVouches(idea.source) || !f.startsWith("The post's idea:")) && (title || !f.startsWith("It promotes the article"))),
     guardrails ?? "", company, idea.topic?.description ?? "", ...(fine.get(idea.id) ?? []), backed,
   ].join("\n");
   const madeUp = (said: string): DraftResult => {

@@ -374,7 +374,7 @@ export default async function BlogPostPage({
   // What the check of the fresh draft took out (lib/draft-claims.ts), until the article is drafted again.
   const drafted = open === "review" ? await db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: "blog.draft_generated", entityId: post.id }, orderBy: { createdAt: "desc" }, select: { meta: true } }) : null;
   const takenOut = takenOutOf(drafted?.meta);
-  const unsourced = open === "review" ? ((await unsourcedArticles(workspace.id, post.id))[0]?.claims ?? []) : [];
+  const unsourced = open === "review" ? (await unsourcedArticles(workspace.id, post.id))[0] : undefined;
   const commentHtml = open === "review" && post.body ? stripExecutableHtml(post.body) : null;
   const commentMarks = post.comments.filter((c) => !c.resolved && c.anchor && anchorPresent(post.body, c.anchor)).map((c) => ({ id: c.id, text: c.anchor! }));
   const mentionHandlesById = new Map(members.map((m) => [m.userId, mentionHandles({ userId: m.userId, name: m.user.name, email: m.user.email })]));
@@ -1698,13 +1698,13 @@ export default async function BlogPostPage({
                 <p className="mt-1 mb-0 text-2xs text-[var(--mute)]">If one of them is true and you can show it, write it back in with its source. A figure about your own company belongs on <Link href="/brand#different">Brand</Link>: new drafts keep what is there. The draft as the AI wrote it is under Versions.</p>
               </details>
             )}
-            {post.status === "published" && (unverified > 0 || unsourced.length > 0) && (
+            {post.status === "published" && (unverified > 0 || unsourced) && (
               <p className="text-xs text-[var(--mute)] m-0" data-live-note>
                 A source you add, or words you take out, change Publisher&apos;s copy. The page on your site stays as it is until you {wpConn && post.wpPostId != null ? <Link href={`/blog/${post.id}/update`} className="underline">update it on WordPress</Link> : "replace it there"}.
               </p>
             )}
-            <UnsourcedList postId={post.id} claims={unsourced} status={post.status} editor={editor} />
-            {post.citations.length === 0 ? unsourced.length > 0 ? null : (
+            {unsourced && <UnsourcedList of={unsourced} editor={editor} />}
+            {post.citations.length === 0 ? unsourced ? null : (
               <p className="text-xs text-[var(--mute)] m-0">No claims to verify. AI drafts add a row here for every <span className="font-code">[NEEDS SOURCE]</span> marker.</p>
             ) : (
               <ul className="flex flex-col gap-2 m-0 p-0 list-none" data-citations>

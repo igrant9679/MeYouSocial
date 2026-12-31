@@ -1,7 +1,9 @@
 import { db } from "@/lib/db";
+import { hasRow } from "@/lib/citations-extract";
 import { articleCompanyLine } from "@/lib/brand-context-text";
 import { ownSite } from "@/lib/find-answers-run";
-import { takenOutOf, unsourcedIn, withoutClaims } from "@/lib/draft-claims";
+import { takenOutOf, unsourcedFields, unsourcedIn, withoutClaims } from "@/lib/draft-claims";
+import type { Field } from "@/lib/take-out";
 import { writeAudit } from "@/lib/governance";
 import { parseAnswers } from "@/lib/sme";
 
@@ -19,7 +21,7 @@ const ASK = "blog.claim_asked";
 /** Dropping a claim leaves its sentence: somebody has decided, so it isn't listed again. */
 const DROPPED = "blog.citation_dropped";
 
-export type Unsourced = { id: string; title: string; status: string; claims: string[] };
+export type Unsourced = { id: string; title: string; status: string; claims: string[]; /** Those that stand in the title, or a search or share text, and not in the article. */ fields: { where: Field; claim: string }[] };
 
 /** What the company says about itself: Brand, its documents, and its experts' answers. */
 export async function companyFacts(workspaceId: string): Promise<string> {
@@ -55,27 +57,36 @@ export async function fineForArticles(workspaceId: string, postIds: string[]): P
   return out;
 }
 
+/** What is settled on each article itself: called fine, dropped, or passed when its draft was checked. */
+export async function fineOnArticles(workspaceId: string, postIds: string[]): Promise<Map<string, { claim: string }[]>> {
+  const rows = await db.auditLog.findMany({ where: { workspaceId, action: { in: [FINE, DROPPED, "blog.draft_generated"] }, entityId: { in: postIds } }, select: { entityId: true, meta: true } });
+  const out = new Map<string, { claim: string }[]>();
+  for (const r of rows) out.set(r.entityId!, [...(out.get(r.entityId!) ?? []), ...takenOutOf(r.meta, "fineClaims").map((claim) => ({ claim }))]);
+  return out;
+}
+
 /** The articles that say something with no source, those nearest to going out first. One article when `postId` is given. */
 export async function unsourcedArticles(workspaceId: string, postId?: string): Promise<Unsourced[]> {
   const posts = await db.blogPost.findMany({
     where: { workspaceId, body: { not: null }, ...(postId ? { id: postId } : { status: { in: STEPS } }) },
     orderBy: { updatedAt: "desc" }, take: READ_AT_MOST,
-    select: { id: true, title: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true } } },
+    select: { id: true, title: true, metaTitle: true, metaDescription: true, ogTitle: true, ogDescription: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true } } },
   });
   if (!posts.length) return [];
-  const [facts, own, onIdeas, rows] = await Promise.all([
+  const [facts, own, onIdeas, fine] = await Promise.all([
     companyFacts(workspaceId),
     ownSite(workspaceId),
     fineForArticles(workspaceId, posts.map((p) => p.id)),
-    db.auditLog.findMany({ where: { workspaceId, action: { in: [FINE, DROPPED, "blog.draft_generated"] }, entityId: { in: posts.map((p) => p.id) } }, select: { entityId: true, meta: true } }),
+    fineOnArticles(workspaceId, posts.map((p) => p.id)),
   ]);
-  const fine = new Map<string, { claim: string }[]>();
-  for (const r of rows) fine.set(r.entityId!, [...(fine.get(r.entityId!) ?? []), ...takenOutOf(r.meta, "fineClaims").map((claim) => ({ claim }))]);
   return posts.map((p) => {
     // An answer somebody gave to this article's own questions backs this article, and so does what they called fine on its idea.
     const told = [...(onIdeas.get(p.id) ?? []), ...p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })];
-    const all = unsourcedIn(p.body!, facts, [...p.citations, ...(fine.get(p.id) ?? [])], own ?? "");
-    return { id: p.id, title: p.title, status: p.status, claims: told.length ? unsourcedIn(p.body!, told.join("\n"), [], own ?? "").filter((c) => all.includes(c)) : all };
+    const settled = [...p.citations, ...(fine.get(p.id) ?? [])];
+    const all = unsourcedIn(p.body!, facts, settled, own ?? "");
+    const fields = unsourcedFields({ ...p, body: p.body! }, [facts, told.join("\n")], settled);
+    const claims = told.length ? unsourcedIn(p.body!, told.join("\n"), [], own ?? "").filter((c) => all.includes(c)) : all;
+    return { id: p.id, title: p.title, status: p.status, claims: [...fields.map((f) => f.claim), ...claims], fields };
   }).filter((p) => p.claims.length).sort((a, b) => STEPS.indexOf(a.status) - STEPS.indexOf(b.status));
 }
 
@@ -90,6 +101,15 @@ export async function backedBody(workspaceId: string, post: { id: string; body: 
     db.blogCitation.findMany({ where: { postId: post.id, verified: false }, select: { claim: true } }),
   ]);
   return withoutClaims(post.body, [...open, ...(now?.claims ?? []).map((claim) => ({ claim }))]);
+}
+
+/** Its title as something other texts may state, or "" while the title says what nobody has a source for. ⚠ A title is quoted in every post about its article. */
+export async function backedTitle(workspaceId: string, post: { id: string; title: string }): Promise<string> {
+  const [[now], open] = await Promise.all([
+    unsourcedArticles(workspaceId, post.id),
+    db.blogCitation.findMany({ where: { postId: post.id, verified: false }, select: { claim: true } }),
+  ]);
+  return now?.fields.some((f) => f.where === "title") || hasRow(open, post.title) ? "" : post.title;
 }
 
 /** A person's word on some of them: `asked` lists each as a claim to source, else they are fine as they are. Only what is still on the list. */

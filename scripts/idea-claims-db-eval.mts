@@ -93,6 +93,7 @@ try {
   check("a drafted idea: refused", !(await changeIdea(ws.id, "article", done.id, T, { title: "New", why: "" }, user.id)).ok);
 
   // What a person called fine is told to whoever writes from the idea.
+  const ideaFineOnPost = (id: string) => db.auditLog.create({ data: { workspaceId: ws.id, actorId: user.id, action: "blog.claim_fine", entityType: "blog_post", entityId: id, meta: JSON.stringify({ fineClaims: ["Why 60% of Late Files Miss One Date"] }) } });
   await db.zernioAccount.create({ data: { workspaceId: ws.id, accountId: `acc-${Date.now()}`, platform: "linkedin", displayName: "Example", status: "connected" } });
   const post1 = async (o: object, fine: boolean) => {
     const i = await soc("80% of late files miss one date", { status: "approved", ...o });
@@ -115,6 +116,14 @@ try {
   const okPage = await page(artFine.id), badPage = await page((await art("80% of Late Files Miss One Date")).id);
   check("nor is an article asked for its source again", !okPage.body.includes("NEEDS SOURCE") && okPage.listed === 0, okPage);
   check("⚠ an article whose idea nobody settled is", badPage.body.includes("NEEDS SOURCE"), badPage);
+  const lone = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Why 60% of Late Files Miss One Date", status: "drafting" } });
+  reply = "<p>Most late files miss one date. Set yours early.</p>";
+  await generateDraftCore(ws.id, lone.id);
+  const held = await db.blogCitation.findMany({ where: { postId: lone.id } });
+  check("⚠ a fresh draft whose headline alone states the figure gets a claim", held.length === 1 && held[0].claim === lone.title && !held[0].verified, held);
+  await ideaFineOnPost(lone.id);
+  await generateDraftCore(ws.id, lone.id);
+  check("and not again once a person has called it fine", !(await db.blogCitation.count({ where: { postId: lone.id } })), await db.blogCitation.findMany({ where: { postId: lone.id } }));
   const vf = await vid("80% of Late Files Miss One Date");
   await ideaFine(ws.id, "video", vf.id, user.id);
   const script = async (ideaId: string) => scriptSays(ws.id, (await db.script.create({ data: { channelId: channel.id, authorId: user.id, ideaId, title: "80% of Late Files Miss One Date", body: "About 80% of late files miss one date." } as never })).id);
