@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { amountsIn, linkAfterClaim, unsourcedIn, withoutClaims, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { amountsIn, linkAfterClaim, unsourcedIn, withoutClaims, unwrap, claimsIn, inventedIn, outLine, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -60,8 +60,6 @@ const li = "<ul><li>Keep receipts</li><li>40% of forms are late [NEEDS SOURCE]</
 check("a list item's claim is the item alone", claimsFromMarkers(markerText(li), 9).join("|") === "40% of forms are late|15% is the rate.", claimsFromMarkers(markerText(li), 9));
 check("a row kept with the words before it is still that claim's", hasRow([{ claim: "Keep receipts 40% of forms are late" }], "40% of forms are late") && !hasRow([{ claim: "Keep receipts" }], "40% of forms are late"));
 
-check("an idea whose title rests on a made-up figure isn't kept", restsOnInvented("Why 40% of Renewals Are Lost", "") && restsOnInvented("What a New Study Found About Grants: study finds gaps", "") && !restsOnInvented("Why 40% of Renewals Are Lost", "People say 40% of renewals are lost to paperwork."));
-check("ordinary titles are", ["7 Ways to Plan a Budget", "Grants in 2027", "A 30-Day Plan"].every((t) => !restsOnInvented(t, "")));
 check("the line", outLine(0) === null && /^One statement was taken out/.test(outLine(1)!) && /^3 statements were/.test(outLine(3)!));
 check("what was taken out is read back", takenOutOf('{"takenOut":["a",3]}').join() === "a" && !takenOutOf("{}").length && !takenOutOf(null).length && !takenOutOf("x").length);
 const facts = "Company: Acme Grants\nWhat it does: Our software cut review time by 40% for scholarship teams.\n<p>In 2025 the state raised the match to 15% of the award.</p><p>Plan early.</p>";

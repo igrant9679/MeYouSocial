@@ -36,6 +36,7 @@ import { FormatChip, Tag } from "@/components/IdeaChips";
 import { reviewHref } from "@/lib/ideas-review";
 import { formatDay } from "@/lib/zoned-dates";
 import { canFollow, whoCanFix } from "@/lib/role-links";
+import { ideasSay, rowOf } from "@/lib/idea-claims-run";
 import { duplicatesAmong, openWorkIndex, KIND_LABEL, type Match } from "@/lib/idea-duplicates";
 import { mergeDuplicateIdeaAction } from "@/app/actions/idea-merge";
 import { mergeBlogIdeasAction } from "@/app/actions/blog-ideas";
@@ -63,7 +64,7 @@ const BULK = "idea-bulk";
 // two selects sit on the toolbar line and name it the same way.
 const FIND = "ideas-find";
 // What a view is made of, in the address. A link built from the current view keeps all of these.
-const KEPT = ["format", "channel", "q", "topic", "sort", "stalled", "dup", "view", "more", "page"] as const;
+const KEPT = ["format", "channel", "q", "topic", "sort", "stalled", "dup", "bare", "view", "more", "page"] as const;
 // Sheets (E-IDE-24): the board as CSV. The head's More menu lists them; importing is one of New idea's ways.
 const SHEETS = [
   { label: "Article ideas", href: "/api/ideas/export?kind=articles" },
@@ -72,7 +73,7 @@ const SHEETS = [
 ];
 const PRIORITY = "ideas-priority"; // the fold at the foot; More → "How article priority is calculated" opens it
 
-export default async function IdeasBoard({ searchParams }: { searchParams: Promise<{ format?: string; channel?: string; q?: string; topic?: string; sort?: string; stalled?: string; dup?: string; view?: string; more?: string; page?: string; ok?: string; err?: string }> }) {
+export default async function IdeasBoard({ searchParams }: { searchParams: Promise<{ format?: string; channel?: string; q?: string; topic?: string; sort?: string; stalled?: string; dup?: string; bare?: string; view?: string; more?: string; page?: string; ok?: string; err?: string }> }) {
   const { workspace, membership, user } = await requireMembership();
   const editor = canEdit(membership.role);
   // What this person just rejected (E-IDE-18): Undo, and why — from the audit rows.
@@ -123,14 +124,19 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
   // empties is hidden, as a search hides it (E-IDE-02).
   const stalledOn = sp.stalled === "1";
   const dupOn = sp.dup === "1";
+  // Ideas that state a figure or a result nobody has a source for (lib/idea-claims.ts).
+  const bareOn = sp.bare === "1";
+  const says = await ideasSay(workspace.id, board.cards.flatMap((c) => rowOf(c) ?? []));
+  const isBare = (c: BoardCard) => says.has(`${c.format}:${c.row.id}`);
+  const bareCount = board.cards.filter(isBare).length;
   const blocked = new Set<IdeaFormat>(stalled.map((s) => s.f));
   const isStalled = (c: BoardCard) => c.state === "approved" && blocked.has(c.format);
   const isDup = (c: BoardCard) => dups.has(`${c.format}:${c.row.id}`);
   const stalledCount = board.cards.filter(isStalled).length;
   const dupCount = board.cards.filter(isDup).length;
-  const lanes = stalledOn || dupOn
+  const lanes = stalledOn || dupOn || bareOn
     ? board.lanes
-        .map((l) => ({ ...l, cards: l.cards.filter((c) => (!stalledOn || isStalled(c)) && (!dupOn || isDup(c))) }))
+        .map((l) => ({ ...l, cards: l.cards.filter((c) => (!stalledOn || isStalled(c)) && (!dupOn || isDup(c)) && (!bareOn || isBare(c))) }))
         .filter((l) => l.cards.length > 0)
     : board.lanes;
   // Bulk actions come back to this exact view, filters kept.
@@ -147,7 +153,7 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
   };
   // A filter keeps the other filters, and starts every column and the table from the top again.
   const filterHref = (over: Partial<Record<(typeof KEPT)[number], string | null>>) => hrefWith({ ...over, more: null, page: null });
-  const narrowed = Boolean(sp.q || sp.topic || (sp.sort && sp.sort !== "priority") || stalledOn || dupOn);
+  const narrowed = Boolean(sp.q || sp.topic || (sp.sort && sp.sort !== "priority") || stalledOn || dupOn || bareOn);
   const hasPriority = openArticles.some((i) => i.priorityReason);
   // The way in to the review screen (/ideas/review): what is still Discovered in this view's format,
   // channel, Topic and search — the filters that screen keeps. The two flag chips don't travel.
@@ -319,6 +325,7 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
             {sp.channel && <input type="hidden" name="channel" value={sp.channel} />}
             {stalledOn && <input type="hidden" name="stalled" value="1" />}
             {dupOn && <input type="hidden" name="dup" value="1" />}
+            {bareOn && <input type="hidden" name="bare" value="1" />}
             {table && <input type="hidden" name="view" value="table" />}
           </SoftGetForm>
           <input type="search" name="q" form={FIND} defaultValue={sp.q ?? ""} placeholder="Search titles" aria-label="Search idea titles" className="text-xs w-44" />
@@ -359,6 +366,16 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
               title="Ideas that look like other open work. It only points — nothing is merged or hidden without you"
             />
           )}
+          {(bareCount > 0 || bareOn) && (
+            <FilterChip
+              href={filterHref({ bare: bareOn ? null : "1" })}
+              label={`No source · ${bareCount}`}
+              on={bareOn}
+              hue="amber"
+              flag="bare"
+              title="Ideas that state a figure, a study or a result nobody has a source for. Nothing is hidden or rejected without you"
+            />
+          )}
           <span className="flex-1" />
           <select name="sort" form={FIND} defaultValue={sp.sort ?? "priority"} aria-label="Order within each column" className="text-xs">
             <option value="priority">by priority</option>
@@ -370,7 +387,7 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
             <Link href={hrefWith({ view: "table", more: null })} className="px-2 py-1 border-l border-[var(--line-2)]" style={table ? { background: "var(--blue-soft)", color: "var(--blue-on)" } : undefined} aria-current={table ? "page" : undefined}>Table</Link>
           </span>
           {narrowed && (
-            <Link href={filterHref({ q: null, topic: null, sort: null, stalled: null, dup: null })} className="text-xs underline" data-ideas-clear>Clear</Link>
+            <Link href={filterHref({ q: null, topic: null, sort: null, stalled: null, dup: null, bare: null })} className="text-xs underline" data-ideas-clear>Clear</Link>
           )}
         </div>
       )}
@@ -390,9 +407,9 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      {lanes.length === 0 && (sp.q || sp.topic || stalledOn || dupOn) ? (
+      {lanes.length === 0 && (sp.q || sp.topic || stalledOn || dupOn || bareOn) ? (
         <p className="text-sm text-[var(--mute)]">
-          {`No ${stalledOn ? "stalled " : ""}${dupOn ? "duplicate " : ""}ideas ${sp.q || sp.topic ? `match${sp.q ? ` “${sp.q}”` : ""}${sp.topic ? " in that Topic" : ""}` : "here"}.`}{" "}
+          {`No ${stalledOn ? "stalled " : ""}${dupOn ? "duplicate " : ""}ideas ${bareOn ? "without a source " : ""}${sp.q || sp.topic ? `match${sp.q ? ` “${sp.q}”` : ""}${sp.topic ? " in that Topic" : ""}` : "here"}.`}{" "}
           <Link href="/ideas" className="underline">Show everything</Link>.
         </p>
       ) : lanes.length === 0 ? (
@@ -447,6 +464,7 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
               draftRank={draftRank}
               now={now}
               dups={dups}
+              says={says}
               back={back}
               shown={(col) => shownIn(more, lane.topic?.id ?? "none", col)}
               moreHref={(col) => hrefWith({ more: moreParam(more, lane.topic?.id ?? "none", col) }, `#lane-${lane.topic?.id ?? "none"}`)}
@@ -481,8 +499,8 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
 }
 
 // ── A lane: one Topic, three columns, Rejected under a disclosure ────────────
-function LaneSection({ lane, open, editor, topics, health, draftRank, now, dups, back, shown, moreHref }: {
-  lane: Lane; open: boolean; editor: boolean; topics: Topic[]; health?: LaneHealth; draftRank: Map<string, number>; now: number; dups: Map<string, Match>; back: string;
+function LaneSection({ lane, open, editor, topics, health, draftRank, now, dups, says, back, shown, moreHref }: {
+  lane: Lane; open: boolean; editor: boolean; topics: Topic[]; health?: LaneHealth; draftRank: Map<string, number>; now: number; dups: Map<string, Match>; says: Map<string, unknown>; back: string;
   shown: (column: BoardState) => number; moreHref: (column: BoardState) => string;
 }) {
   const t = lane.topic;
@@ -543,7 +561,7 @@ function LaneSection({ lane, open, editor, topics, health, draftRank, now, dups,
                 </p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {items.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={laneId} draftRank={draftRank} dups={dups} back={back} />)}
+                  {items.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={laneId} draftRank={draftRank} dups={dups} says={says} back={back} />)}
                 </ul>
               )}
               {all.length > items.length && (
@@ -559,7 +577,7 @@ function LaneSection({ lane, open, editor, topics, health, draftRank, now, dups,
         <details className="mt-3" open={rejectedShown.length > 20}>
           <summary className="text-2xs cursor-pointer text-[var(--mute)]">Rejected · {rejected.length} — won&apos;t come back unless restored</summary>
           <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
-            {rejectedShown.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={`${laneId}:rejected`} draftRank={draftRank} dups={dups} back={back} />)}
+            {rejectedShown.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={`${laneId}:rejected`} draftRank={draftRank} dups={dups} says={says} back={back} />)}
           </ul>
           {rejected.length > rejectedShown.length && (
             <Link href={moreHref("rejected")} scroll={false} className="block text-2xs text-center mt-2 text-[var(--mute)] underline" data-show-more={`${laneId}:rejected`}>
@@ -588,13 +606,18 @@ function LaneHealthLine({ h, now }: { h: LaneHealth; now: number }) {
   );
 }
 
-function Card({ c, editor, topics, lane, draftRank, dups, back }: { c: BoardCard; editor: boolean; topics: Topic[]; lane: string; draftRank: Map<string, number>; dups: Map<string, Match>; back: string }) {
+function Card({ c, editor, topics, lane, draftRank, dups, says, back }: { c: BoardCard; editor: boolean; topics: Topic[]; lane: string; draftRank: Map<string, number>; dups: Map<string, Match>; says: Map<string, unknown>; back: string }) {
   const select = editor && canSelect(c) ? lane : null;
-  const dup = dups.get(`${c.format}:${c.row.id}`);
-  if (c.format === "article") return <ArticleCard idea={c.row} editor={editor} topics={topics} select={select} rank={draftRank.get(c.row.id)} dup={dup} back={back} />;
-  if (c.format === "video") return <VideoCard idea={c.row} editor={editor} topics={topics} select={select} dup={dup} back={back} />;
-  return <SocialCard idea={c.row} editor={editor} topics={topics} select={select} dup={dup} back={back} />;
+  const dup = dups.get(`${c.format}:${c.row.id}`), bare = says.has(`${c.format}:${c.row.id}`);
+  if (c.format === "article") return <ArticleCard idea={c.row} editor={editor} topics={topics} select={select} rank={draftRank.get(c.row.id)} dup={dup} bare={bare} back={back} />;
+  if (c.format === "video") return <VideoCard idea={c.row} editor={editor} topics={topics} select={select} dup={dup} bare={bare} back={back} />;
+  return <SocialCard idea={c.row} editor={editor} topics={topics} select={select} dup={dup} bare={bare} back={back} />;
 }
+
+/** It states something nobody has a source for; its page says what, and has the ways out (components/IdeaClaims.tsx). */
+const BareLine = ({ href }: { href: string }) => (
+  <p className="mt-1 mb-0 text-micro" style={{ color: "var(--amber-on)" }} data-bare>States something with no source. <Link href={href} className="underline">Look at it</Link></p>
+);
 
 /**
  * "Looks like …" (E-IDE-03): the closest other open work, in any format or
@@ -763,7 +786,7 @@ function TopicPicker({ format, id, topicId, topics, prominent, title }: { format
 }
 
 // ── Article card — everything the old blog board carried, unchanged ──────────
-function ArticleCard({ idea, editor, topics, select, rank, dup, back }: { idea: ArticleRow; editor: boolean; topics: Topic[]; select: string | null; rank?: number; dup?: Match; back: string }) {
+function ArticleCard({ idea, editor, topics, select, rank, dup, bare, back }: { idea: ArticleRow; editor: boolean; topics: Topic[]; select: string | null; rank?: number; dup?: Match; bare: boolean; back: string }) {
   const motifs = parseMotifs(idea.motifs);
   const live = idea.status !== "drafted" && idea.status !== "merged";
   return (
@@ -774,6 +797,7 @@ function ArticleCard({ idea, editor, topics, select, rank, dup, back }: { idea: 
         <Link href={`/ideas/article/${idea.id}`} className="text-xs font-semibold leading-snug flex-1 min-w-0 wrap-anywhere hover:underline" data-idea-link>{idea.title}</Link>
         {idea.priority != null && <Tag title={idea.priorityReason ?? undefined}>{idea.priority}</Tag>}
       </div>
+      {bare && <BareLine href={`/ideas/article/${idea.id}`} />}
       {dup && <DupLine format="article" id={idea.id} dup={dup} canMerge={editor && (idea.status === "discovered" || idea.status === "approved")} back={back} />}
       {rank != null && (
         <p className="text-micro mt-1 font-mono" style={{ color: "var(--violet-on)" }} data-draft-rank={rank} title="Approved articles are drafted highest priority first, then the longest-waiting">
@@ -854,7 +878,7 @@ function ArticleCard({ idea, editor, topics, select, rank, dup, back }: { idea: 
 }
 
 // ── Video card — the channel board's card, in the board's vocabulary ─────────
-function VideoCard({ idea, editor, topics, select, dup, back }: { idea: VideoRow; editor: boolean; topics: Topic[]; select: string | null; dup?: Match; back: string }) {
+function VideoCard({ idea, editor, topics, select, dup, bare, back }: { idea: VideoRow; editor: boolean; topics: Topic[]; select: string | null; dup?: Match; bare: boolean; back: string }) {
   const script = idea.scripts[0];
   const detail = `/channels/${idea.channel.id}/ideas/${idea.id}`;
   return (
@@ -865,6 +889,7 @@ function VideoCard({ idea, editor, topics, select, dup, back }: { idea: VideoRow
         <Link href={detail} className="text-xs font-semibold leading-snug flex-1 min-w-0 wrap-anywhere hover:underline">{idea.title}</Link>
         {idea.outlierScore != null && <OutlierChip score={idea.outlierScore} views={idea.sourceVideo?.views} size="xs" title={IDEA_TIPS.outlier} />}
       </div>
+      {bare && <BareLine href={detail} />}
       {dup && <DupLine format="video" id={idea.id} dup={dup} canMerge={editor && (idea.status === "new" || idea.status === "approved")} back={back} />}
       {idea.strategy && <p className="text-2xs text-[var(--mute)] mt-1 line-clamp-2">{idea.strategy}</p>}
       <div className="flex flex-wrap items-center gap-1 mt-1.5">
@@ -921,7 +946,7 @@ function VideoCard({ idea, editor, topics, select, dup, back }: { idea: VideoRow
 }
 
 // ── Social card — a post's idea: the hook, why, where it came from ───────────
-function SocialCard({ idea, editor, topics, select, dup, back }: { idea: SocialRow; editor: boolean; topics: Topic[]; select: string | null; dup?: Match; back: string }) {
+function SocialCard({ idea, editor, topics, select, dup, bare, back }: { idea: SocialRow; editor: boolean; topics: Topic[]; select: string | null; dup?: Match; bare: boolean; back: string }) {
   const live = idea.status !== "drafted";
   const source =
     idea.source === "article" && idea.sourceBlogPost ? { label: `from article: ${idea.sourceBlogPost.title}`, href: `/blog/${idea.sourceBlogPost.id}` }
@@ -940,6 +965,7 @@ function SocialCard({ idea, editor, topics, select, dup, back }: { idea: SocialR
         <SourcesChip raw={idea.evidence} />
         {idea.status === "rejected" && isRejectReason(idea.rejectReason) && <Tag hue="rose" title="Why it was rejected — discovery steers away from this">{REJECT_REASONS[idea.rejectReason]}</Tag>}
       </div>
+      {bare && <BareLine href={`/ideas/social/${idea.id}`} />}
       {dup && <DupLine format="social" id={idea.id} dup={dup} canMerge={editor && (idea.status === "discovered" || idea.status === "approved")} back={back} />}
       {idea.angle && <p className="text-2xs text-[var(--mute)] mt-1">{idea.angle}</p>}
       {source && (

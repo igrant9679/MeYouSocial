@@ -237,10 +237,6 @@ export function settleDraft(body: string, given: Given, raw: string | null, clea
   return { body: done.body, out: [...said], marked: done.marked, fine: [...fine] };
 }
 
-/** An idea that rests on a figure or a study the listening didn't bring. Its title would become the article's. */
-export const restsOnInvented = (title: string, heard: string): boolean =>
-  (SHARE.some((re) => re.test(title)) || HARD.slice(0, 2).some((re) => re.test(title))) && !says(heard, title);
-
 /** The line on the article. Null when nothing was taken out. */
 export const outLine = (n: number): string | null => (n ? `${n === 1 ? "One statement was" : `${n} statements were`} taken out of the AI draft before it was kept: nobody gave the writer a source.` : null);
 

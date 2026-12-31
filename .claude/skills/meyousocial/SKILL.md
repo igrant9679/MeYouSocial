@@ -194,6 +194,8 @@ ChatGPT, Claude (web, app, Claude Code) and other AI apps that take an MCP addre
 
 **Clean up older articles.** Articles → Statements with no source → Look at them → **It needs a source** (it becomes a claim: find a source or take it out) or **It's fine**. A true figure of the company's own goes on Brand, which clears it everywhere.
 
+**Check ideas before approving them.** Ideas → **No source** (or the mark on Review) → **Say it without this** (one short AI call for a title), **It's fine**, or change the words yourself. It only points; approving still works.
+
 **Check a script before filming.** Open the script → "N statements have no source" → **It's fine** or **Say it without this** (one short AI call; the old text is a version). Posts, descriptions and Shorts made from the script leave unsettled ones out; exports and the teleprompter don't.
 
 **Answer a knowledge question.** Inbox or the article's **Improve it** (under its text) → answer in your own words → it is woven into the article and banked in the Experts profile so it is asked once.

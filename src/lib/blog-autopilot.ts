@@ -58,7 +58,8 @@ import { articleCompanyLine } from "@/lib/brand-context-text";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { isFullyAutonomous } from "@/lib/autonomy";
 import { claimsFromMarkers, markerText } from "@/lib/citations-extract";
-import { restsOnInvented, settleInvented } from "@/lib/draft-claims";
+import { settleInvented } from "@/lib/draft-claims";
+import { keptIdea } from "@/lib/idea-claims";
 import { keptOnRegenerate } from "@/lib/social/variant-share";
 import { variantShares } from "@/lib/social/variant-share-data";
 import { QUOTED_MATERIAL_RULE, quoteForPrompt } from "@/lib/reach/core";
@@ -250,18 +251,22 @@ export async function discoverIdeasCore(workspaceId: string, topicId?: string | 
     const cleaned = stripListMarker(v).slice(0, max).trim();
     return cleaned || null;
   };
+  const given = [await (await import("@/lib/unsourced")).companyFacts(workspaceId), focusTopic?.name ?? "", focusTopic?.description ?? "", heardText ?? ""].join("\n");
   const rows = ideas
     .filter((i) => typeof i.title === "string" && cleanTitle(i.title, 200).length > 3)
     // A made-up figure in a title becomes the article's headline, and everything under it.
-    .filter((i) => !restsOnInvented(i.title!, `${heardText ?? ""} ${org?.description ?? ""} ${focusTopic?.name ?? ""} ${focusTopic?.description ?? ""}`))
+    .flatMap((i) => {
+      const kept = keptIdea({ title: cleanTitle(i.title!, 200), why: text(i.angle, 500) }, given);
+      return kept ? [{ ...i, title: kept.title, angle: kept.why }] : [];
+    })
     .slice(0, want)
     .map((i) => {
       const tierNum = Number(i.tier);
       const targetPage = text(i.targetPage, 500);
       return {
         workspaceId,
-        title: cleanTitle(i.title!, 200),
-        angle: text(i.angle, 500),
+        title: i.title,
+        angle: i.angle,
         keyword: text(i.keyword, 80),
         tier: Number.isFinite(tierNum) && tierNum >= 1 && tierNum <= 4 ? Math.round(tierNum) : null,
         audience: text(i.audience, 120),

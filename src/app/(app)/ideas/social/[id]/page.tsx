@@ -9,6 +9,8 @@ import { ideaHistory, SOURCE_LABEL } from "@/lib/idea-history";
 import { getPostingTimeZone, formatInZone } from "@/lib/social/slots";
 import { REJECT_REASONS, isRejectReason } from "@/lib/reject-reasons";
 import { setSocialIdeaStatusAction, updateSocialIdeaAction } from "@/app/actions/social-ideas";
+import { IdeaClaims } from "@/components/IdeaClaims";
+import { ideaSaysOne } from "@/lib/idea-claims-run";
 import { evidenceCount } from "@/lib/idea-evidence";
 import { IdeaEvidenceList } from "@/components/IdeaEvidenceList";
 
@@ -32,6 +34,7 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
   });
   if (!idea) return elsewhereOr404(`/ideas/social/${id}`);
   const [history, tz] = await Promise.all([ideaHistory(workspace.id, "social_idea", idea.id), getPostingTimeZone(workspace.id)]);
+  const bare = await ideaSaysOne(workspace.id, "social", idea.id);
   const live = idea.status !== "drafted";
   const field = "w-full mt-0.5 border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs";
   const post = idea.socialPost;
@@ -52,6 +55,8 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
       <Link href="/ideas?format=social" className="text-xs font-mono text-[var(--mute)] hover:text-[var(--accent-on)] flex items-center gap-1 mb-3"><ArrowLeft className="w-3 h-3" /> Ideas board</Link>
       <h1 className="font-mono text-xl font-bold m-0 mb-1">{idea.hook}</h1>
       <p className="text-xs text-[var(--mute)] mb-4">Social idea · {idea.status}</p>
+
+      {bare && <div className="mb-4"><IdeaClaims format="social" id={idea.id} {...bare} editor={editor} sources={evidenceCount(idea.evidence) > 0} /></div>}
 
       <IdeaFacts facts={[
         { label: "Status", value: <>{idea.status}{idea.status === "rejected" && isRejectReason(idea.rejectReason) ? ` — ${REJECT_REASONS[idea.rejectReason]}` : ""}</> },

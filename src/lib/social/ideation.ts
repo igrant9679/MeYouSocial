@@ -8,6 +8,7 @@ import { stripListMarker } from "@/lib/list-marker";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { ideaDateRule } from "@/lib/prompt-date";
 import { inventedIn } from "@/lib/draft-claims";
+import { keptIdea } from "@/lib/idea-claims";
 
 /**
  * Social ideation — the idea stage a social post never had.
@@ -111,9 +112,12 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
     const cleaned = stripListMarker(v).replace(/^["“]|["”]$/g, "").slice(0, max).trim();
     return cleaned || null;
   };
+  const given = [await (await import("@/lib/unsourced")).companyFacts(workspaceId), topic.name, topic.description ?? "", guardrails ?? "", heardText ?? ""].join("\n");
   const rows = raw
     .map((r) => ({ hook: text(r.hook, MAX_HOOK), angle: text(r.angle, 300), sources: r.sources }))
     .filter((r): r is { hook: string; angle: string | null; sources: unknown } => Boolean(r.hook && r.hook.length > 8))
+    // The prompt forbids an invented figure; until 31 December 2026 nothing checked.
+    .flatMap((r) => { const k = keptIdea({ title: r.hook, why: r.angle }, given); return k ? [{ ...r, hook: k.title, angle: k.why }] : []; })
     .slice(0, want)
     .map((r) => ({
       workspaceId,

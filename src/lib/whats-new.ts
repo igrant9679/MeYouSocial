@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-idea-claims",
+    date: "2026-12-31",
+    title: "See which ideas state something with no source",
+    body: "An idea whose title or reason states a figure, a study or a result that nobody has a source for is now marked, on the board and on Review. Say it's fine, let the AI say it without the figure, or change the words yourself. Nothing is hidden or rejected without you, and newly discovered article and social post ideas no longer arrive with made-up figures.",
+    href: "/ideas?bare=1",
+    cta: "Open Ideas",
+  },
+  {
     id: "2026-12-31-web-handoff",
     date: "2026-12-31",
     title: "Finished articles wait in the Inbox until they're on your website",

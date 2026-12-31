@@ -11,6 +11,8 @@ import { ideaHistory, SOURCE_LABEL } from "@/lib/idea-history";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { REJECT_REASONS, isRejectReason } from "@/lib/reject-reasons";
 import { ideaChange } from "@/lib/idea-drafting";
+import { IdeaClaims } from "@/components/IdeaClaims";
+import { ideaSaysOne } from "@/lib/idea-claims-run";
 import { evidenceCount } from "@/lib/idea-evidence";
 import { IdeaEvidenceList } from "@/components/IdeaEvidenceList";
 
@@ -40,6 +42,7 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
     linkedIds.length ? db.blogPost.findMany({ where: { id: { in: linkedIds }, workspaceId: workspace.id }, select: { id: true, title: true, status: true } }) : Promise.resolve([]),
     idea.mergedIntoId ? db.blogIdea.findFirst({ where: { id: idea.mergedIntoId, workspaceId: workspace.id }, select: { id: true, title: true } }) : Promise.resolve(null),
   ]);
+  const bare = await ideaSaysOne(workspace.id, "article", idea.id);
   const post = linked.find((p) => p.id === idea.postId) ?? null;
   const refreshOf = linked.find((p) => p.id === idea.refreshPostId) ?? null;
   const field = "w-full mt-0.5 border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs";
@@ -69,6 +72,8 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
       {(ok || err) && (
         <p className="text-xs mb-3 px-3 py-2 rounded-lg" style={ok ? { background: "var(--green-soft)", color: "var(--green-on)" } : { background: "var(--rose-soft)", color: "var(--rose-on)" }}>{ok ?? err}</p>
       )}
+
+      {bare && <div className="mb-4"><IdeaClaims format="article" id={idea.id} {...bare} editor={editor} sources={evidenceCount(idea.evidence) > 0} /></div>}
 
       <IdeaFacts facts={[
         { label: "Status", value: <>{idea.status}{idea.status === "rejected" && isRejectReason(idea.rejectReason) ? ` — ${REJECT_REASONS[idea.rejectReason]}` : ""}</> },

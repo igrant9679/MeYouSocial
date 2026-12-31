@@ -14,6 +14,7 @@ const LABELS: Record<string, string> = {
   "ideas.rejected": "Rejected",
   "ideas.restored": "Restored",
   "ideas.snoozed": "Back to Discovered (not yet)",
+  "ideas.claim_fine": "Said to be fine without a source",
   "ideas.decay_refresh": "Made from Measure → Slipping",
   "ideas.more_like_this": "Made from Measure → More like this",
   "blog.finding_added_to_ideas": "Made from an article's finding",
@@ -35,6 +36,12 @@ export async function ideaHistory(workspaceId: string, entityType: "blog_idea" |
   const rows: HistoryRow[] = [];
   for (const r of own) {
     if (r.action === "ideas.merged") { rows.push({ at: r.createdAt, label: "Another idea was merged into this one", who: who(r.actorId) }); continue; }
+    if (r.action === "ideas.reworded") {
+      let was = "";
+      try { was = String((JSON.parse(r.meta) as { was?: unknown }).was ?? ""); } catch { /* ignore */ }
+      rows.push({ at: r.createdAt, label: was ? `Reworded. It was “${was}”` : "Reworded", who: who(r.actorId) });
+      continue;
+    }
     const label = LABELS[r.action];
     if (label) rows.push({ at: r.createdAt, label, who: who(r.actorId) });
   }

@@ -6686,7 +6686,7 @@ decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:
 - A post has no marker to wait on, so it is stricter: `settleInvented` (`lib/social/autogen.ts`, `lib/social/drafting.ts`) asks for one rewrite, else
   nothing is stored, and every later rewrite of the same post (length, brand rules) is read again. Given to a post: the company facts, Brand, the
   shared article's text, and the idea's own words unless the AI found the idea (`discovered`, `article`).
-- `restsOnInvented` drops a discovered idea whose title rests on a figure no discussion stated: the title becomes the headline.
+- `keptIdea` (`lib/idea-claims.ts`) drops a discovered idea whose title states something nobody gave: the title becomes the headline.
 - `markerText` ends a list item's or a cell's sentence, so a claim there is searched for by itself; `hasRow` still knows the rows made before it. Use
   both wherever markers become rows.
 
@@ -6753,6 +6753,21 @@ them, each time the script is opened; `lib/script-claims-run.ts` has the data (`
 - Every script prompt carries `NOTHING_MADE_UP`, or, for a pass over finished text, "Add no figure, study, quotation, customer or result".
 - A suggestion that states one isn't offered: video ideas (`onboarding.ideas`: a title drops the idea, a strategy is left empty), remixed titles, the
   builder's titles and hooks. ⚠ A competitor's title never vouches for its own figure. A person's own words are never dropped.
+
+## ⚠ Ideas that state something with no source are marked, never blocked (2026-12-31, the owner's "What's the next enhancement? Choose it yourself and build it")
+
+Discovery drops new ones, but older ideas, and those from research or a finding, were never read, and an approved title becomes the headline.
+`ideaSays` (`lib/idea-claims.ts`, pure, `npm run eval:idea-claims`) reads an open idea's title and "why" each time it is shown; `lib/idea-claims-run.ts`
+has the data and the answers (`npm run eval:idea-claims-db`, a throwaway database). Reading uses no AI and stores nothing.
+
+- ⚠ It only points. Never hide, block or reject an idea for it, in bulk or by itself.
+- Not read: `manual`, `import`, `refresh`, `rss` and `share` ideas (whoever wrote them knew), and a "why" that Publisher measured itself (`PROPOSED`, `MEASURED`).
+- Given: `companyFacts`, the Topic, the evidence's titles, the channel, and for an article's post idea what that article has a source for (`backedBody`).
+- In a how-to title a plain amount is the subject ("How to Win a $5,000 Grant"), not a claim; millions and shares still are.
+- "It's fine" is `ideas.claim_fine` (`fineClaims`) in the audit log; new words are `ideas.reworded`, which keeps the old title. Every write is only over
+  the words that were read, and only while the idea is open.
+- "Say it without this" reads the AI's title back and changes nothing when it states another one. The "why" loses its sentences without AI.
+- All three discoveries keep an idea only through a check like it: `keptIdea` for articles and posts, `inventedIn` for videos. A new way for AI to make ideas needs one.
 
 ## ⚠ A finished article waits in the Inbox until it is on the website (2026-12-31, the owner's "How could this be better for the people who use it? Choose the best improvement and make it")
 

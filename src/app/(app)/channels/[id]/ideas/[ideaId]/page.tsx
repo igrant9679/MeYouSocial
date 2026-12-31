@@ -8,6 +8,9 @@ import { formatNum } from "@/lib/intel";
 import { OutlierChip } from "@/components/OutlierChip";
 import { writeIdeaToCanvasAction, updateIdeaStatusAction } from "@/app/actions/ideas";
 import { setIdeaMeritAction } from "@/app/actions/growth";
+import { IdeaClaims } from "@/components/IdeaClaims";
+import { canEdit } from "@/lib/acl";
+import { ideaSaysOne } from "@/lib/idea-claims-run";
 import { evidenceCount } from "@/lib/idea-evidence";
 import { IdeaEvidenceList } from "@/components/IdeaEvidenceList";
 
@@ -15,14 +18,14 @@ import { IdeaEvidenceList } from "@/components/IdeaEvidenceList";
 
 export default async function IdeaDetailPage({ params }: { params: Promise<{ id: string; ideaId: string }> }) {
   const { id, ideaId } = await params;
-  await requireChannel(id);
+  const { workspace, membership } = await requireChannel(id);
 
   const idea = await db.idea.findFirst({
     where: { id: ideaId, channelId: id },
     include: { sourceVideo: { include: { intelChannel: true } } },
   });
   if (!idea) notFound();
-
+  const bare = await ideaSaysOne(workspace.id, "video", idea.id);
 
   return (
     <div className="w-full">
@@ -49,6 +52,8 @@ export default async function IdeaDetailPage({ params }: { params: Promise<{ id:
           <div className="text-sm"><IdeaEvidenceList raw={idea.evidence} /></div>
         </>)}
       </div>
+
+      {bare && <div className="mb-4"><IdeaClaims format="video" id={idea.id} {...bare} editor={canEdit(membership.role)} sources={evidenceCount(idea.evidence) > 0} /></div>}
 
       {idea.sourceVideo && (
         <div className="card mb-4">

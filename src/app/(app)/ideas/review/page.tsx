@@ -5,10 +5,12 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { FormatChip, Tag } from "@/components/IdeaChips";
 import { OutlierChip } from "@/components/OutlierChip";
 import { IdeaTopicDialog } from "@/components/IdeaTopicDialog";
+import { IdeaClaims } from "@/components/IdeaClaims";
 import { IdeaReviewKeys } from "@/components/IdeaReviewKeys";
 import { IDEA_TIPS } from "@/lib/help-tips";
 import { loadIdeasBoard, cardTitle, isIdeaFormat, STATES, type BoardCard } from "@/lib/ideas-board";
 import { duplicatesAmong, openWorkIndex, KIND_LABEL, type Match } from "@/lib/idea-duplicates";
+import { ideasSay, rowOf } from "@/lib/idea-claims-run";
 import { parseEvidence } from "@/lib/idea-evidence";
 import { sourceLabel } from "@/lib/reach";
 import { SOURCE_LABEL } from "@/lib/idea-history";
@@ -73,6 +75,7 @@ export default async function IdeasReview({ searchParams }: { searchParams: Prom
   const byKey = new Map(board.cards.map((c) => [reviewKey(c), c]));
   // The queue: everything still Discovered in this view, newest first (the loader's order).
   const waiting = board.cards.filter((c) => c.state === "discovered");
+  const says = await ideasSay(workspace.id, waiting.flatMap((c) => rowOf(c) ?? []));
   const queue = waiting.map((c) => ({ key: reviewKey(c), createdAt: c.createdAt.getTime() }));
   const keys = queue.map((q) => q.key);
   // Passed over in this pass — only while they still wait.
@@ -171,12 +174,12 @@ export default async function IdeasReview({ searchParams }: { searchParams: Prom
             {keys.length > 0 && <Link href={reviewHref(kept)} className="btn">Go through them again</Link>}
             <Link href={boardHref} className="btn primary">Back to the board</Link>
           </section>
-          {keys.length > 0 && <div className="max-w-md"><Queue cards={waiting} win={win} cur={null} skipped={skipped} hrefFor={(k) => href({ at: k })} /></div>}
+          {keys.length > 0 && <div className="max-w-md"><Queue cards={waiting} win={win} cur={null} skipped={skipped} says={says} hrefFor={(k) => href({ at: k })} /></div>}
         </>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_20rem] gap-3 items-start">
           <div className="order-3 lg:order-none lg:row-span-2 xl:row-span-1 min-w-0">
-            <Queue cards={waiting} win={win} cur={cur} skipped={skipped} hrefFor={(k) => href({ at: k })} />
+            <Queue cards={waiting} win={win} cur={cur} skipped={skipped} says={says} hrefFor={(k) => href({ at: k })} />
           </div>
 
           <section aria-label="The idea" className="card flex flex-col gap-3 min-w-0 order-1 lg:order-none" data-review-idea={cur}>
@@ -226,7 +229,9 @@ export default async function IdeasReview({ searchParams }: { searchParams: Prom
             ) : (
               <p className="m-0 pb-3 border-b border-[var(--line)] text-xs text-[var(--mute)]" data-read-only>Read-only — an editor approves or rejects ideas.</p>
             )}
-            <Idea c={card} skipped={skipped.has(cur!)} editor={editor} topics={board.topics} />
+            <Idea c={card} skipped={skipped.has(cur!)} editor={editor} topics={board.topics} claims={says.has(cur!) ? (
+              <IdeaClaims format={card.format} id={card.row.id} title={cardTitle(card)} why={card.format === "video" ? card.row.strategy : card.row.angle} says={says.get(cur!)!} editor={editor} sources={parseEvidence(card.row.evidence).length > 0} back={href({ at: cur })} />
+            ) : null} />
           </section>
 
           <aside aria-label="Evidence" className="flex flex-col gap-3 min-w-0 order-2 lg:order-none" data-review-evidence>
@@ -314,7 +319,7 @@ function DecidedNotice({ c, editor }: { c: BoardCard; editor: boolean }) {
 }
 
 /** The waiting ideas, the page of them the current one is on. */
-function Queue({ cards, win, cur, skipped, hrefFor }: { cards: BoardCard[]; win: { start: number; end: number }; cur: string | null; skipped: Set<string>; hrefFor: (key: string) => string }) {
+function Queue({ cards, win, cur, skipped, says, hrefFor }: { cards: BoardCard[]; says: Map<string, unknown>; win: { start: number; end: number }; cur: string | null; skipped: Set<string>; hrefFor: (key: string) => string }) {
   return (
     <nav aria-label="Waiting for review" className="card !p-2 flex flex-col gap-1 lg:max-h-[calc((100vh-15rem)/var(--ui-zoom))] lg:overflow-y-auto" data-review-queue>
       <h2 className="font-mono text-micro uppercase tracking-wider text-[var(--mute)] m-1">Discovered, newest first · {cards.length}</h2>
@@ -337,6 +342,7 @@ function Queue({ cards, win, cur, skipped, hrefFor }: { cards: BoardCard[]; win:
             <span className="flex flex-wrap items-center gap-1.5">
               <FormatChip format={c.format} channel={c.format === "video" ? c.row.channel.name : undefined} />
               <span className="font-mono text-micro" data-row-status>{skipped.has(k) ? "Not yet" : "Waiting"}</span>
+              {says.has(k) && <Tag hue="amber" title="It states a figure, a study or a result nobody has a source for">no source</Tag>}
             </span>
             <span className="text-xs font-semibold leading-snug break-words">{cardTitle(c)}</span>
           </Link>
@@ -350,7 +356,7 @@ function Queue({ cards, win, cur, skipped, hrefFor }: { cards: BoardCard[]; win:
 }
 
 /** The idea itself: what it is, where it sits, why it ranks, and the two ways to change it. */
-function Idea({ c, skipped, editor, topics }: { c: BoardCard; skipped: boolean; editor: boolean; topics: { id: string; name: string }[] }) {
+function Idea({ c, skipped, editor, topics, claims }: { c: BoardCard; skipped: boolean; editor: boolean; topics: { id: string; name: string }[]; claims: React.ReactNode }) {
   const topic = topicName(c);
   const title = cardTitle(c);
   const origin = c.format === "video" ? (c.row.sourceVideoId ? SOURCE_LABEL.research : null) : SOURCE_LABEL[c.row.source] ?? c.row.source;
@@ -370,6 +376,7 @@ function Idea({ c, skipped, editor, topics }: { c: BoardCard; skipped: boolean; 
       </div>
       <h2 className="font-mono font-bold text-xl sm:text-2xl leading-tight m-0 break-words" data-review-title>{title}</h2>
       {why && <p className="text-sm m-0">{why}</p>}
+      {claims}
 
       {c.format === "article" && (
         <>
