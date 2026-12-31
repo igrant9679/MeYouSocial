@@ -63,7 +63,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
       {sp.ok && <Banner kind="ok" text={sp.ok} />}
       {sp.err && <Banner kind="err" text={sp.err} />}
 
-      <form data-keep={`captions:${batch.id}`} id={formId} action={saveBatchAction} encType="multipart/form-data">
+      <form data-keep={`captions:${batch.id}`} id={formId} action={saveBatchAction}>
         <input type="hidden" name="id" value={batch.id} />
         <ol className="flex flex-col gap-3 m-0 p-0 list-none">
           {items.map((it, i) => {

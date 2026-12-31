@@ -286,7 +286,7 @@ export default async function StoryboardPage({
             </div>
           )}
           {editable && refKeys.length < 6 && (
-            <form action={addReferenceImageAction} encType="multipart/form-data" className="flex flex-wrap items-center gap-2" data-add-reference="">
+            <form action={addReferenceImageAction} className="flex flex-wrap items-center gap-2" data-add-reference="">
               <input type="hidden" name="id" value={render.id} />
               {pictureFields}
               <SubmitButton className="btn sm" pendingText="Adding…"><Plus className="w-3 h-3" /> Add reference</SubmitButton>
@@ -355,7 +355,7 @@ export default async function StoryboardPage({
                         </form>
                       </div>
                     ) : (
-                      <form key={which} action={setSceneFrameAction} encType="multipart/form-data" className="flex flex-col gap-1 mb-1" data-set-scene-frame={which}>
+                      <form key={which} action={setSceneFrameAction} className="flex flex-col gap-1 mb-1" data-set-scene-frame={which}>
                         <input type="hidden" name="id" value={render.id} />
                         <input type="hidden" name="index" value={i} />
                         <input type="hidden" name="which" value={which} />

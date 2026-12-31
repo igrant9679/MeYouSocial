@@ -14,7 +14,7 @@ export function SocialCsvImport() {
   const [result, action] = useActionState<CsvImportResult | null, FormData>(importSocialCsvAction, null);
   return (
     <div className="flex flex-col gap-2" data-csv-import>
-      <form action={action} className="flex flex-wrap items-center gap-2" encType="multipart/form-data">
+      <form action={action} className="flex flex-wrap items-center gap-2">
         <input type="file" name="file" accept=".csv,text/csv" required className="text-xs" />
         <SubmitButton className="btn sm" name="op" value="check" pendingText="Checking…">Check the file</SubmitButton>
         <SubmitButton className="btn sm primary" name="op" value="import" pendingText="Importing…">Import</SubmitButton>

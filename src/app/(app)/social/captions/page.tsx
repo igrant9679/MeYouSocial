@@ -273,7 +273,7 @@ export default async function CaptionStudioPage({ searchParams }: { searchParams
 
           {/* ── From image descriptions ──────────────────────────────────── */}
           {controls.write && scenario === "images" && (
-            <form data-keep={"captions-images"} action={generateBatchAction} encType="multipart/form-data" className="card flex flex-col gap-3" data-write="images">
+            <form data-keep={"captions-images"} action={generateBatchAction} className="card flex flex-col gap-3" data-write="images">
               <input type="hidden" name="scenario" value="images" />
               <CampaignPicker campaigns={campaigns} />
               <p className="text-2xs text-[var(--mute)] m-0">One caption per picture, written from its description — the doc&apos;s Adult Continuing Education flow. The picture is attached to its post.</p>

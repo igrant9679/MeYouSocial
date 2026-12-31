@@ -77,7 +77,7 @@ export default async function MediaLibraryPage({ searchParams }: { searchParams:
       </SocialHeader>
 
       {showAdd && (
-        <form action={uploadMediaAction} encType="multipart/form-data" className="card mb-3 flex flex-wrap items-end gap-3" data-media-upload>
+        <form action={uploadMediaAction} className="card mb-3 flex flex-wrap items-end gap-3" data-media-upload>
           <input type="hidden" name="back" value={mediaHref(state, { add: true })} />
           <label className="flex-1 min-w-64 flex flex-col gap-1 text-xs font-semibold">
             Images or videos

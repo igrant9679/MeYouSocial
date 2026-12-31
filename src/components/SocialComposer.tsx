@@ -876,7 +876,7 @@ function ComposerForm({
     : editing ? "Stays a draft. Nothing is sent." : "Saved to Drafts. Nothing is sent.";
 
   return (
-    <form data-elsie="social-composer" action={editing ? updateSocialPostAction : createSocialPostAction} className="card mb-4 @container" encType="multipart/form-data"
+    <form data-elsie="social-composer" action={editing ? updateSocialPostAction : createSocialPostAction} className="card mb-4 @container"
       onSubmit={(e) => {
         if (tooBig) { e.preventDefault(); return; }
         sentAt.current = Date.now();
