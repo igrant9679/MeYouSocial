@@ -9,6 +9,7 @@ import { getPostingTimeZone } from "@/lib/social/slots";
 import { ideaDateRule } from "@/lib/prompt-date";
 import { inventedIn } from "@/lib/draft-claims";
 import { keptIdea } from "@/lib/idea-claims";
+import { feedMemory } from "@/lib/social/feed-memory-data";
 
 /**
  * Social ideation — the idea stage a social post never had.
@@ -37,13 +38,14 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
   const topic = await db.topic.findFirst({ where: { id: topicId, workspaceId, status: "active" } });
   if (!topic) return 0;
 
-  const [workspace, org, recentPosts, recentIdeas, motifs, guardrails] = await Promise.all([
+  const [workspace, org, recentPosts, recentIdeas, motifs, guardrails, feed] = await Promise.all([
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     db.blogPost.findMany({ where: { workspaceId, status: "published" }, orderBy: { updatedAt: "desc" }, take: 5, select: { title: true } }),
     db.socialIdea.findMany({ where: { workspaceId, topicId }, orderBy: { createdAt: "desc" }, take: 20, select: { hook: true } }),
     motifPromptFor(workspaceId, {}, "short").catch(() => null),
     brandContextBlock(workspaceId).catch(() => null),
+    feedMemory(workspaceId, topicId),
   ]);
   if (!workspace) return 0;
 
@@ -85,6 +87,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
         motifs ? `Tone:\n${motifs}` : "",
         guardrails ?? "",
         heardText ?? "",
+        feed.block,
         `Propose ${want} post ideas.`,
       ].filter(Boolean).join("\n\n"),
     }],
@@ -156,11 +159,12 @@ export async function socialIdeasFromArticle(workspaceId: string, postId: string
   const already = await db.socialIdea.count({ where: { workspaceId, sourceBlogPostId: post.id } });
   if (already > 0) return 0;
 
-  const [workspace, org, motifs, guardrails] = await Promise.all([
+  const [workspace, org, motifs, guardrails, feed] = await Promise.all([
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, audience: true } }),
     motifPromptFor(workspaceId, {}, "short").catch(() => null),
     brandContextBlock(workspaceId).catch(() => null),
+    feedMemory(workspaceId, post.topicId),
   ]);
   if (!workspace) return 0;
   // Without what the article states and nobody has a source for, in what it reads and in what it may say.
@@ -188,6 +192,7 @@ export async function socialIdeasFromArticle(workspaceId: string, postId: string
         `Article text: ${summary}`,
         motifs ? `Tone:\n${motifs}` : "",
         guardrails ?? "",
+        feed.block,
         `Propose ${want} post ideas.`,
       ].filter(Boolean).join("\n\n"),
     }],

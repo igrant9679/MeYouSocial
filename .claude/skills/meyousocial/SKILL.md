@@ -190,6 +190,8 @@ ChatGPT, Claude (web, app, Claude Code) and other AI apps that take an MCP addre
 
 **Handle a held image.** Inbox → the image that needs your eye → **Approve the image**, or "Pick or upload instead" in the article's editor. The brake means auto-review already spent up to three renders.
 
+**Posts sound alike, or: what did well?** Social performance → **What the post writer learns from** lists the posts whose way of writing it copies (at least twice the usual engagement); **Leave it out** takes one out. Publisher also reads the 12 latest posts and writes a post once more when it repeats their words.
+
 **Handle an unsourced claim.** Inbox → the claim with no source → **Verify the source** with a URL that actually supports the sentence, or **Nobody can back this up** (shows every place that rests on it, struck out; a second press takes it out and keeps the old text as a version). Drop the claim removes only the marker and the record: the sentence stays for readers. The same button is under an article's open questions. The next sweep advances the article. Until a statement has a source or is called fine, posts, post ideas and the email written from the article leave it out.
 
 **Mend search descriptions.** Articles → Search descriptions that break off → **Keep the whole sentences** (no AI) or **Write a new one**. An article at final approval goes back to review.

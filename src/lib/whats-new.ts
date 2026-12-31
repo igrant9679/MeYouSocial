@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-feed-memory",
+    date: "2026-12-31",
+    title: "Publisher's posts stop repeating themselves, and learn from the ones that did well",
+    body: "Before it writes a post or proposes post ideas, Publisher now looks at your latest posts, and a post that says the same thing in the same words is written once more. It is also shown a few of your posts that earned at least twice the usual engagement. Social performance lists them, and you can leave one out.",
+    href: "/social/performance#examples",
+    cta: "Open Social performance",
+  },
+  {
     id: "2026-12-31-notices-open-post",
     date: "2026-12-31",
     title: "A \"needs approval\" notice opens its post",

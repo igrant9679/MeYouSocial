@@ -12,6 +12,8 @@ import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/soc
 import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { houseTags } from "@/lib/social/house-tags";
+import { settleRepeats } from "@/lib/social/feed-memory";
+import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, settleInvented } from "@/lib/draft-claims";
 import { postDateRule, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
@@ -66,7 +68,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
   if (topics.length === 0) return false; // topics are the grounding — nothing to say without them
   const topic = topics[thisWeek % topics.length]; // rotate through the week's quota
 
-  const [org, recentPosts, motifs, guardrails, workspace, house] = await Promise.all([
+  const [org, recentPosts, motifs, guardrails, workspace, house, feed] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     db.blogPost.findMany({
       where: { workspaceId, status: "published" },
@@ -76,6 +78,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     brandContextBlock(workspaceId).catch(() => null),
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     houseTags(workspaceId).catch(() => [] as string[]),
+    feedMemory(workspaceId, topic.id),
   ]);
   if (!workspace) return false;
   // Hashtags the way the composer suggests them (2026-11-21): the brand's saved ones first, the Topic's next, as many
@@ -107,6 +110,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     `Context:\n${facts.join("\n")}`,
     motifs ? `Tone:\n${motifs}` : "",
     guardrails ?? "",
+    feed.block,
     "Write the post.",
   ].filter(Boolean).join("\n\n");
   const res = await llm.complete({
@@ -135,7 +139,12 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     return r.provider === "mock" || !r.content?.trim() ? null : r.content;
   };
   // A post that says it is a day it isn't is rewritten once, else not stored (lib/prompt-date.ts).
-  const dated = await settleDay(res.content, dates, again);
+  const fresh = await settleRepeats(res.content, feed.recent, topic.name, again);
+  if (fresh === null) {
+    console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" came back as nearly a recent post, twice — skipped`);
+    return false;
+  }
+  const dated = await settleDay(fresh, dates, again);
   if (dated === null) {
     console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" kept naming the wrong day — skipped`);
     return false;

@@ -6837,3 +6837,18 @@ With no website connected an article reached final approval and stopped, said on
 - What a reader without an account sees never names a setting (`buildSitePreview`'s `outsider`).
 - A page outside the shell (`body > main.min-h-screen`) doesn't shrink: on a page longer than the window the background stopped short.
 - Publisher sends nothing: the admin copies the message.
+
+## ⚠ The post writer reads the company's own feed (2026-12-31, the owner's "What's the next enhancement? Choose it yourself and build it")
+
+Each post was written as if it were the first: a feed closed on the same sentence week after week, and nothing that was measured ever reached the writer.
+`feedMemory` (`lib/social/feed-memory-data.ts`, `npm run eval:feed-memory-db` on a throwaway database) tells every writer of posts and post ideas (both
+`drafting.ts`, `autogen.ts`, and both functions in `ideation.ts`) the 12 latest posts and up to 3 that did well. The rules are pure in
+`lib/social/feed-memory.ts` (`npm run eval:feed-memory`). A new writer of posts takes both: the block in its prompt, and `settleRepeats` on its answer.
+
+- ⚠ An example shows how, never what: it is not among what the writer was given, so `settleInvented` still refuses its figures. Never add the block to `given`.
+- `settleRepeats` comes first, so the day, the made-up claims, the length and the brand rules are read in the final words.
+- A repeated phrase costs one more call at most and stops no post; nearly the same post twice is not stored, and the idea stays approved.
+- Not a repeat: a name, small words, hashtags, a link, words across two sentences, and what the idea itself says (`brief`).
+- ⚠ Did well needs evidence: 12 measured posts, twice the median AND 5 engagements, three days old. A best of a handful is chance.
+- What a person left out is `social:examples_left_out` (ids, `BOOKKEEPING` in `setting-history.ts`; the audit log has its own two lines).
+- A read that fails costs the writer this, never the post.

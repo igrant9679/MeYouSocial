@@ -51,6 +51,8 @@
     "eval:draft-claims": "tsx scripts/draft-claims-eval.mts",
     "eval:draft-claims-db": "tsx scripts/draft-claims-db-eval.mts",
     "eval:notice-settle": "tsx scripts/notice-settle-eval.mts",
+    "eval:feed-memory": "tsx scripts/feed-memory-eval.mts",
+    "eval:feed-memory-db": "tsx scripts/feed-memory-db-eval.mts",
     "eval:notice-settle-db": "tsx scripts/notice-settle-db-eval.mts",
     "eval:search-text": "tsx scripts/search-text-eval.mts",
     "eval:search-text-db": "tsx scripts/search-text-db-eval.mts",

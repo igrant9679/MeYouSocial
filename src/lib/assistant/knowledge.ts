@@ -183,6 +183,13 @@ Beside the table: Goals (admins press Change; counts read "1 of 4 so far this mo
 A count is of the whole account, whoever the followers came through. Growth is the latest count less the one at the start of the period; an account first counted part way through says from which day, and its existing followers are never growth. The total counts a person once per account they follow. No count is a dash with why, never 0. Publisher doesn't say WHY followers came or went, and can't list who they are.`,
   },
   {
+    id: "feed-memory",
+    title: "The post writer reads the company's own feed",
+    keywords: ["learn", "learns", "did well", "best posts", "repeat", "repeats", "repetitive", "same words", "same sentence", "examples", "leave it out"],
+    body: `Since 2026-12-31. Whenever Publisher writes a post from an idea or a Topic, or proposes post ideas, it is shown the 12 latest posts (sent, queued, or waiting for approval) and up to 3 posts that did well, the same Topic's first. A post repeating five or more words in a row from a recent one is written once more; a stock phrase that comes back is let through, but nearly the same post twice is not saved. Did well = at least twice the usual (median) engagement and at least 5, among 12 or more posts with results from the last 180 days, judged from the third day. The examples show how to write, never what is true: a figure from one is still refused.
+Seen under Social performance → What the post writer learns from (/social/performance#examples), where editors and admins press Leave it out or Use it again. Not covered: posts a person writes in Compose, captions, and posts you write yourself: before adding a post, look at the latest ones with your own tools and don't repeat them.`,
+  },
+  {
     id: "what-content-earned",
     title: "What the content earned: key events, keywords week by week, AI answers, the audit's numbers",
     keywords: ["key events", "conversions", "what it led to", "sign-ups", "leads", "ga4", "keywords", "week", "position", "page one", "movers", "volumes", "ai overviews", "ai mode", "chatgpt", "perplexity", "gemini", "copilot", "assistants", "content audit", "search console"],

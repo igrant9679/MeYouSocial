@@ -12,6 +12,8 @@ import { networkFor } from "@/lib/social/networks";
 import { followerSummary } from "@/lib/social/followers";
 import { growthWords, totalWords } from "@/lib/social/follower-growth";
 import { FollowersTable } from "@/components/FollowersTable";
+import { WriterExamples } from "@/components/WriterExamples";
+import { workedPosts } from "@/lib/social/feed-memory-data";
 import { syncSocialPerformanceAction } from "@/app/actions/social-slots";
 import { Banner, Empty, PostCard, listKeys } from "@/components/SocialPostCard";
 import { videosAmong } from "@/lib/social/validate";
@@ -47,7 +49,7 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
 
   const allWhere = { workspaceId: workspace.id, status: { in: [...PERF_STATUSES] } };
   const historyWhere = { workspaceId: workspace.id, status: { in: perfStatuses(view.only) } };
-  const [history, byStatus, queue, requireApproval, readings, followers] = await Promise.all([
+  const [history, byStatus, queue, requireApproval, readings, followers, worked] = await Promise.all([
     db.socialPost.findMany({
       where: historyWhere,
       orderBy: { createdAt: "desc" },
@@ -65,6 +67,7 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
     getSetting("social:require_approval", workspace.id).catch(() => "").then((v) => v === "true"),
     readingsForWorkspace(workspace.id, range.since, range.until),
     followerSummary(workspace.id, range),
+    workedPosts(workspace.id),
   ]);
   const counts = Object.fromEntries(PERF_CHIPS.map(([k]) => [k, 0])) as Record<PerfChip, number>;
   for (const g of byStatus) {
@@ -149,6 +152,8 @@ export default async function SocialPerformancePage({ searchParams }: { searchPa
           <p className="text-2xs text-[var(--mute)] mt-2 mb-0">Counted once a day from each network, for the whole account. Someone who follows two of your accounts is counted in both.</p>
         </section>
       )}
+
+      {counts.all > 0 && <WriterExamples worked={worked} editor={editor} timeZone={queue.timeZone} back={here} />}
 
       {counts.all === 0 ? (
         <Empty text="No posts have gone out from this workspace yet." note="Each post appears here once it sends, with its own status per network." to="/social/compose" cta="Compose a post" />

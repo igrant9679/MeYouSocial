@@ -14,6 +14,8 @@ import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
+import { settleRepeats } from "@/lib/social/feed-memory";
+import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, settleInvented } from "@/lib/draft-claims";
 import { ideaVouches } from "@/lib/idea-claims";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
@@ -150,13 +152,14 @@ async function writePostFromIdea(
     return { ok: false, message: "No connected account can take this post: the others need a picture, and no picture will be made (auto-image is off or no image provider is set up). Connect another account, or set up images under Settings → Keys." };
   }
 
-  const [org, motifs, guardrails, workspace, house, timeZone] = await Promise.all([
+  const [org, motifs, guardrails, workspace, house, timeZone, feed] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     motifPromptFor(workspaceId, {}, "short").catch(() => null),
     brandContextBlock(workspaceId).catch(() => null),
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     houseTags(workspaceId).catch(() => [] as string[]),
     getPostingTimeZone(workspaceId),
+    feedMemory(workspaceId, idea.topicId),
   ]);
   // Hashtags the way the composer suggests them (2026-11-21): the brand's saved ones first, the Topic's next, as many
   // as the networks it goes to read well (the tightest wins), on one closing line.
@@ -196,7 +199,7 @@ async function writePostFromIdea(
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
     `${postDateRule(dates)} ` +
     "Say the idea well, in the company's voice.";
-  const ask = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", "Write the post."].filter(Boolean).join("\n\n");
+  const ask = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", feed.block, "Write the post."].filter(Boolean).join("\n\n");
   const res = await llm.complete({
     purpose: "social.draft",
     language: idea.sourceBlogPost?.language,
@@ -247,8 +250,15 @@ async function writePostFromIdea(
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept saying it is ${day.name} — skipped`);
     return { ok: false, unusable: true, message: `The post kept saying it is ${saidDayLine(day, dates)}. Nothing was saved — try again, or change the idea.` };
   };
-  const dated = await settleDay(res.content, dates, again);
-  if (dated === null) return wrong(res.content) ?? { ok: false, unusable: true, message: "The post named the wrong day. Nothing was saved — try again." };
+  // First what the latest posts already say (lib/social/feed-memory.ts), so the checks after it read the final words.
+  const brief = [idea.hook, idea.angle, idea.topic?.name, idea.sourceBlogPost?.title].filter(Boolean).join("\n");
+  const fresh = await settleRepeats(res.content, feed.recent, brief, again);
+  if (fresh === null) {
+    console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} came back as nearly a recent post, twice — skipped`);
+    return { ok: false, unusable: true, message: "The post came out nearly the same as one you have just sent or planned, twice. Nothing was saved. Try again, or change the idea." };
+  }
+  const dated = await settleDay(fresh, dates, again);
+  if (dated === null) return wrong(fresh) ?? { ok: false, unusable: true, message: "The post named the wrong day. Nothing was saved — try again." };
   const raw = await settleInvented(dated, given, again);
   if (raw === null) return madeUp(inventedIn(dated, given)[0] ?? "");
   const limit = MAX_CHARS + (link ? link.length + 1 : 0);
