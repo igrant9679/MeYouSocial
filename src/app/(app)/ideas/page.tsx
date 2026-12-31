@@ -23,13 +23,14 @@ import {
 } from "@/app/actions/blog-ideas";
 import { addIdeaAction, discoverIdeasAction, regenerateIdeasAction, updateIdeaStatusAction, writeIdeaToCanvasAction } from "@/app/actions/ideas";
 import { draftSocialIdeaNowAction, setSocialIdeaStatusAction } from "@/app/actions/social-ideas";
-import { draftingBlockers } from "@/lib/idea-blockers";
+import { draftingBlockers, isHeld } from "@/lib/idea-blockers";
+import { ideaLines } from "@/lib/idea-turns-run";
+import { byTurn, isLong, lineText, turnText } from "@/lib/idea-turns";
 import { isResting, type Tried } from "@/lib/idea-tries";
 import { triedIdeas } from "@/lib/idea-tries-run";
 import { IdeaTried } from "@/components/IdeaTried";
 import { importIdeasCsvAction } from "@/app/actions/ideas-csv";
 import { laneHealth, laneKey, STALE_DAYS, type LaneHealth } from "@/lib/lane-health";
-import { ideaChange } from "@/lib/idea-drafting";
 import { requestNow } from "@/lib/request-time";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { IdeasHead, CloseWhenDone, type IdeaWay } from "@/components/IdeasHead";
@@ -101,31 +102,30 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
   // What actually stops the engine making approved ideas — the board used to
   // promise it would whatever the dials said (IDE-05).
   const blockers = await draftingBlockers(workspace.id);
-  // Each lane's health (E-IDE-20), and the order approved articles will be
-  // drafted in (E-IDE-08: DRAFT_ORDER — highest priority, then longest-waiting;
-  // a site change waits for a person and takes no place).
+  // Each lane's health (E-IDE-20).
   const health = await laneHealth(workspace.id);
-  const draftRank = new Map(
-    board.cards
-      .filter((c): c is Extract<BoardCard, { format: "article" }> => c.format === "article" && c.state === "approved")
-      .map((c) => c.row)
-      .filter((r) => ideaChange(r) !== "site_change")
-      .sort((a, b) => (b.priority ?? -1e9) - (a.priority ?? -1e9) || a.createdAt.getTime() - b.createdAt.getTime())
-      .map((r, i) => [r.id, i + 1] as const),
-  );
   const now = requestNow();
+  // Whose turn it is, and about when (lib/idea-turns.ts): waiting for a turn is the engine's own pace, not a fault.
+  const [lines, zone] = await Promise.all([ideaLines(workspace.id, blockers, new Date(now)), getPostingTimeZone(workspace.id)]);
+  const day = (d: Date) => formatDay(d, zone);
+  const turns = new Map<string, string>();
+  for (const l of [lines.article, lines.social]) if (l.running || l === lines.article) for (const [id, t] of l.turns) turns.set(id, turnText(t, new Date(now), day));
   // E-IDE-03: the closest other open work for each open idea, across formats and drafts.
   const dups = duplicatesAmong(await openWorkIndex(workspace.id));
   const waiting = (f: "article" | "social") => board.cards.filter((c) => c.format === f && c.state === "approved").length;
   const stalled = ([["article", "article", "articles"], ["social", "social post", "social posts"]] as const)
     .map(([f, one, many]) => ({ f, n: waiting(f), label: waiting(f) === 1 ? one : many, why: blockers[f] }))
-    .filter((s) => s.n > 0 && s.why);
-  const engineMakes = !blockers.article || !blockers.social;
+    .filter((s) => s.n > 0 && isHeld(s.why));
+  const engineMakes = !isHeld(blockers.article) || !isHeld(blockers.social);
   // The toolbar's two chips (2026-12-05): each narrows the board to cards the
   // page already flags — approved ideas of a format nothing is making (IDE-05),
   // and ideas that carry a "Looks like …" line (E-IDE-03). Applied here, after
   // the load, so the head's counts stay the whole board's; a lane a chip
   // empties is hidden, as a search hides it (E-IDE-02).
+  const waitingLines = (["article", "social"] as const).flatMap((f) => {
+    const text = sp.channel || (sp.format && sp.format !== f) ? null : lineText(f, lines[f], day);
+    return text ? [{ text, long: isLong(lines[f], new Date(now)) }] : [];
+  });
   const stalledOn = sp.stalled === "1";
   const dupOn = sp.dup === "1";
   // Ideas that state a figure or a result nobody has a source for (lib/idea-claims.ts).
@@ -137,16 +137,20 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
   // Approved ideas whose post or article was tried and couldn't be used: the engine leaves them alone for now (lib/idea-tries.ts).
   const tried = await triedIdeas(workspace.id, board.cards.flatMap((c) => (c.state !== "approved" || c.format === "video" ? [] : [{ id: c.row.id, title: cardTitle(c), why: c.row.angle }])));
   for (const [id, t] of tried) if (!isResting(t, new Date(now))) tried.delete(id);
-  const zone = tried.size ? await getPostingTimeZone(workspace.id) : "UTC";
   const isStalled = (c: BoardCard) => c.state === "approved" && (blocked.has(c.format) || tried.has(c.row.id));
   const isDup = (c: BoardCard) => dups.has(`${c.format}:${c.row.id}`);
   const stalledCount = board.cards.filter(isStalled).length;
   const dupCount = board.cards.filter(isDup).length;
+  // By priority (the usual order), the Approved column reads as the line it is: the next one written on top.
+  const turnOf = (c: BoardCard) => (c.format === "article" ? lines.article : c.format === "social" ? lines.social : null)?.turns.get(c.row.id);
+  const inLine = !sp.sort || sp.sort === "priority"
+    ? board.lanes.map((l) => ({ ...l, cards: [...l.cards.filter((c) => c.state !== "approved"), ...byTurn(l.cards.filter((c) => c.state === "approved"), turnOf)] }))
+    : board.lanes;
   const lanes = stalledOn || dupOn || bareOn
-    ? board.lanes
+    ? inLine
         .map((l) => ({ ...l, cards: l.cards.filter((c) => (!stalledOn || isStalled(c)) && (!dupOn || isDup(c)) && (!bareOn || isBare(c))) }))
         .filter((l) => l.cards.length > 0)
-    : board.lanes;
+    : inLine;
   // Bulk actions come back to this exact view, filters kept.
   const backParams = new URLSearchParams();
   for (const k of KEPT) if (sp[k]) backParams.set(k, sp[k]!);
@@ -400,6 +404,14 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
         </div>
       )}
 
+      {waitingLines.length > 0 && (
+        <p className="text-xs text-[var(--mute)] m-0 mb-3" data-idea-lines>
+          {waitingLines.map((l) => l.text).join(" ")}
+          {waitingLines.some((l) => l.long) && <>{" "}That is a long wait: <b>Draft now</b> writes one at once
+            {canFollow("/setup/automation", membership.role) ? <>, and <Link href="/setup/automation" className="underline">Automation</Link> sets how many a week</> : null}.</>}
+        </p>
+      )}
+
       {/* IDE-05, since 2026-12-05 behind the Stalled chip: what is holding approved ideas, and the dial that changes it. */}
       {stalledOn && stalledCount > 0 && (
         <div className="card mb-3 text-xs flex flex-col gap-1" style={{ borderColor: "var(--amber)" }} data-stalled-why>
@@ -470,7 +482,7 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
               editor={editor}
               topics={topics}
               health={health.get(laneKey(lane.topic?.id))}
-              draftRank={draftRank}
+              turns={turns}
               now={now}
               dups={dups}
               says={says}
@@ -513,8 +525,8 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
 const triedLine = (n: number) => `${n} ${n === 1 ? "idea was" : "ideas were"} tried, but the text couldn't be used. ${n === 1 ? "Its card says" : "Each card says"} why, and what happens next.`;
 
 // ── A lane: one Topic, three columns, Rejected under a disclosure ────────────
-function LaneSection({ lane, open, editor, topics, health, draftRank, now, dups, says, tried, zone, blocked, back, shown, moreHref }: {
-  lane: Lane; open: boolean; editor: boolean; topics: Topic[]; health?: LaneHealth; draftRank: Map<string, number>; now: number; dups: Map<string, Match>; says: Map<string, unknown>; tried: Map<string, Tried>; zone: string; blocked: Set<IdeaFormat>; back: string;
+function LaneSection({ lane, open, editor, topics, health, turns, now, dups, says, tried, zone, blocked, back, shown, moreHref }: {
+  lane: Lane; open: boolean; editor: boolean; topics: Topic[]; health?: LaneHealth; turns: Map<string, string>; now: number; dups: Map<string, Match>; says: Map<string, unknown>; tried: Map<string, Tried>; zone: string; blocked: Set<IdeaFormat>; back: string;
   shown: (column: BoardState) => number; moreHref: (column: BoardState) => string;
 }) {
   const t = lane.topic;
@@ -575,7 +587,7 @@ function LaneSection({ lane, open, editor, topics, health, draftRank, now, dups,
                 </p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {items.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={laneId} draftRank={draftRank} dups={dups} says={says} tried={tried} zone={zone} blocked={blocked} now={now} back={back} />)}
+                  {items.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={laneId} turns={turns} dups={dups} says={says} tried={tried} zone={zone} blocked={blocked} now={now} back={back} />)}
                 </ul>
               )}
               {all.length > items.length && (
@@ -591,7 +603,7 @@ function LaneSection({ lane, open, editor, topics, health, draftRank, now, dups,
         <details className="mt-3" open={rejectedShown.length > 20}>
           <summary className="text-2xs cursor-pointer text-[var(--mute)]">Rejected · {rejected.length} — won&apos;t come back unless restored</summary>
           <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
-            {rejectedShown.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={`${laneId}:rejected`} draftRank={draftRank} dups={dups} says={says} tried={tried} zone={zone} blocked={blocked} now={now} back={back} />)}
+            {rejectedShown.map((c) => <Card key={`${c.format}-${c.row.id}`} c={c} editor={editor} topics={topics} lane={`${laneId}:rejected`} turns={turns} dups={dups} says={says} tried={tried} zone={zone} blocked={blocked} now={now} back={back} />)}
           </ul>
           {rejected.length > rejectedShown.length && (
             <Link href={moreHref("rejected")} scroll={false} className="block text-2xs text-center mt-2 text-[var(--mute)] underline" data-show-more={`${laneId}:rejected`}>
@@ -620,14 +632,19 @@ function LaneHealthLine({ h, now }: { h: LaneHealth; now: number }) {
   );
 }
 
-function Card({ c, editor, topics, lane, draftRank, dups, says, tried, zone, blocked, now, back }: { c: BoardCard; editor: boolean; topics: Topic[]; lane: string; draftRank: Map<string, number>; dups: Map<string, Match>; says: Map<string, unknown>; tried: Map<string, Tried>; zone: string; blocked: Set<IdeaFormat>; now: number; back: string }) {
+function Card({ c, editor, topics, lane, turns, dups, says, tried, zone, blocked, now, back }: { c: BoardCard; editor: boolean; topics: Topic[]; lane: string; turns: Map<string, string>; dups: Map<string, Match>; says: Map<string, unknown>; tried: Map<string, Tried>; zone: string; blocked: Set<IdeaFormat>; now: number; back: string }) {
   const select = editor && canSelect(c) ? lane : null;
   const dup = dups.get(`${c.format}:${c.row.id}`), bare = says.has(`${c.format}:${c.row.id}`), t = tried.get(c.row.id);
   const failed = t ? <IdeaTried tried={t} now={new Date(now)} engine={!blocked.has(c.format)} day={(d) => formatDay(d, zone)} /> : null;
-  if (c.format === "article") return <ArticleCard idea={c.row} editor={editor} topics={topics} select={select} rank={draftRank.get(c.row.id)} dup={dup} bare={bare} failed={failed} back={back} />;
+  if (c.format === "article") return <ArticleCard idea={c.row} editor={editor} topics={topics} select={select} turn={turns.get(c.row.id)} dup={dup} bare={bare} failed={failed} back={back} />;
   if (c.format === "video") return <VideoCard idea={c.row} editor={editor} topics={topics} select={select} dup={dup} bare={bare} back={back} />;
-  return <SocialCard idea={c.row} editor={editor} topics={topics} select={select} dup={dup} bare={bare} failed={failed} back={back} />;
+  return <SocialCard idea={c.row} editor={editor} topics={topics} select={select} turn={turns.get(c.row.id)} dup={dup} bare={bare} failed={failed} back={back} />;
 }
+
+/** Its place in the engine's line, and about when it's written (lib/idea-turns.ts). */
+const TurnLine = ({ text, title }: { text: string; title: string }) => (
+  <p className="text-micro mt-1 mb-0 font-mono" style={{ color: "var(--violet-on)" }} title={title} data-idea-turn>{text}</p>
+);
 
 /** It states something nobody has a source for; its page says what, and has the ways out (components/IdeaClaims.tsx). */
 const BareLine = ({ href }: { href: string }) => (
@@ -793,7 +810,7 @@ function TopicPicker({ format, id, topicId, topics, prominent, title }: { format
       data-id={id}
       data-topic={topicId ?? ""}
       data-title={title.slice(0, 160)}
-      className={prominent ? "btn sm mt-1.5" : "mt-2 text-2xs text-[var(--mute)] underline decoration-dotted"}
+      className={prominent ? "btn sm mt-1.5" : "mt-2 mr-3 text-2xs text-[var(--mute)] underline decoration-dotted"}
     >
       {prominent ? <><Tags className="w-3.5 h-3.5" style={{ color: "var(--indigo-on)" }} /> Tag it with a Topic</> : "Topic"}
     </button>
@@ -801,7 +818,7 @@ function TopicPicker({ format, id, topicId, topics, prominent, title }: { format
 }
 
 // ── Article card — everything the old blog board carried, unchanged ──────────
-function ArticleCard({ idea, editor, topics, select, rank, dup, bare, failed, back }: { idea: ArticleRow; editor: boolean; topics: Topic[]; select: string | null; rank?: number; dup?: Match; bare: boolean; failed: React.ReactNode; back: string }) {
+function ArticleCard({ idea, editor, topics, select, turn, dup, bare, failed, back }: { idea: ArticleRow; editor: boolean; topics: Topic[]; select: string | null; turn?: string; dup?: Match; bare: boolean; failed: React.ReactNode; back: string }) {
   const motifs = parseMotifs(idea.motifs);
   const live = idea.status !== "drafted" && idea.status !== "merged";
   return (
@@ -815,11 +832,7 @@ function ArticleCard({ idea, editor, topics, select, rank, dup, bare, failed, ba
       {bare && <BareLine href={`/ideas/article/${idea.id}`} />}
       {failed}
       {dup && <DupLine format="article" id={idea.id} dup={dup} canMerge={editor && (idea.status === "discovered" || idea.status === "approved")} back={back} />}
-      {rank != null && (
-        <p className="text-micro mt-1 font-mono" style={{ color: "var(--violet-on)" }} data-draft-rank={rank} title="Approved articles are drafted highest priority first, then the longest-waiting">
-          {rank === 1 ? "next to draft" : `#${rank} to draft`}
-        </p>
-      )}
+      {turn && <TurnLine text={turn} title="Approved articles are drafted highest priority first, then the longest-waiting" />}
       {idea.angle && <p className="text-2xs text-[var(--mute)] mt-1">{idea.angle}</p>}
 
       <div className="flex flex-wrap items-center gap-1 mt-1.5">
@@ -962,7 +975,7 @@ function VideoCard({ idea, editor, topics, select, dup, bare, back }: { idea: Vi
 }
 
 // ── Social card — a post's idea: the hook, why, where it came from ───────────
-function SocialCard({ idea, editor, topics, select, dup, bare, failed, back }: { idea: SocialRow; editor: boolean; topics: Topic[]; select: string | null; dup?: Match; bare: boolean; failed: React.ReactNode; back: string }) {
+function SocialCard({ idea, editor, topics, select, turn, dup, bare, failed, back }: { idea: SocialRow; editor: boolean; topics: Topic[]; select: string | null; turn?: string; dup?: Match; bare: boolean; failed: React.ReactNode; back: string }) {
   const live = idea.status !== "drafted";
   const source =
     idea.source === "article" && idea.sourceBlogPost ? { label: `from article: ${idea.sourceBlogPost.title}`, href: `/blog/${idea.sourceBlogPost.id}` }
@@ -984,6 +997,7 @@ function SocialCard({ idea, editor, topics, select, dup, bare, failed, back }: {
       </div>
       {bare && <BareLine href={`/ideas/social/${idea.id}`} />}
       {failed}
+      {turn && <TurnLine text={turn} title="Approved social ideas are written in the order they were approved" />}
       {dup && <DupLine format="social" id={idea.id} dup={dup} canMerge={editor && (idea.status === "discovered" || idea.status === "approved")} back={back} />}
       {idea.angle && <p className="text-2xs text-[var(--mute)] mt-1">{idea.angle}</p>}
       {source && (

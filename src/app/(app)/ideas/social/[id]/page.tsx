@@ -12,7 +12,9 @@ import { draftSocialIdeaNowAction, setSocialIdeaStatusAction, updateSocialIdeaAc
 import { IdeaClaims } from "@/components/IdeaClaims";
 import { ideaSaysOne } from "@/lib/idea-claims-run";
 import { triedIdeas } from "@/lib/idea-tries-run";
-import { draftingBlockers } from "@/lib/idea-blockers";
+import { draftingBlockers, isHeld } from "@/lib/idea-blockers";
+import { ideaLines } from "@/lib/idea-turns-run";
+import { turnText } from "@/lib/idea-turns";
 import { IdeaTried } from "@/components/IdeaTried";
 import { formatDay } from "@/lib/zoned-dates";
 import { requestNow } from "@/lib/request-time";
@@ -43,7 +45,13 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
   const live = idea.status !== "drafted";
   const open = idea.status === "discovered" || idea.status === "approved";
   const tried = open ? (await triedIdeas(workspace.id, [{ id: idea.id, title: idea.hook, why: idea.angle }])).get(idea.id) : undefined;
-  const engine = !!tried && idea.status === "approved" && !(await draftingBlockers(workspace.id)).social;
+  const blockers = idea.status === "approved" ? await draftingBlockers(workspace.id) : null;
+  const engine = !!tried && !!blockers && !isHeld(blockers.social);
+  // Its place in the engine's line, and about when it's written (lib/idea-turns.ts).
+  const now = new Date(requestNow());
+  const line = blockers ? (await ideaLines(workspace.id, blockers, now)).social : null;
+  const place = line?.running ? line.turns.get(idea.id) : undefined;
+  const held = blockers && isHeld(blockers.social) ? blockers.social : null;
   const draftNow = editor && open ? (
     <form action={draftSocialIdeaNowAction}>
       <input type="hidden" name="id" value={idea.id} />
@@ -72,10 +80,11 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
 
       {bare && <div className="mb-4"><IdeaClaims format="social" id={idea.id} {...bare} editor={editor} sources={evidenceCount(idea.evidence) > 0} /></div>}
 
-      {tried && <IdeaTried tried={tried} now={new Date(requestNow())} engine={engine} day={(d) => formatDay(d, tz)} what="post">{draftNow}</IdeaTried>}
+      {tried && <IdeaTried tried={tried} now={now} engine={engine} day={(d) => formatDay(d, tz)} what="post">{draftNow}</IdeaTried>}
 
       <IdeaFacts facts={[
         { label: "Status", value: <>{idea.status}{idea.status === "rejected" && isRejectReason(idea.rejectReason) ? ` — ${REJECT_REASONS[idea.rejectReason]}` : ""}</> },
+        ...(place ? [{ label: "Its turn", value: <span data-idea-turn>{turnText(place, now, (d) => formatDay(d, tz))}</span> }] : held ? [{ label: "Its turn", value: <span data-idea-turn>{held.text}</span> }] : []),
         { label: "Came from", value: <>{SOURCE_LABEL[idea.source] ?? idea.source}{from}</> },
         { label: "Topic", value: idea.topic?.name ?? <span className="text-[var(--mute)]">none</span> },
         ...(idea.angle ? [{ label: "Angle", value: idea.angle }] : []),

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
-import { stoppedIdeas } from "@/lib/idea-tries-run";
+import { stuckIdeas } from "@/lib/idea-turns-run";
 import { repliesWaiting } from "@/lib/social/replies-waiting";
 import { getSocialOverview, type AttentionItem, type SocialOverview } from "@/lib/social/overview";
 import { readingsForWorkspace } from "@/lib/social/performance";
@@ -85,8 +85,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     ga4Property,
     staleArticles,
     staleSocial,
-    stuckArticles,
-    stuckSocial,
+    stuck,
   ] = await Promise.all([
     getSocialOverview(workspaceId),
     db.blogPost.groupBy({ by: ["status"], where: { workspaceId }, _count: { _all: true } }),
@@ -110,9 +109,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     // From the last change, not birth: a "Not yet" is a decision and restarts it.
     db.blogIdea.count({ where: { workspaceId, status: "discovered", updatedAt: { lt: last7 } } }),
     db.socialIdea.count({ where: { workspaceId, status: "discovered", updatedAt: { lt: last7 } } }),
-    // An article idea keeps no approval time; its last change is the nearest.
-    db.blogIdea.count({ where: { workspaceId, status: "approved", updatedAt: { lt: last7 } } }),
-    db.socialIdea.count({ where: { workspaceId, status: "approved", OR: [{ approvedAt: { lt: last7 } }, { approvedAt: null, createdAt: { lt: last7 } }] } }),
+    stuckIdeas(workspaceId, now).catch(() => null),
   ]);
 
   const blogCount = (s: string) => blogByStatus.find((b) => b.status === s)?._count._all ?? 0;
@@ -184,23 +181,16 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     }
   }
 
-  // Approved a week ago and still not made (E-IDE-23): the engine isn't taking
-  // them — its allowance, a manual dial, the pause — so a person has to.
-  const stuck = stuckArticles + stuckSocial;
-  if (stuck > 0) {
-    const { draftingBlockers } = await import("@/lib/idea-blockers");
-    const blockers = await draftingBlockers(workspaceId).catch(() => ({ article: null, social: null }));
-    const why = [stuckArticles ? blockers.article?.text : null, stuckSocial ? blockers.social?.text : null].filter((t, i, a): t is string => !!t && a.indexOf(t) === i);
-    const failed = await stoppedIdeas(workspaceId).catch(() => 0);
-    if (failed > 0) why.push(`${failed} approved idea${failed === 1 ? "" : "s"} couldn't be written after several tries, so the engine has stopped trying: the card says why.`);
-    const which = [stuckArticles ? `${stuckArticles} article` : "", stuckSocial ? `${stuckSocial} social` : ""].filter(Boolean).join(", ");
+  // Approved a week ago and nothing is making them (E-IDE-23). An idea that only waits for its turn at the weekly pace
+  // is not among them (lib/idea-turns.ts): the board says when its turn comes.
+  if (stuck) {
     decisions.push({
       module: "Blog",
       kind: "ideas-approved-stuck",
       severity: "warn",
-      title: `${stuck} approved idea${stuck === 1 ? " hasn't" : "s haven't"} been made in a week${stuckArticles && stuckSocial ? ` — ${which}` : ""}`,
-      detail: why.length ? why.join(" ") : "The engine makes approved ideas within its weekly allowance, highest priority first — Draft now makes one straight away, Not yet sends it back to Discovered.",
-      href: failed > 0 ? "/ideas?stalled=1" : "/ideas",
+      title: `${stuck.n} approved idea${stuck.n === 1 ? " isn't" : "s aren't"} being made`,
+      detail: stuck.why,
+      href: "/ideas",
       cta: "Open the board",
     });
   }

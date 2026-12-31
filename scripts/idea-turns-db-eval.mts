@@ -1,0 +1,93 @@
+/** The engine's own line against a THROWAWAY database: `DATABASE_URL=… npm run eval:idea-turns-db`. No AI, nothing leaves this machine. */
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { console.error("Refusing: point DATABASE_URL at a local throwaway database."); process.exit(1); }
+process.env.AUTH_SECRET ||= "eval-only-secret";
+globalThis.fetch = (async () => new Response("not in this test", { status: 503 })) as typeof fetch;
+
+const { db } = await import("../src/lib/db");
+const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
+const { draftingBlockers, isHeld } = await import("../src/lib/idea-blockers");
+const { ideaLines, stuckIdeas } = await import("../src/lib/idea-turns-run");
+const { ideasToDraft } = await import("../src/lib/sweep-plan");
+const { recordTry } = await import("../src/lib/idea-tries-run");
+const { getHomeData } = await import("../src/lib/home");
+
+let bad = 0, n = 0;
+const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
+const DAY = 86_400_000, ago = (d: number) => new Date(Date.now() - d * DAY);
+const ws = await db.workspace.create({ data: { name: `Turns ${Date.now()}`, defaultModel: "claude-sonnet" } });
+const set = async (k: string, v: string) => { await setWorkspaceSetting(ws.id, k, v); invalidateSettingsCache(); };
+const setMode = (fn: string, mode: string) => db.functionMode.upsert({ where: { workspaceId_function: { workspaceId: ws.id, function: fn } }, create: { workspaceId: ws.id, function: fn, mode }, update: { mode } });
+const wrote = (action: string, d: number) => db.auditLog.create({ data: { workspaceId: ws.id, entityType: "test", action, createdAt: ago(d) } });
+const lines = async () => ideaLines(ws.id, await draftingBlockers(ws.id));
+const inDays = (d: Date | null | undefined) => (d ? Math.round((d.getTime() - Date.now()) / DAY) : null);
+const inbox = async () => (await getHomeData(ws.id)).decisions.find((d) => d.kind === "ideas-approved-stuck");
+try {
+  await set("api_key:anthropic", "sk-ant-test-0000000000000000000000000000");
+  await set("social:autogen", "true"); await set("social:autogen_weekly", "2");
+  await setMode("social", "auto"); await setMode("blog_drafting", "auto");
+  invalidateSettingsCache();
+  await db.zernioAccount.create({ data: { workspaceId: ws.id, accountId: `acc-${Date.now()}`, platform: "linkedin", displayName: "Example", status: "connected" } });
+  const post = (hook: string, approved: number, over = {}) => db.socialIdea.create({ data: { workspaceId: ws.id, hook, status: "approved", source: "manual", approvedAt: ago(approved), ...over } });
+  const posts = [];
+  for (let i = 0; i < 5; i++) posts.push(await post(`Bread idea ${i}`, 20 - i));
+  await post("Shares an article", 30, { source: "share" });
+  await post("Not decided", 30, { status: "discovered" });
+  await wrote("social.post_generated", 2); await wrote("social.post_generated", 6);
+
+  let b = await draftingBlockers(ws.id);
+  check("this week's number reached is the engine's pace", !!b.social?.pace && !isHeld(b.social) && inDays(b.social.pace.from) === 1, b.social);
+  let l = await lines();
+  check("the longest-approved is next; a share and an undecided one aren't in line", l.social.turns.size === 5 && l.social.turns.get(posts[0].id)?.place === 1 && l.social.turns.get(posts[4].id)?.place === 5);
+  check("their days: tomorrow, 5, 8, 12, 15", posts.map((p) => inDays(l.social.turns.get(p.id)?.at)).join() === "1,5,8,12,15", posts.map((p) => inDays(l.social.turns.get(p.id)?.at)));
+  check("weeks old and only waiting: nothing is stuck", (await stuckIdeas(ws.id)) === null, await stuckIdeas(ws.id));
+  check("and the Inbox doesn't warn", !(await inbox()));
+
+  // ── One that can't be written has no place; one the engine gave up on is said ──
+  const as = { id: posts[0].id, title: posts[0].hook, why: null };
+  await recordTry(ws.id, "social", as, "It states a figure.", null);
+  l = await lines();
+  check("a resting idea gives up its place", !l.social.turns.has(posts[0].id) && l.social.turns.get(posts[1].id)?.place === 1);
+  check("resting is not stuck either", (await stuckIdeas(ws.id)) === null);
+  await recordTry(ws.id, "social", as, "It states a figure.", null); await recordTry(ws.id, "social", as, "It states a figure.", null);
+  check("given up on: one, not five", (await stuckIdeas(ws.id))?.n === 1 && /^1 approved idea isn't being made$/.test((await inbox())?.title ?? ""), await inbox());
+
+  // ── A dial that is off holds them ──
+  await setMode("social", "manual"); invalidateSettingsCache();
+  b = await draftingBlockers(ws.id);
+  l = await lines();
+  const s = await stuckIdeas(ws.id);
+  check("a manual dial is a hold, with no day promised", isHeld(b.social) && !l.social.running && [...l.social.turns.values()].every((t) => t.at === null));
+  check("and every old one is stuck, with why", s?.n === 5 && /Social is manual/.test(s.why), s);
+  await setMode("social", "auto"); invalidateSettingsCache();
+
+  // ── The day's AI runs used up is pace; a switch that is off still isn't ──
+  await db.auditLog.createMany({ data: Array.from({ length: 80 }, () => ({ workspaceId: ws.id, entityType: "test", action: "ideas.ai_discovery" })) });
+  b = await draftingBlockers(ws.id);
+  check("today's runs used: goes on tomorrow", !!b.social?.pace && !!b.article?.pace && b.social.pace.from.getTime() > Date.now() && b.social.pace.from.getTime() <= Date.now() + DAY + 60_000, b);
+  await set("social:autogen", "false");
+  check("but a switch that is off is still named", isHeld((await draftingBlockers(ws.id)).social));
+  await set("social:autogen", "true");
+  await db.auditLog.deleteMany({ where: { workspaceId: ws.id, action: "ideas.ai_discovery" } });
+
+  // ── Articles: the very order the engine drafts in ──
+  const art = (title: string, priority: number | null, d: number, over = {}) => db.blogIdea.create({ data: { workspaceId: ws.id, title, status: "approved", source: "manual", priority, createdAt: ago(d), ...over } });
+  const low = await art("Low", 10, 9), none = await art("Unscored", null, 30), high = await art("High", 90, 1), retire = await art("Retire: the old rye page", 99, 9);
+  l = await lines();
+  check("highest priority first, unscored last, a change on the site has no place", [high, low, none].map((i) => l.article.turns.get(i.id)?.place).join() === "1,2,3" && l.siteChanges.join() === retire.id);
+  check("with no weekly number no day is promised", [...l.article.turns.values()].every((t) => t.at === null) && l.article.perWeek === null);
+  check("the engine takes the same two first", (await ideasToDraft(ws.id, { write: false })).ideas.map((i) => i.id).join() === [high.id, low.id].join());
+  await set("autopilot:weekly_articles", "1"); await wrote("blog.draft_generated", 3);
+  l = await lines();
+  check("one a week: in 4 days, then a week apart", [high, low, none].map((i) => inDays(l.article.turns.get(i.id)?.at)).join() === "4,11,18", [high, low, none].map((i) => inDays(l.article.turns.get(i.id)?.at)));
+  await db.$executeRaw`UPDATE "BlogIdea" SET "updatedAt" = ${ago(10)} WHERE "workspaceId" = ${ws.id}`;
+  const withSite = await stuckIdeas(ws.id);
+  check("a change on the site waits for a person", withSite?.n === 2 && /1 asks for a change on your live website/.test(withSite.why), withSite);
+  await db.auditLog.deleteMany({ where: { workspaceId: ws.id, action: "blog.draft_generated" } });
+  const silent = await stuckIdeas(ws.id);
+  check("free to write and nothing written for a week: said", silent?.n === 5 && /no article for a week/.test(silent.why), silent);
+} finally {
+  await db.workspace.delete({ where: { id: ws.id } });
+  await db.$disconnect();
+}
+console.log(`${n - bad}/${n} passed`);
+process.exit(bad ? 1 : 0);

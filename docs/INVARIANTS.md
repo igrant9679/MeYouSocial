@@ -872,12 +872,12 @@ before changing code in that area.
 ## ⚠ Ideas: drafting order, Not yet, stale flags, lane health (2026-11-01, audit Phase 5, growth part a)
 - **Priority is the lever** (E-IDE-08): `DRAFT_ORDER` (lib/idea-drafting.ts) — highest `priority` first, unscored last, then
   the longest-waiting — is what the autopilot and Auto-draft approved use; the board numbers approved articles the same way
-  ("next to draft", "#2 to draft"; a site change takes no place). Discovery's `ideationCells` sorts emptiest-first WEIGHTED by
+  ("next in line", "#2 in line", with a day since 2026-12-31; a site change takes no place). Discovery's `ideationCells` sorts emptiest-first WEIGHTED by
   the Topic's priority (`open / (1 + priority)`), so a priority-2 Topic is kept three times as full as a priority-0 one.
 - **Not yet** (E-IDE-25): an approved article or social idea goes back to Discovered without being rejected (audited
   `ideas.snoozed` / `social.idea_snoozed`; a social idea's `approvedAt` is cleared).
 - **Stale triage** (E-IDE-23, lib/home.ts — so the Inbox AND the digest): the triage card adds "· N waiting more than a
-  week" (discovered and untouched 7+ days — `updatedAt`, so a "Not yet" restarts the clock); a WARN card "N approved ideas haven't been made in a week" names the drafting blocker when
+  week" (discovered and untouched 7+ days — `updatedAt`, so a "Not yet" restarts the clock); a WARN card "N approved ideas aren't being made" (since 2026-12-31 only `stuckIdeas`, "An approved idea says when its turn comes") names the drafting blocker when
   there is one. ⚠ An article idea keeps no approval time — its `updatedAt` stands in (any edit resets it).
 - **Lane health** (E-IDE-20, lib/lane-health.ts) in each Topic lane's header: last idea, approval rate (approved / drafted /
   merged out of all decided), articles published + social posts sent under the Topic, and the 7+-day backlog in amber.
@@ -6882,3 +6882,16 @@ invites a statistic from memory. Now `flagBatch` (`lib/caption-studio/generate.t
 - When a caption stays behind, the person lands on the batch, not on the list the others went to.
 - The draft buttons (`draftFieldAction`) and Tailor per network return the same (`adds`, `added`) and only show it: a person accepts each proposal. ⚠ A made-up figure accepted into Brand is worse than one in a post, since every later check then takes it for what the company says.
 - A new button that proposes AI text calls `claimsOf` on it.
+
+## ⚠ An approved idea says when its turn comes (2026-12-31, the owner's "How could this be better for the people who use it?")
+
+The engine writes a set number a week, so most approved ideas simply wait. The board called all of them "Stalled", the Inbox warned about any older than a week,
+and nobody could see when one would be written: a warning that is always on is one people stop reading. Now each has its place in line and, where a weekly number
+is set, a day. The rule is pure in `lib/idea-turns.ts` (`npm run eval:idea-turns`); the reads are in `lib/idea-turns-run.ts` (`npm run eval:idea-turns-db`, a throwaway database).
+
+- ⚠ A `Blocker` with `pace` is the engine going on by itself from `pace.from` (this week's number reached, today's AI runs used). Everything that calls an idea held asks `isHeld`. A dial that is off is looked at BEFORE the day's runs, or it reads as pace.
+- `turnTimes` plays the engine's own rule forward: at most the weekly number in any rolling 7 days. No weekly number for articles means a place and no day. Never promise a day the engine doesn't keep to.
+- The line is the engine's own: `DRAFT_ORDER` for articles, `SOCIAL_LINE` / `SOCIAL_ORDER` for posts, both less what is resting (`notResting`). A new step or order changes there, never beside it.
+- The Inbox (`stuckIdeas`) counts: old ideas of a held format, old ideas of a format free to write that wrote nothing for a week (a fault), changes on the live site, and ideas the engine gave up on.
+- The day is when the text is written, never when it goes out, and the words say "about".
+- What waits in Engage (`lib/social/replies-waiting.ts`) counts messages and comments apart. ⚠ The 24-hour limit is said only for Facebook and Instagram messages that still have time; a comment has none.

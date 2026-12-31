@@ -14,7 +14,9 @@ import { ideaChange } from "@/lib/idea-drafting";
 import { IdeaClaims } from "@/components/IdeaClaims";
 import { ideaSaysOne } from "@/lib/idea-claims-run";
 import { triedIdeas } from "@/lib/idea-tries-run";
-import { draftingBlockers } from "@/lib/idea-blockers";
+import { draftingBlockers, isHeld } from "@/lib/idea-blockers";
+import { ideaLines } from "@/lib/idea-turns-run";
+import { turnText } from "@/lib/idea-turns";
 import { IdeaTried } from "@/components/IdeaTried";
 import { formatDay } from "@/lib/zoned-dates";
 import { requestNow } from "@/lib/request-time";
@@ -50,7 +52,13 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
   const bare = await ideaSaysOne(workspace.id, "article", idea.id);
   const open = idea.status === "discovered" || idea.status === "approved";
   const tried = open ? (await triedIdeas(workspace.id, [{ id: idea.id, title: idea.title, why: idea.angle }])).get(idea.id) : undefined;
-  const engine = !!tried && idea.status === "approved" && !(await draftingBlockers(workspace.id)).article;
+  const blockers = idea.status === "approved" ? await draftingBlockers(workspace.id) : null;
+  const engine = !!tried && !!blockers && !isHeld(blockers.article);
+  // Its place in the engine's line, and about when it's written (lib/idea-turns.ts).
+  const now = new Date(requestNow());
+  const line = blockers ? (await ideaLines(workspace.id, blockers, now)).article : null;
+  const place = line?.running ? line.turns.get(idea.id) : undefined;
+  const held = blockers && isHeld(blockers.article) ? blockers.article : null;
   const post = linked.find((p) => p.id === idea.postId) ?? null;
   const refreshOf = linked.find((p) => p.id === idea.refreshPostId) ?? null;
   const field = "w-full mt-0.5 border border-[var(--line-2)] rounded-lg px-2 py-1 text-xs";
@@ -84,7 +92,7 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
       {bare && <div className="mb-4"><IdeaClaims format="article" id={idea.id} {...bare} editor={editor} sources={evidenceCount(idea.evidence) > 0} /></div>}
 
       {tried && (
-        <IdeaTried tried={tried} now={new Date(requestNow())} engine={engine} day={(d) => formatDay(d, tz)} what="article">
+        <IdeaTried tried={tried} now={now} engine={engine} day={(d) => formatDay(d, tz)} what="article">
           {editor && (
             <form action={draftFromIdeaAction}>
               <input type="hidden" name="id" value={idea.id} />
@@ -96,6 +104,7 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
 
       <IdeaFacts facts={[
         { label: "Status", value: <>{idea.status}{idea.status === "rejected" && isRejectReason(idea.rejectReason) ? ` — ${REJECT_REASONS[idea.rejectReason]}` : ""}</> },
+        ...(place ? [{ label: "Its turn", value: <span data-idea-turn>{turnText(place, now, (d) => formatDay(d, tz))}</span> }] : held ? [{ label: "Its turn", value: <span data-idea-turn>{held.text}</span> }] : []),
         { label: "Came from", value: <>{SOURCE_LABEL[idea.source] ?? idea.source}{idea.sourceVideo && <> — <Link href={`/intel/videos/${idea.sourceVideo.id}`} className="underline">{idea.sourceVideo.title}</Link></>}</> },
         { label: "Topic", value: idea.topic?.name ?? <span className="text-[var(--mute)]">none</span> },
         ...(idea.keyword ? [{ label: "Keyword", value: idea.keyword }] : []),

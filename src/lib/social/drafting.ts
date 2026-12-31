@@ -19,6 +19,7 @@ import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, settleInvented } from "@/lib/draft-claims";
 import { ideaVouches } from "@/lib/idea-claims";
 import { notResting, recordTry } from "@/lib/idea-tries-run";
+import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
 /**
@@ -58,10 +59,8 @@ export async function draftSocialIdeasForWorkspace(workspaceId: string): Promise
   if (thisWeek >= target) return false;
 
   const waiting = await db.socialIdea.findMany({
-    // An article's share is written by its own path the moment it's made (lib/social/article-share.ts), never by the
-    // weekly sweep — not even in the instant between the two.
-    where: { workspaceId, status: "approved", socialPostId: null, source: { not: "share" } },
-    orderBy: [{ priority: "desc" }, { approvedAt: "asc" }, { createdAt: "asc" }],
+    where: { workspaceId, ...SOCIAL_LINE },
+    orderBy: SOCIAL_ORDER,
     include: IDEA_INCLUDE,
     take: 100,
   });

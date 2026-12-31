@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-idea-turns",
+    date: "2026-12-31",
+    title: "See when each approved idea will be written",
+    body: "An approved idea now shows its place in line and about which day the engine writes it. The Stalled chip and the Inbox only speak up for ideas that nothing is making, not for ideas waiting their turn.",
+    href: "/ideas",
+    cta: "Open Ideas",
+  },
+  {
     id: "2026-12-31-caption-claims",
     date: "2026-12-31",
     title: "A caption that states a figure nobody gave waits for you",

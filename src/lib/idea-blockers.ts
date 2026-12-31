@@ -16,11 +16,42 @@ import { getModes, isGloballyPaused } from "@/lib/governance";
  * Draft now always works regardless; these say when it is the only way.
  */
 /** Why, and where to change it (E-IDE-05) — no link when nothing in the app does. */
-export type Blocker = { text: string; href?: string };
+export type Blocker = {
+  text: string;
+  href?: string;
+  /** Not a fault: this week's number (or today's AI runs) is reached, and the engine goes on by itself from `from`. */
+  pace?: { from: Date };
+};
 export type DraftingBlockers = { article: Blocker | null; social: Blocker | null };
 const AUTOMATION = "/setup/automation";
 
 const WEEK_MS = 7 * 86_400_000;
+
+/** Really held: the ideas of this format wait for a person, not for their turn (lib/idea-turns.ts). */
+export const isHeld = (b: Blocker | null): boolean => !!b && !b.pace;
+
+/** How many of each the engine writes in any 7 days. Null: no weekly number, so no day can be named. */
+export async function weeklyPace(workspaceId: string): Promise<{ article: number | null; social: number }> {
+  const [articles, posts] = await Promise.all([
+    getSetting("autopilot:weekly_articles", workspaceId).catch(() => ""), getSetting("social:autogen_weekly", workspaceId).catch(() => ""),
+  ]);
+  const a = parseInt(articles, 10);
+  return { article: Number.isFinite(a) && a > 0 ? a : null, social: Math.min(50, Math.max(1, parseInt(posts, 10) || 5)) };
+}
+
+/** When the oldest of the last week's `perWeek` leaves the 7 days: the next may be written then. */
+async function reached(workspaceId: string, action: string, perWeek: number): Promise<Date | null> {
+  const last = await db.auditLog.findMany({ where: { workspaceId, action, createdAt: { gte: new Date(Date.now() - WEEK_MS) } }, orderBy: { createdAt: "desc" }, take: perWeek, select: { createdAt: true } });
+  return last.length < perWeek ? null : new Date(last[perWeek - 1].createdAt.getTime() + WEEK_MS);
+}
+
+/** Midnight in the posting time zone, when the day's AI runs start again. */
+async function tomorrow(workspaceId: string): Promise<Date> {
+  const { getPostingTimeZone, zonedParts, zonedTimeToUtc } = await import("@/lib/social/slots");
+  const tz = await getPostingTimeZone(workspaceId);
+  const z = zonedParts(new Date(Date.now() + 86_400_000), tz);
+  return zonedTimeToUtc(z.year, z.month, z.day, 0, 0, tz);
+}
 
 export async function draftingBlockers(workspaceId: string): Promise<DraftingBlockers> {
   if (process.env.AUTOPILOT === "off") {
@@ -39,16 +70,17 @@ export async function draftingBlockers(workspaceId: string): Promise<DraftingBlo
   const { generationsToday, DAILY_AI_BUDGET } = await import("@/lib/blog-autopilot");
   const [modes, used] = await Promise.all([getModes(workspaceId), generationsToday(workspaceId)]);
   const unattended = (m: string) => m === "assisted" || m === "auto";
-  const budget = used >= DAILY_AI_BUDGET ? { text: `Today's ${DAILY_AI_BUDGET} unattended AI runs are used, so drafting resumes tomorrow — or use Draft now.` } : null;
+  const pace = await weeklyPace(workspaceId);
+  const budget: Blocker | null = used >= DAILY_AI_BUDGET ? { pace: { from: await tomorrow(workspaceId) }, text: `Today's ${DAILY_AI_BUDGET} unattended AI runs are used, so drafting resumes tomorrow — or use Draft now.` } : null;
 
   let article: Blocker | null = null;
   if (!unattended(modes.blog_drafting)) article = { text: "Article drafting is manual (Settings → Automation), so approved ideas wait for Draft now.", href: AUTOMATION };
   else if (budget) article = budget;
   else {
-    const weekly = parseInt(await getSetting("autopilot:weekly_articles", workspaceId).catch(() => ""), 10);
-    if (Number.isFinite(weekly) && weekly > 0) {
-      const done = await db.auditLog.count({ where: { workspaceId, action: "blog.draft_generated", createdAt: { gte: new Date(Date.now() - WEEK_MS) } } });
-      if (done >= weekly) article = { text: `This week's ${weekly} article${weekly === 1 ? " is" : "s are"} drafted; the next waits for the rolling week — or use Draft now.`, href: AUTOMATION };
+    const weekly = pace.article;
+    if (weekly) {
+      const from = await reached(workspaceId, "blog.draft_generated", weekly);
+      if (from) article = { pace: { from }, text: `This week's ${weekly} article${weekly === 1 ? " is" : "s are"} drafted; the next waits for the rolling week — or use Draft now.`, href: AUTOMATION };
     }
   }
 
@@ -58,7 +90,6 @@ export async function draftingBlockers(workspaceId: string): Promise<DraftingBlo
     getSetting("social:source", workspaceId).catch(() => ""),
   ]);
   if (!unattended(modes.social)) social = { text: "Social is manual (Settings → Automation), so approved social ideas wait for Draft now.", href: AUTOMATION };
-  else if (budget) social = budget;
   else if (source.trim() === "rotation") social = { text: "Social posts come from Topic rotation on this workspace, not from these ideas — use Draft now." };
   else if (autogen !== "true") social = { text: "Social drafting is switched off (Settings → Automation), so approved social ideas wait for Draft now.", href: AUTOMATION };
   else {
@@ -67,9 +98,11 @@ export async function draftingBlockers(workspaceId: string): Promise<DraftingBlo
     if (engineTargets(accounts, await pictureWillCome(workspaceId)).length === 0) {
       social = { text: "No connected account can take a post the engine writes: the others need a picture, and no picture will be made — connect another account, or set up images under Settings → Keys.", href: "/setup/connections" };
     } else {
-      const target = Math.min(50, Math.max(1, parseInt(await getSetting("social:autogen_weekly", workspaceId).catch(() => ""), 10) || 5));
-      const done = await db.auditLog.count({ where: { workspaceId, action: "social.post_generated", createdAt: { gte: new Date(Date.now() - WEEK_MS) } } });
-      if (done >= target) social = { text: `This week's ${target} social post${target === 1 ? " is" : "s are"} written; the next waits for the rolling week — or use Draft now.`, href: AUTOMATION };
+      // The day's AI runs are looked at last: a dial that is off must never read as the engine's own pace.
+      const target = pace.social;
+      const from = await reached(workspaceId, "social.post_generated", target);
+      if (budget) social = budget;
+      else if (from) social = { pace: { from }, text: `This week's ${target} social post${target === 1 ? " is" : "s are"} written; the next waits for the rolling week — or use Draft now.`, href: AUTOMATION };
     }
   }
   return { article, social };
