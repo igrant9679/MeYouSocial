@@ -56,6 +56,7 @@ export const FOR_READERS: Record<string, boolean> = {
   "article.take_out": false, // takes sentences away; the article keeps its own language
   "article.answers": false, // copies the company's own words, in the language they are in
   "article.translate": false, // its own prompt names the language (lib/translate-text.ts)
+  "social.reply": false, // in the language of the person it answers
   "social.brand_check": false,
   "blog.brand_check": false,
   keywords: false,

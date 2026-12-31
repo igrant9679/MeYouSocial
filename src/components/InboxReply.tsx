@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Send, FileText, X, Clock } from "lucide-react";
+import { ReplyDraft } from "@/components/ReplyDraft";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatWindowLeft, WINDOW_WARN_MS, type SavedReply } from "@/lib/inbox-team-shared";
+import type { ReplyInput } from "@/lib/social/reply-draft-run";
 
 /**
  * The reply box in Engage.
@@ -39,6 +41,7 @@ export function InboxReply({
   draftTitle,
   savedReplies,
   windowClosesAt,
+  about,
 }: {
   /**
    * The send. OMIT IT to get a draft-only box — that is what an editor sees
@@ -68,6 +71,8 @@ export function InboxReply({
   savedReplies?: SavedReply[];
   /** ISO time the 24-hour DM window shuts — shown as a live countdown. */
   windowClosesAt?: string | null;
+  /** What is being answered: turns on "Write a reply". Omit it where nobody in particular is (a new comment on our post). */
+  about?: Pick<ReplyInput, "kind" | "id" | "accountId" | "commentId">;
 }) {
   const [text, setText] = useState(initialText ?? "");
   const box = useRef<HTMLTextAreaElement>(null);
@@ -149,13 +154,20 @@ export function InboxReply({
           )}
         </div>
       )}
+      {about && (
+        <ReplyDraft
+          about={about}
+          typed={text}
+          onUse={(t) => { setText(t); requestAnimationFrame(() => box.current?.focus()); }}
+        />
+      )}
       <textarea
         ref={box}
         name="message"
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={placeholder}
-        rows={3}
+        rows={about ? 5 : 3}
         className="w-full text-xs border border-[var(--line-2)] rounded-lg px-2 py-1.5 resize-y"
       />
       <div className="flex items-center gap-2 mt-1.5 flex-wrap">

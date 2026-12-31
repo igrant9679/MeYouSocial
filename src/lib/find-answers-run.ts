@@ -59,7 +59,7 @@ export async function knownPages(workspaceId: string, home: string): Promise<Pag
 }
 
 /** What the company already wrote down here: Brand's documents and products, and its experts' earlier answers. */
-async function writtenDown(workspaceId: string, questions: string): Promise<Source[]> {
+export async function writtenDown(workspaceId: string, questions: string): Promise<Source[]> {
   const [docs, facts, org, experts, { parseAnswers }] = await Promise.all([
     db.brandDocument.findMany({ where: { workspaceId, includeInContext: true, text: { not: null } }, orderBy: { updatedAt: "desc" }, select: { name: true, text: true }, take: 20 }),
     db.brandFact.findMany({ where: { workspaceId }, orderBy: { position: "asc" }, select: { title: true, detail: true, subject: true } }),

@@ -49,6 +49,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   "article.newsletter": "Newsletter emails from articles",
   keywords: "Keywords",
   "social.draft": "Social drafts",
+  "social.reply": "Reply drafts in Engage",
   "social.tailor": "Tailoring posts per network",
   "social.hashtags": "Hashtag suggestions",
   "social.headline": "Headlines on post images",

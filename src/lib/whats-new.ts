@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-reply-draft",
+    date: "2026-12-31",
+    title: "The AI can write the first version of a reply",
+    body: "In Engage, press Write a reply over the reply box. The AI reads the conversation, your Brand page, your documents and your saved replies, and suggests an answer to a message, a comment or a review. It names what it couldn't answer and what to check. Nothing is sent until you press Send.",
+    href: "/social/engage",
+    cta: "Open Engage",
+  },
+  {
     id: "2026-12-31-message-notices",
     date: "2026-12-31",
     title: "You are told when someone sends you a direct message",

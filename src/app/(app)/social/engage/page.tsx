@@ -466,6 +466,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       placeholder={`Reply to ${openConvo.participantName ?? "them"}…`}
                       savedReplies={savedReplies}
                       windowClosesAt={windowClosesAt(w.applies, w.lastInboundAt)?.toISOString() ?? null}
+                      about={{ kind: "dm", id: openConvo.id, accountId: openConvo.accountId }}
                     />
                   )}
                 </>
@@ -553,6 +554,8 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
               const mode = replyMode({ kind: "comment", admin: isAdmin, requireApproval, pending: !!pending, replied: false });
               const as = openPost.accountUsername ?? netLabel(openPost.platform);
               const answering: Record<string, string> = replyTo ? { commentId: replyTo.id, commentAuthor: replyTo.authorName ?? "" } : {};
+              // The AI answers a person: a new comment on our own post has nobody to answer.
+              const about = replyTo ? { kind: "comment" as const, id: openPost.id, accountId: openPost.accountId, commentId: replyTo.id } : undefined;
               const answerLine = replyTo && (
                 <p id="answer" className="text-xs m-0 scroll-mt-20" data-answering={replyTo.id}>
                   Answering <b>{replyTo.authorName ?? "this comment"}</b>: “{replyTo.message.slice(0, 90)}{replyTo.message.length > 90 ? "…" : ""}”{" "}
@@ -609,6 +612,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       placeholder={replyTo ? `Write an answer to ${replyTo.authorName ?? "them"} for an admin to approve…` : "Write a comment for an admin to approve…"}
                       publicNote={replyTo ? "posts publicly once approved, as an answer to this comment" : "posts publicly once approved, as a new comment on the post"}
                       savedReplies={savedReplies}
+                      about={about}
                     />
                   </>
                 );
@@ -625,6 +629,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                     // Which of the two it is: under one person's comment, or a new one on the post.
                     publicNote={replyTo ? "posts publicly under this comment" : "posts publicly as a new comment on the post, not under anyone's; press Answer on a comment for that"}
                     savedReplies={savedReplies}
+                    about={about}
                   />
                 </>
               );
@@ -680,6 +685,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                       asLabel={r.accountUsername ?? netLabel(r.platform)}
                       placeholder={`Reply to ${r.reviewerName ?? "this review"}…`}
                       publicNote="public, and shown under the review for as long as it stands"
+                      about={{ kind: "review", id: r.id, accountId: r.accountId }}
                     />
                   </>
                 )}

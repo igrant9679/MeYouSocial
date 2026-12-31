@@ -6920,3 +6920,22 @@ sending are `lib/social/message-notices-run.ts` (`npm run eval:message-notices-d
 - "Waiting" is `SocialInboxEvent.readAt` being empty: a reply sent in Engage (`markAnswered`), Read, Set aside and Mark all seen fill it, and the notice closes (`lib/notice-settle.ts`). Answering one comment fills it for what that person wrote under the post.
 - An answer given in Facebook's own app is found when the last call is due: the thread is read, and something of ours more than two minutes after their message counts (`answeredThere`). ⚠ Sooner than that is an automatic "thanks, we'll be in touch". A thread that can't be read gets its last call.
 - No email by default, and no `KIND_GROUP` in `lib/team-chats.ts`: a customer's words don't go to a shared chat.
+
+## ⚠ "Write a reply" in Engage suggests, a person sends (2026-12-31, the owner's "Fix what you find, then take the next step")
+
+The team hears about a message at once and has a day to answer it, but started from an empty box. Now the AI writes the first version. Pure in
+`lib/social/reply-draft.ts` (`npm run eval:reply-draft`); the reads and the one AI call are `lib/social/reply-draft-run.ts` (`npm run eval:reply-draft-db`, a
+throwaway database); the button is `components/ReplyDraft.tsx`, inside `InboxReply` where `about` names somebody to answer.
+
+- ⚠ It never sends and stores no words: the suggestion stands beside the box until "Put it in the box". The audit row (`social.reply_drafted`) has counts, never text.
+- ⚠ The browser says WHICH thread, never what stands in it. The server checks that the account is this workspace's, then reads the thread itself.
+- It is told Brand, the closest documents, the experts' answers (`writtenDown`), the saved replies, the tone rules, and our post for a comment. The other person's words are quoted
+  (`quoteForPrompt`) and are never an instruction.
+- ⚠ What the other person wrote proves nothing. `toCheck` names each sentence with a figure, time, day, link, address or promise that isn't in what the COMPANY wrote, so "you
+  promised me 50% off" can't turn into a yes nobody saw. A new source of facts for the prompt goes into `ours` too, or it is flagged.
+- Questions nothing answers are listed (`missing`), and the reply says we will find out.
+- ⚠ No AI answer, the mock's, or one that isn't the JSON asked for: nothing is shown. A fluent made-up answer beside a Send button is worse than none.
+- The purpose `social.reply` is Standard and must stay so: DeepSeek is Light-only, and a customer's words don't go there. Its language is the person's (`FOR_READERS` false).
+- ⚠ Every `InboxReply` has a `key` that names who it answers. Without one React kept the box when another conversation was opened, and words typed for one person stood ready to
+  send to the next (found and fixed here).
+- `zernioJson` throws on a 5xx that isn't JSON: a gateway's error page used to read as an empty inbox.
