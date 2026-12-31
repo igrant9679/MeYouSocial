@@ -143,7 +143,7 @@ export async function ReportSchedules({ workspaceId, reportKey, admin }: { works
                       <input type="hidden" name="id" value={s.id} />
                       <SubmitButton className="btn sm">{s.enabled ? <><Pause className="w-3 h-3" /> Pause</> : <><Play className="w-3 h-3" /> Resume</>}</SubmitButton>
                     </form>
-                    <DeleteButton kind="reportSchedule" id={s.id} name="report schedule" returnTo={`/reports/${reportKey}`} label="Remove" className="btn sm" />
+                    <DeleteButton kind="reportSchedule" id={s.id} name="this report schedule" returnTo={`/reports/${reportKey}`} label="Remove" verb="Remove" className="btn sm" />
                     <details className="w-full mt-1">
                       <summary className="cursor-pointer text-[var(--mute)]">Change</summary>
                       <div className="mt-2">

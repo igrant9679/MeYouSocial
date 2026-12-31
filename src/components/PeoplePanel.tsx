@@ -207,7 +207,7 @@ export async function PeoplePanel({ workspaceId, workspaceName, returnTo }: { wo
                           <button type="submit" className="btn sm" title="Back with the role they had">Reinstate</button>
                         </form>
                       )}
-                      <DeleteButton kind="membership" id={m.id} name={m.user.email} returnTo={returnTo} label="Remove" />
+                      <DeleteButton kind="membership" id={m.id} name={m.user.email} returnTo={returnTo} label="Remove" verb="Remove" />
                     </div>
                   </td>
                 </tr>
@@ -237,7 +237,7 @@ export async function PeoplePanel({ workspaceId, workspaceName, returnTo }: { wo
                   <button type="submit" className="btn sm" title="Email it again; the link gets seven more days">Resend</button>
                 </form>
                 <CopyButton text={`${origin}/invitations/${inv.token}`} label="Copy link" />
-                <DeleteButton kind="invitation" id={inv.id} name={inv.email} returnTo={returnTo} label="Revoke invite" />
+                <DeleteButton kind="invitation" id={inv.id} name={`the invitation for ${inv.email}`} returnTo={returnTo} label="Revoke invite" verb="Revoke" />
                 {/* The join link, selectable so it can be passed along by hand when
                     the email can't deliver. Deliberately NOT an <a>: clicking one
                     would walk the ADMIN into the accept flow as the wrong user. */}

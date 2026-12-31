@@ -47,7 +47,7 @@ export default async function ChatThreadPage({ params }: { params: Promise<{ id:
               <span className="w-12 h-12 rounded-2xl grid place-items-center mx-auto mb-3" style={{ background: "var(--violet-soft)", color: "var(--violet-on)" }}>
                 <MessageCircle className="w-6 h-6" />
               </span>
-              <p className="text-sm text-[var(--mute)]">Ask anything about your niche, paste a YouTube URL to analyze, or say <i className="font-mono">turn this into a script</i> to spin up a Canvas.</p>
+              <p className="text-sm text-[var(--mute)]">Ask anything about your niche, paste a YouTube URL to analyze, or say <i className="font-mono">turn this into a script</i> to start one.</p>
             </div>
           )}
           {chat.messages.map((m) => (
@@ -105,7 +105,7 @@ export default async function ChatThreadPage({ params }: { params: Promise<{ id:
             </span>
             <div className="flex-1">
               <div className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Linked script</div>
-              <div className="text-sm font-semibold">Open in Canvas →</div>
+              <div className="text-sm font-semibold">Open the script →</div>
             </div>
           </Link>
         )}
@@ -124,7 +124,7 @@ export default async function ChatThreadPage({ params }: { params: Promise<{ id:
               <li key={c.id} className="border-t border-[var(--line)] first:border-t-0 py-2 text-xs flex items-center gap-2">
                 <span className="font-mono uppercase text-micro tracking-wider px-1.5 py-0.5 rounded" style={{ background: "var(--accent-soft)", color: "var(--accent-on)" }}>{c.kind.replace("_", " ")}</span>
                 <span className="flex-1 min-w-0 truncate font-mono" title={c.ref.slice(0, 600)}>{contextName(c)}</span>
-                {editor && <DeleteButton kind="chatContext" id={c.id} name={contextName(c)} returnTo={`/chat/${chat.id}`} label="Take off" iconOnly warning={c.kind === "upload" ? "The AI no longer reads it in this chat. The file stays under the channel's Research." : "The AI no longer reads it in this chat."} />}
+                {editor && <DeleteButton kind="chatContext" id={c.id} name={contextName(c)} returnTo={`/chat/${chat.id}`} label="Take off" verb="Take off" iconOnly warning={c.kind === "upload" ? "The AI no longer reads it in this chat. The file stays under the channel's Research." : "The AI no longer reads it in this chat."} />}
               </li>
             ))}
           </ul>
@@ -142,7 +142,7 @@ export default async function ChatThreadPage({ params }: { params: Promise<{ id:
 
         <section className="card">
           <h2 className="font-mono text-sm font-bold mb-2">Tip</h2>
-          <p className="text-xs text-[var(--mute)]">Type <span className="font-mono bg-[var(--zebra)] px-1 rounded">turn this into a script</span> to spin up a Canvas with the conversation as context.</p>
+          <p className="text-xs text-[var(--mute)]">Type <span className="font-mono bg-[var(--zebra)] px-1 rounded">turn this into a script</span> and one is started with this conversation behind it.</p>
         </section>
       </aside>
     </div>

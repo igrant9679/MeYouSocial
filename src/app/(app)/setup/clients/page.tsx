@@ -215,7 +215,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             )}
 
             <div className="border-t border-[var(--line)] pt-3">
-              <DeleteButton kind="clientPage" id={cur.id} name={cur.name} label="Remove this client" returnTo={clientsHref()} warning="Their link stops working and nothing more is emailed to them. What they answered stays in the audit log." />
+              <DeleteButton kind="clientPage" id={cur.id} name={cur.name} label="Remove this client" verb="Remove" returnTo={clientsHref()} warning="Their link stops working and nothing more is emailed to them. What they answered stays in the audit log." />
             </div>
           </section>
         </div>
