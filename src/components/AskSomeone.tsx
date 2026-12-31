@@ -71,15 +71,18 @@ export function AskSomeone({ postId, title, questions, asked, admin, origin, bac
   );
 }
 
-/** Over a box that a colleague filled in through the link. */
+/** Over a box with words waiting in it: whose they are, or which page of ours they were copied from. */
 export function SentBy({ sent, timeZone }: { sent: Suggested; timeZone: string }) {
   const when = new Date(sent.at);
+  const day = Number.isNaN(when.getTime()) ? "" : ` on ${formatDay(when, timeZone)}`;
   return (
-    <span className="text-2xs flex flex-col gap-0.5" data-sent-by>
-      <span style={{ color: "var(--amber-on)" }}>
-        {sent.by} sent this{Number.isNaN(when.getTime()) ? "" : ` on ${formatDay(when, timeZone)}`}. Read it before you save; you can change it.
+    <span className="text-2xs flex flex-col gap-0.5" data-sent-by={sent.found ? "found" : "person"}>
+      <span className="break-words" style={{ color: "var(--amber-on)" }}>
+        {sent.found
+          ? <>Copied from {sent.url ? <a href={sent.url} target="_blank" rel="noopener noreferrer" className="underline">{sent.by}</a> : sent.by}{day}. Check that it answers the question and is still true; you can change it.</>
+          : <>{sent.by} sent this{day}. Read it before you save; you can change it.</>}
       </span>
-      {sent.before?.map((b, i) => <span key={i} className="text-[var(--mute)] whitespace-pre-wrap break-words" data-sent-before>{b.by} wrote before: “{b.a}”</span>)}
+      {sent.before?.map((b, i) => <span key={i} className="text-[var(--mute)] whitespace-pre-wrap break-words" data-sent-before>{b.found ? `From ${b.by}` : `${b.by} wrote before`}: “{b.a}”</span>)}
     </span>
   );
 }

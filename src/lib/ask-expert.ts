@@ -15,8 +15,10 @@ export const ASK_DAYS = [7, 14, 30] as const;
 export const NAME_MAX = 80;
 export const ANSWER_MAX = 2_000;
 
-/** `before`: what earlier people sent for the same question, kept so that asking a second person loses nothing. */
-export type Suggested = { a: string; by: string; at: string; before?: { a: string; by: string }[] };
+/** `found`: words from the company's own page or document (lib/find-answers.ts), `by` naming it, not a person's answer. */
+type Said = { a: string; by: string; found?: true; url?: string };
+/** `before`: what was there earlier for the same question, kept so that asking a second person loses nothing. */
+export type Suggested = Said & { at: string; before?: Said[] };
 const BEFORE_MAX = 3;
 /** The open link for an article's questions. `since`: it asks only what was open when it was made. */
 export type Asked = { id: string; name: string; since: Date; until: Date; views: number };
@@ -33,6 +35,8 @@ export function parseQuestions(raw: string): FindingQuestion[] {
   }
 }
 
+const said = (s: Said): Said => ({ a: s.a, by: s.by, ...(s.found === true ? { found: true as const } : {}), ...(s.found === true && typeof s.url === "string" && /^https?:\/\//i.test(s.url) ? { url: s.url } : {}) });
+
 /** One entry per question, null where nothing was sent. */
 export function readSuggested(raw: string | null | undefined, questions: number): (Suggested | null)[] {
   let v: unknown = null;
@@ -41,8 +45,8 @@ export function readSuggested(raw: string | null | undefined, questions: number)
   return Array.from({ length: questions }, (_, i) => {
     const s = list[i];
     if (!s || typeof s.a !== "string" || !s.a.trim() || typeof s.by !== "string") return null;
-    const before = (Array.isArray(s.before) ? s.before : []).filter((b) => typeof b?.a === "string" && typeof b.by === "string").slice(-BEFORE_MAX);
-    return { a: s.a, by: s.by, at: typeof s.at === "string" ? s.at : "", ...(before.length ? { before } : {}) };
+    const before = (Array.isArray(s.before) ? s.before : []).filter((b) => typeof b?.a === "string" && typeof b.by === "string").map(said).slice(-BEFORE_MAX);
+    return { ...said(s as Said), at: typeof s.at === "string" ? s.at : "", ...(before.length ? { before } : {}) };
   });
 }
 
@@ -59,24 +63,31 @@ export function addSuggested(raw: string | null, answers: string[], by: string, 
     const a = cleanAnswer(answers[i]);
     if (!a) return s;
     any = true;
-    const before = s ? [...(s.before ?? []), { a: s.a, by: s.by }].slice(-BEFORE_MAX) : [];
+    const before = s ? [...(s.before ?? []), said(s)].slice(-BEFORE_MAX) : [];
     return { a, by, at, ...(before.length ? { before } : {}) };
   });
   return any ? JSON.stringify(out) : null;
 }
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+/** The waiting words a saved answer is, while it is as it came. */
+export const sameAs = (suggested: Suggested | null, saved: string): Said | null =>
+  (suggested ? [suggested, ...(suggested.before ?? [])] : []).find((s) => flat(s.a) === flat(saved)) ?? null;
 /** Whose words a saved answer is: the colleague's while it is as they sent it, else the person's who saved it. */
 export function saidBy(suggested: Suggested | null, saved: string): string | null {
-  return (suggested ? [suggested, ...(suggested.before ?? [])] : []).find((s) => flat(s.a) === flat(saved))?.by ?? null;
+  const s = sameAs(suggested, saved);
+  return s && !s.found ? s.by : null;
 }
+
+/** Who has answered and waits to be read: a person's answer, never words from a page. */
+export const answeredBy = (sent: (Suggested | null)[]): string | null => sent.find((s) => s && !s.found)?.by ?? null;
 
 /** When the newest of these was sent, "" for none: what a form knew when it was drawn. */
 export const lastSent = (sent: (Suggested | null)[]): string => sent.reduce((last, s) => (s && s.at > last ? s.at : last), "");
 
 /** Answers that were sent but not saved as they were, or came once the question was closed: shown on its card, so none is lost. */
 export const notSaved = (sent: (Suggested | null)[], saved: string[]): Suggested[] =>
-  sent.flatMap((s, i) => (s && flat(s.a) !== flat(saved[i] ?? "") ? [s] : []));
+  sent.flatMap((s, i) => (s && !s.found && flat(s.a) !== flat(saved[i] ?? "") ? [s] : []));
 
 /** The message to copy, in the admin's own voice: they send it from their own mail or chat. */
 export function askMessage(i: { name: string; title: string; url: string; until: string; questions: number }): string {

@@ -671,6 +671,8 @@ model BlogFinding {
   // Sent by someone outside through a link: JSON ({a, by, at} | null)[], one per question. Shown in the boxes, never used
   // until an editor saves them (lib/ask-expert.ts).
   suggested    String?
+  // the last look through the company's own pages and documents for an answer: JSON Looked (lib/find-answers.ts)
+  looked       String?
   status       String    @default("open") // open | answered | applied | added | dismissed
   reason       String?   // dismiss reason, or why weaving is pending
   fingerprint  String

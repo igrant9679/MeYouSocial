@@ -74,6 +74,8 @@ export type InboxQuestion = {
   questions: FindingQuestion[];
   /** What a colleague sent through a link, one per question (lib/ask-expert.ts). */
   suggested: (Suggested | null)[];
+  /** The last look through the company's own pages and documents (lib/find-answers.ts), as stored. */
+  looked: string | null;
   createdAt: Date;
 };
 
@@ -272,7 +274,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const questions: InboxQuestion[] = openFindings.map((f) => {
     let qs: FindingQuestion[] = [];
     try { qs = JSON.parse(f.questions) as FindingQuestion[]; } catch { qs = []; }
-    return { findingId: f.id, postId: f.post.id, postTitle: f.post.title, title: f.title, detail: f.detail, questions: qs, suggested: readSuggested(f.suggested, qs.length), createdAt: f.createdAt };
+    return { findingId: f.id, postId: f.post.id, postTitle: f.post.title, title: f.title, detail: f.detail, questions: qs, suggested: readSuggested(f.suggested, qs.length), looked: f.looked, createdAt: f.createdAt };
   });
 
   // ── Images a person has to look at ──────────────────────────────────────

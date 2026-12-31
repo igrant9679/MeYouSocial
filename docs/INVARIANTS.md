@@ -6610,3 +6610,20 @@ is the pure half (`npm run eval:ask-expert`), `lib/ask-expert-data.ts` the rest 
 - The link counts as opened when the page runs in a browser (`openedLinkAction`): a chat's preview fetches it and isn't a person.
 - ⚠ A card's Dismiss is never inside its answer form (`FindingCards.tsx`): a nested form is dropped, and Dismiss then sent the answers.
 - A new reader of `ShareLink` names the kinds it takes. `article-questions` opens at `/q` only.
+
+## ⚠ An article's questions are looked up in the company's own pages first (2026-12-31, the owner's "What's the next enhancement? Choose it yourself and build it")
+
+Under the open questions, in the Inbox and in Improve it: **Look in our pages and documents** (`LookForAnswers.tsx`; Elsie's `look_for_answers`).
+`lib/find-answers.ts` is the pure half (`npm run eval:find-answers`), `lib/find-answers-run.ts` the rest (`eval:find-answers-db`, a throwaway
+database with stand-ins for the web and the AI).
+
+- ⚠ **A box gets the source's own words.** A passage that isn't letter for letter in the page or document it names is dropped
+  (`answersFrom`); the model picks, it never writes. The source is named over the box, with a link when it is a page.
+- ⚠ **Nothing is saved by it.** The words wait in `BlogFinding.suggested` with `found: true`; the question stays open until a person saves.
+- ⚠ **An article Publisher published is never read** (`BlogPost.publishedUrl`): that would be the writer quoting itself. Nor is a document
+  not ticked for the writing, nor any site but the one the workspace publishes to or measures (`ownSite`; never the last site audited).
+- ⚠ **Found words are not a person's answer.** Whoever asks "has someone answered?" uses `answeredBy`, never `suggested.find(Boolean)`. Saved
+  unchanged they are kept as "(from <page>)", name no Experts profile, and the writer is told they are a fact and not an experience.
+- A waiting answer is never replaced: only empty boxes are filled, and the row is read again after the look (someone may have answered).
+- `AnswerBox` keeps what a person is typing: words that arrive meanwhile are offered under the box, never put in it.
+- It runs on a person's press only, one AI call per article. `BlogFinding.looked` keeps what the last look read, found or couldn't do.

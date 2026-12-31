@@ -6,7 +6,7 @@ import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { sanitizeRichHtml, unwrapBlockParagraphs } from "@/lib/richtext";
 import { INTAKE_IDS, parseAnswers, selectSmeProfile } from "@/lib/sme";
 import { cleanTitle } from "@/lib/list-marker";
-import { cleanAnswer, lastSent, readSuggested, saidBy } from "@/lib/ask-expert";
+import { cleanAnswer, readSuggested, sameAs, saidBy } from "@/lib/ask-expert";
 
 /**
  * Optimize → "Address these" (One-Loop redesign, step 1).
@@ -360,7 +360,8 @@ export async function answerFindingCore(
   const pairs = questions
     .map((q, i) => {
       const a = cleanAnswer(answers[i]);
-      return { ...q, a, by: saidBy(sent[i], a) };
+      const same = sameAs(sent[i], a);
+      return { ...q, a, by: same && !same.found ? same.by : null, from: same?.found ? same.by : null };
     })
     .filter((p) => p.a.length > 0);
   if (pairs.length === 0) return { ok: false, reason: "no answers given" };
@@ -400,7 +401,7 @@ export async function answerFindingCore(
   }
   const bank = parseAnswers(profile.answers);
   for (const p of pairs) {
-    const line = `On “${post.title.slice(0, 80)}” — ${p.q}${p.by ? ` (answered by ${p.by})` : ""}\n${p.a}`;
+    const line = `On “${post.title.slice(0, 80)}” — ${p.q}${p.by ? ` (answered by ${p.by})` : p.from ? ` (from ${p.from})` : ""}\n${p.a}`;
     bank[p.intakeId] = bank[p.intakeId] ? `${bank[p.intakeId]}\n\n${line}` : line;
   }
   await db.smeProfile.update({ where: { id: profile.id }, data: { answers: JSON.stringify(bank), version: profile.version + 1 } });
@@ -411,11 +412,11 @@ export async function answerFindingCore(
     action: "blog.finding_answered",
     entityType: "blog_post",
     entityId: post.id,
-    meta: { findingId: finding.id, answers: pairs.length, profileId: profile.id, intakeIds: pairs.map((p) => p.intakeId), by: [...new Set(pairs.flatMap((p) => p.by ?? []))] },
+    meta: { findingId: finding.id, answers: pairs.length, profileId: profile.id, intakeIds: pairs.map((p) => p.intakeId), by: [...new Set(pairs.flatMap((p) => p.by ?? []))], from: [...new Set(pairs.flatMap((p) => p.from ?? []))] },
   });
 
   const woven = await weaveFindingCore(workspaceId, finding.id);
-  const unread = sent.find((s, i) => s && s.at > seen && !saidBy(s, cleanAnswer(answers[i])))?.by ?? null;
+  const unread = sent.find((s, i) => s && !s.found && s.at > seen && !saidBy(s, cleanAnswer(answers[i])))?.by ?? null;
   return { ok: true, woven, unread };
 }
 
@@ -441,6 +442,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
       "You add the author's first-hand experience to a blog article. Given the article, a finding, and the author's own answers, write the passage that resolves the finding: two to five sentences of HTML (<p>, optionally one <h3>) in the article's voice — first person plural unless the answers are clearly personal. " +
       "Use ONLY facts in the answers; no numbers, names, tools or outcomes that are not in them. " +
       "An answer marked as a colleague's is that person's experience, not the author's: tell it as the team's or a colleague's, never as the author's own \"I\". " +
+      "An answer marked as from the company's own page is a fact the company states, not anyone's experience: say it plainly, in your own words. " +
       'Respond ONLY with JSON: {"proposal": string, "anchor": string} — anchor is the exact text of the existing h2 the passage belongs after, or "" for the end.',
     messages: [{
       role: "user",
@@ -448,7 +450,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
         `Article: "${post.title}"`,
         `Finding: ${finding.title}${finding.detail ? ` — ${finding.detail}` : ""}`,
         headings.length ? `Existing h2 headings: ${headings.join(" | ")}` : null,
-        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${saidBy(sent[i], answers[i]) ? " (a colleague's)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
+        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${sameAs(sent[i], answers[i])?.found ? " (from the company's own page)" : saidBy(sent[i], answers[i]) ? " (a colleague's)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
         `Article text:\n${stripTags(post.body).slice(0, 2500)}`,
       ].filter(Boolean).join("\n\n"),
     }],

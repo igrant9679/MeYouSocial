@@ -87,7 +87,8 @@ export function excerptFor(text: string, claim: string, max = EXCERPT): string {
   return best.map((p) => p.text.trim()).join("\n[…]\n").slice(0, max);
 }
 
-const plain = (s: string) => s.toLowerCase().replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|\\]/g, "").replace(/[“”„«»]/g, '"').replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/\s+/g, " ").trim();
+/** Text as it is compared: no Markdown, one kind of quote and dash, single spaces, lower case. */
+export const plain = (s: string) => s.toLowerCase().replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|\\]/g, "").replace(/[“”„«»]/g, '"').replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/\s+/g, " ").trim();
 
 /** The figures in a claim, as digits: "1,200" and "1200" are the same one. */
 export function figuresIn(s: string): string[] {

@@ -1,5 +1,6 @@
 import { slugOf } from "@/lib/writing-language";
 import { db } from "@/lib/db";
+import { answeredBy, readSuggested } from "@/lib/ask-expert";
 import { writeAudit } from "@/lib/governance";
 import { APP_GUIDE, appGuide } from "@/lib/assistant/knowledge";
 import { OUTSIDE_MARK } from "@/lib/assistant/customer-brief";
@@ -158,8 +159,9 @@ export const TOOLS: Tool[] = [
       for (const p of inbox.socialPosts) push(`Approve or request changes on social post ${p.id} ("${p.text.slice(0, 60)}…") — approve_social_post / request_changes_social_post (admin). Page /social/approvals`);
       // The first eight, as this list always held (the Inbox now loads every question of the articles it lists).
       for (const q of inbox.questions.slice(0, 8)) {
-        const sent = q.suggested.find(Boolean);
-        if (sent) push(`Read what ${sent.by} answered to "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) and save it: only a person does, in the Inbox. Page /inbox?at=article:${q.postId}`);
+        const by = answeredBy(q.suggested);
+        if (by) push(`Read what ${by} answered to "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) and save it: only a person does, in the Inbox. Page /inbox?at=article:${q.postId}`);
+        else if (q.suggested.some(Boolean)) push(`Check the words found in the company's own pages for "${q.title}" in "${q.postTitle}" (finding ${q.findingId}) and save them, or answer it. Page /inbox?at=article:${q.postId}`);
         else push(`Answer the question "${q.title}" for "${q.postTitle}" (finding ${q.findingId}) — answer_finding or dismiss_finding. Page /blog/${q.postId}?open=improve`);
       }
       if (inbox.counts.questions > 8) push(`${inbox.counts.questions - 8} more open question(s) wait behind these — inbox_items lists more of them. Page /inbox?only=questions`);
@@ -296,7 +298,7 @@ export const TOOLS: Tool[] = [
         `${post.title} — status ${post.status}${overrideHolds(post) ? ` (checks OVERRIDDEN by an admin${stops.length ? `, but it still won't publish: ${stops.map((c) => c.label).join("; ")} — an override can't cover that` : ""})` : post.gateOverrideAt ? " (an admin's override no longer applies: the text changed after it)" : ""}`,
         `required failing: ${checks.filter((c) => c.required && !c.pass).map((c) => (c.id === "brand-rules" && c.detail ? `${c.label} (${c.detail})` : c.label)).join("; ") || "none"}`,
         `optional failing: ${checks.filter((c) => !c.required && !c.pass).map((c) => c.label).join("; ") || "none"}`,
-        `open findings: ${findings.map((f) => `${f.id} [${f.kind}] ${f.title}${f.suggested ? " (a colleague answered through a link: an editor reads it in the Inbox and saves it)" : ""}`).join("; ") || "none"}`,
+        `open findings: ${findings.map((f) => `${f.id} [${f.kind}] ${f.title}${answeredBy(readSuggested(f.suggested, 3)) ? " (a colleague answered through a link: an editor reads it in the Inbox and saves it)" : ""}`).join("; ") || "none"}`,
         `unverified claims: ${cites.map((c) => `${c.id}: "${c.claim.slice(0, 80)}"`).join("; ") || "none"}`,
       ].join("\n");
     },
@@ -815,6 +817,19 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "look_for_answers",
+    description: "Look for the answers to an article's open questions in the company's own website, its documents on Brand and its experts' earlier answers. The words found are copied into the question's boxes, where a person checks and saves them; it answers nothing by itself. Takes up to a minute.",
+    args: { articleId: "the article id" },
+    outside: "the company's own pages and documents",
+    async run(a, ctx) {
+      const { lookForAnswers } = await import("@/lib/find-answers-run");
+      const id = str(a.articleId, 40);
+      const r = await lookForAnswers(ctx.workspaceId, id, ctx.userId);
+      if (!r) return "no such article in this workspace";
+      return [r.line, ...r.found.map((f) => `Q: ${f.q}\n   "${f.a}" — ${f.by}`), `They wait in the boxes on /blog/${id}?open=improve for a person to check and save.`].join("\n");
+    },
+  },
+  {
     name: "answer_finding",
     description: "Answer a knowledge question on the person's behalf WITH THEIR WORDS (ask them first if you don't have the answer); it is woven in and banked to the Experts profile. Then the article advances if that was the last thing holding it.",
     args: { findingId: "the finding id", answers: "the answers, one per question, separated by ' || '; leave a place empty for a question they didn't answer" },
@@ -825,7 +840,7 @@ export const TOOLS: Tool[] = [
       if (!answers.some(Boolean)) return "refused: no answers given — ask the person";
       const f = await db.blogFinding.findFirst({ where: { id: str(a.findingId, 40), workspaceId: ctx.workspaceId }, select: { id: true, postId: true, suggested: true } });
       if (!f) return "no such finding";
-      if (f.suggested) return `refused: a colleague answered this through a link, and those answers have to be read first. The person reads and saves them at /blog/${f.postId}?open=improve`;
+      if (answeredBy(readSuggested(f.suggested, 3))) return `refused: a colleague answered this through a link, and those answers have to be read first. The person reads and saves them at /blog/${f.postId}?open=improve`;
       const [{ answerFindingCore }, { advanceIfReadyCore }] = await Promise.all([import("@/lib/blog-findings"), import("@/lib/blog-gates")]);
       const u = await db.user.findUnique({ where: { id: ctx.userId }, select: { id: true, name: true, email: true } });
       await answerFindingCore(ctx.workspaceId, f.id, answers, { id: ctx.userId, name: u?.name ?? null, email: u?.email ?? "" });

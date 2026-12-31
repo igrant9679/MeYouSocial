@@ -8,8 +8,10 @@ import {
   generateFindingsAction,
   weaveFindingAction,
 } from "@/app/actions/blog-findings";
+import { AnswerBox } from "@/components/AnswerBox";
+import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
-import { ANSWER_MAX, lastSent, notSaved, parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
+import { lastSent, notSaved, parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
 
 /**
  * The recommendation card — Optimize → "Address these". One shape for every
@@ -34,6 +36,7 @@ export type FindingRow = {
   questions: string;
   answers: string | null;
   suggested: string | null;
+  looked: string | null;
   createdAt: Date;
   status: string;
   reason: string | null;
@@ -132,7 +135,11 @@ export function FindingCards({
       )}
 
       {canEdit && (waiting.length > 0 || ask.asked) && (
-        <div className="mb-2">
+        <div className="mb-2 flex flex-col gap-2">
+          {waiting.length > 0 && (
+            <LookForAnswers postId={postId} looked={waiting.map((f) => f.looked)} timeZone={ask.timeZone}
+              left={waiting.reduce((n, f) => { const qs = parseQuestions(f.questions).length; return n + qs - readSuggested(f.suggested, qs).filter(Boolean).length; }, 0)} />
+          )}
           <AskSomeone postId={postId} questions={waiting.map((f) => ({ createdAt: f.createdAt, n: parseQuestions(f.questions).length }))} {...ask} />
         </div>
       )}
@@ -164,11 +171,7 @@ export function FindingCards({
                     <input type="hidden" name="id" value={f.id} />
                     <input type="hidden" name="seen" value={lastSent(sent)} />
                     {questions.map((q, i) => (
-                      <label key={i} className="text-xs flex flex-col gap-1">
-                        <span>{q.q}</span>
-                        {sent[i] && <SentBy sent={sent[i]} timeZone={ask.timeZone} />}
-                        <textarea defaultValue={sent[i]?.a} name={`a${i}`} maxLength={ANSWER_MAX} rows={sent[i] ? 5 : 2} className="w-full text-sm" placeholder="In your own words — only what you can stand behind if quoted." />
-                      </label>
+                      <AnswerBox key={i} name={`a${i}`} label={q.q} waiting={sent[i]} note={sent[i] && <SentBy sent={sent[i]} timeZone={ask.timeZone} />} />
                     ))}
                     <div className="flex items-center gap-2 flex-wrap">
                       <SubmitButton className="btn primary sm" pendingText="Saving and writing…">Answer</SubmitButton>

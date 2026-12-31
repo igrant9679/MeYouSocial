@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-look-for-answers",
+    date: "2026-12-31",
+    title: "Publisher looks for the answers in your own pages",
+    body: "When an article has a question for you, press Look in our pages and documents under it. Publisher reads your website, the documents on Brand and what your experts said before, and copies the words that answer it into the box, with the page they came from. You check them and save.",
+    href: "/inbox?only=questions",
+    cta: "Open the questions",
+  },
+  {
     id: "2026-12-30-ask-someone",
     date: "2026-12-30",
     title: "Ask someone else an article's questions",

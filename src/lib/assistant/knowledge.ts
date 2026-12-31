@@ -245,6 +245,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `An admin sets it under Settings → Workspace, "Language for articles and posts" (/admin/settings). New ideas, articles, search titles, posts and captions are written in it; English is the default. A text that exists keeps its own language. To have an article in another one, a person opens it, unfolds "Another language" under the text, picks the language and presses Make it (editors and admins; you can't press it for them). A few minutes later there is a new article with the same text, keywords, checked sources and pictures; the original doesn't change. The new one stays in Drafting, under full autonomy too, until someone presses Send to review, and lists figures to check. Each language once; if it can't keep the article whole nothing is made and the card says why. Video scripts, voices and thumbnails follow the channel's own language. The app's pages, the reviews and you stay as they are: answer a person in the language they write to you in. Reading ease is scored for English only.`,
   },
   {
+    id: "look-for-answers",
+    title: "Looking for an article's answers in the company's own pages",
+    keywords: ["look for answers", "our website", "own pages", "answer from our site", "documents", "open question", "find the answer"],
+    body: `Under an article's open questions, in the Inbox or in Improve it on the article, an editor presses "Look in our pages and documents" (you can do it with look_for_answers). It reads up to eight pages of the company's own website closest to the questions, the documents on Brand that the writing may use, its products there and its experts' earlier answers, and copies the exact words that answer a question into its box with the page or document they came from. It saves nothing: an editor checks that the words answer the question and are still true, then saves. It never fills a box that has an answer waiting, and never reads an article Publisher published. A question about what someone saw or did usually finds nothing: a person has to answer it. The line under the button says what was read, what couldn't be, and how many questions it found words for. It costs a little AI credit each time.`,
+  },
+  {
     id: "ask-someone",
     title: "Someone without an account answers an article's questions",
     keywords: ["ask someone", "colleague", "expert question", "question link", "no account", "who can answer", "outside expert"],

@@ -196,7 +196,7 @@ export function smeBlock(profile: ProfileRow): string {
     );
   }
   lines.push(
-    `An answer marked "(answered by …)" is that colleague's experience: use it as the team's, never as ${profile.name}'s own.`,
+    `An answer marked "(answered by …)" is that colleague's experience: use it as the team's, never as ${profile.name}'s own. One marked "(from …)" is a fact from the company's own page or document, not anyone's experience.`,
     "Use only the expertise above. Where the article needs a fact this expert did not supply, do not invent it on their behalf — flag it [NEEDS SOURCE].",
   );
   return `Subject-matter expert grounding:\n${lines.join("\n\n")}`;
