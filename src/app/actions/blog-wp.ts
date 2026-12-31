@@ -68,8 +68,9 @@ export async function connectWordPressAction(_: WpRefused | null, formData: Form
       status: "connected",
     },
   });
-  // Which SEO plugin it runs, so How articles land can say so from the first look.
-  await (await import("@/lib/wp-health")).refreshSeoDetection(workspace.id);
+  // Probed at once: the page showed "Not answering" from the check before this password. It also reads the site's SEO
+  // plugin, so How articles land can say so from the first look.
+  await (await import("@/lib/wp-health")).probeWordPress(workspace.id);
   revalidatePath("/website");
   redirect(`/website?open=connection&ok=${encodeURIComponent(`Connected to ${baseUrl.replace(/^https?:\/\//, "")} as ${username}.`)}`);
 }
