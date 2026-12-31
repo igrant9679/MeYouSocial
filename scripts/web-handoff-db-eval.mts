@@ -9,7 +9,7 @@ const { cantHandOff, handedPage, handoffPage, handoffsFor, takeLive, textOf } = 
 const { HANDOFF_KIND } = await import("../src/lib/web-handoff");
 const { getInboxLists } = await import("../src/lib/inbox");
 const { askedPage } = await import("../src/lib/ask-expert-data");
-const { articleFile } = await import("../src/lib/article-file");
+const { articleFile, textPictures } = await import("../src/lib/article-file");
 const { NextRequest } = await import("next/server");
 const files = await import("../src/app/api/article-handoff/[token]/route");
 
@@ -63,6 +63,7 @@ try {
   check("the text to paste: no title, no script, and nothing of it runs on our address", body.status === 200 && text.includes("Text for the site.") && !/<h1|<script/.test(text) && body.headers.get("content-type")!.startsWith("text/plain"), text);
   const file = await get(token, "file");
   check("the file: title, description and a safe name", file.headers.get("content-disposition") === 'attachment; filename="grant-forms.html"' && /<h1>Grant forms<\/h1>/.test(await file.text()) && (await articleFile(ws, post.id))!.html.includes('content="About forms"'));
+  check("the pictures inside the text: ours, once each, in order, with their words", JSON.stringify(textPictures('<p><img alt="A &amp; B" src="/uploads/a.png"><img src="https://cdn.example.org/x.png"><img src="/api/files/gdrive%3Ax"/><img src="/uploads/a.png"></p>')) === JSON.stringify([{ url: "/uploads/a.png", alt: "A & B" }, { url: "/api/files/gdrive%3Ax", alt: "" }]));
   check("no picture, or an unknown ask: nothing", (await get(token, "picture")).status === 404 && (await get(token, "all")).status === 404);
   check("another workspace's article never comes out of this one", (await articleFile(ws, theirs.id)) === null);
 
@@ -71,9 +72,21 @@ try {
   check("changed again: the page waits and gives no text", (await handoffPage(token))?.state === "wait" && (await get(token, "body")).status === 404 && (await get(token, "file")).status === 404);
   await db.blogPost.update({ where: { id: post.id }, data: { status: "final_approval" } });
 
-  check("a wrong address is refused and the link stays open", !(await takeLive(token, "https://example.org/", "")).ok && !(await takeLive(token, "https://www.example.org/blog/older/", "")).ok && !(await takeLive(token, "javascript:alert(1)", "")).ok && (await handoffPage(token)) !== null);
-  const shown = textOf(await again(post.id));
-  const race = await Promise.all([takeLive(token, "https://example.org/blog/forms", shown), takeLive(token, "https://example.org/blog/forms", shown)]);
+  check("a wrong address is refused and the link stays open", !(await takeLive(token, "https://example.org/")).ok && !(await takeLive(token, "https://www.example.org/blog/older/")).ok && !(await takeLive(token, "javascript:alert(1)")).ok && (await handoffPage(token)) !== null);
+  // They copied it days ago; the team then edits it, and they come back to say where it went live.
+  await get(token, "body");
+  const later = BODY.replace("Text for", "Later text for");
+  await db.blogPost.update({ where: { id: post.id }, data: { body: later, gateOverrideHash: bodyHash(later) } });
+  const back = await handoffPage(token);
+  check("changed since they copied it: the page asks them to copy it again", back?.state === "ready" && back.older === true && back.copied === textOf({ title: post.title, body: BODY }));
+  check("…and which text it was isn't an answer", (await handoffsFor(ws.id, [post.id])).get(post.id)?.live === null && (await handedPage(token)) === null);
+  await db.blogPost.update({ where: { id: post.id }, data: { body: BODY, gateOverrideHash: bodyHash(BODY) } });
+  check("…put back as it was: nothing to copy again", (await handoffPage(token))?.older === false);
+
+  const approve = await makeApprovalLink({ workspaceId: ws.id, kind: "article-approval", targetKey: post.id, label: "Client", days: 7, userId: user.id });
+  check("while a client is reading it, it can't be handed over and the page waits", /client/i.test((await cantHandOff(ws.id, await again(post.id))) ?? "") && (await handoffPage(token))?.state === "wait" && (await get(token, "body")).status === 404);
+  await db.shareLink.update({ where: { id: approve.id }, data: { revokedAt: new Date() } });
+  const race = await Promise.all([takeLive(token, "https://example.org/blog/forms"), takeLive(token, "https://example.org/blog/forms")]);
   check("two presses give one answer", race.filter((r) => r.ok).length === 1, race);
   const after = await again(post.id);
   check("⚠ it publishes nothing by itself", after.status === "final_approval" && after.publishedUrl === null && after.publishedAt === null && (await db.job.count({ where: { workspaceId: ws.id } })) === 0);
@@ -84,13 +97,18 @@ try {
   inbox = await lists();
   check("the Inbox brings it back with the address", inbox.website[0]?.handoff?.live?.url === "https://example.org/blog/forms" && inbox.website[0].handoff.live.changed === false);
 
+  const redo = await make();
+  check("a new link shows as open again", (await handoffsFor(ws.id, [post.id])).get(post.id)?.live === null);
+  await db.shareLink.update({ where: { id: redo.id }, data: { revokedAt: new Date() } });
+  check("…and turned off, it doesn't hide where they said it is live", (await handoffsFor(ws.id, [post.id])).get(post.id)?.live?.url === "https://example.org/blog/forms");
+
   const edited = BODY.replace("Text for", "New text for");
   await db.blogPost.update({ where: { id: post.id }, data: { body: edited, gateOverrideHash: bodyHash(edited) } });
   check("changed after they copied it: said", (await handoffsFor(ws.id, [post.id])).get(post.id)?.live?.changed === true);
   await db.blogPost.update({ where: { id: post.id }, data: { status: "published", publishedUrl: "https://example.org/blog/forms", publishedAt: new Date() } });
   check("published: out of the Inbox", (await lists()).website.length === 0);
   const over = shareToken((await make()).id);
-  check("…and a link still out says there is nothing left to do", (await handoffPage(over))?.state === "live" && !(await takeLive(over, "https://example.org/x", "")).ok);
+  check("…and a link still out says there is nothing left to do", (await handoffPage(over))?.state === "live" && !(await takeLive(over, "https://example.org/x")).ok);
 
   await db.blogPost.update({ where: { id: post.id }, data: { status: "final_approval", refreshStartedAt: new Date(Date.now() + 1000) } });
   await db.shareLink.updateMany({ where: { workspaceId: ws.id, targetKey: post.id }, data: { revokedAt: new Date(), answeredAt: new Date(), answerNote: '{"url":"https://example.org/blog/forms","text":""}' } });
@@ -98,6 +116,8 @@ try {
 
   await db.wordPressConnection.create({ data: { workspaceId: ws.id, baseUrl: "https://example.org", username: "u", encAppPassword: "x", status: "connected" } });
   const fresh = await finished("Goes by itself");
+  const late = shareToken((await make(fresh.id)).id);
+  check("a website connected while a link is out: the page says there is nothing to do, and takes no address", (await handoffPage(late))?.state === "own" && !(await takeLive(late, "https://example.org/blog/fresh")).ok && (await get(late, "body")).status === 404);
   check("a website is connected: only the by-hand page's new version stays a person's", (await lists()).website.map((w) => w.id).join() === post.id && /connected/.test((await cantHandOff(ws.id, await again(fresh.id))) ?? ""), (await lists()).website);
 } finally {
   await db.workspace.deleteMany({ where: { id: { in: [ws.id, other.id] } } });

@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { inboxReturn } from "@/lib/inbox-queue";
-import { isHomePage, parseLiveLink, sameLivePage } from "@/lib/live-link";
+import { isHomePage, isPrivatePage, parseLiveLink, sameLivePage } from "@/lib/live-link";
 import { liveAddress } from "@/lib/web-handoff";
 
 /**
@@ -38,10 +38,12 @@ export async function markPublishedManuallyAction(formData: FormData) {
   // A refresh (lib/idea-drafting.ts) replaced the page it was already live on:
   // it keeps the date it first went live, and is no longer being revised.
   const refresh = post.refreshStartedAt != null;
-  await db.blogPost.update({
-    where: { id: post.id },
+  const saved = await db.blogPost.updateMany({
+    // Two presses, or two admins, record it once: a second would announce it again.
+    where: { id: post.id, status: "final_approval" },
     data: { status: "published", publishedAt: refresh ? post.publishedAt ?? new Date() : new Date(), publishedUrl, refreshStartedAt: null },
   });
+  if (saved.count === 0) return fail(`"${post.title.slice(0, 60)}" was changed while you pressed, so nothing was recorded. Look at it again.`);
   await writeAudit({
     workspaceId: workspace.id,
     actorId: user.id,
@@ -90,6 +92,7 @@ export async function addLiveLinkAction(formData: FormData) {
   if (post.publishedUrl) return go(`${name} already has a live link (${post.publishedUrl}); it wasn't changed.`, false);
   const url = parseLiveLink(String(formData.get("url") ?? ""));
   if (!url) return go("Paste the article's full live address, starting https:// — the page on your site where it's published.", false);
+  if (isPrivatePage(url)) return go("That address only opens for the person editing the site. Open the article as a visitor would, and paste that address.", false);
   if (isHomePage(url)) return go(`${url} is your site's home page. Paste the address of the article's own page.`, false);
   const others = await db.blogPost.findMany({ where: { workspaceId: workspace.id, id: { not: post.id }, publishedUrl: { not: null } }, select: { title: true, publishedUrl: true } });
   const taken = others.find((o) => sameLivePage(o.publishedUrl!, url));

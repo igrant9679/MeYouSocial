@@ -80,6 +80,7 @@ import {
 import { FindingCards } from "@/components/FindingCards";
 import { askedFor } from "@/lib/ask-expert-data";
 import { SendToWebsite } from "@/components/SendToWebsite";
+import { dayAhead } from "@/lib/web-handoff";
 import { handoffsFor } from "@/lib/web-handoff-data";
 import { getPublicUrl } from "@/lib/public-url";
 import { getSearchProvider } from "@/lib/search";
@@ -132,7 +133,7 @@ import { brandedShortReadiness } from "@/lib/branded-video";
 import { HelpTip } from "@/components/HelpTip";
 import { resolveImageProviderName } from "@/lib/images";
 import { BLOG_EDITOR_TIPS, IMAGE_TIPS } from "@/lib/help-tips";
-import { formatZonedMoment } from "@/lib/zoned-dates";
+import { formatDay, formatZonedMoment } from "@/lib/zoned-dates";
 import { actorRecordedFrom, versionActor } from "@/lib/version-actor";
 import { SearchSocialPreview } from "./SearchSocialPreview";
 import { ArticlePerformance } from "./ArticlePerformance";
@@ -1248,7 +1249,7 @@ export default async function BlogPostPage({
             {/* No website connected: whoever runs the site gets the article through a link (lib/web-handoff.ts). Kept while
                 the article is changed again, so an address they already sent is still seen. */}
             {(handoff ? post.status !== "published" : buttons.byHand && !stopped) && (
-              <SendToWebsite postId={post.id} title={post.title} replaces={post.refreshStartedAt ? post.publishedUrl : null} handoff={handoff} admin={admin} origin={await getPublicUrl()} timeZone={tz} />
+              <SendToWebsite postId={post.id} title={post.title} replaces={post.refreshStartedAt ? post.publishedUrl : null} handoff={handoff} day={dayAhead(post.scheduledAt, (d) => formatDay(d, tz))} admin={admin} origin={await getPublicUrl()} timeZone={tz} />
             )}
 
             {/* WordPress publish (FR-11) — from final approval onward */}

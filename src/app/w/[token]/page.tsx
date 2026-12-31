@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { ClientNote } from "@/components/ClientNote";
 import { CopyArticle, CopyField, LiveAt } from "@/components/HandoffTools";
-import { featuredOf, fileName } from "@/lib/article-file";
+import { featuredOf, fileName, textPictures } from "@/lib/article-file";
 import { brandingFor } from "@/lib/share-links";
 import { getPostingTimeZone } from "@/lib/social/slots";
-import { handedPage, handoffPage, textOf } from "@/lib/web-handoff-data";
+import { dayAhead } from "@/lib/web-handoff";
+import { handedPage, handoffPage } from "@/lib/web-handoff-data";
 import { formatDay } from "@/lib/zoned-dates";
 
 /**
@@ -23,11 +24,14 @@ export default async function HandoffPage({ params }: { params: Promise<{ token:
   if (!page) return <ClientNote title="This link doesn't open" text="It may have expired, or been turned off. Ask whoever sent it for a new one." marker="closed" />;
   const { share, post, state, replaces } = page;
   if (state === "live") return <ClientNote title="Nothing left to do" text="This article is already on the website. Thank you for looking." marker="decided" />;
+  if (state === "own") return <ClientNote title="Nothing for you to do" text={`The website now gets its articles from the team by itself, “${post.title}” too. If you already put it up, tell whoever sent you this link, or it may appear twice.`} marker="own" />;
   const [brand, tz] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId)]);
   const logo = brand.logo ? `data:image/png;base64,${brand.logo.toString("base64")}` : null;
   const files = `/api/article-handoff/${encodeURIComponent(token)}`;
   const preview = `/api/client-preview/${encodeURIComponent(token)}`;
   const picture = featuredOf(post.images);
+  const inText = textPictures(post.body);
+  const day = dayAhead(post.scheduledAt, (d) => formatDay(d, tz));
   const who = page.senderName ?? "The team";
 
   return (
@@ -46,7 +50,7 @@ export default async function HandoffPage({ params }: { params: Promise<{ token:
         {state === "wait" ? (
           <section className="card">
             <h2 className="text-base font-semibold mt-0 mb-1">Please wait before you copy it</h2>
-            <p className="text-sm m-0">The team is changing “{post.title}” again. Keep this link and open it later: the finished text shows here.</p>
+            <p className="text-sm m-0">The team is still working on “{post.title}”. Keep this link and open it later: the finished text shows here.</p>
           </section>
         ) : (
           <>
@@ -54,12 +58,24 @@ export default async function HandoffPage({ params }: { params: Promise<{ token:
               {replaces
                 ? <>{who} asks you to replace the page at <a href={replaces} target="_blank" rel="noopener noreferrer" className="underline break-all">{replaces}</a> with this new version. Keep the page&apos;s address as it is.</>
                 : <>{who} asks you to put <b className="break-words">“{post.title}”</b> on the website.</>}
+              {day && <> Please put it up on <b>{day}</b>, not before.</>}
             </p>
+            {page.older && (
+              <p className="text-sm m-0 font-semibold" style={{ color: "var(--amber-on)" }} role="status" data-handoff-older>The team changed the article after you copied it. Please copy it again.</p>
+            )}
 
             <section className="card flex flex-col gap-3" aria-labelledby="w-text">
               <h2 id="w-text" className="text-base font-semibold m-0">1. {replaces ? "Open the page in your website's editor and replace its text" : "Make a new page or post and paste the text"}</h2>
               <CopyArticle src={`${files}?as=body`} />
               <p className="text-xs text-[var(--mute)] m-0">The title isn&apos;t in the text: it has its own box below. Prefer a file? <a href={`${files}?as=file`} className="underline">Download the file</a>, with the text, title and pictures in one.</p>
+              {inText.length > 0 && (
+                <div className="text-xs text-[var(--mute)]" data-handoff-in-text>
+                  The text has {inText.length === 1 ? "a picture" : `${inText.length} pictures`} in it. Some websites leave {inText.length === 1 ? "it" : "them"} out when you paste: then download {inText.length === 1 ? "it" : "them"} here and add {inText.length === 1 ? "it" : "them"} in the same place.
+                  <ol className="list-decimal pl-5 m-0 mt-1">
+                    {inText.map((p, i) => <li key={p.url}><a href={`${files}?as=picture&n=${i + 1}`} className="underline break-words">{p.alt || `Picture ${i + 1}`}</a></li>)}
+                  </ol>
+                </div>
+              )}
             </section>
 
             <section className="card" aria-labelledby="w-boxes">
@@ -83,7 +99,7 @@ export default async function HandoffPage({ params }: { params: Promise<{ token:
 
         <section className="card flex flex-col gap-2" aria-labelledby="w-live">
           <h2 id="w-live" className="text-base font-semibold m-0">{state === "wait" ? "Already put it up?" : "3. When it's live, tell the team where"}</h2>
-          <LiveAt token={token} text={textOf(post)} start={replaces ?? ""} />
+          <LiveAt token={token} start={replaces ?? ""} />
         </section>
         <p className="text-2xs text-[var(--mute)] m-0">This page is open until {formatDay(share.expiresAt, tz)}, or until you send the address.</p>
       </div>

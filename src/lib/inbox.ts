@@ -78,6 +78,8 @@ export type InboxWebsite = {
   replaces: string | null;
   /** Who was sent a link to put it up, and what they said. */
   handoff: Handoff | null;
+  /** The day a person or a client's Approve gave it. */
+  scheduledAt: Date | null;
   updatedAt: Date;
 };
 
@@ -239,7 +241,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     where: { workspaceId, status: "final_approval" },
     orderBy: { updatedAt: "asc" },
     take: 20,
-    select: { id: true, title: true, status: true, updatedAt: true, refreshStartedAt: true, wpPostId: true, publishedUrl: true },
+    select: { id: true, title: true, status: true, updatedAt: true, refreshStartedAt: true, wpPostId: true, publishedUrl: true, scheduledAt: true },
   });
   const [site, withClient] = finals.length
     ? await Promise.all([db.wordPressConnection.count({ where: { workspaceId } }).then((n) => n > 0), waitingForClient(workspaceId)])
@@ -265,7 +267,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
 
   const handoffs = await handoffsFor(workspaceId, byHands.map((p) => p.id));
   const website: InboxWebsite[] = byHands.map((p) => ({
-    id: p.id, title: p.title, noSite: !site, replaces: p.refreshStartedAt ? p.publishedUrl : null, handoff: handoffs.get(p.id) ?? null, updatedAt: p.updatedAt,
+    id: p.id, title: p.title, noSite: !site, replaces: p.refreshStartedAt ? p.publishedUrl : null, handoff: handoffs.get(p.id) ?? null, scheduledAt: p.scheduledAt, updatedAt: p.updatedAt,
   }));
 
   // ── Snoozed and taken (E-SHL-03) ─────────────────────────────────────────

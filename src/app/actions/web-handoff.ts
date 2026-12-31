@@ -56,7 +56,7 @@ export async function revokeHandoffAction(formData: FormData) {
 export async function reportLiveAction(_: { error: string; url: string } | null, formData: FormData): Promise<{ error: string; url: string } | null> {
   const token = String(formData.get("token") ?? "").slice(0, 200);
   const url = String(formData.get("url") ?? "");
-  const r = await takeLive(token, url, String(formData.get("text") ?? ""));
+  const r = await takeLive(token, url);
   if (!r.ok) return { error: r.message, url };
   revalidatePath("/inbox");
   revalidatePath("/publish");

@@ -11,8 +11,9 @@ import { formatDay } from "@/lib/zoned-dates";
  * On a finished article a person has to put on the site (the Inbox, and the article's Going out group): send it to
  * whoever runs the website, through a link that needs no account. An admin makes it and sends the message themselves.
  */
-export function SendToWebsite({ postId, title, replaces, handoff, admin, origin, back, timeZone }: {
+export function SendToWebsite({ postId, title, replaces, handoff, day, admin, origin, back, timeZone }: {
   postId: string; title: string; /** The page a new version replaces. */ replaces: string | null; handoff: Handoff | null;
+  /** The day it is set to go out, when that is still ahead (`dayAhead`). */ day: string | null;
   admin: boolean; origin: string; back?: string; timeZone: string;
 }) {
   const until = handoff ? formatDay(handoff.until, timeZone) : "";
@@ -35,7 +36,7 @@ export function SendToWebsite({ postId, title, replaces, handoff, admin, origin,
   return (
     <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-send-website="sent" aria-label="Who has the link">
       <p className="text-xs m-0 flex items-start gap-1.5"><Globe className="w-4 h-4 shrink-0" aria-hidden /> <span>{handoffLine(handoff, until)}</span></p>
-      <AskMessage key={handoff.id} message={handoffMessage({ name: handoff.name, title, url, until, replaces })} url={url} />
+      <AskMessage key={handoff.id} message={handoffMessage({ name: handoff.name, title, url, until, replaces, day })} url={url} />
       <form action={revokeHandoffAction} className="flex justify-end">
         <input type="hidden" name="id" value={handoff.id} />
         {to}
@@ -63,7 +64,7 @@ function MakeLink({ postId, to, summary }: { postId: string; to: React.ReactNode
         <SubmitButton className="btn" pendingText="Making the link…">Make a link</SubmitButton>
       </form>
       <p className="text-2xs text-[var(--mute)] mt-2 mb-0">
-        They need no account. Their page has the text to copy, the picture, and the title and description for Google, and asks where it went live.
+        They need no account. Their page has the text to copy, any pictures, and the title and description for Google, and asks where it went live.
         You send the link yourself, and their answer comes back here.
       </p>
     </details>

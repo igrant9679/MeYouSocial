@@ -25,6 +25,17 @@ export function isHomePage(url: string): boolean {
   }
 }
 
+/** An address only its writer can open: WordPress's editor or draft preview, or a page of Publisher's own. Pasted when the live page was meant. */
+export function isPrivatePage(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return /\/wp-admin(\/|$)|\/wp-login\.php$/i.test(u.pathname) || u.searchParams.has("preview") || u.searchParams.has("preview_id")
+      || /^\/w\/[a-z0-9]{20,}\.[\w-]{16,}\/?$/i.test(u.pathname) || u.hostname === "myspublisher.app" || u.hostname === "www.myspublisher.app";
+  } catch {
+    return false;
+  }
+}
+
 /** Host without "www." plus the path analytics matches on (lib/analytics/sync `urlKey`'s rule): lower case, no query, no hash, no trailing slash. */
 function pageKey(url: string): string | null {
   try {

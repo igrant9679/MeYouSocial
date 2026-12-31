@@ -1,4 +1,4 @@
-import { isHomePage, parseLiveLink, sameLivePage } from "@/lib/live-link";
+import { isHomePage, isPrivatePage, parseLiveLink, sameLivePage } from "@/lib/live-link";
 
 /**
  * Put it on the website (2026-12-31): a finished article where no website is connected, handed to whoever runs the site
@@ -29,6 +29,16 @@ export function readNote(raw: string | null | undefined): HandoffNote | null {
   }
 }
 
+/** Which text was last copied or downloaded through a link that isn't answered yet; null when none was. */
+export function readCopied(raw: string | null | undefined): string | null {
+  try {
+    const v = JSON.parse(raw ?? "") as Partial<HandoffNote> | null;
+    return typeof v?.text === "string" && v.text ? v.text : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The newest link for an article: still open, or answered with an address. */
 export type Handoff = { id: string; name: string; until: Date; views: number; live: { url: string; at: Date; changed: boolean } | null };
 
@@ -37,6 +47,7 @@ export type LiveAddress = { ok: true; url: string } | { ok: false; message: stri
 export function liveAddress(raw: string, others: { title: string; publishedUrl: string | null }[]): LiveAddress {
   const url = parseLiveLink(raw);
   if (!url) return { ok: false, message: "Paste the article's full address, starting https://, as it shows in the browser when the page is open." };
+  if (isPrivatePage(url)) return { ok: false, message: "That address only opens for the person editing the site: it is a preview, an editor or a Publisher page. Publish the page, open it as a visitor would, and paste that address." };
   if (isHomePage(url)) return { ok: false, message: `${url} is the site's home page. Open the article's own page and paste that address.` };
   const taken = others.find((o) => o.publishedUrl && sameLivePage(o.publishedUrl, url));
   if (taken) return { ok: false, message: `That address is already the page of “${taken.title.slice(0, 80)}”. Paste this article's own address.` };
@@ -44,19 +55,25 @@ export function liveAddress(raw: string, others: { title: string; publishedUrl: 
 }
 
 /** The message to copy, in the admin's own voice. */
-export function handoffMessage(i: { name: string; title: string; url: string; until: string; replaces: string | null }): string {
+export function handoffMessage(i: { name: string; title: string; url: string; until: string; replaces: string | null; /** The day it is set to go out, when that is still ahead. */ day: string | null }): string {
   return [
     `Hi ${i.name},`,
     "",
     i.replaces
       ? `We have a new version of our article “${i.title}”. Could you replace the page at ${i.replaces} with it?`
       : `Our article “${i.title}” is finished. Could you put it on our website?`,
-    "Everything you need is on this page: the text to copy, the picture, and the title and description for Google. You don't need an account:",
+    ...(i.day ? [`Please put it up on ${i.day}, not before.`] : []),
+    "Everything you need is on this page: the text and any pictures, and the title and description for Google. You don't need an account:",
     "",
     i.url,
     "",
     `When it's live, paste its address at the bottom of that page so we know. The link works until ${i.until}. Thank you!`,
   ].join("\n");
+}
+
+/** The day an article is set for, when that is a later day than today in the workspace's own zone; null otherwise. */
+export function dayAhead(scheduledAt: Date | null, format: (d: Date) => string, now = new Date()): string | null {
+  return scheduledAt && scheduledAt > now && format(scheduledAt) !== format(now) ? format(scheduledAt) : null;
 }
 
 const times = (n: number) => (n === 1 ? "once" : `${n} times`);

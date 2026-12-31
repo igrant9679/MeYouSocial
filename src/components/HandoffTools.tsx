@@ -38,14 +38,17 @@ export function CopyArticle({ src }: { src: string }) {
   const copy = async (code: boolean) => {
     setBusy(true);
     setSaid(null);
+    let closed = false, offline = false;
     try {
       // ⚠ The clipboard is opened in the press itself, with the text still on its way: Safari refuses a copy that starts later.
-      const html = fetch(src).then((r) => { if (!r.ok) throw new Error("closed"); return r.text(); });
+      const html = fetch(src).then((r) => { if (!r.ok) { closed = true; throw new Error("closed"); } return r.text(); }, (e) => { offline = true; throw e; });
       const blob = (type: string, make: (t: string) => string) => html.then((t) => new Blob([make(t)], { type }));
       await navigator.clipboard.write([new ClipboardItem(code ? { "text/plain": blob("text/plain", (t) => t) } : { "text/html": blob("text/html", (t) => t), "text/plain": blob("text/plain", plain) })]);
       setSaid({ ok: true, text: code ? "Copied as HTML code. Paste it into an HTML or code box." : "Copied. Paste it into the page's editor: headings, links and lists come along." });
     } catch {
-      setSaid({ ok: false, text: "Your browser didn't allow the copy. Use Download the file, open it, and copy the text from there." });
+      setSaid({ ok: false, text: closed ? "The team is changing the article right now, so there is nothing to copy. Reload this page."
+        : offline ? "The text didn't arrive. Check your connection and press it again."
+        : "Your browser didn't allow the copy. Use Download the file, open it, and copy the text from there." });
     }
     setBusy(false);
   };
@@ -60,15 +63,14 @@ export function CopyArticle({ src }: { src: string }) {
   );
 }
 
-/** "Where is it live?": one address, sent once. `text` is the version this page showed. */
-export function LiveAt({ token, text, start }: { token: string; text: string; start: string }) {
+/** "Where is it live?": one address, sent once. */
+export function LiveAt({ token, start }: { token: string; start: string }) {
   const [state, action, pending] = useActionState(reportLiveAction, null);
   // Counts as opened only in a real browser: a chat that fetches the link for a preview runs no script.
   useEffect(() => { openedLinkAction(token).catch(() => {}); }, [token]);
   return (
     <form action={action} className="flex flex-col gap-2" data-handoff-live>
       <input type="hidden" name="token" value={token} />
-      <input type="hidden" name="text" value={text} />
       <label className="text-sm flex flex-col gap-1.5">
         <span>The page&apos;s address</span>
         <input key={state?.url ?? ""} name="url" type="url" inputMode="url" required maxLength={2000} defaultValue={state?.url ?? start} placeholder="https://…" className="w-full text-base" />

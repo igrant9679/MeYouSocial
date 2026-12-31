@@ -48,6 +48,23 @@ export async function featuredFile(workspaceId: string, postId: string): Promise
   return post && file ? { ...file, name: `${fileName(post)}.${EXT[file.mime]}` } : null;
 }
 
+/** Our own pictures inside the text, in order, once each, with their descriptions. */
+export function textPictures(body: string | null): { url: string; alt: string }[] {
+  const seen = new Map<string, string>();
+  for (const [tag] of (body ?? "").matchAll(/<img\b[^>]*>/gi)) {
+    const url = tag.match(/\ssrc\s*=\s*["']([^"']*\/(?:uploads|api\/files)\/[^"']+)["']/i)?.[1];
+    if (url && !seen.has(url)) seen.set(url, (tag.match(/\salt\s*=\s*"([^"]*)"/i)?.[1] ?? "").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
+  }
+  return [...seen].map(([url, alt]) => ({ url, alt }));
+}
+
+/** The n-th of them as a file, counted from 1. */
+export async function textPicture(post: { slug: string | null; title: string; id: string; body: string | null }, n: number): Promise<{ bytes: Buffer; mime: string; name: string } | null> {
+  const one = Number.isInteger(n) && n > 0 ? textPictures(post.body)[n - 1] : undefined;
+  const file = one ? await picture(one.url) : null;
+  return file ? { ...file, name: `${fileName(post)}-${n}.${EXT[file.mime]}` } : null;
+}
+
 export async function articleFile(workspace: { id: string; name: string; defaultLanguage: string }, postId: string) {
   const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId: workspace.id }, include: { images: true } });
   if (!post || !post.body) return null;
