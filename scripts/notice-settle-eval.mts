@@ -9,7 +9,7 @@ let seq = 0;
 const note = (o: Partial<Notice>): Notice => ({ id: `n${++seq}`, userId: "u1", kind: "approval_needed", title: "T", url: null, entityType: null, entityId: null, createdAt: day(10), ...o });
 const facts = (o: Partial<Facts> = {}): Facts => ({
   now: day(20), posts: new Map(), articles: new Map(), ideas: new Map(), citations: new Map(), images: new Map(), accounts: [], lastSent: new Map(),
-  wordpress: new Map(), jobs: new Map(), openTasks: new Set(), replyDrafts: new Set(), threadOwner: new Map(), setAside: new Set(), oldestPending: null, ...o,
+  wordpress: new Map(), jobs: new Map(), openTasks: new Set(), replyDrafts: new Set(), threadOwner: new Map(), setAside: new Set(), unseen: new Set(), oldestPending: null, ...o,
 });
 const post = (status: string, approval: string | null = null) => facts({ posts: new Map([[P, { status, approval }]]) });
 const art = (o: object = {}, more: Partial<Facts> = {}) => facts({ articles: new Map([[A, { status: "draft_review", publishedAt: null, retiredAt: null, reviewerId: "u1", ...o }]]), ...more });
@@ -49,6 +49,9 @@ check("the reviewer: yours stays, given on closes", settledBy(yours, art()) === 
 check("deleted, and retired", settledBy(note({ kind: "comment", entityType: "blog_post", entityId: A, url }), facts()) === "The article was deleted." && settledBy(claim, art({ retiredAt: day(12) })) === "The article was retired." && settledBy(note({ kind: "comment", entityType: "blog_post", entityId: A, url }), art({ retiredAt: day(12) })) === null);
 
 // ── Everything else ──
+const wrote = note({ kind: "message", entityType: "inbox_message", entityId: "t_1" });
+check("⚠ a message nobody has answered stays", settledBy(wrote, facts({ unseen: new Set(["t_1"]) })) === null);
+check("answered or marked read, and set aside", settledBy(wrote, facts({ unseen: new Set(["t_2"]) })) === "Somebody answered it or marked it as read." && settledBy(wrote, facts({ setAside: new Set(["conversation:t_1"]) })) === "It was set aside.");
 const idea = note({ kind: "generation_failed", entityType: "blog_idea", entityId: "i1" });
 check("an idea still to be drafted stays", settledBy(idea, facts({ ideas: new Map([["i1", { status: "approved" }]]) })) === null && settledBy(idea, facts({ ideas: new Map([["i1", { status: "drafted" }]]) })) === "The article was written.");
 const roll = (d: number) => note({ kind: "generation_failed", entityType: "blog_idea", entityId: "rollup:2026-12-10", createdAt: day(d) });

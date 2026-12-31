@@ -8,6 +8,7 @@ import { getSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import { sendInboxMessage, replyOnPost, replyToInboxReview, explainInboxSendError } from "@/lib/zernio/inbox";
 import { markInboxStale } from "@/lib/zernio/inbox-cache";
+import { markAnswered } from "@/lib/social/message-notices-run";
 import { engageReturn } from "@/lib/social/engage-view";
 
 /**
@@ -113,6 +114,7 @@ export async function sendInboxReplyAction(formData: FormData) {
     action: "social.dm_replied", entityType: "zernio_conversation", entityId: conversationId,
     meta: { platform: account.platform, account: account.displayName ?? account.username, chars: message.length },
   });
+  await markAnswered(workspace.id, conversationId);
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
   back(`Sent on ${account.platform}.`, "ok");
@@ -166,6 +168,7 @@ export async function replyToReviewAction(formData: FormData) {
   await db.inboxReplyDraft.deleteMany({
     where: { workspaceId: workspace.id, kind: DRAFT_KIND, targetId: reviewId },
   });
+  await markAnswered(workspace.id, reviewId);
   await markInboxStale(workspace.id);
   revalidatePath("/social", "layout");
   back(`Replied on ${account.platform}.`, "ok");

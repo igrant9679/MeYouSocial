@@ -5,6 +5,7 @@ import { getZernioPost, listZernioAccounts } from "@/lib/zernio";
 import { saveZernioAccount } from "@/lib/zernio/accounts";
 import { LAST_NOTICE_KEY, NOTICE_SECRET_KEY, readNotice, verifyNotice, type InboxNotice } from "@/lib/zernio/notices";
 import { accountOfV2, postOfV2 } from "@/lib/zernio/v2-shapes";
+import { MESSAGE_KINDS } from "@/lib/social/message-notices";
 import { zernioV2 } from "@/lib/zernio/version";
 
 /**
@@ -67,6 +68,11 @@ export async function accountCameBack(workspaceId: string, profileId: string, ac
   return ok();
 }
 
+/** Once the request is answered; at once where there is no request (a script). */
+async function afterAnswer(work: () => Promise<void>): Promise<void> {
+  try { after(work); } catch { await work(); }
+}
+
 const V2_ROW = "v2:";
 const SAME_THING_MS = 10 * 60_000;
 
@@ -88,14 +94,19 @@ export async function recordInbox(workspaceId: string, eventId: string, e: Inbox
     select: { id: true },
   });
   if (twin) return ok({ ignored: "already told by the other version" });
-  await db.socialInboxEvent.upsert({
-    where: { workspaceId_eventId: { workspaceId, eventId: id } },
-    update: {},
-    create: { workspaceId, eventId: id, kind: e.kind, platform: (e.platform ?? "").toLowerCase(), accountId: e.accountId, threadId: e.threadId, authorName: e.authorName?.slice(0, 120) || null, preview },
-  });
+  const row = { kind: e.kind, platform: (e.platform ?? "").toLowerCase(), accountId: e.accountId, threadId: e.threadId, authorName: e.authorName?.slice(0, 120) || null, preview };
+  const fresh = await db.socialInboxEvent.createMany({ data: [{ workspaceId, eventId: id, ...row }], skipDuplicates: true });
+  if (!fresh.count) return ok({ ignored: "already recorded" });
   // Engage's kept lists are behind now (SOC-26).
   const { markInboxStale } = await import("@/lib/zernio/inbox-cache");
   await markInboxStale(workspaceId);
+  if (MESSAGE_KINDS.includes(e.kind)) {
+    // After the answer: Zernio isn't kept waiting while phones are told.
+    await afterAnswer(async () => {
+      const { tellAboutMessage } = await import("@/lib/social/message-notices-run");
+      await tellAboutMessage(workspaceId, row).catch((x) => console.warn("[zernio] telling the team about a message failed:", x));
+    });
+  }
   return ok({ recorded: e.kind });
 }
 

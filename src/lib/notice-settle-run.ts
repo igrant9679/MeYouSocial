@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { articleOf, isBatch, replaced, SAID_AGAIN, settledBy, socialPostOf, type Facts, type Notice } from "@/lib/notice-settle";
 import { asideStill } from "@/lib/social/item-state";
+import { NOTICE_KIND } from "@/lib/social/message-notices";
+import { unseenThreads } from "@/lib/social/message-notices-run";
 import { networkFor } from "@/lib/social/networks";
 import { troubleWith } from "@/lib/social/overview";
 
@@ -20,7 +22,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
   const [posts, articles, inArticles, ideas, tasks, threads] = [ids(socialPostOf), ids(articleOf), own("blog_post"), own("blog_idea"), has((n) => n.entityType === "task"), has((n) => !!n.entityType?.startsWith("inbox_"))];
   const jobNames = own("job_name");
   const nets = [...new Set(own("social_account").flatMap((id) => id.slice(id.indexOf(":") + 1).split(",")))].filter(Boolean);
-  const [p, a, i, c, img, acc, sent, wp, jobs, open, drafts, owners, aside, pending] = await Promise.all([
+  const [p, a, i, c, img, acc, sent, wp, jobs, open, drafts, owners, aside, pending, unseen] = await Promise.all([
     posts.length ? db.socialPost.findMany({ where: { workspaceId, id: { in: posts } }, select: { id: true, status: true, approval: true } }) : [],
     articles.length ? db.blogPost.findMany({ where: { workspaceId, id: { in: articles } }, select: { id: true, status: true, publishedAt: true, retiredAt: true, reviewerId: true } }) : [],
     ideas.length ? db.blogIdea.findMany({ where: { workspaceId, id: { in: ideas } }, select: { id: true, status: true } }) : [],
@@ -44,6 +46,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
     threads ? db.engageAssignment.findMany({ where: { workspaceId }, select: { kind: true, targetId: true, assigneeId: true } }) : [],
     threads ? asideStill(workspaceId) : [],
     has(isBatch) ? db.socialPost.findFirst({ where: { workspaceId, approval: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }) : null,
+    has((n) => n.kind === NOTICE_KIND) ? unseenThreads(workspaceId) : new Set<string>(),
   ]);
   const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
   return {
@@ -55,6 +58,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
     replyDrafts: new Set(drafts.map((d) => d.targetId)),
     threadOwner: new Map(owners.map((o) => [`${o.kind}:${o.targetId}`, o.assigneeId])),
     setAside: new Set(aside.map((s) => `${s.kind}:${s.targetId}`)),
+    unseen,
     oldestPending: pending?.createdAt ?? null,
   };
 }

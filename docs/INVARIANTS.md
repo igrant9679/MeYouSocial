@@ -6905,3 +6905,16 @@ is set, a day. The rule is pure in `lib/idea-turns.ts` (`npm run eval:idea-turns
 - Its reads go through `linkRefreshTargets` (never saving), as the engine's do: a refresh a person typed by title is a refresh, not a site change.
 - The day is when the text is written, never when it goes out, and the words say "about".
 - What waits in Engage (`lib/social/replies-waiting.ts`) counts messages and comments apart. ⚠ The 24-hour limit is said only for Facebook and Instagram messages that still have time; a comment has none.
+
+## ⚠ Somebody wrote: the team is told (2026-12-31, the owner's "What's the next enhancement? Choose it yourself and build it")
+
+Facebook and Instagram take a reply to a direct message for 24 hours, and all a new one did was light a number on Engage. Now it is a notice at once (kind
+`message`) and, when nobody has answered or marked it, one last call. Pure in `lib/social/message-notices.ts` (`npm run eval:message-notices`); the reads and the
+sending are `lib/social/message-notices-run.ts` (`npm run eval:message-notices-db`, a throwaway database).
+
+- ⚠ Sent once per arrival: `recordInbox` tells only when its row is new, so a redelivery tells nobody. A first message comes from Zernio as `conversation.started` AND `message.received`; the lock and the unread row make them one notice.
+- One unread notice per person and thread: the next message changes its words. Who has opened theirs gets a new one.
+- To whoever has the thread, if they are still an active editor or admin; else to all of those. A viewer can't answer and isn't told.
+- The last call (`remindAt`): three hours before the end, or 17:00 before it when that falls between 20:00 and 08:00 where the workspace posts. Once per arrival, by a `WebhookReceipt` made before it is sent; the time runs from their newest message.
+- "Waiting" is `SocialInboxEvent.readAt` being empty: a reply sent in Engage (`markAnswered`), Read, Set aside and Mark all seen fill it, and the notice closes (`lib/notice-settle.ts`). ⚠ An answer given in Facebook's own app isn't taken for one: an automatic "thanks, we'll be in touch" looks the same.
+- No email by default, and no `KIND_GROUP` in `lib/team-chats.ts`: a customer's words don't go to a shared chat.

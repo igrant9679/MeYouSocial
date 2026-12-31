@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-message-notices",
+    date: "2026-12-31",
+    title: "You are told when someone sends you a direct message",
+    body: "A message on Facebook, Instagram or another connected network now gives you a notice, and an alert on the devices where you turned alerts on. If nobody answers a Facebook or Instagram message, a last call comes before their 24 hours are over. Choose what you get on Notifications. An answered message also stops counting as new.",
+    href: "/notifications",
+    cta: "Open Notifications",
+  },
+  {
     id: "2026-12-31-engage-again",
     date: "2026-12-31",
     title: "A conversation you set aside comes back when they write again",

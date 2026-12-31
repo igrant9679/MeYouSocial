@@ -153,6 +153,10 @@ export async function register() {
     const { settleAllNotices } = await import("@/lib/notice-settle-run");
     const n = await settleAllNotices();
     if (n) console.log(`[notices] closed ${n} settled notice(s)`);
+    // A Facebook or Instagram message nobody has answered, before the 24 hours for a reply are over.
+    const { remindAboutMessages } = await import("@/lib/social/message-notices-run");
+    const r = await remindAboutMessages();
+    if (r) console.log(`[messages] reminded about ${r} message(s)`);
   });
   setTimeout(noticesSweep, 60 * 1000);
   globals.__noticesTimer = setInterval(noticesSweep, 3 * 60 * 1000);

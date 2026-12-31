@@ -154,7 +154,7 @@ ChatGPT, Claude (web, app, Claude Code) and other AI apps that take an MCP addre
 
 1. **Read the digest if one arrived.** No digest = nothing urgent.
 2. **Open the Inbox** and work the Needs you list, oldest first (one item open, its one main button on key A — on a post A asks first, press it again to approve; N = Not now, J / K = next / previous): approve or request changes on posts; answer questions in your own words (only what you'd stand behind if quoted); verify a claim with a real URL or drop it; approve or replace a held image; open a held article whose item names a check nobody else can fix. The number on the Needs you tab should reach zero; an article counts once however many questions it carries, the list holds the questions of twelve articles at a time, and the line under it says how many more are behind.
-3. **Engage** (Social posts → Engage): answer comments and DMs the day they arrive; the 24-hour window is the one hard deadline.
+3. **Engage** (Social posts → Engage): answer comments and DMs the day they arrive; the 24-hour window is the one hard deadline. A new DM is a notice at once (to whoever has the thread, else editors and admins) and an unanswered Facebook or Instagram one gets a last call about three hours before the end, or at 17:00 when that is at night; replying, Read or Set aside closes it.
 4. **Glance at the strip badges** as you pass through stages — a red badge is a person's job.
 5. When unsure, open Elsie's pane — it already lists what she'd suggest, the current page's first — or say **"what should I do next?"** — she ranks the moves from the same data and does them with you (draft, fill SEO, queue, publish — proposing anything outward-facing first).
 

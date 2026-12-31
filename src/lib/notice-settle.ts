@@ -39,6 +39,8 @@ export type Facts = {
   /** "<kind>:<thread>" → who has it, and what was set aside. */
   threadOwner: Map<string, string>;
   setAside: Set<string>;
+  /** Threads with a direct message nobody has answered or marked. */
+  unseen: Set<string>;
   /** The oldest social post still waiting for approval, or null when none is. */
   oldestPending: Date | null;
 };
@@ -178,6 +180,9 @@ function aboutTheRest(n: Notice, f: Facts): string | null {
         return owner === n.userId ? null : owner ? "Somebody else has it now." : "It is no longer given to you.";
       }
       return null;
+    case "message":
+      if (!id || f.unseen.has(id)) return null;
+      return f.setAside.has(`conversation:${id}`) ? "It was set aside." : "Somebody answered it or marked it as read.";
     case "ai_budget":
       return n.createdAt.toISOString().slice(0, 7) < f.now.toISOString().slice(0, 7) ? "That month is over." : null;
     default:
