@@ -5,7 +5,7 @@ import { ANSWER_MAX } from "@/lib/ask-expert";
 
 /**
  * The box a question is answered in. Words waiting for it (a colleague's, or found in the company's own pages) fill it
- * while it is untouched. Words that arrive after someone started typing never replace theirs: they are offered under it.
+ * while it is untouched (the `key`: React keeps a box's first text, so new words need a new box). Words that arrive after someone started typing never replace theirs: they are offered under it.
  */
 export function AnswerBox({ name, form, label, note, waiting }: {
   name: string; form?: string; label: string; note?: React.ReactNode; waiting: { a: string; at: string } | null;
@@ -19,7 +19,7 @@ export function AnswerBox({ name, form, label, note, waiting }: {
     <div className="text-xs flex flex-col gap-1" data-answer-box={name}>
       <label className="flex flex-col gap-1">
         <span>{label}</span>
-        <textarea ref={box} defaultValue={waiting?.a} name={name} form={form} maxLength={ANSWER_MAX} rows={waiting ? 5 : 2} className="w-full text-sm order-last"
+        <textarea key={began ?? at} ref={box} defaultValue={waiting?.a} name={name} form={form} maxLength={ANSWER_MAX} rows={waiting ? 5 : 2} className="w-full text-sm order-last"
           placeholder="In your own words — only what you can stand behind if quoted." onInput={() => setBegan((b) => b ?? at)} />
       </label>
       {!late && note}
