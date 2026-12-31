@@ -59,6 +59,15 @@ function savedAnswers(json: string | null): string[] {
 
 const unsaved = (f: FindingRow) => notSaved(readSuggested(f.suggested, parseQuestions(f.questions).length), savedAnswers(f.answers));
 
+/**
+ * Until 2026-12-31 a box left blank was dropped from the saved answers, so the next answer took its question in the
+ * passage. Such a row has fewer answers than questions: its passage is worth a read.
+ */
+const mayBeMismatched = (f: FindingRow) => f.kind === "knowledge" && !!f.answers && savedAnswers(f.answers).length < parseQuestions(f.questions).length;
+function Mismatched({ f }: { f: FindingRow }) {
+  return mayBeMismatched(f) ? <p className="text-xs mt-1 mb-0" style={{ color: "var(--amber-on)" }} data-mismatched>One question was left blank here before 31 Dec 2026, when an answer could be matched to the wrong question. Read the passage against your answers: {savedAnswers(f.answers).map((a) => `“${a}”`).join(" · ")}</p> : null;
+}
+
 /** What a colleague sent that nobody saved: changed, left out, or here only after the question was closed. */
 function NotSaved({ f }: { f: FindingRow }) {
   return unsaved(f).map((s, i) => (
@@ -191,6 +200,7 @@ export function FindingCards({
                       <p className="text-xs mt-1" style={{ color: "var(--amber-on)" }}>{f.reason ?? "Answers saved."}</p>
                     )}
                     <NotSaved f={f} />
+                    <Mismatched f={f} />
                     {canEdit && (
                       <div className="flex items-center gap-2 flex-wrap mt-2">
                         {f.proposal ? (
@@ -255,6 +265,7 @@ export function FindingCards({
                 <span className="font-mono">{f.status}</span> — {f.title}
                 {f.status === "dismissed" && f.reason ? <span> ({f.reason})</span> : null}
                 <NotSaved f={f} />
+                {f.status === "applied" && <Mismatched f={f} />}
               </li>
             ))}
           </ul>

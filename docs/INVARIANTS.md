@@ -6627,3 +6627,5 @@ database with stand-ins for the web and the AI).
 - A waiting answer is never replaced: only empty boxes are filled, and the row is read again after the look (someone may have answered).
 - `AnswerBox` keeps what a person is typing: words that arrive meanwhile are offered under the box, never put in it.
 - It runs on a person's press only, one AI call per article. `BlogFinding.looked` keeps what the last look read, found or couldn't do.
+- An answered card with fewer answers than questions was saved before 31 Dec 2026, when a blank box was dropped and the next answer moved
+  onto its question: the card asks for its passage to be read against the answers (`Mismatched`).
