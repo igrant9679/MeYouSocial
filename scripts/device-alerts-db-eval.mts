@@ -33,7 +33,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const { db } = await import("../src/lib/db");
 const { notify } = await import("../src/lib/notify");
-const { addDevice, alertKeys, testDevice, MAX_DEVICES } = await import("../src/lib/device-alerts");
+const { addDevice, alertKeys, devicesOf, testDevice, MAX_DEVICES } = await import("../src/lib/device-alerts");
 const { setPlatformSetting } = await import("../src/lib/settings");
 const { SESSIONS_AFTER_SETTING } = await import("../src/lib/incident");
 let pass = 0, fail = 0;
@@ -99,7 +99,9 @@ try {
 
   await setPlatformSetting(SESSIONS_AFTER_SETTING, new Date(Date.now() + 1000).toISOString());
   check("\"sign everyone out\" ends the devices from before it", (await said(() => fire())) === "");
+  check("…and each shows as stopped, and takes no test", (await devicesOf(admin.id)).every((d) => d.stoppedAt) && (await testDevice(admin.id, ids.phone)) === "missing");
   await setPlatformSetting(SESSIONS_AFTER_SETTING, "");
+  check("before that, the one that works shows as on", (await devicesOf(admin.id)).find((d) => d.id === ids.phone)?.stoppedAt === null);
 
   const phone = { endpoint: "https://fcm.googleapis.com/fcm/send/phone", p256dh: browsers.get("phone")!.ecdh.getPublicKey("base64url"), auth: browsers.get("phone")!.auth.toString("base64url") };
   await addDevice(editor.id, phone, "", null);

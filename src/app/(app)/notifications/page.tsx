@@ -8,7 +8,7 @@ import { requireMembership } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DeviceAlerts } from "@/components/DeviceAlerts";
-import { alertKeys, thisDeviceId } from "@/lib/device-alerts";
+import { alertKeys, devicesOf, thisDeviceId } from "@/lib/device-alerts";
 import {
   clearReadNotificationsAction,
   markAllNotificationsReadAction,
@@ -59,7 +59,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     // morning digest included — is logged, not delivered (ENG-20).
     resolveEmailSender(workspace.id).catch(() => null),
     q.scope === "here" ? unreadElsewhere(user.id, memberships.map((m) => m.workspaceId).filter((id) => id !== workspace.id)) : 0,
-    db.alertDevice.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, createdAt: true, stoppedAt: true } }),
+    devicesOf(user.id),
     thisDeviceId(user.id),
     alertKeys(),
   ]);

@@ -110,6 +110,16 @@ export async function alertPeople(workspaceId: string, alerts: Map<string, Alert
 
 // ── A person's own devices ──────────────────────────────────────────────────
 
+/** A person's devices, newest first. One from before "Sign everyone out" is sent nothing, so it shows as stopped then. */
+export async function devicesOf(userId: string) {
+  const { sessionsValidAfter } = await import("@/lib/incident");
+  const [rows, after] = await Promise.all([
+    db.alertDevice.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, createdAt: true, stoppedAt: true } }),
+    sessionsValidAfter().catch(() => 0),
+  ]);
+  return rows.map((d) => ({ ...d, stoppedAt: d.stoppedAt ?? (after && d.createdAt.getTime() < after ? new Date(after) : null) }));
+}
+
 /** This browser's device, if it is still this person's. */
 export async function thisDeviceId(userId: string): Promise<string | null> {
   const id = (await cookies()).get(DEVICE_COOKIE)?.value;
@@ -127,9 +137,9 @@ export async function addDevice(userId: string, t: PushTarget, userAgent: string
 }
 
 export async function testDevice(userId: string, id: string): Promise<PushOutcome | "missing"> {
-  const d = await db.alertDevice.findFirst({ where: { id, userId } });
-  const keys = await alertKeys();
-  if (!d || !keys) return "missing";
+  const [d, keys, theirs] = await Promise.all([db.alertDevice.findFirst({ where: { id, userId } }), alertKeys(), devicesOf(userId)]);
+  // A stopped one would take the test and then nothing else.
+  if (!d || !keys || theirs.find((x) => x.id === id)?.stoppedAt) return "missing";
   return sendTo(d, alertMessage({ title: "Alerts work on this device", body: `${PRODUCT} will tell you here when something needs you.`, url: "/notifications#alerts", tag: "test" }), keys);
 }
 
