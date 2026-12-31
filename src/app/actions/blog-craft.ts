@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
@@ -40,9 +41,10 @@ export async function saveOutlineAction(formData: FormData) {
           .map((s) => ({ heading: s.heading!.trim().slice(0, 150), points: (s.points ?? []).filter((p) => typeof p === "string").slice(0, 5) })),
       );
     } catch {
-      return; // invalid JSON — keep the old outline rather than destroy it
+      clean = "bad"; // keep the old outline rather than destroy it, and say so: redirect() can't be called in a try
     }
   }
+  if (clean === "bad") redirect(`/blog/${post.id}?flashErr=${encodeURIComponent("The outline wasn't saved: its brackets, quotes or commas don't add up. Your text is still in the box.")}`);
   await db.blogPost.update({ where: { id: post.id }, data: { outline: clean } });
   revalidatePath(`/blog/${id}`);
 }

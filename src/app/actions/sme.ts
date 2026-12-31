@@ -238,9 +238,11 @@ export async function seedSmeFromSourceAction(formData: FormData) {
   const url = String(formData.get("sourceUrl") ?? "").trim();
   const pasted = String(formData.get("sourceText") ?? "").trim();
   const { workspace } = await requireRole("EDITOR");
-  if (await isGloballyPaused(workspace.id)) return;
   const profile = await db.smeProfile.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!profile) return;
+  // Every way it ends is said: this press used to do nothing at all when it couldn't.
+  const say = (kind: "flash" | "flashErr", msg: string): never => redirect(`${PATH}/${id}?${kind}=${encodeURIComponent(msg)}`);
+  if (await isGloballyPaused(workspace.id)) say("flashErr", "Nothing was read: everything is paused. An admin can resume it under Settings → Automation.");
 
   let source = pasted;
   if (!source && /^https?:\/\//i.test(url)) {
@@ -261,7 +263,8 @@ export async function seedSmeFromSourceAction(formData: FormData) {
       source = "";
     }
   }
-  if (source.length < 200) return;
+  if (!source) say("flashErr", url ? "That page couldn't be read. Paste its text into the box instead." : "Add a page's address, or paste the text to read.");
+  if (source.length < 200) say("flashErr", "There is too little text there to draw answers from. Paste at least a paragraph or two.");
 
   const existing = parseAnswers(profile.answers);
   const system =
@@ -290,6 +293,7 @@ export async function seedSmeFromSourceAction(formData: FormData) {
     maxTokens: 2500,
     workspaceId: workspace.id,
   });
+  if (res.provider === "mock") say("flashErr", "No AI answered, so nothing was drafted. Try again in a minute.");
   let extracted: Record<string, unknown> = {};
   try {
     const m = res.content.match(/\{[\s\S]*\}/);
@@ -310,7 +314,7 @@ export async function seedSmeFromSourceAction(formData: FormData) {
       added++;
     }
   }
-  if (!added) return;
+  if (!added) say("flashErr", "Nothing in it answers a question that is still open, so nothing was drafted.");
 
   await db.smeProfile.update({ where: { id: profile.id }, data: { pendingAnswers: JSON.stringify(pending) } });
   await writeAudit({
@@ -321,4 +325,5 @@ export async function seedSmeFromSourceAction(formData: FormData) {
     meta: { added, from: pasted ? "pasted text" : url },
   });
   revalidatePath(`${PATH}/${id}`);
+  say("flash", `${added === 1 ? "One answer was" : `${added} answers were`} drafted. ${added === 1 ? "It waits" : "They wait"} above for ${profile.name} to accept or correct.`);
 }
