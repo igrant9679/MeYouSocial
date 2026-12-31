@@ -3344,7 +3344,7 @@ day" still took two looks. Now the default view shows both.
 - **"Got it"** (`actions/whats-new.ts` `dismissWhatsNewAction`, any role, since it is the person's own view) stores one
   `ElsieDismissal` row per entry the card LISTED, key `new:<id>`, against the workspace it was pressed in. Rows are READ
   across all of the person's workspaces, so one Got it counts everywhere. A page of 5 then shows the next ones
-  ("Got it, show the next"). Ids not on the list are ignored. ⚠ Elsie's "Show them again"
+  ("Got it, show the next"), and "Hide all N" takes the rest too (2026-12-31: 93 were waiting, five at a time). Ids not on the list are ignored. ⚠ Elsie's "Show them again"
   (`restoreElsieSuggestions`) deletes only her own keys now (`NOT key startsWith "new:"`), so it can't bring the card back.
 - ⚠ **A change people will notice adds its entry to `WHATS_NEW` in the same commit**, beside the Help and Elsie's
   knowledge. The text is checked by `scripts/check-retired-names.mts` like all copy.

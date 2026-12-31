@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/SubmitButton";
  *
  * Quiet by design: it renders nothing when there is nothing new for this person,
  * lists at most CARD_MAX entries, and "Got it" hides exactly the entries it listed
- * (never one the person hasn't seen) — for them, in every workspace, since a change
+ * (never one the person hasn't seen; "Hide all N" says it takes the rest too) — for them, in every workspace, since a change
  * to the app is the same everywhere. Dismissals are read across all the person's
  * workspaces for that reason. A server component with a server-action form: no
  * JavaScript needed.
@@ -77,13 +77,22 @@ export async function WhatsNew({ userId, role, joinedAt, folded = false }: { use
         </SubmitButton>
         <span className="text-xs text-[var(--mute)]">
           {more > 0 ? `${more} more after these. ` : ""}
-          Every change is in{" "}
+          Every change stays in{" "}
           <Link href="/help?cat=whats-new" className="underline">
             Help → What&apos;s new
           </Link>
           .
         </span>
       </form>
+      {more > 0 && (
+        // Someone back after a month had 93 to press through, five at a time.
+        <form action={dismissWhatsNewAction} className="mt-2">
+          {entries.map((e) => (
+            <input key={e.id} type="hidden" name="id" value={e.id} />
+          ))}
+          <SubmitButton className="btn sm" pendingText="Hiding…">{`Hide all ${entries.length}`}</SubmitButton>
+        </form>
+      )}
     </>
   );
 
