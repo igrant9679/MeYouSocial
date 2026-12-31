@@ -314,7 +314,7 @@ function threadPath(kind: string, targetId: string, accountId: string): string {
   const acct = `&acct=${encodeURIComponent(accountId)}`;
   if (kind === "conversation") return `/social/engage?dm=${encodeURIComponent(targetId)}${acct}`;
   if (kind === "comment") return `/social/engage?post=${encodeURIComponent(targetId)}${acct}`;
-  return "/social/engage";
+  return targetId ? `/social/engage?review=${encodeURIComponent(targetId)}` : "/social/engage";
 }
 
 /**

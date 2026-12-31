@@ -6920,6 +6920,9 @@ sending are `lib/social/message-notices-run.ts` (`npm run eval:message-notices-d
 - "Waiting" is `SocialInboxEvent.readAt` being empty: a reply sent in Engage (`markAnswered`), Read, Set aside and Mark all seen fill it, and the notice closes (`lib/notice-settle.ts`). Answering one comment fills it for what that person wrote under the post.
 - An answer given in Facebook's own app is found when the last call is due: the thread is read, and something of ours more than two minutes after their message counts (`answeredThere`). ⚠ Sooner than that is an automatic "thanks, we'll be in touch". A thread that can't be read gets its last call.
 - No email by default, and no `KIND_GROUP` in `lib/team-chats.ts`: a customer's words don't go to a shared chat.
+- A comment under one of our posts (`post_comment`) and a review (`customer_review`) are told the same way, since the same day; `ARRIVAL` pairs each with its notice, its type and Engage's name for it. Neither has a time limit, so neither has a last call, and no text says 24 hours about them (the Inbox counted a Facebook review as a message with a limit until then).
+- Comments share one notice per post: it says how many wait and quotes the newest, read from `SocialInboxEvent` when it is written. On a busy post a comment steps back once a later one is there. They alert nobody unless the person ticked it; a review alerts.
+- ⚠ A review isn't left to the webhook, which may not ask for them: `watchReviews` (`lib/social/review-watch.ts`, hourly, reads only) records what is on Google's or Facebook's list, a week old at most, unanswered, on an account of THIS workspace. The same review by both ways, even under two ids, counts once (`recordInbox`). One answered on the network's own site stops waiting.
 
 ## ⚠ "Write a reply" in Engage suggests, a person sends (2026-12-31, the owner's "Fix what you find, then take the next step")
 

@@ -7,21 +7,36 @@ import { zonedParts, zonedTimeToUtc } from "@/lib/social/slots";
  * Telling the team that somebody wrote (2026-12-31). A customer's direct message only lit a number on Engage, while Facebook
  * and Instagram take a reply for 24 hours. Now it is a notice at once, and one more before that time is over. Pure
  * decisions; the sending is `lib/social/message-notices-run.ts`. `npm run eval:message-notices`.
+ *
+ * A comment under one of our posts and a review are notices too (since the same day): everybody can read those, and a
+ * complaint stood there until somebody happened to open Engage. Neither has a time limit, so neither has a last call.
  */
 
-export const NOTICE_KIND = "message";
-export const NOTICE_TYPE = "inbox_message";
+export type ArrivalKind = "message" | "comment" | "review";
+/** For each: the notice's kind, what it is about, and what Engage calls the thread. */
+export const ARRIVAL = {
+  message: { notice: "message", type: "inbox_message", state: "conversation" },
+  comment: { notice: "post_comment", type: "inbox_comment", state: "comment" },
+  review: { notice: "customer_review", type: "inbox_review", state: "review" },
+} as const satisfies Record<ArrivalKind, { notice: string; type: string; state: string }>;
+export const arrivalKind = (kind: string): ArrivalKind => (kind === "comment" || kind === "review" ? kind : "message");
+/** The kind of arrival a notice is about, or null when it is about something else. */
+export const arrivalOf = (noticeKind: string): ArrivalKind | null => (Object.keys(ARRIVAL) as ArrivalKind[]).find((k) => ARRIVAL[k].notice === noticeKind) ?? null;
 
-export type Arrival = { platform: string; accountId: string; threadId: string | null; authorName: string | null; preview: string | null };
+export type Arrival = { kind: string; platform: string; accountId: string; threadId: string | null; authorName: string | null; preview: string | null };
 
-/** What a thread's notice is filed under. */
+/** What a thread's notice is filed under: the conversation, the post, or the review. */
 export const threadKey = (e: Pick<Arrival, "threadId" | "accountId">): string => e.threadId ?? `account:${e.accountId}`;
 
 /** The thread open in Engage; the list when the notice named no thread. */
-export const threadLink = (e: Pick<Arrival, "threadId" | "accountId">): string =>
-  e.threadId ? `/social/engage?dm=${encodeURIComponent(e.threadId)}&acct=${encodeURIComponent(e.accountId)}` : "/social/engage?show=dm";
+export function threadLink(e: Pick<Arrival, "kind" | "threadId" | "accountId">): string {
+  const kind = arrivalKind(e.kind), show = { message: "dm", comment: "comment", review: "review" }[kind];
+  if (!e.threadId) return `/social/engage?show=${show}`;
+  const id = encodeURIComponent(e.threadId);
+  return kind === "review" ? `/social/engage?review=${id}` : `/social/engage?${kind === "comment" ? "post" : "dm"}=${id}&acct=${encodeURIComponent(e.accountId)}`;
+}
 
-const net = (platform: string) => networkFor(platform)?.label ?? (platform ? platform[0].toUpperCase() + platform.slice(1) : "a social network");
+const net = (platform: string) => (platform === "googlebusiness" ? "Google" : networkFor(platform)?.label ?? (platform ? platform[0].toUpperCase() + platform.slice(1) : "a social network"));
 const words = (preview: string | null) => (preview ? `“${preview.length > 160 ? `${preview.slice(0, 159).trimEnd()}…` : preview}”` : "");
 const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
 
@@ -31,6 +46,31 @@ export function newMessage(e: Arrival): { title: string; body: string } {
     body: join(words(e.preview), hasReplyWindow(e.platform) ? `${net(e.platform)} takes a reply for 24 hours.` : ""),
   };
 }
+
+/** Under a post the notice is about the post: one comment is quoted with its writer, several are counted with the newest one's words. */
+export function newComment(e: Arrival, waiting: number): { title: string; body: string } {
+  const who = e.authorName ?? "someone";
+  return waiting > 1
+    ? { title: `${waiting} comments are waiting on your ${net(e.platform)} post`, body: e.preview ? `The newest, from ${who}: ${words(e.preview)}` : `The newest is from ${who}.` }
+    : { title: `${e.authorName ?? "Someone"} commented on your ${net(e.platform)} post`, body: words(e.preview) };
+}
+
+/** A review's words already open with its stars (`reviewPreview`), so they aren't quoted. */
+export function newReview(e: Arrival): { title: string; body: string } {
+  return { title: `New review${e.authorName ? ` from ${e.authorName}` : ""} on ${net(e.platform)}`, body: join(e.preview ?? "", "Everyone can read it, and your answer.") };
+}
+
+type Listed = { id: string; created: string | null; hasReply: boolean };
+const NEW_REVIEW_MS = 7 * 86_400_000;
+
+/** Of the reviews on the list, those nobody was told about: a week old at most, unanswered, oldest first. ⚠ One with no date may be years old. */
+export function untoldReviews<T extends Listed>(list: T[], known: ReadonlySet<string>, now: Date): T[] {
+  const at = (r: T) => Date.parse(r.created ?? "");
+  return list.filter((r) => r.id && !r.hasReply && !known.has(r.id) && now.getTime() - at(r) < NEW_REVIEW_MS).sort((a, b) => at(a) - at(b));
+}
+
+/** Those we were told about that have an answer now, here or on the network's own site. */
+export const answeredReviews = (list: Listed[], known: ReadonlySet<string>): string[] => list.filter((r) => r.hasReply && known.has(r.id)).map((r) => r.id);
 
 const DAY_STARTS = 8, DAY_ENDS = 20, EVENING = 17;
 

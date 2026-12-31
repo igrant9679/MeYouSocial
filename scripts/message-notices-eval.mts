@@ -1,11 +1,14 @@
 /** Telling the team that somebody wrote: `npm run eval:message-notices`. Pure; made-up people. */
-import { answeredThere, lastCall, newMessage, remindAt, reminderDue, threadKey, threadLink } from "../src/lib/social/message-notices";
-import { ALERT_DEFAULT } from "../src/lib/notify";
+import { answeredReviews, answeredThere, ARRIVAL, arrivalKind, arrivalOf, lastCall, newComment, newMessage, newReview, remindAt, reminderDue, threadKey, threadLink, untoldReviews } from "../src/lib/social/message-notices";
+import { reviewPreview } from "../src/lib/zernio/notices";
+import { readState } from "../src/lib/social/engage-view";
+import { repliesWaiting } from "../src/lib/social/replies-waiting";
+import { ALERT_DEFAULT, isNotificationKind } from "../src/lib/notify";
 import { groupOfKind } from "../src/lib/team-chats";
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
-const e = { platform: "facebook", accountId: "a1", threadId: "t_1", authorName: "Jo Baker", preview: "Do you bake rye?" };
+const e = { kind: "message", platform: "facebook", accountId: "a1", threadId: "t_1", authorName: "Jo Baker", preview: "Do you bake rye?" };
 
 const a = newMessage(e);
 check("who wrote, where, what, and how long there is", a.title === "New message from Jo Baker on Facebook" && a.body === "“Do you bake rye?” Facebook takes a reply for 24 hours.", a);
@@ -42,7 +45,29 @@ const ours = (iso: string, o: object = {}) => [{ direction: "incoming", createdA
 check("answered in Facebook's own app an hour later", answeredThere(got, ours("2026-12-10T18:00:00Z")));
 check("⚠ an automatic answer within seconds, one from before, one taken back, or none: still waiting", ![ours("2026-12-10T17:00:05Z"), ours("2026-12-10T16:00:00Z"), ours("2026-12-10T18:00:00Z", { isDeleted: true }), ours("2026-12-10T18:00:00Z", { createdAt: null }), []].some((t) => answeredThere(got, t)));
 check("it alerts the devices somebody turned on", ALERT_DEFAULT.message === true);
-check("⚠ a customer's words never go to Slack or Telegram", groupOfKind("message") === null);
+check("⚠ a customer's words never go to Slack or Telegram", Object.values(ARRIVAL).every((a) => groupOfKind(a.notice) === null));
+
+// ── Comments and reviews ──
+const c = { ...e, kind: "comment", threadId: "111_222", preview: "Is this wheelchair friendly?" };
+check("a comment: who, where, what", newComment(c, 1).title === "Jo Baker commented on your Facebook post" && newComment(c, 1).body === "“Is this wheelchair friendly?”", newComment(c, 1));
+check("several under one post are counted, with the newest one's words", newComment(c, 3).title === "3 comments are waiting on your Facebook post" && newComment(c, 3).body === "The newest, from Jo Baker: “Is this wheelchair friendly?”");
+check("no name, no words", newComment({ ...c, authorName: null, preview: null }, 1).title === "Someone commented on your Facebook post" && newComment({ ...c, authorName: null, preview: null }, 2).body === "The newest is from Someone.".replace("Someone", "someone"));
+const r = { ...e, kind: "review", platform: "googlebusiness", threadId: "accounts/1/locations/2/reviews/x y", preview: reviewPreview(1, "Nobody answered the phone.") };
+check("a review: its stars and words", newReview(r).title === "New review from Jo Baker on Google" && newReview(r).body.startsWith("★☆☆☆☆ 1/5 — Nobody answered the phone."), newReview(r));
+check("⚠ neither is promised a time limit", !/24/.test(newComment(c, 1).body + newReview({ ...r, platform: "facebook" }).body));
+const opens = (x: typeof e) => { const u = new URL(threadLink(x), "http://a.b"); return readState(Object.fromEntries(u.searchParams)).open; };
+check("⚠ each link opens its own item in Engage", opens(e)?.kind === "dm" && opens(c)?.kind === "post" && opens(c)?.id === "111_222" && opens(r)?.kind === "review" && opens(r)?.id === r.threadId, [threadLink(c), threadLink(r)]);
+check("without a thread: the right chip", threadLink({ ...c, threadId: null }).endsWith("show=comment") && threadLink({ ...r, threadId: null }).endsWith("show=review"));
+check("every kind of notice is one people can choose", Object.values(ARRIVAL).every((a) => isNotificationKind(a.notice)) && arrivalOf("customer_review") === "review" && arrivalOf("comment") === null && arrivalKind("conversation") === "message");
+check("⚠ a review alerts; a comment only for who wants it", ALERT_DEFAULT.customer_review === true && ALERT_DEFAULT.post_comment === false);
+const listed = (id: string, created: string | null, hasReply = false) => ({ id, created, hasReply });
+const list = [listed("new", "2026-12-30T10:00:00Z"), listed("older", "2026-12-28T10:00:00Z"), listed("old", "2021-03-01T10:00:00Z"), listed("undated", null), listed("answered", "2026-12-30T10:00:00Z", true), listed("told", "2026-12-30T10:00:00Z"), listed("told2", "2026-12-20T10:00:00Z", true)];
+const known = new Set(["told", "told2"]);
+check("⚠ the hourly look tells only of new, unanswered, dated reviews, oldest first", untoldReviews(list, known, at("2026-12-31T12:00:00Z")).map((x) => x.id).join() === "older,new", untoldReviews(list, known, at("2026-12-31T12:00:00Z")));
+check("one answered on Google itself no longer waits", answeredReviews(list, known).join() === "told2");
+const now = at("2026-12-31T12:00:00Z"), ev = (kind: string, platform = "facebook") => ({ kind, platform, receivedAt: at("2026-12-31T11:00:00Z") });
+check("⚠ the Inbox calls a review a review, with no 24 hours", repliesWaiting([ev("review")], now)?.title === "1 new review" && !/24/.test(repliesWaiting([ev("review")], now)!.detail), repliesWaiting([ev("review")], now));
+check("all three together", repliesWaiting([ev("review"), ev("comment"), ev("message"), ev("message")], now)?.title === "2 new messages, 1 new comment and 1 new review" && /^Arrived.* 2 are/.test(repliesWaiting([ev("review"), ev("comment"), ev("message"), ev("message")], now)!.detail));
 
 console.log(bad ? `${bad} of ${n} failed` : `message-notices: all ${n} passed`);
 process.exit(bad ? 1 : 0);

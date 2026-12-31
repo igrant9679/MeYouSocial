@@ -50,8 +50,11 @@ check("deleted, and retired", settledBy(note({ kind: "comment", entityType: "blo
 
 // ── Everything else ──
 const wrote = note({ kind: "message", entityType: "inbox_message", entityId: "t_1" });
-check("⚠ a message nobody has answered stays", settledBy(wrote, facts({ unseen: new Set(["t_1"]) })) === null);
-check("answered or marked read, and set aside", settledBy(wrote, facts({ unseen: new Set(["t_2"]) })) === "Somebody answered it or marked it as read." && settledBy(wrote, facts({ setAside: new Set(["conversation:t_1"]) })) === "It was set aside.");
+check("⚠ a message nobody has answered stays", settledBy(wrote, facts({ unseen: new Set(["message:t_1"]) })) === null);
+check("answered or marked read, and set aside", settledBy(wrote, facts({ unseen: new Set(["message:t_2", "comment:t_1"]) })) === "Somebody answered it or marked it as read." && settledBy(wrote, facts({ setAside: new Set(["conversation:t_1"]) })) === "It was set aside.");
+const under = note({ kind: "post_comment", entityType: "inbox_comment", entityId: "p_1" }), rated = note({ kind: "customer_review", entityType: "inbox_review", entityId: "r_1" });
+check("⚠ a comment and a review nobody has looked at stay", settledBy(under, facts({ unseen: new Set(["comment:p_1"]) })) === null && settledBy(rated, facts({ unseen: new Set(["review:r_1"]) })) === null);
+check("…and close like a message", settledBy(under, facts({ setAside: new Set(["comment:p_1"]) })) === "It was set aside." && settledBy(rated, facts({ unseen: new Set(["message:r_1"]) })) === "Somebody answered it or marked it as read.");
 const idea = note({ kind: "generation_failed", entityType: "blog_idea", entityId: "i1" });
 check("an idea still to be drafted stays", settledBy(idea, facts({ ideas: new Map([["i1", { status: "approved" }]]) })) === null && settledBy(idea, facts({ ideas: new Map([["i1", { status: "drafted" }]]) })) === "The article was written.");
 const roll = (d: number) => note({ kind: "generation_failed", entityType: "blog_idea", entityId: "rollup:2026-12-10", createdAt: day(d) });

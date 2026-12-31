@@ -57,7 +57,7 @@ const UA: [string, string][] = [
 check("a device is named so its owner knows it", UA.every(([a, n]) => deviceName(a) === n), UA.map(([a]) => deviceName(a)));
 
 // ── What alerts, and the rules around it ──
-check("only what waits for a person alerts by itself", NOTIFICATION_KINDS.filter((n) => ALERT_DEFAULT[n]).join() === "approval_needed,publish_failed,assigned,message,mentioned,account_broken", NOTIFICATION_KINDS.filter((n) => ALERT_DEFAULT[n]));
+check("only what waits for a person alerts by itself", NOTIFICATION_KINDS.filter((n) => ALERT_DEFAULT[n]).join() === "approval_needed,publish_failed,assigned,message,customer_review,mentioned,account_broken", NOTIFICATION_KINDS.filter((n) => ALERT_DEFAULT[n]));
 check("Publisher's key pair is a secret at rest", isSecretSetting("push:vapid"));
 const sw = readFileSync("public/sw.js", "utf8");
 check("the service worker keeps no pages and answers no requests", !/addEventListener\("fetch"|caches\./.test(sw));

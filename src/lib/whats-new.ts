@@ -41,6 +41,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-comment-review-notices",
+    date: "2026-12-31",
+    title: "You are told about a new comment or review",
+    body: "When someone comments on one of your social posts or leaves you a review, whoever can answer gets a notice that opens it in Engage. Comments under the same post share one notice, with how many are waiting. A review also alerts the devices where you turned alerts on; tick Alert for comments on Notifications if you want those too.",
+    href: "/notifications",
+    cta: "Open Notifications",
+  },
+  {
     id: "2026-12-31-reply-draft",
     date: "2026-12-31",
     title: "The AI can write the first version of a reply",

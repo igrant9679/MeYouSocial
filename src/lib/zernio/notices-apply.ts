@@ -93,19 +93,25 @@ export async function recordInbox(workspaceId: string, eventId: string, e: Inbox
     select: { id: true },
   });
   if (twin) return ok({ ignored: "already told by the other version" });
+  // A review comes by a notice and is found by the hourly look (lib/social/review-watch.ts), each under an id of its own.
+  if (e.kind === "review" && await db.socialInboxEvent.findFirst({
+    where: {
+      workspaceId, kind: "review", accountId: e.accountId,
+      OR: [...(e.threadId ? [{ threadId: e.threadId }] : []), ...(e.authorName ? [{ preview, authorName: e.authorName.slice(0, 120), receivedAt: { gte: new Date(Date.now() - 7 * 86_400_000) } }] : [])],
+    },
+    select: { id: true },
+  })) return ok({ ignored: "already recorded" });
   const row = { kind: e.kind, platform: (e.platform ?? "").toLowerCase(), accountId: e.accountId, threadId: e.threadId, authorName: e.authorName?.slice(0, 120) || null, preview };
   const fresh = await db.socialInboxEvent.createMany({ data: [{ workspaceId, eventId: id, ...row }], skipDuplicates: true });
   if (!fresh.count) return ok({ ignored: "already recorded" });
   // Engage's kept lists are behind now (SOC-26).
   const { markInboxStale } = await import("@/lib/zernio/inbox-cache");
   await markInboxStale(workspaceId);
-  if (e.kind === "message") {
-    // After the answer: Zernio isn't kept waiting while phones are told.
-    await afterAnswer(async () => {
-      const { tellAboutMessage } = await import("@/lib/social/message-notices-run");
-      await tellAboutMessage(workspaceId, row).catch((x) => console.warn("[zernio] telling the team about a message failed:", x));
-    });
-  }
+  // After the answer: Zernio isn't kept waiting while phones are told.
+  await afterAnswer(async () => {
+    const { tellAboutArrival } = await import("@/lib/social/message-notices-run");
+    await tellAboutArrival(workspaceId, row).catch((x) => console.warn(`[zernio] telling the team about a ${e.kind} failed:`, x));
+  });
   return ok({ recorded: e.kind });
 }
 

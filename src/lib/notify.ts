@@ -33,6 +33,9 @@ export const NOTIFICATION_KINDS = [
   "comment",
   // Somebody wrote to one of the social accounts (lib/social/message-notices.ts).
   "message",
+  // Under one of our posts, and about us: everybody can read both.
+  "post_comment",
+  "customer_review",
   // Someone @mentioned this person in a review comment (E-ART-15).
   "mentioned",
   "account_broken",
@@ -60,8 +63,10 @@ export const KIND_LABELS: Record<NotificationKind, string> = {
   publish_failed: "A publish failed",
   scheduled: "A post was scheduled",
   assigned: "I was given something — a review, an Engage thread, or answers I asked for",
-  comment: "A comment on something I'm on",
+  comment: "A teammate's or client's comment, here in Publisher, on something I'm on",
   message: "Someone sent us a direct message, and a last call to answer it",
+  post_comment: "Someone commented on one of our social posts",
+  customer_review: "Someone left us a review",
   mentioned: "Someone @mentioned me in a comment",
   account_broken: "A connected account stopped working",
   generation_failed: "An AI generation failed and was refused",
@@ -82,6 +87,8 @@ const EMAIL_DEFAULT: Record<NotificationKind, boolean> = {
   assigned: true,
   comment: false,
   message: false,
+  post_comment: false,
+  customer_review: false,
   // Emailed by default: a mention is someone asking this person by name.
   mentioned: true,
   // Emailed by default: this one is silent until a post fails, which is the
@@ -115,6 +122,9 @@ export const ALERT_DEFAULT: Record<NotificationKind, boolean> = {
   mentioned: true,
   // A customer is waiting, and two networks take a reply for 24 hours only.
   message: true,
+  // Rare, public, and about the company itself. Comments can come by the dozen, so those are each person's choice.
+  customer_review: true,
+  post_comment: false,
   account_broken: true,
   approval_decided: false,
   published: false,

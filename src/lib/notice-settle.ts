@@ -1,3 +1,5 @@
+import { ARRIVAL, arrivalOf } from "@/lib/social/message-notices";
+
 /**
  * When a notice is done with (2026-12-31). A notice stayed unread until somebody pressed it, so "needs approval" went on
  * counting for weeks after the post was approved and sent: one person had 134 unread, nearly all about finished matters,
@@ -39,7 +41,7 @@ export type Facts = {
   /** "<kind>:<thread>" → who has it, and what was set aside. */
   threadOwner: Map<string, string>;
   setAside: Set<string>;
-  /** Threads with a direct message nobody has answered or marked. */
+  /** What arrived in Engage that nobody has answered or marked, as "<message | comment | review>:<thread>". */
   unseen: Set<string>;
   /** The oldest social post still waiting for approval, or null when none is. */
   oldestPending: Date | null;
@@ -181,8 +183,12 @@ function aboutTheRest(n: Notice, f: Facts): string | null {
       }
       return null;
     case "message":
-      if (!id || f.unseen.has(id)) return null;
-      return f.setAside.has(`conversation:${id}`) ? "It was set aside." : "Somebody answered it or marked it as read.";
+    case "post_comment":
+    case "customer_review": {
+      const kind = arrivalOf(n.kind)!;
+      if (!id || f.unseen.has(`${kind}:${id}`)) return null;
+      return f.setAside.has(`${ARRIVAL[kind].state}:${id}`) ? "It was set aside." : "Somebody answered it or marked it as read.";
+    }
     case "ai_budget":
       return n.createdAt.toISOString().slice(0, 7) < f.now.toISOString().slice(0, 7) ? "That month is over." : null;
     default:

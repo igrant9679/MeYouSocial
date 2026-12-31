@@ -58,6 +58,7 @@ export async function register() {
     __reportsTimer?: ReturnType<typeof setInterval>;
     __clientNoticesTimer?: ReturnType<typeof setInterval>;
     __memberNoticesTimer?: ReturnType<typeof setInterval>;
+    __reviewsTimer?: ReturnType<typeof setInterval>;
     __uploadsTimer?: ReturnType<typeof setInterval>;
     __thumbTestsTimer?: ReturnType<typeof setInterval>;
   };
@@ -160,6 +161,15 @@ export async function register() {
   });
   setTimeout(noticesSweep, 60 * 1000);
   globals.__noticesTimer = setInterval(noticesSweep, 3 * 60 * 1000);
+
+  // New reviews on Google and Facebook, for where no notice of them comes. Reads there; tells the team here.
+  const reviewsSweep = guarded("reviews", 10 * 60_000, async () => {
+    const { watchReviews } = await import("@/lib/social/review-watch");
+    const n = await watchReviews();
+    if (n) console.log(`[reviews] told about ${n} new review(s)`);
+  });
+  setTimeout(reviewsSweep, 4 * 60 * 1000);
+  globals.__reviewsTimer = setInterval(reviewsSweep, 60 * 60 * 1000);
 
   // Background-job worker. Two responsibilities, both impossible before the
   // queue became durable: requeue jobs abandoned mid-run (a redeploy kills the

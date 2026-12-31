@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { articleOf, isBatch, replaced, SAID_AGAIN, settledBy, socialPostOf, type Facts, type Notice } from "@/lib/notice-settle";
 import { asideStill } from "@/lib/social/item-state";
-import { NOTICE_KIND } from "@/lib/social/message-notices";
+import { arrivalOf } from "@/lib/social/message-notices";
 import { unseenThreads } from "@/lib/social/message-notices-run";
 import { networkFor } from "@/lib/social/networks";
 import { troubleWith } from "@/lib/social/overview";
@@ -46,7 +46,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
     threads ? db.engageAssignment.findMany({ where: { workspaceId }, select: { kind: true, targetId: true, assigneeId: true } }) : [],
     threads ? asideStill(workspaceId) : [],
     has(isBatch) ? db.socialPost.findFirst({ where: { workspaceId, approval: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }) : null,
-    has((n) => n.kind === NOTICE_KIND) ? unseenThreads(workspaceId) : new Set<string>(),
+    has((n) => !!arrivalOf(n.kind)) ? unseenThreads(workspaceId) : new Set<string>(),
   ]);
   const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
   return {

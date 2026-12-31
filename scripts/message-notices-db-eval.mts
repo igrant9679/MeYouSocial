@@ -5,7 +5,8 @@ const out: string[] = [];
 globalThis.fetch = (async (u: string | URL | Request) => { out.push(String(u instanceof Request ? u.url : u)); return new Response("not in this test", { status: 503 }); }) as typeof fetch;
 const { db } = await import("../src/lib/db");
 const { recordInbox } = await import("../src/lib/zernio/notices-apply");
-const { markAnswered, remindAboutMessages, tellAboutMessage } = await import("../src/lib/social/message-notices-run");
+const { markAnswered, remindAboutMessages, tellAboutArrival } = await import("../src/lib/social/message-notices-run");
+const { watchReviews } = await import("../src/lib/social/review-watch");
 const { settleNotices } = await import("../src/lib/notice-settle-run");
 
 let bad = 0, n = 0;
@@ -34,14 +35,47 @@ try {
   check("who has looked hears about the next one; who hasn't has one still", (await rows(bob.id)).length === 2 && (await rows(ann.id)).length === 1);
   check("still waiting: nothing closes", (await settleNotices(ws.id)) === 0);
   await arrive({ kind: "comment", threadId: "post1" });
-  check("a comment isn't a message", (await rows()).length === 3);
+  const under = async (id = ann.id) => (await rows(id)).filter((r) => r.kind === "post_comment");
+  check("a comment is a notice of its own, opening the post", (await rows()).length === 5 && (await under())[0]?.title === "Jo Baker commented on your Facebook post" && (await under())[0].url === "/social/engage?post=post1&acct=acc", await under());
   await arrive({ kind: "comment", threadId: "post1", authorName: "Lee" });
+  check("⚠ a second one under the same post is counted, not added", (await under()).length === 1 && (await under())[0].title === "2 comments are waiting on your Facebook post", await under());
   await markAnswered(ws.id, "post1", "Jo Baker");
+  check("⚠ one of two answered: the notice stays", (await settleNotices(ws.id)) === 0);
   check("answering one person's comment leaves another's waiting", (await db.socialInboxEvent.findMany({ where: { workspaceId: ws.id, threadId: "post1", readAt: null } })).map((x) => x.authorName).join() === "Lee");
   await markAnswered(ws.id, "t_1");
   check("⚠ a reply clears what had arrived in its thread, and no other", (await db.socialInboxEvent.count({ where: { workspaceId: ws.id, readAt: null } })) === 1);
+  await markAnswered(ws.id, "post1", "Lee");
   await settleNotices(ws.id);
   check("…and the notices close, with why", (await rows()).every((r) => r.readAt) && (await rows(ann.id))[0].settled === "Somebody answered it or marked it as read.");
+
+  await arrive({ kind: "review", platform: "googlebusiness", threadId: "rev/1", preview: "★☆☆☆☆ 1/5 — Nobody came." });
+  const rated = (await rows()).filter((r) => r.kind === "customer_review");
+  check("a review tells who can answer, once each, and emails nobody", rated.length === 2 && rated[0].title === "New review from Jo Baker on Google" && rated[0].url === "/social/engage?review=rev%2F1" && !rated.some((r) => r.emailedAt), rated);
+  // The hourly look: Google's list holds the one a notice brought, a new one, and another company's.
+  await db.workspace.update({ where: { id: ws.id }, data: { zernioProfileId: `prof${tag}` } });
+  await db.zernioAccount.create({ data: { workspaceId: ws.id, accountId: "goog", platform: "googlebusiness", status: "connected" } });
+  const g = (id: string, o: object = {}) => ({ id, platform: "googlebusiness", accountId: "goog", accountUsername: null, reviewerName: "Kim", text: `About ${id}`, created: new Date(Date.now() - 3_600_000).toISOString(), rating: 2, hasReply: false, replyText: null, reviewUrl: null, locationName: null, ...o });
+  let reviews = [g("g1"), g("theirs", { accountId: "another-company" })];
+  const asked: string[] = [];
+  const read = (async (q: { workspaceId: string }) => { asked.push(q.workspaceId); return q.workspaceId === ws.id ? reviews : []; }) as unknown as Parameters<typeof watchReviews>[1];
+  const about = async (id: string) => (await rows(ann.id)).filter((r) => r.entityId === id);
+  check("⚠ a review nobody announced is found, and another company's isn't ours", (await watchReviews(new Date(), read)) === 1 && (await about("g1"))[0]?.body?.startsWith("★★☆☆☆ 2/5 — About g1") === true && !(await about("theirs")).length, { asked, a: await about("g1") });
+  check("found once", (await watchReviews(new Date(), read)) === 0 && (await about("g1")).length === 1);
+  const late = await recordInbox(ws.id, `late${tag}`, { kind: "review", platform: "googlebusiness", accountId: "goog", threadId: "accounts/1/reviews/g1", authorName: "Kim", preview: "★★☆☆☆ 2/5 — About g1" }, true);
+  check("⚠ a notice that comes after it, under another id, is the same review", late.body.ignored !== undefined && (await rows(ann.id)).filter((r) => r.kind === "customer_review").length === 2, late);
+  reviews = [g("g1", { hasReply: true })];
+  await watchReviews(new Date(), read); await settleNotices(ws.id);
+  check("answered on Google itself: its notice closes", !!(await about("g1"))[0].settled);
+  check("a list that can't be read harms nothing", (await watchReviews(new Date(), (async () => { throw new Error("503"); }) as unknown as typeof read)) === 0);
+
+  await db.engageAssignment.create({ data: { workspaceId: ws.id, kind: "comment", targetId: "post2", assigneeId: bob.id } });
+  await Promise.all(Array.from({ length: 12 }, (_, i) => arrive({ kind: "comment", threadId: "post2", authorName: `P${i}` })));
+  const busy = (await rows()).filter((r) => r.entityId === "post2");
+  check("⚠ twelve at once under a post given to Bob: one notice, his, counting them all", busy.length === 1 && busy[0].userId === bob.id && busy[0].title === "12 comments are waiting on your Facebook post", busy.map((r) => [r.userId === bob.id, r.title]));
+  await markAnswered(ws.id, "rev/1");
+  await db.socialInboxEvent.updateMany({ where: { workspaceId: ws.id, threadId: "post2" }, data: { readAt: new Date() } });
+  await settleNotices(ws.id);
+  check("answered and marked: both close", (await rows()).filter((r) => r.kind !== "message").every((r) => r.settled));
 
   await db.engageAssignment.create({ data: { workspaceId: ws.id, kind: "conversation", targetId: "t_2", assigneeId: bob.id } });
   await arrive({ threadId: "t_2" });
@@ -52,9 +86,9 @@ try {
   check("⚠ …and everybody once they have left", (await mine(ann.id, "t_2")).length === 1);
   await db.membership.updateMany({ where: { workspaceId: ws.id, userId: bob.id }, data: { status: "active" } });
   await db.engageAssignment.deleteMany({ where: { workspaceId: ws.id } });
-  await Promise.all([1, 2, 3].map(() => tellAboutMessage(ws.id, { platform: "facebook", accountId: "acc", threadId: "t_3", authorName: "Sam", preview: "Hi" })));
+  await Promise.all([1, 2, 3].map(() => tellAboutArrival(ws.id, { kind: "message", platform: "facebook", accountId: "acc", threadId: "t_3", authorName: "Sam", preview: "Hi" })));
   check("three at the same moment: one notice each", (await mine(ann.id, "t_3")).length === 1);
-  await Promise.all(["One", "Two"].map((preview) => tellAboutMessage(ws.id, { platform: "facebook", accountId: "acc", threadId: "t_4", authorName: "Sam", preview })));
+  await Promise.all(["One", "Two"].map((preview) => tellAboutArrival(ws.id, { kind: "message", platform: "facebook", accountId: "acc", threadId: "t_4", authorName: "Sam", preview })));
   check("⚠ of two at once the later one's words are kept", (await mine(ann.id, "t_4"))[0].body?.startsWith("“Two”") === true, (await mine(ann.id, "t_4"))[0]);
 
   // ── The last call ──
