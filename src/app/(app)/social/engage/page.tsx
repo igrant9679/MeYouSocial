@@ -458,6 +458,8 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                   )}
                   {replyMode({ kind: "dm", admin: isAdmin, requireApproval, pending: false, replied: false }) === "send" && (
                     <InboxReply
+                      // ⚠ One box for each person: without this, words typed for one stood ready to send to the next one opened.
+                      key={`${openConvo.accountId}:${openConvo.id}`}
                       action={sendInboxReplyAction}
                       hidden={{ conversationId: openConvo.id, accountId: openConvo.accountId, back: here }}
                       asLabel={openConvo.accountUsername ?? netLabel(openConvo.platform)}
@@ -597,7 +599,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                     </p>
                     {answerLine}
                     <InboxReply
-                      key={pending?.updatedAt.toISOString() ?? "no-pending"}
+                      key={`${openPost.id}:${replyTo?.id ?? ""}:${pending?.updatedAt.toISOString() ?? "no-pending"}`}
                       draftAction={submitCommentForApprovalAction}
                       draftLabel="Submit for approval"
                       draftTitle="An admin approves it before it's posted. Nothing is public yet."
@@ -615,6 +617,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                 <>
                   {answerLine}
                   <InboxReply
+                    key={`${openPost.id}:${replyTo?.id ?? ""}`}
                     action={replyOnPostAction}
                     hidden={{ postId: openPost.id, accountId: openPost.accountId, back: here, ...answering }}
                     asLabel={as}
@@ -667,7 +670,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
                     <InboxReply
                       // Remounted when the saved draft changes, so discarding one clears the box instead of leaving its
                       // text behind under a note that has just disappeared.
-                      key={draftFor.get(r.id)?.updatedAt.toISOString() ?? "no-draft"}
+                      key={`${r.id}:${draftFor.get(r.id)?.updatedAt.toISOString() ?? "no-draft"}`}
                       action={mode === "send-or-draft" ? replyToReviewAction : undefined}
                       draftAction={saveReviewReplyDraftAction}
                       discardDraftAction={discardReviewReplyDraftAction}
