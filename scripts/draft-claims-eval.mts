@@ -1,5 +1,5 @@
 /** A fresh draft is read for what nobody gave the writer. Pure: `npm run eval:draft-claims`. */
-import { unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
+import { amountsIn, unwrap, claimsIn, inventedIn, outLine, restsOnInvented, sentencesOf, settleDraft, settleInvented, takenOutOf, type Given } from "../src/lib/draft-claims";
 import { partsOf } from "../src/lib/take-out";
 import { claimsFromMarkers, countMarkers, hasRow, markerText } from "../src/lib/citations-extract";
 
@@ -75,5 +75,15 @@ const wrapped = "Founded in 2010, Acme has\nprocessed over 165 million applicati
 check("⚠ a description pasted with broken lines still gives its figures", !inventedIn("Since 2010, Acme has processed 165 million applications and paid $569 million in awards.", wrapped).length, inventedIn("Since 2010, Acme has processed 165 million applications and paid $569 million in awards.", wrapped));
 check("…and a figure it doesn't give is still found", inventedIn("Since 2010, Acme has processed 170 million applications.", wrapped).length === 1);
 check("a list keeps its lines", unwrap(wrapped).split("\n").filter(Boolean).length === 6 && unwrap("40% of schools\nTwo offices") === "40% of schools\nTwo offices" && unwrap("It ends here.\nand goes on") === "It ends here.\nand goes on", unwrap(wrapped));
+// Turn by turn, what slipped through or was stopped for nothing (31 December 2026).
+for (const s of ["Half of all applicants never finish the form.", "Two-thirds of donors give once.", "Roughly forty percent of renewals are lost.", "1.5M nonprofits file each year.", "Research from Harvard shows it works.", "A client in Ohio halved its workload.", "We helped a community foundation cut review time in half.", "“It saved us weeks,” says one program director."]) check(`found: ${s}`, is(s) && inventedIn(s, "").length === 1);
+for (const s of ["Our report shows who is late.", "Your data shows where you lose people.", "Open a 401K for staff.", "What began in 2012 as a digital agency grew into something broader.", "Half of the work is listening."]) check(`no claim: ${s}`, !is(s), s);
+for (const s of ["Aim for 80% complete by Friday.", "Give 100% to your mission.", "If you raise $5,000, thank every donor.", "Say you award $10,000 to each student."]) check(`a post may advise: ${s}`, !inventedIn(s, "").length);
+for (const s of ["Save 40% of your staff's time with one form.", "If you're like 40% of nonprofits, you file late.", "Try it and spend 40% less time.", "Imagine it: studies show 40% leave."]) check(`⚠ advice doesn't cover a promise: ${s}`, inventedIn(s, "").length === 1);
+check("one amount, however it is written", ["165M+", "165 million", "165,000,000"].every((s) => amountsIn(s).join() === "165000000") && amountsIn("forty-five percent").join() === amountsIn("45%").join() && amountsIn("cut in half").join() === amountsIn("50%").join() && amountsIn("45K").join() === "45000", amountsIn("forty-five percent"));
+const site = "- 165M+ applications processed — Stated on https://acme.example/\n- Over 45,000 members\nRules: https://law.example/match says so.";
+check("a big figure needs one word in common, a small one two", !inventedIn("45,000 members rely on us every day.", site).length && !inventedIn("165,000,000 applications so far.", site).length && inventedIn("Cut costs by 15% with us.", site).length === 1);
+check("⚠ a link to the home page, or to the page a Brand figure came from, sources nothing", ["https://acme.example/", "https://acme.example", "https://law.example"].every((u) => is(`About 40% of renewals are lost, says <a href="${u}">Acme</a>.`, { facts: site, brief: "" })));
+check("…a page the writer was given does", !is('The match is <a href="https://law.example/match">15%</a> of the award.', { facts: site, brief: "" }));
 console.log(bad ? `${bad} of ${n} failed` : `draft-claims: all ${n} passed`);
 process.exit(bad ? 1 : 0);

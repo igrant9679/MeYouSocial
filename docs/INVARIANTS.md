@@ -6667,6 +6667,11 @@ decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:
 - Taking one claim out can't take another with it, and no section is left with only its heading. A heading is never marked.
 - The raw draft is kept as the version "AI draft, with what was taken out"; the sentences are in `blog.draft_generated`'s `takenOut`, shown in Review.
 - It runs on what the AI just wrote, never on a stored article: a marker a person dropped must not come back.
+- Amounts are compared by value (`amountsIn`): "165M+", "165 million" and "165,000,000" are one, and "forty percent" is 40. A big one (10,000 up)
+  needs one word in common with what was given, a small one two.
+- ⚠ A link is a source only when the writer was given that page. A home page never is, nor the page a Brand figure came from ("Stated on …"): that
+  proves the figure, not the sentence beside the link.
+- A post may give advice with a number in it (`ADVICE`: "Aim for 80%"); a promise ("Save 40%", "40% less") is a claim however it opens.
 - A post has no marker to wait on, so it is stricter: `settleInvented` (`lib/social/autogen.ts`, `lib/social/drafting.ts`) asks for one rewrite, else
   nothing is stored, and every later rewrite of the same post (length, brand rules) is read again. Given to a post: the company facts, Brand, the
   shared article's text, and the idea's own words unless the AI found the idea (`discovered`, `article`).

@@ -1,4 +1,4 @@
-import { figuresIn, plain } from "@/lib/find-source";
+import { plain } from "@/lib/find-source";
 import { jsonList } from "@/lib/find-answers";
 import { hasMarker, NEEDS_SOURCE } from "@/lib/citations-extract";
 import { editsFrom, partsOf, tidyShells, type Part } from "@/lib/take-out";
@@ -18,29 +18,44 @@ const NUM = "one|two|three|four|five|six|seven|eight|nine|ten|\\d+";
 const PEOPLE = "clients?|customers?|foundations?|nonprofits?|organi[sz]ations?|compan(?:y|ies)|schools?|universit(?:y|ies)|agenc(?:y|ies)|teams?|banks?|credit unions?";
 const DID = "cut|reduced|saved|saw|told|reported|increased|doubled|tripled|grew|went from|dropped|recovered|raised|improved|eliminated";
 const FOUND = "(?:shows?|showed|shown|suggests?|suggested|finds?|found|indicates?|indicated|reveals?|revealed|confirms?|confirmed|estimates?|estimated|(?:has|have) (?:shown|found|suggested))\\b";
-/** A figure stated as a fact, or as advice or an example: the AI may say which. */
-const SOFT = [
+const TENS = "ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety";
+const PART = "half|a third|a quarter|one[- ]third|one[- ]quarter|two[- ]thirds|three[- ]quarters";
+const WHO = "applicants?|donors?|people|users?|staff|employees|reviewers?|readers?|students?|volunteers?|members?|adults|households|boards?|grants?|scholarships?|applications?|programs?|renewals?|visitors?|shoppers|buyers|marketers";
+/** A share of something: a title that rests on one is a claim too. */
+const SHARE = [
   /\d[\d.,]*\s?(?:%|per ?cent\b|prozent\b|pour ?cent\b|por ?cien(?:to|ta)?\b)/i,
   new RegExp(`\\b(?:${NUM})\\s+(?:in|out of)\\s+(?:every\\s+)?(?:${NUM})\\b`, "i"),
+  new RegExp(`\\b(?:${TENS})(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?[- ]per ?cent\\b`, "i"),
+  new RegExp(`\\b(?:${PART}) of (?:[\\w-]+ ){0,3}(?:${WHO}|${PEOPLE})\\b`, "i"),
+];
+/** A figure stated as a fact, or as advice or an example: the AI may say which. */
+const SOFT = [
+  ...SHARE,
   /[$€£]\s?\d/,
   /\b\d+(?:\.\d+)?\s?(?:x\b|times (?:more|less|faster|higher|as)\b)/i,
   /\b\d{1,3}(?:,\d{3})+\b/,
   /\b\d[\d.]*\s(?:million|billion|trillion)\b/i,
+  // Written short: "1.5M nonprofits". Not a 401K, a 5K or a 4K screen.
+  /(?<![\w.])(?!(?:401|[1-9]|10|16)K\b)\d[\d.,]*[MBK]\b(?!\w)/,
+  // A story nobody told the writer, or an illustration.
+  new RegExp(`(?<!\\b(?:as|like|become|became) )\\ban? (?:[\\w-]+ ){0,2}(?:${PEOPLE}) (?:(?:in|from|near) [\\w ]{2,30}? )?(?:we [\\w ]{2,30}? )?(?:${DID}|halved)\\b`, "i"),
   // "The report shows who is late" is a feature, "reports show that forms are too long" is a claim: the AI says which.
-  new RegExp(`\\b(?:stud(?:y|ies)|survey|poll|reports?|data|statistics|analys[ei]s)\\s+${FOUND}`, "i"),
+  new RegExp(`\\b(?:stud(?:y|ies)|survey|poll|reports?|data|statistics|analys[ei]s)\\s+${FOUND}(?!\\s+(?:you|who|whose|where|which|when)\\b)`, "i"),
   /\b(?:the |a |an )?(?:average|median|typical) [\w -]{2,40}(?:takes|costs|spends?|loses?|receives?)\b[^.]*\d/i,
 ];
 /** What somebody found, said or did: true only if it can be pointed to. */
 const HARD = [
-  new RegExp(`(?<!\\b(?:your|their|its|the|this|that|each) )\\b(?:stud(?:y|ies)|research|surveys?|polls?)\\s+(?:by [^,.]{2,60} )?${FOUND}`, "i"),
+  new RegExp(`(?<!\\b(?:your|their|its|the|this|that|each) )\\b(?:stud(?:y|ies)|research|surveys?|polls?)\\s+(?:(?:by|from|at) [^,.]{2,60} )?${FOUND}`, "i"),
   /\baccording to (?!your|their|its )(?:[\w'’&-]+ ){0,6}(?:study|studies|research|researchers|survey|report|poll|data|analysis|experts?|analysts?)\b/i,
   /\b(?:experts?|analysts?|researchers) (?:say|agree|predict|estimate|recommend|found)\b/i,
   /["“][^"”]{25,}["”],?\s*(?:says?|said|explains?|explained|notes?|noted|recalls?|adds?|added)\b/i,
+  /["“][^"”]{12,}["”],?\s*(?:says?|said|explains?|explained|recalls?)\s+(?:one|an?|[A-Z][\w.]+)\s/,
   /\b(?:says?|said|explains?|explained|noted|recalls?|adds?|added)\b[^."“]{0,60}[,:]\s*["“][^"”]{25,}/i,
   new RegExp(`\\b(?:one|another) (?:of our |recent |[\\w-]+ ){0,4}(?:${PEOPLE})\\b[^.!?]{0,80}\\b(?:${DID})\\b`, "i"),
   new RegExp(`\\b(?:${PEOPLE}) (?:we(?:'ve|’ve| have)? (?:work|worked|helped|serve|served|partnered|spoke)|that (?:switched|moved) to)\\b`, "i"),
   /\bour (?:own )?(?:(?:[\w-]+ )?(?:clients?|customers?) (?:report|see|have|say|tell|told|save|cut)|(?:own )?(?:data|analysis|research|survey|numbers|benchmarks?))\b/i,
   /\bwe(?:'ve|’ve| have)? (?:analy[sz]ed|surveyed|interviewed|studied|measured|tracked)\b/i,
+  /\bwe(?:'ve|’ve| have)? helped (?:an?|one|two|\d[\d,]*|several|many|dozens|hundreds|thousands)\b/i,
 ];
 
 export type Claim = { n: number; part: number; sentence: string; hard: boolean; /** In the title, the outline or the angle: marked, never taken out. */ mentioned: boolean };
@@ -59,20 +74,38 @@ export function sentencesOf(inner: string): string[] {
   return out;
 }
 
+const UNITS: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9, trillion: 1e12 };
+const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const PARTS: [RegExp, string][] = [[/\b(?:half of|in half|halv(?:ed|es|ing))\b/i, "50"], [/\b(?:a|one)[- ]third of\b/i, "1/3"], [/\b(?:a|one)[- ]quarter of\b/i, "1/4"], [/\btwo[- ]thirds\b/i, "2/3"], [/\bthree[- ]quarters\b/i, "3/4"]];
+/** The amounts in a text, however they are written: "165M+", "165 million" and "165,000,000" are one, and so are "40%" and "forty percent". */
+export function amountsIn(s: string): string[] {
+  const digits = [...s.matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s?(thousand|million|billion|trillion)\b|([KMBkmb])(?![\w]))?/g)].map((m) => {
+    const n = Number(m[1].replace(/,/g, "")) * (UNITS[(m[2] ?? m[3] ?? "").toLowerCase()] ?? 1);
+    return String(Math.round(n * 100) / 100);
+  });
+  const spelled = [...s.matchAll(new RegExp(`\\b(${TENS})(?:[- ](${ONES.slice(1).join("|")}))?(?=[- ]per ?cent\\b)`, "gi"))].map((m) => String((TENS.split("|").indexOf(m[1].toLowerCase()) + 1) * 10 + Math.max(0, ONES.indexOf((m[2] ?? "").toLowerCase()))));
+  return [...new Set([...digits, ...spelled, ...PARTS.flatMap(([re, v]) => (re.test(s) ? [v] : []))])];
+}
+/** Big enough to be about one thing only: 165,000,000 is, 200 and a year aren't. */
+export const telling = (amount: string) => Number(amount) >= 10_000;
+
 const words = (s: string) => new Set(plain(s).match(/\p{L}{4,}/gu) ?? []);
 /** Text pasted from a PDF or an email breaks its lines in mid-sentence ("…has\nprocessed over 165 million…"): one sentence again. A list keeps its lines. */
 export const unwrap = (s: string) => s.replace(/\r\n?/g, "\n").replace(/(?<![.!?:;])[ \t]*\n[ \t]*(?=\p{Ll})|(?<=(?:,|\b(?:and|or|of|the|a|an|for|to|in|on|by|with|from|than|over)))[ \t]*\n[ \t]*(?=[\p{L}\d$€£])/gu, " ");
 /** Whether one passage of `source` says it: the sentence's figures, and enough of its words. */
 export function says(source: string, sentence: string): boolean {
-  const figures = figuresIn(sentence), want = [...words(sentence)];
-  const need = figures.length ? Math.min(2, want.length) : Math.max(3, Math.ceil(want.length * 0.6));
+  const figures = amountsIn(sentence), want = [...words(sentence)];
+  const need = figures.length ? Math.min(figures.every(telling) ? 1 : 2, want.length) : Math.max(3, Math.ceil(want.length * 0.6));
   return unwrap(source).split(/(?<=[.!?])\s+|\n+/).some((p) => {
-    const has = figuresIn(p);
+    const has = amountsIn(p);
     if (figures.some((f) => !has.includes(f))) return false;
     const w = words(p);
     return want.filter((x) => w.has(x)).length >= need;
   });
 }
+/** The addresses the writer was given as sources. ⚠ Not a home page, and not the page a figure on Brand came from: that proves its figure, never the sentence beside the link. */
+const sourcesIn = (facts: string) => new Set([...facts.replace(/\bStated on \S+/g, " ").matchAll(/https?:\/\/[^\s"'<>)\]]+/gi)].map((m) => address(m[0])).filter((u) => /^https?:\/\/[^/]+\/./i.test(u)));
+const address = (u: string) => u.replace(/[.,;:]+$/, "").replace(/\/$/, "");
 const linksIn = (html: string) => [...html.matchAll(/<a\b[^>]*href\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi)].map((m) => m[1].replace(/&amp;/g, "&"));
 
 const hardIn = (t: string) => HARD.some((re) => re.test(t));
@@ -82,14 +115,15 @@ const open = (html: string, given: Given) => {
   const t = text(html);
   if (!claimIn(t) || hasMarker(html)) return false;
   // ⚠ The writer has no web: an address nobody gave it is from memory, and proves nothing.
-  if (linksIn(html).some((u) => given.facts.includes(u))) return false;
+  const links = linksIn(html);
+  if (links.length) { const sources = sourcesIn(given.facts); if (links.some((u) => sources.has(address(u)))) return false; }
   return !says(given.facts, t);
 };
 
 export function claimsIn(parts: Part[], given: Given): Claim[] {
-  const brief = figuresIn(given.brief);
+  const brief = amountsIn(given.brief);
   return parts.flatMap((p, part) => sentencesOf(p.inner).filter((s) => open(s, given)).map((s) => {
-    const sentence = text(s), figures = figuresIn(sentence);
+    const sentence = text(s), figures = amountsIn(sentence);
     return { part, sentence, hard: hardIn(sentence), mentioned: figures.length ? figures.some((f) => brief.includes(f)) : says(given.brief, sentence) };
   })).map((c, i) => ({ n: i + 1, ...c }));
 }
@@ -166,7 +200,7 @@ export function settleDraft(body: string, given: Given, raw: string | null, clea
 
 /** An idea that rests on a figure or a study the listening didn't bring. Its title would become the article's. */
 export const restsOnInvented = (title: string, heard: string): boolean =>
-  (SOFT.slice(0, 2).some((re) => re.test(title)) || HARD.slice(0, 2).some((re) => re.test(title))) && !says(heard, title);
+  (SHARE.some((re) => re.test(title)) || HARD.slice(0, 2).some((re) => re.test(title))) && !says(heard, title);
 
 /** The line on the article. Null when nothing was taken out. */
 export const outLine = (n: number): string | null => (n ? `${n === 1 ? "One statement was" : `${n} statements were`} taken out of the AI draft before it was kept: nobody gave the writer a source.` : null);
@@ -181,9 +215,12 @@ export function takenOutOf(meta: string | null | undefined): string[] {
 
 // A post is short, goes out by itself and has no marker to wait on: it says only what the writer was given.
 
+/** Advice or an example, whose number is the reader's to choose. ⚠ Never "Save 40%" or "Spend 40% less": those promise something. */
+const ADVICE = /^[^\p{L}\d]*(?:aim (?:for|at|to)|set (?:aside|a|an)|try|say your?|imagine|suppose|ask|budget|block|give 1[01]0|if (?:you|your [\w-]+) (?:raise|award|give|have|get|need|want|run|receive|ask))\b(?!.*\b(?:more|less|fewer|faster|higher|lower)\b)/iu;
+
 /** What a post states that nobody gave its writer. `facts` = everything the writer may lean on, as text or HTML. */
 export const inventedIn = (post: string, facts: string): string[] =>
-  post.replace(/https?:\/\/\S+/gi, " ").split(/\n+/).flatMap(sentencesOf).filter((s) => open(s, { facts: factsText(facts), brief: "" })).map((s) => text(s).slice(0, 240));
+  post.replace(/https?:\/\/\S+/gi, " ").split(/\n+/).flatMap(sentencesOf).filter((s) => open(s, { facts: factsText(facts), brief: "" }) && (hardIn(text(s)) || !ADVICE.test(text(s)))).map((s) => text(s).slice(0, 240));
 const factsText = (s: string) => s.replace(/<\/(?:p|li|h[1-6]|td|th|blockquote)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
 
 export const withoutInvented = (said: string[]): string =>
