@@ -450,7 +450,7 @@ function partsFor(p: Props): Parts {
             {!live && send}
             {item.findings.length > 0 && (
               <>
-                <p className="text-xs text-[var(--mute)] m-0">It can go out as it is. Answering {item.findings.length === 1 ? "this question" : "these questions"} first would make it stronger.</p>
+                <p className="text-xs text-[var(--mute)] m-0">No check holds it, but read {item.findings.length === 1 ? "this question" : "these questions"} before it goes out: the article may say something nobody has backed up yet.</p>
                 <Questions findings={item.findings} {...ask} />
               </>
             )}
