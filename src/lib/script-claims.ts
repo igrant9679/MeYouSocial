@@ -10,10 +10,12 @@ import { decodeEntities } from "@/lib/html-safety";
  * ⚠ The script's title and outline prove nothing: the AI wrote most of them.
  */
 
-export type Said = { from: number; to: number; /** As a person reads it: no markup. */ shown: string };
+export type Said = { /** With the bullet or label it stands behind. */ start: number; from: number; to: number; /** As a person reads it: no markup. */ shown: string };
 
 const HEADING = /^\s*(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)/;
-const plain = (s: string) => decodeEntities(s).replace(/\*\*|__|`/g, "").replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/, "").replace(/\s+/g, " ").trim();
+/** "- ", "> ", "2. " and "**Narrator:** ": the script's own, never part of what is said. */
+const LEAD = /^\s*(?:(?:[-*•>]|\d+[.)])\s+)*(?:\*\*[^*\n]{1,40}(?::\*\*|\*\*:)\s*(?=\S))?/;
+const plain = (s: string) => decodeEntities(s).replace(/\*\*|__|`/g, "").replace(/^\s*(?:[-*•>]\s+|\d+[.)]\s+)+/, "").replace(/\s+/g, " ").trim();
 
 /** A script's sentences and where each stands. Markdown, or the paragraphs a Short is stored as; stage cues count (a viewer reads what is on screen), headings don't. */
 export function saidIn(body: string): Said[] {
@@ -29,8 +31,9 @@ export function saidIn(body: string): Said[] {
       const i = piece.indexOf(s, seen);
       if (i < 0) continue;
       seen = i + s.length;
-      const from = at + i + (s.length - s.trimStart().length);
-      out.push({ from, to: from + s.trim().length, shown: plain(s) });
+      const start = at + i + (s.length - s.trimStart().length), from = at + i + s.match(LEAD)![0].length;
+      const to = start + s.trim().length;
+      if (from < to) out.push({ start, from, to, shown: plain(body.slice(from, to)) });
     }
   }
   return out;
@@ -50,7 +53,8 @@ export function replaceSaid(body: string, claims: string[], next: string): strin
   if (!hits.length) return null;
   let out = "", at = 0;
   for (const h of hits) {
-    out += body.slice(at, h.from) + next;
+    // Nothing else on its line: the bullet or the label goes with it.
+    out += body.slice(at, next || !/^[ \t]*(?:[\r\n<]|$)/.test(body.slice(h.to)) ? h.from : h.start) + next;
     at = h.to;
     if (!next) while (body[at] === " ") at++;
   }
@@ -61,4 +65,4 @@ export function replaceSaid(body: string, claims: string[], next: string): strin
 export const REWORD_SYSTEM =
   "You rewrite one sentence of a spoken video script. Nobody can give a source for what it states, so it can't be said. " +
   "Make the same point without the figure, study, quotation, named customer or result, and don't put another one, or a hedge such as \"many\" or \"studies show\", in its place. " +
-  "Match the voice of the script around it. Keep a label or brackets it starts with. Return ONLY the new sentence.";
+  "Match the voice of the script around it. Keep the brackets it starts with, if any. Return ONLY the new sentence.";

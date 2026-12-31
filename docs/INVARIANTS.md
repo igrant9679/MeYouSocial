@@ -6647,7 +6647,11 @@ Dismiss and Drop both closed the item and left the invented figure for readers.
 - ⚠ **Two presses.** The first finds and shows; only the second changes the article, and only what was shown (`at`), where the article still says
   exactly that (`applyEdits` gives null otherwise, and the write is conditional on the body and title it read).
 - ⚠ **It only takes away.** `editsFrom` drops a change with a figure, link or marker the part didn't have, one that is longer, and one that is a
-  rewrite. A heading, a table cell or a title is never left empty.
+  rewrite. A heading, a table cell or a title is never left empty. ⚠ A part the AI named and that can't be changed so is SHOWN (`left`: "Reword it
+  yourself"), never dropped: until 31 Dec 2026 a person was told the sentence wasn't in the article.
+- Taking a sentence out also ends the other open claims whose sentence went with it (same transaction), or they would hold the article for nothing.
+- `partsOf` reads the innermost blocks, a bare `<div>`, and an item's own words before a list inside it (`keep`: its tags stay when the words go). A part
+  closes with `p.close`, never with `</tag>` of your own, and one whose words go becomes `emptied(p)`.
 - It reads the title, search and share texts as well as the body: an invented figure is usually in the title too.
 - The body as it was is kept as a version; the audit log has `blog.take_out_looked` and `blog.taken_out`. A protected article is refused.
 - "No place found" and "couldn't read it" are different lines (`problem`). Never say nothing rests on a claim when no model answered.
@@ -6668,6 +6672,12 @@ decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:
 - The raw draft is kept as the version "AI draft, with what was taken out"; the sentences are in `blog.draft_generated`'s `takenOut`, shown in Review.
 - It runs on what the AI just wrote, never on a stored article: a marker a person dropped must not come back. A stored one is only read ("Statements
   with no source", below).
+- ⚠ `says` looks for each figure in a passage of its own: a writer joins two facts of Brand in one sentence. A year beside a figure only has to be one the
+  source names, or this, last or next year.
+- ⚠ Amounts carry what they count (`%`, `$`, `x`): "25 years" on Brand never backed "25% fewer".
+- "Our clients", "our data" and "the nonprofits we serve" are a claim only with a result or a figure: "We never sell our data" was marked in every draft,
+  and the AI can't clear a HARD one.
+- `endsSentence` (`lib/citations-extract.ts`) is the one rule for where a sentence ends: not after "U.S.", "Dr." or "Inc.", nor before a small letter.
 - Amounts are compared by value (`amountsIn`): "165M+", "165 million" and "165,000,000" are one, and "forty percent" is 40. A big one (10,000 up)
   needs one word in common with what was given, a small one two.
 - ⚠ A link is a source only when the writer was given that page. A home page never is, nor the page a Brand figure came from ("Stated on …"): that
@@ -6715,10 +6725,11 @@ same patterns; `lib/unsourced.ts` runs it over articles at review, final approva
 - Only what is on the list now can be settled (`settleUnsourced` reads again), so a browser can't list a claim the article doesn't make.
 - ⚠ A claim listed here has no marker. Its source goes after its own sentence (`linkAfterClaim`), and dropping it removes nothing. "The only marker
   left" is taken only when the claim's sentence is gone and no other row owns that marker (`resolveMarkerIn`): before 2026-12-31 a source could land on
-  another claim. Sentences are compared by `claimKey` everywhere, never by a tail of your own.
+  another claim. Sentences are compared by `claimKey` and `endsWithClaim` everywhere, WHOLE, never by a tail of your own: by their last 60 characters,
+  an edited figure kept its old "fine" and a source could land on a sentence that ended alike.
 - A "(source)" link is its own sentence's, not the paragraph's. `linkVerifiedMarkers` never adds one: a person may have taken it out.
 - ⚠ Everything written FROM an article reads `backedBody` (`lib/unsourced.ts`), never `body`: posts and shares (`drafting.ts`, what counts as given),
-  post ideas (`socialIdeasFromArticle`), social variants (`generateVariantsCore`, read back with `settleDay` and `settleInvented`) and the email. Its
+  post ideas (`socialIdeasFromArticle`), social variants (`generateVariantsCore`, read back with `settleDay` and `settleInvented`), the storyboard, the search title and description, and the email. Its
   unsourced statements, open claims and marked sentences are left out; a source, or "It's fine", brings them back. The title still counts as given.
 - Variants that come back unusable never replace the ones that are there.
 - On a live article all this changes Publisher's copy; the site changes through Update on WordPress… (the note in Review says so).

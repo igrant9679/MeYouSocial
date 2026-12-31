@@ -26,7 +26,7 @@ export function TakeOut({ kind, id, takeOut: json, stayBack, doneBack }: { kind:
         </SubmitButton>
         {!t && <span className="text-2xs text-[var(--mute)]">Shows what would come out of the article. Nothing changes until you say so.</span>}
       </form>
-      {t && (t.problem || !t.edits.length) && (
+      {t && (t.problem || (!t.edits.length && !t.left?.length)) && (
         <p className="m-0" role="status" data-take-out-line>
           {t.problem ?? (kind === "finding" ? "The article says nothing that rests on this, so there is nothing to take out. You can dismiss the question." : "That sentence wasn't found in the article any more. You can drop the claim.")}
         </p>
@@ -57,6 +57,12 @@ export function TakeOut({ kind, id, takeOut: json, stayBack, doneBack }: { kind:
             <SubmitButton className="btn sm" pendingText="Taking it out…">Take it out of the article</SubmitButton>
             <span className="text-2xs text-[var(--mute)]">The text as it is now stays under Versions.</span>
           </form>
+        </div>
+      )}
+      {!!t?.left?.length && (
+        <div className="flex flex-col gap-1 min-w-0" data-take-out-left>
+          <p className="m-0" role="status">{t.edits.length ? "It is also said here" : "It is said here"}, where taking words out isn&apos;t enough. Reword {t.left.length === 1 ? "it" : "them"} yourself in the article:</p>
+          <ul className="m-0 pl-4 flex flex-col gap-0.5">{t.left.map((l, i) => <li key={i} className="break-words"><span className="text-[var(--mute)]">{l.where}:</span> {l.now}</li>)}</ul>
         </div>
       )}
     </div>

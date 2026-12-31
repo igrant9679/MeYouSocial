@@ -32,7 +32,7 @@ export async function takeOutAction(formData: FormData) {
   revalidatePath("/inbox");
   revalidatePath("/publish");
   const said = r.ok
-    ? `Taken out of ${r.places === 1 ? "one place" : `${r.places} places`} in the article.${r.live ? " The page on your site still says it until you update it there." : ""}`
+    ? `Taken out of ${r.places === 1 ? "one place" : `${r.places} places`} in the article.${r.left ? ` ${r.left === 1 ? "One place" : `${r.left} places`} you were shown still ${r.left === 1 ? "says" : "say"} it: reword ${r.left === 1 ? "it" : "them"} yourself.` : ""}${r.live ? " The page on your site still says it until you update it there." : ""}`
     : r.reason;
   const back = inboxReturn(formData.get("back"), r.ok ? "ok" : "err", said);
   if (back) redirect(back);

@@ -4,7 +4,7 @@ import { writeAudit, isGloballyPaused } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { getSearchProvider } from "@/lib/search";
 import { linkAfterClaim } from "@/lib/draft-claims";
-import { claimKey, claimsFromMarkers, hasMarker, hasRow, markerRegex, markerText } from "@/lib/citations-extract";
+import { claimKey, claimsFromMarkers, endsWithClaim, hasMarker, hasRow, markerRegex, markerText } from "@/lib/citations-extract";
 import { askAboutImage } from "@/lib/vision";
 import { storage } from "@/lib/storage";
 import { generateImageCore, generateBlogImagesCore } from "@/lib/blog-images";
@@ -346,7 +346,7 @@ export function resolveMarkerIn(
   for (const m of body.matchAll(markerRegex())) {
     const i = m.index ?? 0;
     found.push({ i, len: m[0].length });
-    if (!match && tail && claimKey(body.slice(Math.max(0, i - 600), i)).endsWith(tail)) match = { i, len: m[0].length };
+    if (!match && tail && endsWithClaim(claimKey(body.slice(Math.max(0, i - 2000), i)), tail)) match = { i, len: m[0].length };
   }
   // `exactOnly` refuses the "only marker left" fallback — for repairs, where
   // the lone marker may belong to a different, still-unverified claim.

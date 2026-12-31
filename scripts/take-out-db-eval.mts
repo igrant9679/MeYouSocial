@@ -65,6 +65,14 @@ try {
   const cd = await applyTakeOut(ws.id, claim, cs.at, user.id);
   check("a claim goes with its sentence, its marker and its record", cd.ok && !/40%|NEEDS SOURCE/.test((await text(two.id)).body!) && (await db.blogCitation.count({ where: { postId: two.id } })) === 0, cd);
 
+  // A question about a figure that is also listed as a claim, beside a claim about something else.
+  const both = await make({ body: `${body}<p>The rate is 15%.</p>` });
+  const q = await ask(both.id, "c");
+  await db.blogCitation.createMany({ data: ["In our data, 40% of renewals are lost", "The rate is 15%.", "Something the article never said."].map((claim) => ({ postId: both.id, claim })) });
+  await applyTakeOut(ws.id, { kind: "finding", id: q.id }, (await findTakeOut(ws.id, { kind: "finding", id: q.id }, user.id))!.takeOut.at, user.id);
+  const rows = (await db.blogCitation.findMany({ where: { postId: both.id }, orderBy: { claim: "asc" } })).map((r) => r.claim);
+  check("⚠ a claim whose sentence went goes too, or it would hold the article; others stay", rows.join("|") === "Something the article never said.|The rate is 15%.", rows);
+
   none = true;
   const three = await make({ protectedFromRewrite: true });
   const g = await ask(three.id, "b");

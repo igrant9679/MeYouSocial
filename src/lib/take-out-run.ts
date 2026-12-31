@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { parseQuestions } from "@/lib/ask-expert";
-import { applyEdits, editsFrom, FIELDS, partsOf, readTakeOut, TAKE_OUT_SYSTEM, type Field, type TakeOut } from "@/lib/take-out";
+import { claimKey } from "@/lib/citations-extract";
+import { applyEdits, editsFrom, FIELDS, leftOver, partsOf, type Part, readTakeOut, TAKE_OUT_SYSTEM, type Field, type TakeOut } from "@/lib/take-out";
 
 /** Find what an article says that nobody can back, and take it out when a person says so (lib/take-out.ts). */
 
@@ -38,8 +39,9 @@ export async function findTakeOut(workspaceId: string, ref: Ref, actorId: string
       system: TAKE_OUT_SYSTEM,
       messages: [{ role: "user", content: `What can't be backed:\n${it.about}\n\nThe article:\n${parts.map((p, i) => `[${i + 1}] ${p.where === "body" ? `(${p.tag})` : `(${FIELDS[p.where]})`} ${p.inner}`).join("\n")}` }],
     }).catch((e) => { console.warn(`[take-out] ${workspaceId}: ${e instanceof Error ? e.message : e}`); return null; });
-    const edits = res && res.provider !== "mock" ? editsFrom(res.content ?? "", parts, sanitizeRichHtml) : null;
-    return edits ? { edits, problem: null } : none("No AI model answered, so the article wasn't read. Try again in a few minutes.");
+    const refused: Part[] = [];
+    const edits = res && res.provider !== "mock" ? editsFrom(res.content ?? "", parts, sanitizeRichHtml, refused) : null;
+    return edits ? { edits, problem: null, ...(refused.length ? { left: leftOver(refused) } : {}) } : none("No AI model answered, so the article wasn't read. Try again in a few minutes.");
   };
   const takeOut: TakeOut = { at: new Date().toISOString(), ...(await look()) };
   const data = { takeOut: JSON.stringify(takeOut) };
@@ -49,7 +51,7 @@ export async function findTakeOut(workspaceId: string, ref: Ref, actorId: string
   return { postId: post.id, takeOut };
 }
 
-export type TakenOut = { ok: true; postId: string; places: number; live: boolean } | { ok: false; postId: string | null; reason: string };
+export type TakenOut = { ok: true; postId: string; places: number; /** Places that still say it. */ left: number; live: boolean } | { ok: false; postId: string | null; reason: string };
 
 /** Make the changes a person was shown (`at`), close the question or the claim, and keep the text as it was as a version. */
 export async function applyTakeOut(workspaceId: string, ref: Ref, at: string, actorId: string): Promise<TakenOut> {
@@ -69,13 +71,18 @@ export async function applyTakeOut(workspaceId: string, ref: Ref, at: string, ac
     const { count } = await tx.blogPost.updateMany({ where: { id: post.id, body: post.body, title: post.title }, data: { body: unwrapBlockParagraphs(next.body), ...fields } });
     if (!count) return false;
     await tx.blogPostVersion.create({ data: { postId: post.id, label: `before taking out: ${it.about.replace(/\s+/g, " ").slice(0, 60)}`, body: post.body!, actorId } });
+    // A claim whose sentence just went holds the article for nothing.
+    const was = claimKey(post.body!), now = claimKey(next.body);
+    const open = await tx.blogCitation.findMany({ where: { postId: post.id, verified: false }, select: { id: true, claim: true } });
+    const gone = open.filter((c) => { const k = claimKey(c.claim); return k.length > 8 && was.includes(k) && !now.includes(k); });
+    if (gone.length) await tx.blogCitation.deleteMany({ where: { id: { in: gone.map((c) => c.id) } } });
     if (ref.kind === "finding") await tx.blogFinding.update({ where: { id: ref.id }, data: { status: "applied", reason: "nobody could back it, so it was taken out of the article", proposal: null, resolvedAt: new Date(), resolvedById: actorId } });
-    else await tx.blogCitation.delete({ where: { id: ref.id } });
+    else await tx.blogCitation.deleteMany({ where: { id: ref.id } });
     return true;
   });
   if (!done) return { ok: false, postId: post.id, reason: "The article was saved by someone just now, so nothing was taken out. Press Look again." };
   // A marker left on words that stayed would mint the claim again on the next sweep.
   if (ref.kind === "claim") await (await import("@/lib/blog-autoreview")).removeMarkerForClaim(post.id, it.about);
   await writeAudit({ workspaceId, actorId, action: "blog.taken_out", entityType: "blog_post", entityId: post.id, meta: { about: it.about.slice(0, 200), places: t.edits.length, fields: Object.keys(fields) } });
-  return { ok: true, postId: post.id, places: t.edits.length, live: post.status === "published" && !!post.publishedUrl };
+  return { ok: true, postId: post.id, places: t.edits.length, left: t.left?.length ?? 0, live: post.status === "published" && !!post.publishedUrl };
 }

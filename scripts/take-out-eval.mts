@@ -40,6 +40,12 @@ check("a part that isn't there, or named twice, is dropped", T.editsFrom(reply([
 check("a reply that can't be read is said, not taken as nothing to do", T.editsFrom("I can't", parts, same) === null && T.editsFrom('{"changes":{}}', parts, same) === null && T.editsFrom('{"changes":[]}', parts, same)!.length === 0);
 check("what is kept reads back, and nothing else does", T.readTakeOut(JSON.stringify({ at: "x", edits, problem: null }))!.edits.length === 5 && T.readTakeOut("no") === null && T.readTakeOut(JSON.stringify({ at: "x", edits: [{ where: "slug", before: "a", after: "b" }] }))!.edits.length === 0);
 check("a person reads words, not HTML", T.shown(edits.find((e) => e.before.includes("In our data"))!).then === "Renewals are easy to miss. Set a date for each one, as our guide says." && T.shown(edits[0]).where === "Title");
+const left: T.Part[] = [];
+T.editsFrom(reply([{ part: 1, text: "" }, { part: 3, text: "" }, { part: 6, text: "" }, { part: 5, text: "" }, { part: 8, text: "Send a reminder two weeks before." }]), parts, same, left);
+check("⚠ a title, heading or cell that says it and can't be emptied is told, not dropped", T.leftOver(left).map((l) => `${l.where}: ${l.now}`).join("|") === "Title: Why 40% of renewals get lost|Heading: The 40% problem|In a table: 40%", T.leftOver(left));
+check("…and it is kept with the rest", T.readTakeOut(JSON.stringify({ at: "x", edits: [], problem: null, left: T.leftOver(left) }))!.left?.length === 3 && T.readTakeOut(JSON.stringify({ at: "x", edits: [], problem: null }))!.left === undefined);
+const deep: T.Article = { title: "T", body: "<ul><li>40% lost<ul><li>Plan</li></ul></li></ul>" }, deepParts = T.partsOf(deep);
+check("an item's own words go without the list inside it", T.applyEdits(deep, T.editsFrom(reply([{ part: 2, text: "" }]), deepParts, same)!)!.body === "<ul><li><ul><li>Plan</li></ul></li></ul>");
 check("the purpose is placed in all three lists", ["ai-spend", "llm/tiers", "writing-language"].every((f) => readFileSync(`src/lib/${f}.ts`, "utf8").includes('"article.take_out"')));
 
 console.log(bad ? `${bad} of ${n} failed` : `take-out: all ${n} passed`);

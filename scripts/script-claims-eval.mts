@@ -34,6 +34,11 @@ check("both places go when it is said twice", replaceSaid("It cost $5 million. Y
 const SHORT = "<h2>Cut 40% now</h2><p>We cut it by 70% &amp; more. Plan early.</p>";
 check("a Short's paragraphs read the same", scriptClaims(SHORT, "", []).join() === "We cut it by 70% & more." && replaceSaid(SHORT, ["We cut it by 70% & more."], "")!.endsWith("<p>Plan early.</p>"), scriptClaims(SHORT, "", []));
 
+const marked = "- We cut it by 40%.\n> We cut it by 50%.\n**Narrator:** We cut it by 60%. Plan early.\n2. We cut it by 70%.";
+const four = scriptClaims(marked, "", []);
+check("a bullet, a quote mark, a label and a number aren't part of what is said", four.join("|") === "We cut it by 40%.|We cut it by 50%.|We cut it by 60%.|We cut it by 70%.", four);
+check("⚠ …and stay where they are when it is put another way", replaceSaid(marked, four, "We cut it.") === "- We cut it.\n> We cut it.\n**Narrator:** We cut it. Plan early.\n2. We cut it.", replaceSaid(marked, four, "We cut it."));
+check("…and go with it when nothing else is on the line", replaceSaid(marked, four, "") === "\n\n**Narrator:** Plan early.\n", replaceSaid(marked, four, ""));
 for (const t of ["Inside a Transit Office's $74M Grants Program", "What We Found in 8,500 Forms", "Exactly Where $58M Went", "90% of Applicants Get This Wrong"]) check(`a title that states one: ${t}`, titleClaims(t, "", []));
 for (const t of ["The 80/20 Rule of Grant Writing", "5 Mistakes in Your First 30 Days", "I Tried 7 Tools for 30 Days", "Top 100 Grants for 2027", "Do This for 10 Minutes"]) check(`a title that doesn't: ${t}`, !titleClaims(t, "", []));
 check("a title Brand backs, and one a person called fine", !titleClaims("How We Serve 45,000 Members", facts, []) && !titleClaims("Where $58M Went", "", [{ claim: "Where $58M Went" }]));
