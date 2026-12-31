@@ -6939,3 +6939,12 @@ throwaway database); the button is `components/ReplyDraft.tsx`, inside `InboxRep
 - ⚠ Every `InboxReply` has a `key` that names who it answers. Without one React kept the box when another conversation was opened, and words typed for one person stood ready to
   send to the next (found and fixed here).
 - `zernioJson` throws on a 5xx that isn't JSON: a gateway's error page used to read as an empty inbox.
+
+## The fonts are the app's own files — 2026-12-31
+
+`next/font/google` asked Google for the faces on every build; a passing fault there failed a build of code that built a minute later, and could have kept an update from going live.
+
+- The files are in `src/app/fonts`, the ones Google serves, under the SIL Open Font License (`OFL.txt` stays beside them). `scripts/check-image.mts` (prebuild) refuses `next/font/google` and an `@import` from Google.
+- One file for each range of letters, each a family of its own with its `unicode-range`, joined in the order of `--font-sans`, `--font-mono` and `--font-code`. A new range or weight is a file there, a `localFont` call and its variable in those three lines.
+- `next/font` reads the calls while building: every value stays a literal, no loop and no shared constant.
+- The fallbacks (`Jakarta Fallback`, `Plex Mono Fallback` in `globals.css`) are Arial at the face's own size, so text doesn't jump when the face arrives.

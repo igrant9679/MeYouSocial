@@ -2,10 +2,11 @@
 // "move production off railway.json"). The recipe is the Dockerfile; none of this can fail loudly later by itself:
 // - without `prisma migrate deploy` before the app, a deploy runs new code on an old database;
 // - with another hyperframes version than the renderer's, branded shorts download Chrome at render time or fail;
+// - a face fetched from Google while building makes every deploy wait on Google (a passing fault there failed a build on 2026-12-31);
 // - a railway.json beats the dashboard until 1 January 2027 and is ignored after it, so what it says would change by itself.
 //
 //   npx tsx scripts/check-image.mts [folder]      (npm run check:image)
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, ".."));
@@ -33,6 +34,12 @@ need(steps.join(" | ") === "prisma migrate deploy | npm run db:seed | next start
 
 // Railway ignores these files from 1 January 2027, and until then they silently beat the dashboard.
 for (const f of ["railway.json", "railway.toml", "nixpacks.toml"]) need(!existsSync(path.join(root, f)), `${f} is back: the recipe is the Dockerfile, the health check and restart policy are on the service's Settings page on Railway`);
+
+// The faces are files of the app (src/app/fonts): a build asks nobody for them.
+const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)])) : []);
+for (const f of walk(path.join(root, "src")).filter((f) => /\.(tsx?|css)$/.test(f))) {
+  need(!/from\s+["']next\/font\/google["']|@import[^;]*fonts\.googleapis/.test(readFileSync(f, "utf8")), `${path.relative(root, f)} fetches a font from Google while building: put the files in src/app/fonts (next/font/local)`);
+}
 
 if (problems.length) {
   console.error(`check-image: ${problems.length} problem(s)\n  ${problems.join("\n  ")}`);

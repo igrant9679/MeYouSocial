@@ -248,7 +248,8 @@ but it means **bad output can look like real output**. Rules learned the hard wa
   `--<hue>-on`, never the bare `--<hue>`**, and white on a hue sits on `--accent-strong`: `scripts/check-contrast.mts`
   (prebuild) fails the build when any text pair is under 4.5:1 in light or dark (INVARIANTS "Text people can read"). ⚠ `.btn` / `.card` are **unlayered** and beat Tailwind utilities — a bare `hidden` on a
   `.btn` does nothing; use `!`-marked utilities.
-- **Type** (2026-11-03, the owner's call) — one face, **Plus Jakarta Sans** (`layout.tsx`, `--font-sans`).
+- **Type** (2026-11-03, the owner's call) — one face, **Plus Jakarta Sans** (`--font-sans`; the files are the
+  app's own, `src/app/fonts` — never `next/font/google`, a fault there fails the build, `check:image`).
   ⚠ `font-mono` is the app's **display style** for headings, labels, chips and numbers, and is NOT a
   monospace any more (`--font-mono` points at Jakarta). Real code gets IBM Plex Mono through
   `--font-code`: `pre`, `code`, `kbd`, `samp`, `textarea.font-mono` and `.font-code` — use `.font-code` for

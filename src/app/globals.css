@@ -79,6 +79,10 @@ body > main.min-h-screen { flex-shrink: 0; }
   --accent-on: var(--brand-on);
 }
 
+/* While a face loads: Arial, stretched to that face's own size (the numbers next/font works out), so nothing jumps. */
+@font-face { font-family: 'Jakarta Fallback'; src: local("Arial"); ascent-override: 98.88%; descent-override: 21.15%; line-gap-override: 0%; size-adjust: 104.98%; }
+@font-face { font-family: 'Plex Mono Fallback'; src: local("Arial"); ascent-override: 76.16%; descent-override: 20.43%; line-gap-override: 0%; size-adjust: 134.59%; }
+
 @theme inline {
   --color-ink: var(--ink);
   --color-slate: var(--slate);
@@ -93,16 +97,16 @@ body > main.min-h-screen { flex-shrink: 0; }
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-strong: var(--accent-strong);
-  /* next/font (root layout) exposes the optimized faces via these variables.
-     Reference them first; the named family + system stacks are fallbacks.
+  /* src/app/fonts puts each face's ranges of letters on <html> as these variables; the fallbacks after them
+     (below, outside the theme) are Arial at the face's own size, so text doesn't move when it arrives.
      ⚠ One face for the app (2026-11-03, the owner's call): Plus Jakarta Sans for
      text, headings, labels and chips alike. `font-mono` is the app's display
      style for headings, labels and numbers — it is NOT a monospace any more;
      real code (pre, code, kbd, samp, code-editing textareas, .font-code) keeps
      IBM Plex Mono through --font-code. */
-  --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-mono: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-code: var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, monospace;
+  --font-sans: var(--font-jakarta), var(--font-jakarta-latin-ext), var(--font-jakarta-vietnamese), var(--font-jakarta-cyrillic-ext), 'Jakarta Fallback', system-ui, sans-serif;
+  --font-mono: var(--font-jakarta), var(--font-jakarta-latin-ext), var(--font-jakarta-vietnamese), var(--font-jakarta-cyrillic-ext), 'Jakarta Fallback', system-ui, sans-serif;
+  --font-code: var(--font-plex-mono), var(--font-plex-mono-latin-ext), var(--font-plex-mono-vietnamese), var(--font-plex-mono-cyrillic), var(--font-plex-mono-cyrillic-ext), var(--font-plex-mono-pi), 'Plex Mono Fallback', ui-monospace, monospace;
   /* ⚠ THE TYPE SCALE (part cz, the team tracker's "cluttered fonts"): eighteen
      sizes had grown up — 8 to 30 px in half-pixel steps. Nine steps now:
      text-micro 10 · text-2xs 11 · xs 12 · sm 14 · base 16 · lg 18 · xl 20 ·
@@ -221,7 +225,7 @@ html, body { height: 100%; }
 }
 
 body {
-  font-family: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   color: var(--ink);
   background: #E7EAF0;
   background-image:
