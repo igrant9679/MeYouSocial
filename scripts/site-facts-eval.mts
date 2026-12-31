@@ -25,6 +25,8 @@ for (const s of [
   // Sample data on a screenshot of the product.
   "$2.48M awarded of $12.1M allocated, with $9.62M remaining across 3 funds.", "1,783\n\nSubmitted", "▲ 12% vs last week", "| STEM Advancement | $1.42M | $6.15M |", "Submitted 1,144 47%", "STEM Advancement$1.42M of $7.57M", "85% complete", "2,450 applicants",
   "$136,400 of $200,000", "Travel $40K",
+  // Seen on real sites: a stamp glued to a question, an offer, a customer's words.
+  "Where is Acme Grants located?Jane Doe2026-05-24T17:11:51+00:00", "Join Acme Grants and save 15% off on 10,000+ contacts.", "0% Down Mortgage Options", "Plans for more than 20 users cost $99 per month.", "> We have saved more than 40 hours a month with them.",
   // Not a claim, or not the company's.
   "© 2026 Acme Grants. All rights reserved.", "How many of the 200+ forms do you use?", "If you run more than 20 programs, call us.", "“We cut our review time by more than 40% in one year.” Jane Doe, Example Foundation", "We are open 7 days a week.", "Read more than ever.", "https://www.acmegrants.example/?p=2000",
 ]) check(`left out: ${s.slice(0, 60)}`, from(s).length === 0, from(s));
@@ -36,7 +38,7 @@ check("said once: the sentence stands for its box, whatever way the figure is wr
 check("what Brand says already isn't offered", from(page, "We processed 165M+ applications to date").every((s) => !s.includes("165")), from(page, "We processed 165M+ applications to date"));
 check("nor the same figure in other words, though another figure beside it is", JSON.stringify(from("$569M+Awarded through the platform\n\n$30M+Federal contract work", "It facilitated more than $569 million in awards.")) === JSON.stringify(["$30M+ Federal contract work"]));
 const pasted = "Founded in 2010, Acme has\nprocessed over 165 million applications and paid more than $569 million\nin awards across 200+ organizations.";
-check("⚠ nor what a description pasted with broken lines says", from("Founded in 2010, it has processed over 165 million applications and facilitated more than $569 million in awards.", pasted).length === 0);
+check("⚠ nor what a description pasted with broken lines says", from("Founded in 2010, it has processed over 165,000,000 applications and facilitated more than $569 million in awards.", pasted).length === 0);
 check("⚠ nor the words of an article Publisher published", from("We have paid out $569 million in awards.", "", "text we have paid out $569 million in awards. more").length === 0);
 check("no more than a person will read", from(Array.from({ length: 40 }, (_, i) => `We have served ${i + 2},000 ${"abcdefghijklmnopqrstuvwxyzabcdefghijklmnop"[i].repeat(5)} people.`).join("\n\n")).length === MAX_FACTS);
 

@@ -1,4 +1,4 @@
-import { claimIn, says, unwrap } from "@/lib/draft-claims";
+import { amountsIn, claimIn, says, telling, unwrap } from "@/lib/draft-claims";
 import { pageLabel } from "@/lib/find-answers";
 import { plain } from "@/lib/find-source";
 import type { SiteFact } from "@/lib/site-fact";
@@ -30,7 +30,12 @@ const NOISE = /©|\bcopyright\b|\ball rights reserved\b|\bcookies?\b|\b(?:min(?:
 /** Somebody else is speaking: a customer's "we" isn't the company's. */
 const QUOTED = /^["“„«']|["“][^"”]{20,}["”]?/;
 
+/** What it sells for, not what it is: an offer goes stale. */
+const OFFER = /%\s*(?:off|discount|down|apr|apy|cash ?back)\b|\b(?:apr|apy|free (?:[\w-]+ )?trial|discount|per month|a month|\/mo|starting at|starts at|down payment)\b/i;
+
 const clean = (line: string) => line
+  // "Where are you based?Ellis Harper2026-05-24T17:11:51+00:00": a stamp the page doesn't show.
+  .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?/g, " ")
   .replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*|__|`/g, "").replace(/\\([^\p{L}\p{N}\s])/gu, "$1")
   .replace(/^\s*(?:#+|[-*•·>]|\d+\.)\s+/, "")
   // A figure and its label in two boxes come out glued: "165M+Applications processed".
@@ -38,7 +43,7 @@ const clean = (line: string) => line
 
 /** The page's sentences and figure boxes. A figure alone on its line belongs to the words under it. */
 function piecesOf(text: string): string[] {
-  const lines = text.split(/\n+/).map((l) => (/^\s*\|/.test(l) ? "" : clean(l))).filter(Boolean);
+  const lines = text.split(/\n+/).map((l) => (/^\s*[|>]/.test(l) ? "" : clean(l))).filter(Boolean);
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const next = lines[i + 1];
@@ -60,18 +65,15 @@ export function namesOf(company: string, home: string): string[] {
 }
 
 const words = (s: string) => new Set(plain(s).match(/\p{L}{4,}/gu) ?? []);
-/** Its figures with their size: 165M+ and "165 million" are one, $30M+ and "30 days" are not. */
-const figures = (s: string) => [...s.matchAll(/\d[\d,]*(?:\.\d+)?\s?(k\b|k(?=\+)|m\b|m(?=\+)|b\b|b(?=\+)|thousand|million|billion)?/gi)].map((m) => m[0].toLowerCase().replace(/[\s,]/g, "").replace("thousand", "k").replace("million", "m").replace("billion", "b"));
-
-/** `said` gives the same figures about the same thing: a figure with its size (165m) is one on its own, "200" needs a word in common. */
+/** `said` gives the same figures about the same thing: a big figure (165,000,000) is one on its own, "200" needs a word in common. */
 function covers(said: string, text: string): boolean {
-  const has = figures(said), mine = figures(text), w = words(text);
-  return mine.length > 0 && mine.every((f) => has.includes(f)) && (mine.every((f) => /[kmb]$/.test(f)) || [...words(said)].some((x) => w.has(x)));
+  const has = amountsIn(said), mine = amountsIn(text), w = words(text);
+  return mine.length > 0 && mine.every((f) => has.includes(f)) && (mine.every(telling) || [...words(said)].some((x) => w.has(x)));
 }
 
 /** How well a piece states something about the company; 0 = not offered. */
 function weigh(s: string, names: string[]): number {
-  if (s.length < 8 || s.length > LONGEST || !/\d/.test(s) || !words(s).size || NOISE.test(s) || QUOTED.test(s)) return 0;
+  if (s.length < 8 || s.length > LONGEST || !/\d/.test(s) || !words(s).size || NOISE.test(s) || OFFER.test(s) || QUOTED.test(s)) return 0;
   const count = s.split(" ").length;
   if (TILE.test(s) && count <= 9 && !/[.!]$/.test(s)) return ROUNDED.test(s) || (/^\d[\d.]*%/.test(s) && count >= 4) ? 2 : 0;
   if (count < 5) return 0;

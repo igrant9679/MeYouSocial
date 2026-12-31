@@ -254,7 +254,7 @@ You can't read or change which version is on; send the person to that card. Page
     id: "site-facts",
     title: "Find the company's true figures on its website",
     keywords: ["our figures", "true figures", "company figures", "our numbers", "find figures", "figures on our website", "statistics about us", "add facts to brand"],
-    body: `Brand, What makes us different, has a button "Find figures on our website" for admins (since 31 December 2026). It reads up to 12 of the site's own pages, never posts, and lists the figures they state that Brand doesn't have, word for word with the page's address. The person adds the ones that are still true and presses Save changes; nothing is saved before that. It uses no AI. The site must be connected under Settings, Connections. Exact numbers on product screenshots are left out as sample data. Elsie can't press it or add a figure to Brand.`,
+    body: `Brand, What makes us different, has a button "Find figures on our website" for admins (since 31 December 2026). It reads up to 12 of the site's own pages, never posts, and lists the figures they state that Brand doesn't have, word for word with the page's address. The person adds the ones that are still true and presses Save changes; nothing is saved before that. It uses no AI. It reads the site connected under Settings, Connections, or else the address in Brand, Post images, Website on the frame. Exact numbers on product screenshots are left out as sample data. Elsie can't press it or add a figure to Brand.`,
   },
   {
     id: "take-out",

@@ -6690,6 +6690,8 @@ makes us different, admins) reads the site's own pages and offers what they stat
 - ⚠ Nothing is saved: a person adds each one to the page's draft, and Brand's one Save keeps it. There is no "Add all".
 - ⚠ A product page shows screens with sample data. A company rounds what it claims ("165M+", "more than 200"), a sample is exact: an exact figure is
   offered only in a sentence that names the company or says "we". Loosen this and made-up numbers become the company's facts.
+- Prices and offers ("15% off", "0% down") are left out, and so are a customer's quoted words and a time stamp a page hides.
+- The website is the connected one, else Search Console's, else the address typed on Brand (Post images, Website on the frame).
 - Pages come from `ownSite` / `knownPages` / `pagesFor` (lib/find-answers-run.ts): never posts, never another site, never words of an article Publisher
   published. What Brand says already isn't offered (`says`, the same test the draft check uses).
 - ⚠ Text on Brand may have been pasted with line breaks in mid-sentence (CommunityForce's was): `says` and the test above read it through `unwrap`,

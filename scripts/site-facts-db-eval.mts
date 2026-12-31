@@ -18,6 +18,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 }) as typeof fetch;
 
 const { db } = await import("../src/lib/db");
+const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { findSiteFacts } = await import("../src/lib/site-facts-run");
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -25,6 +26,13 @@ const ws = await db.workspace.create({ data: { name: "Example Inc." } });
 try {
   const none = await findSiteFacts(ws.id, ws.name, null);
   check("no website: said", !none.ok && /doesn't know your website/.test(none.line) && !read.length, none);
+  // A company that doesn't publish through WordPress still has a website: the one an admin typed on Brand.
+  await setWorkspaceSetting(ws.id, "social:frame_website", "www.example.com");
+  invalidateSettingsCache();
+  const typed = await findSiteFacts(ws.id, ws.name, null);
+  check("the address typed on Brand is enough", typed.ok && typed.facts.length > 0, typed);
+  read.length = 0;
+  await db.auditLog.deleteMany({ where: { workspaceId: ws.id } });
   await db.wordPressConnection.create({ data: { workspaceId: ws.id, baseUrl: "https://www.example.com", username: "u", encAppPassword: "p" } });
   await db.blogPost.create({ data: { workspaceId: ws.id, title: "Ours", status: "published", publishedUrl: "https://example.com/blog/ours/", body: "<p>We answered over 9,000 letters last year.</p>" } });
   await db.brandFact.create({ data: { workspaceId: ws.id, kind: "differentiator", title: "165M+ applications processed" } });

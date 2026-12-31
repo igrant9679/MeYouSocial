@@ -3,6 +3,7 @@ import { writeAudit } from "@/lib/governance";
 import { parseQuestions, readSuggested } from "@/lib/ask-expert";
 import { ANSWER_SYSTEM, answersFrom, BEST_PAGES, expertSources, fillEmpty, listsPosts, lookedLine, MAX_DOCS, pageLabel, pagesFor, wordsShared, type Ask, type FoundAnswer, type Looked, type PageRow, type Source } from "@/lib/find-answers";
 import { excerptFor, plain } from "@/lib/find-source";
+import { FRAME_WEBSITE_KEY } from "@/lib/social/frame";
 import { normalizeUrl } from "@/lib/link-inventory";
 
 /** Read the company's own site, documents and experts for an article's open questions (lib/find-answers.ts). */
@@ -16,12 +17,13 @@ export const within = <T,>(p: Promise<T>, ms: number): Promise<T> => {
   return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error("it took too long")), ms); })]).finally(() => clearTimeout(t));
 };
 
-/** The company's own website: the one it publishes to, else its Search Console property. Never the last site audited, which can be anyone's. */
+/** The company's own website: the one it publishes to, else its Search Console property, else the address an admin typed on Brand. Never the last site audited, which can be anyone's. */
 export async function ownSite(workspaceId: string): Promise<string | null> {
   const wp = await db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } });
   const { getSetting } = await import("@/lib/settings");
   const gsc = wp?.baseUrl ? "" : (await getSetting("gsc:site_url", workspaceId).catch(() => "")).trim();
-  const raw = wp?.baseUrl || (gsc.startsWith("sc-domain:") ? `https://${gsc.slice("sc-domain:".length)}/` : gsc);
+  const typed = wp?.baseUrl || gsc ? "" : (await getSetting(FRAME_WEBSITE_KEY, workspaceId).catch(() => "")).trim();
+  const raw = wp?.baseUrl || (gsc.startsWith("sc-domain:") ? `https://${gsc.slice("sc-domain:".length)}/` : gsc || (typed && `https://${typed.replace(/^https?:\/\//i, "")}/`));
   try { return new URL(raw).toString(); } catch { return null; }
 }
 
@@ -112,7 +114,7 @@ async function look(workspaceId: string, asks: Ask[]): Promise<{ looked: Looked;
   if (!sources.length) {
     return none(home
       ? "None of your website's pages could be read, and there is nothing of yours under Brand. Try again later, or add a document there."
-      : "Publisher doesn't know your website and has no document of yours. Connect the website under Settings → Connections, or add a document under Brand.", { unread });
+      : "Publisher doesn't know your website and has no document of yours. Type its address on Brand (Post images, Website on the frame), or add a document there.", { unread });
   }
 
   const [{ llm, resolveUsableModel }, { quoteForPrompt, QUOTED_MATERIAL_RULE }] = await Promise.all([import("@/lib/llm"), import("@/lib/reach")]);

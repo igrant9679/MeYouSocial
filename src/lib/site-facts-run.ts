@@ -15,7 +15,7 @@ export async function findSiteFacts(workspaceId: string, company: string, actorI
   const { isGloballyPaused } = await import("@/lib/governance");
   if (await isGloballyPaused(workspaceId)) return no("Everything is paused in this workspace, so nothing was read.");
   const home = await ownSite(workspaceId);
-  if (!home) return no("Publisher doesn't know your website. Connect it under Settings → Connections, or type the figures here.");
+  if (!home) return no("Publisher doesn't know your website. Type its address under Post images (Website on the frame) and save, then press this again.");
 
   const [rows, published, org, facts] = await Promise.all([
     knownPages(workspaceId, home),
