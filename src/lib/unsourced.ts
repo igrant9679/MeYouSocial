@@ -37,6 +37,24 @@ export async function companyFacts(workspaceId: string): Promise<string> {
   ].join("\n");
 }
 
+/** What a person called fine on an idea ("ideas.claim_fine"), by idea: whoever writes from it was told it, and may say it. */
+export async function fineOnIdeas(workspaceId: string, ideaIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!ideaIds.length) return out;
+  const rows = await db.auditLog.findMany({ where: { workspaceId, action: "ideas.claim_fine", entityId: { in: ideaIds } }, select: { entityId: true, meta: true } });
+  for (const r of rows) out.set(r.entityId!, [...(out.get(r.entityId!) ?? []), ...takenOutOf(r.meta, "fineClaims")]);
+  return out;
+}
+
+/** The same for the ideas an article was written from. */
+export async function fineForArticles(workspaceId: string, postIds: string[]): Promise<Map<string, string[]>> {
+  const ideas = await db.blogIdea.findMany({ where: { workspaceId, postId: { in: postIds } }, select: { id: true, postId: true } });
+  const said = await fineOnIdeas(workspaceId, ideas.map((i) => i.id));
+  const out = new Map<string, string[]>();
+  for (const i of ideas) if (said.has(i.id)) out.set(i.postId!, [...(out.get(i.postId!) ?? []), ...said.get(i.id)!]);
+  return out;
+}
+
 /** The articles that say something with no source, those nearest to going out first. One article when `postId` is given. */
 export async function unsourcedArticles(workspaceId: string, postId?: string): Promise<Unsourced[]> {
   const posts = await db.blogPost.findMany({
@@ -45,16 +63,17 @@ export async function unsourcedArticles(workspaceId: string, postId?: string): P
     select: { id: true, title: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true } } },
   });
   if (!posts.length) return [];
-  const [facts, own, rows] = await Promise.all([
+  const [facts, own, onIdeas, rows] = await Promise.all([
     companyFacts(workspaceId),
     ownSite(workspaceId),
+    fineForArticles(workspaceId, posts.map((p) => p.id)),
     db.auditLog.findMany({ where: { workspaceId, action: { in: [FINE, DROPPED, "blog.draft_generated"] }, entityId: { in: posts.map((p) => p.id) } }, select: { entityId: true, meta: true } }),
   ]);
   const fine = new Map<string, { claim: string }[]>();
   for (const r of rows) fine.set(r.entityId!, [...(fine.get(r.entityId!) ?? []), ...takenOutOf(r.meta, "fineClaims").map((claim) => ({ claim }))]);
   return posts.map((p) => {
-    // An answer somebody gave to this article's own questions backs this article.
-    const told = p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } });
+    // An answer somebody gave to this article's own questions backs this article, and so does what they called fine on its idea.
+    const told = [...(onIdeas.get(p.id) ?? []), ...p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })];
     const all = unsourcedIn(p.body!, facts, [...p.citations, ...(fine.get(p.id) ?? [])], own ?? "");
     return { id: p.id, title: p.title, status: p.status, claims: told.length ? unsourcedIn(p.body!, told.join("\n"), [], own ?? "").filter((c) => all.includes(c)) : all };
   }).filter((p) => p.claims.length).sort((a, b) => STEPS.indexOf(a.status) - STEPS.indexOf(b.status));

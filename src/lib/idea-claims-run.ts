@@ -1,11 +1,10 @@
 import { db } from "@/lib/db";
-import { takenOutOf } from "@/lib/draft-claims";
 import { writeAudit } from "@/lib/governance";
 import { ideaSays, RETITLE_SYSTEM, saysAny, whyWithout, type IdeaSays } from "@/lib/idea-claims";
 import { parseEvidence } from "@/lib/idea-evidence";
 import type { BoardCard, IdeaFormat } from "@/lib/ideas-board";
 import { cleanTitle } from "@/lib/list-marker";
-import { companyFacts } from "@/lib/unsourced";
+import { companyFacts, fineOnIdeas } from "@/lib/unsourced";
 
 /** Reading ideas against what the company really said, and a person's answers (`lib/idea-claims.ts` decides). `npm run eval:idea-claims-db`. */
 
@@ -46,13 +45,13 @@ export async function ideasSay(workspaceId: string, rows: Row[]): Promise<Map<st
   // Most ideas state nothing at all: read those first, and the company's facts only for the rest.
   const some = rows.filter((r) => saysAny(ideaSays(r, "", [])));
   if (!some.length) return out;
-  const [from, audits] = await Promise.all([
+  const [from, called] = await Promise.all([
     given(workspaceId, some),
-    db.auditLog.findMany({ where: { workspaceId, action: FINE, entityId: { in: some.map((r) => r.id) } }, select: { entityId: true, meta: true } }),
+    fineOnIdeas(workspaceId, some.map((r) => r.id)),
   ]);
   const { backedBody } = await import("@/lib/unsourced");
   for (const r of some) {
-    const fine = audits.filter((a) => a.entityId === r.id).flatMap((a) => takenOutOf(a.meta, "fineClaims")).map((claim) => ({ claim }));
+    const fine = (called.get(r.id) ?? []).map((claim) => ({ claim }));
     let facts = from(r), says = ideaSays(r, facts, fine);
     // An angle on an article may say what the article has a source for.
     if (saysAny(says) && r.postId) {

@@ -14,6 +14,7 @@ import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
 import { inventedIn, settleInvented } from "@/lib/draft-claims";
+import { ideaVouches } from "@/lib/idea-claims";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
 /**
@@ -116,7 +117,7 @@ export async function writeArticleShare(
 }
 
 const IDEA_INCLUDE = {
-  topic: { select: { id: true, name: true, keywords: true } },
+  topic: { select: { id: true, name: true, description: true, keywords: true } },
   sourceBlogPost: { select: { id: true, title: true, publishedUrl: true, language: true, body: true } },
 } satisfies Prisma.SocialIdeaInclude;
 
@@ -225,14 +226,19 @@ async function writePostFromIdea(
   };
   // Told the date or not, read it back: a post that says it is a day it isn't is rewritten once, else not stored.
   // The same for a figure, a study or a customer's result nobody gave it (lib/draft-claims.ts). An idea a person wrote, a
-  // feed's own words and the article it shares count as given; an idea the AI found doesn't vouch for its own figure.
+  // feed's own words and the article it shares count as given; an idea the AI worded, or one made from another channel's video, doesn't vouch for its own figure.
   // ⚠ Not the article's own unsourced statements: a post would carry them further (lib/unsourced.ts).
   const backed = idea.sourceBlogPost ? await (await import("@/lib/unsourced")).backedBody(workspaceId, idea.sourceBlogPost) : "";
-  const theirs = idea.source !== "discovered" && idea.source !== "article";
-  const given = [...facts.filter((f) => theirs || !f.startsWith("The post's idea:")), guardrails ?? "", backed].join("\n");
+  // What a person called fine on the idea may be said, whoever found it.
+  const { companyFacts, fineOnIdeas } = await import("@/lib/unsourced");
+  const [company, fine] = await Promise.all([companyFacts(workspaceId), fineOnIdeas(workspaceId, [idea.id])]);
+  const given = [
+    ...facts.filter((f) => ideaVouches(idea.source) || !f.startsWith("The post's idea:")),
+    guardrails ?? "", company, idea.topic?.description ?? "", ...(fine.get(idea.id) ?? []), backed,
+  ].join("\n");
   const madeUp = (said: string): DraftResult => {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept stating something nobody gave it — skipped`);
-    return { ok: false, unusable: true, message: `The post kept stating something nobody gave the writer: "${said.slice(0, 140)}". Nothing was saved. Try again, ${idea.sourceBlogPost ? "give the article its source" : "put the fact on Brand"} if it is true, or write it in Compose.` };
+    return { ok: false, unusable: true, message: `The post kept stating something nobody gave the writer: "${said.slice(0, 140)}". Nothing was saved. Try again, ${idea.sourceBlogPost ? "give the article its source" : "say it's fine on the idea, or put the fact on Brand,"} if it is true, or write it in Compose.` };
   };
   const wrong = (text: string): DraftResult | null => {
     const day = wrongDay(text, dates);

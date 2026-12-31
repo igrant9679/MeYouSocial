@@ -593,10 +593,10 @@ export const TOOLS: Tool[] = [
       }
       if (str(a.format, 10) === "social") {
         const hook = cleanTitle(str(a.title, 240), 240);
-        const idea = await db.socialIdea.create({ data: { workspaceId: ctx.workspaceId, hook, angle: str(a.angle, 300) || null, topicId, source: "manual", createdById: ctx.userId } });
+        const idea = await db.socialIdea.create({ data: { workspaceId: ctx.workspaceId, hook, angle: str(a.angle, 300) || null, topicId, source: "elsie", createdById: ctx.userId } });
         return `added social idea ${idea.id} ("${hook}"), discovered — approve_idea format=social next; the engine drafts approved social ideas into the queue. Board: /ideas?format=social`;
       }
-      const idea = await db.blogIdea.create({ data: { workspaceId: ctx.workspaceId, title, angle: str(a.angle, 500) || null, keyword: str(a.keyword, 100) || null, topicId, source: "manual" } });
+      const idea = await db.blogIdea.create({ data: { workspaceId: ctx.workspaceId, title, angle: str(a.angle, 500) || null, keyword: str(a.keyword, 100) || null, topicId, source: "elsie" } });
       return `added article idea ${idea.id} ("${title}"), discovered — approve_idea then draft_article, or draft_article straight away. Board: /ideas`;
     },
   },
@@ -737,7 +737,7 @@ export const TOOLS: Tool[] = [
     async run(a, ctx) {
       let idea = str(a.ideaId, 40) ? await db.blogIdea.findFirst({ where: { id: str(a.ideaId, 40), workspaceId: ctx.workspaceId } }) : null;
       const freshTitle = cleanTitle(str(a.title, 200), 200);
-      if (!idea && freshTitle) idea = await db.blogIdea.create({ data: { workspaceId: ctx.workspaceId, title: freshTitle, keyword: str(a.keyword, 100) || null, source: "manual", status: "approved" } });
+      if (!idea && freshTitle) idea = await db.blogIdea.create({ data: { workspaceId: ctx.workspaceId, title: freshTitle, keyword: str(a.keyword, 100) || null, source: "elsie", status: "approved" } });
       if (!idea) return "refused: give an ideaId (list_ideas) or a title";
       if (idea.status === "drafted" && idea.postId) return `that idea was already drafted as article ${idea.postId} (/blog/${idea.postId})`;
       // Same claim and refresh rules as the board and the sweep.

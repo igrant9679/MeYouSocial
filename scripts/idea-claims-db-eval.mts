@@ -18,7 +18,11 @@ const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { changeIdea, ideaFine, ideaPage, ideaSaysOne, ideasSay, ideaWithout, rowOf } = await import("../src/lib/idea-claims-run");
 const { loadIdeasBoard } = await import("../src/lib/ideas-board");
-const { discoverIdeasCore } = await import("../src/lib/blog-autopilot");
+const { discoverIdeasCore, generateDraftCore } = await import("../src/lib/blog-autopilot");
+const { draftSocialIdeaNow } = await import("../src/lib/social/drafting");
+const { scriptSays } = await import("../src/lib/script-claims-run");
+const { unsourcedArticles } = await import("../src/lib/unsourced");
+const { TOOLS } = await import("../src/lib/assistant/tools");
 const { discoverSocialIdeasCore } = await import("../src/lib/social/ideation");
 
 let bad = 0, n = 0;
@@ -87,6 +91,38 @@ try {
   check("over an older screen: refused", !(await changeIdea(ws.id, "social", s2.id, "45% of schools lose a renewal", { title: "Old", why: "" }, user.id)).ok);
   check("an empty title: refused", !(await changeIdea(ws.id, "social", s2.id, sNow.hook, { title: "  ", why: "" }, user.id)).ok);
   check("a drafted idea: refused", !(await changeIdea(ws.id, "article", done.id, T, { title: "New", why: "" }, user.id)).ok);
+
+  // What a person called fine is told to whoever writes from the idea.
+  await db.zernioAccount.create({ data: { workspaceId: ws.id, accountId: `acc-${Date.now()}`, platform: "linkedin", displayName: "Example", status: "connected" } });
+  const post1 = async (o: object, fine: boolean) => {
+    const i = await soc("80% of late files miss one date", { status: "approved", ...o });
+    if (fine) await ideaFine(ws.id, "social", i.id, user.id);
+    reply = "80% of late files miss one date. Set yours today.";
+    return draftSocialIdeaNow(ws.id, i.id, { id: user.id, role: "ADMIN" });
+  };
+  const said = await post1({}, true);
+  check("a post may say what a person called fine on its idea", said.ok, said);
+  check("⚠ and not what nobody did", !(await post1({}, false)).ok && !(await post1({ source: "research" }, false)).ok);
+  const artFine = await art("80% of Late Files Miss One Date"), page = async (ideaId: string) => {
+    const p = await db.blogPost.create({ data: { workspaceId: ws.id, title: "80% of Late Files Miss One Date", status: "drafting" } });
+    await db.blogIdea.update({ where: { id: ideaId }, data: { postId: p.id, status: "drafted" } });
+    reply = "<p>About 80% of late files miss one date. Set yours.</p>";
+    await generateDraftCore(ws.id, p.id);
+    await db.blogPost.update({ where: { id: p.id }, data: { status: "draft_review" } });
+    return { body: (await db.blogPost.findUniqueOrThrow({ where: { id: p.id } })).body!, listed: (await unsourcedArticles(ws.id, p.id)).length };
+  };
+  await ideaFine(ws.id, "article", artFine.id, user.id);
+  const okPage = await page(artFine.id), badPage = await page((await art("80% of Late Files Miss One Date")).id);
+  check("nor is an article asked for its source again", !okPage.body.includes("NEEDS SOURCE") && okPage.listed === 0, okPage);
+  check("⚠ an article whose idea nobody settled is", badPage.body.includes("NEEDS SOURCE"), badPage);
+  const vf = await vid("80% of Late Files Miss One Date");
+  await ideaFine(ws.id, "video", vf.id, user.id);
+  const script = async (ideaId: string) => scriptSays(ws.id, (await db.script.create({ data: { channelId: channel.id, authorId: user.id, ideaId, title: "80% of Late Files Miss One Date", body: "About 80% of late files miss one date." } as never })).id);
+  const sOk = await script(vf.id), sBad = await script((await vid("80% of Late Files Miss One Date")).id);
+  check("nor is a script", sOk.title === null && !sOk.claims.length && sBad.title !== null && sBad.claims.length === 1, [sOk, sBad]);
+  await TOOLS.find((t) => t.name === "add_idea")!.run({ title: "Why 70% of Files Come Late" }, { workspaceId: ws.id, userId: user.id, role: "ADMIN" } as never);
+  const viaElsie = await db.blogIdea.findFirstOrThrow({ where: { workspaceId: ws.id, title: "Why 70% of Files Come Late" } });
+  check("an idea an AI worded is read, not taken as a person's", (await ideaSaysOne(ws.id, "article", viaElsie.id))?.says.title === true);
 
   // Discovery
   await db.blogIdea.deleteMany({ where: { workspaceId: ws.id } }); await db.socialIdea.deleteMany({ where: { workspaceId: ws.id } });

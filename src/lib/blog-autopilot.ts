@@ -525,10 +525,11 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
   // The rule above is only a request: what the draft states and nobody gave the writer is taken out or marked before
   // anyone reads it (lib/draft-claims.ts).
   const { checkDraft } = await import("@/lib/draft-claims-run");
+  const fine = (await (await import("@/lib/unsourced")).fineForArticles(workspaceId, [post.id])).get(post.id) ?? [];
   const checked = await checkDraft({
     workspaceId, model: post.model, body: res.content,
     given: {
-      facts: [articleCompanyLine(org), sme, guardrails, brief.refreshOf].filter(Boolean).join("\n"),
+      facts: [articleCompanyLine(org), sme, guardrails, brief.refreshOf, ...fine].filter(Boolean).join("\n"),
       brief: [post.title, brief.angle, ...outline.flatMap((s) => [s.heading, ...s.points])].filter(Boolean).join("\n"),
     },
   });

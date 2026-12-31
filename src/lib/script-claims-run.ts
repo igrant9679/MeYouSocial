@@ -8,7 +8,8 @@ import { replaceSaid, REWORD_SYSTEM, saidIn, scriptClaims, titleClaims } from "@
 import { spokenWords } from "@/lib/script-outline";
 import { snapshotScript } from "@/lib/script-versions";
 import { placeholderProblem, STUDIO_TIMEOUT_MS } from "@/lib/studio-ai";
-import { companyFacts } from "@/lib/unsourced";
+import { parseEvidence } from "@/lib/idea-evidence";
+import { companyFacts, fineOnIdeas } from "@/lib/unsourced";
 
 /** Reading a script's statements against what people really gave it, and a person's two answers (`lib/script-claims.ts` decides). `npm run eval:script-claims-db`. */
 
@@ -16,7 +17,7 @@ const FINE = "script.claim_fine";
 
 const load = (workspaceId: string, scriptId: string) => db.script.findFirst({
   where: { id: scriptId, channel: { workspaceId } },
-  include: { channel: { include: { memory: { select: { body: true } } } }, research: { select: { title: true, content: true } } },
+  include: { channel: { include: { memory: { select: { body: true } } } }, research: { select: { title: true, content: true } }, idea: { select: { evidence: true, workspaceTopic: { select: { description: true } } } } },
 });
 type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>;
 
@@ -25,6 +26,8 @@ export async function channelGiven(workspaceId: string, channel: { nicheDescript
   return [await companyFacts(workspaceId), channel.nicheDescription ?? "", channel.differentiation ?? "", ...(channel.memory ?? []).map((m) => m.body)].join("\n");
 }
 
+const fineOf = async (workspaceId: string, s: Loaded) => (s.ideaId ? (await fineOnIdeas(workspaceId, [s.ideaId])).get(s.ideaId) : null) ?? [];
+
 type Typed = { frame?: Record<string, unknown>; payoffs?: unknown[]; research?: { items?: { title?: string; ref?: string }[] } };
 /** …and a script's: its sources, and what a person typed in its plan or the builder. ⚠ Never the title, the outline or a hook the AI offered. */
 async function given(workspaceId: string, s: Loaded): Promise<string> {
@@ -32,6 +35,8 @@ async function given(workspaceId: string, s: Loaded): Promise<string> {
   const typed = readJson<Typed>(s.builderSteps ?? null, {});
   return [
     await channelGiven(workspaceId, s.channel),
+    // What its idea rests on, and what a person called fine there.
+    s.idea?.workspaceTopic?.description ?? "", ...parseEvidence(s.idea?.evidence).map((e) => e.title), ...(await fineOf(workspaceId, s)),
     ...s.research.map((r) => `${r.title ?? ""}\n${r.content ?? ""}`),
     ...[...Object.values(plan), ...Object.values(typed.frame ?? {}), ...(typed.payoffs ?? [])].filter((x): x is string => typeof x === "string"),
     ...(typed.research?.items ?? []).map((i) => `${i.title ?? ""}\n${i.ref ?? ""}`),
@@ -45,7 +50,7 @@ async function read(workspaceId: string, scriptId: string) {
     given(workspaceId, script),
     db.auditLog.findMany({ where: { workspaceId, action: FINE, entityId: { in: [scriptId, ...(script.cutFromId ? [script.cutFromId] : [])] } }, select: { meta: true } }), // a Short keeps what was said of its long script
   ]);
-  const fine = rows.flatMap((r) => takenOutOf(r.meta, "fineClaims")).map((claim) => ({ claim }));
+  const fine = [...rows.flatMap((r) => takenOutOf(r.meta, "fineClaims")), ...(await fineOf(workspaceId, script))].map((claim) => ({ claim }));
   return { script, facts, title: titleClaims(script.title, facts, fine), claims: scriptClaims(script.body ?? "", facts, fine) };
 }
 

@@ -15,8 +15,10 @@ export type IdeaSays = { /** The title states one. */ title: boolean; /** The se
 
 // A person's own words, another site's headline, or a live article's: whoever wrote the idea knew where it came from.
 const KNOWN = new Set(["manual", "import", "refresh", "rss", "share"]);
+/** Whether an idea's own words count as told to whoever writes from it. ⚠ Not a research idea's: that figure is another channel's. */
+export const ideaVouches = (source: string) => KNOWN.has(source);
 /** Only discovery writes a "why" out of nothing; the others carry what Publisher measured. */
-const PROPOSED = new Set(["ai", "discovered", "article"]);
+const PROPOSED = new Set(["ai", "discovered", "article", "elsie"]);
 /** Numbers about being found or watched were measured, not made up. */
 const MEASURED = /\b(?:search(?:es|ed)?|views?|clicks?|impressions?|rank(?:s|ed|ing)?|outliers?|subscribers?)\b/i;
 

@@ -16,7 +16,7 @@ check("another figure there doesn't", says("What 52,000 Members Taught Us", "We 
 check("a person's word is kept", !says("Why 40% of Renewals Are Lost", "", {}, ["Why 40% of Renewals Are Lost"]).title);
 check("and is only about those words", says("Why 60% of Renewals Are Lost", "", {}, ["Why 40% of Renewals Are Lost"]).title);
 for (const source of ["manual", "import", "refresh", "rss", "share"]) check(`${source}: whoever wrote it knew`, !saysAny(says("Why 40% of Renewals Are Lost", "", { source, why: "About 30% of awards go unclaimed." })));
-for (const source of ["ai", "discovered", "article", "research", "seasonal", "finding", null]) check(`${source}: read`, says("Why 40% of Renewals Are Lost", "", { source }).title);
+for (const source of ["ai", "discovered", "article", "research", "seasonal", "finding", "elsie", null]) check(`${source}: read`, says("Why 40% of Renewals Are Lost", "", { source }).title);
 
 const why = "Teams lose time every spring. About 30% of awards go unclaimed.\nIt was searched 4,400 times.";
 check("a made-up reason is found, a measured one isn't", says("Renewals", "", { why }).why.join("|") === "About 30% of awards go unclaimed.", says("Renewals", "", { why }));

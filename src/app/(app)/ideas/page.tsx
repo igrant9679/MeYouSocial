@@ -809,7 +809,7 @@ function ArticleCard({ idea, editor, topics, select, rank, dup, bare, back }: { 
       <div className="flex flex-wrap items-center gap-1 mt-1.5">
         {idea.keyword && <Tag>{idea.keyword}</Tag>}
         {idea.tier && <Tag>T{idea.tier}</Tag>}
-        {idea.source !== "manual" && <Tag>{idea.source === "ai" ? "discovered" : idea.source}</Tag>}
+        {idea.source !== "manual" && <Tag>{idea.source === "ai" ? "discovered" : idea.source === "elsie" ? "via Elsie" : idea.source}</Tag>}
         {motifs.map((m) => <Tag key={m.key} hue={motifHue(m.key)}>{m.key} {m.weight}%</Tag>)}
         {idea.seasonalHook && <Tag hue="cyan">{idea.seasonalHook}</Tag>}
         {/* Grounded in live discussions (Reach) — the links are on the idea's page. */}
@@ -954,6 +954,7 @@ function SocialCard({ idea, editor, topics, select, dup, bare, back }: { idea: S
     : idea.source === "research" && idea.sourceVideo ? { label: `from research: ${idea.sourceVideo.title}`, href: `/intel/videos/${idea.sourceVideo.id}` }
     : idea.source === "rss" && idea.sourceUrl ? { label: `from a feed: ${(() => { try { return new URL(idea.sourceUrl).hostname.replace(/^www\./, ""); } catch { return "link"; } })()}`, href: idea.sourceUrl }
     : idea.source === "discovered" ? { label: "discovered", href: null }
+    : idea.source === "elsie" ? { label: "via Elsie", href: null }
     : null;
   return (
     <li data-idea-card tabIndex={-1} className="rounded-lg border border-[var(--line)] p-2 outline-none focus:ring-2 focus:ring-[var(--blue)]" style={{ background: "var(--zebra)" }}>

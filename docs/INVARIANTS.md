@@ -6685,7 +6685,7 @@ decisions are pure in `lib/draft-claims.ts`, `npm run eval:draft-claims`; `eval:
 - A post may give advice with a number in it (`ADVICE`: "Aim for 80%"); a promise ("Save 40%", "40% less") is a claim however it opens.
 - A post has no marker to wait on, so it is stricter: `settleInvented` (`lib/social/autogen.ts`, `lib/social/drafting.ts`) asks for one rewrite, else
   nothing is stored, and every later rewrite of the same post (length, brand rules) is read again. Given to a post: the company facts, Brand, the
-  shared article's text, and the idea's own words unless the AI found the idea (`discovered`, `article`).
+  shared article's text, what a person called fine on the idea, and the idea's own words where `ideaVouches`.
 - `keptIdea` (`lib/idea-claims.ts`) drops a discovered idea whose title states something nobody gave: the title becomes the headline.
 - `markerText` ends a list item's or a cell's sentence, so a claim there is searched for by itself; `hasRow` still knows the rows made before it. Use
   both wherever markers become rows.
@@ -6761,6 +6761,10 @@ Discovery drops new ones, but older ideas, and those from research or a finding,
 has the data and the answers (`npm run eval:idea-claims-db`, a throwaway database). Reading uses no AI and stores nothing.
 
 - ⚠ It only points. Never hide, block or reject an idea for it, in bulk or by itself.
+- ⚠ "It's fine" travels with the idea (`fineOnIdeas`, `fineForArticles` in `lib/unsourced.ts`): the post writer, the article's draft check, Statements with
+  no source and the script all count it as given. Until 31 December 2026 they asked again, and the post was refused.
+- `ideaVouches` says whose words count as told to a writer. Not `research` (another channel's figure), and not `elsie`: what Elsie or a connected AI app
+  adds is worded by an AI, so it is never stored as `manual`.
 - Not read: `manual`, `import`, `refresh`, `rss` and `share` ideas (whoever wrote them knew), and a "why" that Publisher measured itself (`PROPOSED`, `MEASURED`).
 - Given: `companyFacts`, the Topic, the evidence's titles, the channel, and for an article's post idea what that article has a source for (`backedBody`).
 - In a how-to title a plain amount is the subject ("How to Win a $5,000 Grant"), not a claim; millions and shares still are.
