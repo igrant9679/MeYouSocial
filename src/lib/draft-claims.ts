@@ -307,15 +307,16 @@ export function withoutClaims(body: string, claims: { claim: string }[]): string
 }
 
 /**
- * What a stored article states with nothing to show for it: no marker, no link to another site's page in the same paragraph, nothing on Brand or from an
+ * What a stored article states with nothing to show for it: no marker, no link to another site's page in the same paragraph (`own`: every address that is the company's, its blog's too), nothing on Brand or from an
  * expert that says it, and no row of its own (`settled`: claims listed or verified, and what a person or the check of the draft called fine).
  */
-export function unsourcedIn(body: string, facts: string, settled: { claim: string }[], own: string): string[] {
+export function unsourcedIn(body: string, facts: string, settled: { claim: string }[], own: string[]): string[] {
+  const ours = new Set(own.map(host));
   const out: string[] = [];
   for (const p of partsOf({ body: body.replace(SOURCED, NEEDS_SOURCE) })) {
     // What a heading says is said again under it.
     if (/^h[1-6]$/.test(p.tag)) continue;
-    if (linksIn(p.inner).some((u) => host(u) !== host(own) && /^https?:\/\/[^/]+\/./i.test(u))) continue;
+    if (linksIn(p.inner).some((u) => !ours.has(host(u)) && /^https?:\/\/[^/]+\/./i.test(u))) continue;
     for (const s of sentencesOf(p.inner)) {
       const said = text(s);
       // "100% of their traffic" is a way of speaking.

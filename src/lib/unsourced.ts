@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { hasRow } from "@/lib/citations-extract";
 import { articleCompanyLine } from "@/lib/brand-context-text";
-import { ownSite } from "@/lib/find-answers-run";
+import { ownSites } from "@/lib/find-answers-run";
 import { takenOutOf, unsourcedFields, unsourcedIn, withoutClaims } from "@/lib/draft-claims";
 import type { Field } from "@/lib/take-out";
 import { writeAudit } from "@/lib/governance";
@@ -76,7 +76,7 @@ export async function unsourcedArticles(workspaceId: string, of?: string | strin
   if (!posts.length) return [];
   const [facts, own, onIdeas, fine] = await Promise.all([
     companyFacts(workspaceId),
-    ownSite(workspaceId),
+    ownSites(workspaceId),
     fineForArticles(workspaceId, posts.map((p) => p.id)),
     fineOnArticles(workspaceId, posts.map((p) => p.id)),
   ]);
@@ -84,9 +84,9 @@ export async function unsourcedArticles(workspaceId: string, of?: string | strin
     // An answer somebody gave to this article's own questions backs this article, and so does what they called fine on its idea.
     const told = [...(onIdeas.get(p.id) ?? []), ...p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })];
     const settled = [...p.citations, ...(fine.get(p.id) ?? [])];
-    const all = unsourcedIn(p.body!, facts, settled, own ?? "");
+    const all = unsourcedIn(p.body!, facts, settled, own);
     const fields = unsourcedFields({ ...p, body: p.body! }, [facts, told.join("\n")], settled);
-    const claims = told.length ? unsourcedIn(p.body!, told.join("\n"), [], own ?? "").filter((c) => all.includes(c)) : all;
+    const claims = told.length ? unsourcedIn(p.body!, told.join("\n"), [], own).filter((c) => all.includes(c)) : all;
     return { id: p.id, title: p.title, status: p.status, claims: [...fields.map((f) => f.claim), ...claims], fields };
   }).filter((p) => p.claims.length).sort((a, b) => STEPS.indexOf(a.status) - STEPS.indexOf(b.status));
 }
