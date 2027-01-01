@@ -7018,6 +7018,8 @@ Pressing a link threw away whatever stood in a box: nine changes on Brand, an an
 - ⚠ Texts are compared with one kind of line end (`oneEnding`): a form stores CRLF, a box answers LF, and a text of two lines never equalled itself, so it never came back.
 - An action that can't do what was asked says so (`flashErr`); a bare `return` reads as saved, and the words are let go.
 - ⚠ **Older words never go over what somebody saved since.** The box keeps what is stored; the words are shown at the top, and stay kept until the line is closed.
+- ⚠ **Words only waiting in a box are not saved words** (`data-keep-offer`, `AnswerBox`: a colleague's answer, or words found on the website). Judged as saved, they pushed out an answer
+  typed before the look: the Inbox sometimes draws its page anew after a press, and coming back later always does. The typed words go back (`CAME_BACK`) and the others stand under the box with "Use it instead".
 - While the box holds anything but its stored text, nothing is decided: somebody is typing, or the press isn't answered.
 - `TypedKeeper` stands BEFORE the page in the layout: it first clears what another person left in the tab (`WHO_KEY`), and an effect of an earlier sibling runs first.
 - **A page with one draft and one Save** (Brand, a channel) calls `useKeptDraft`. `mergeKept` puts each changed field back where nobody saved since, a group's own fields one by one, and the rest are shown to copy (`wordsLeft`). ⚠ Call it before the

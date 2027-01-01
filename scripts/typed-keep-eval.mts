@@ -14,6 +14,7 @@ check("the box as it was: the words come back", judge(e, { base: "old", value: "
 check("⚠ somebody is typing in it, or the press isn't answered yet: left alone", judge(e, { base: "old", value: "other" }, false) === "wait" && judge({ ...e, sent: true }, { base: "old", value: "new words" }, true) === "wait");
 check("already saved: over", judge(e, { base: "new words", value: "new words" }, false) === "over");
 check("⚠ something else saved since: never put over it", judge(e, { base: "theirs", value: "theirs" }, false) === "clash");
+check("⚠ words only WAITING in the box (a colleague's, or found on the website) aren't saved ones: the typed words go back over them", judge(e, { base: "found", value: "found", offered: true }, false) === "back" && judge(e, { base: "found", value: "typing now", offered: true }, false) === "wait" && judge({ ...e, sent: true }, { base: "found", value: "found", offered: true }, false) === "over");
 check("⚠ sent and not refused: never back, even into a box that empties itself", judge({ v: "A comment", base: "", sent: true }, { base: "", value: "" }, false) === "over");
 check("sent and refused: back", judge({ v: "A comment", base: "", sent: true }, { base: "", value: "" }, true) === "back");
 check("saved a little differently (spaces cut off): over, not a clash", judge({ v: "Words ", base: "old", sent: true }, { base: "Words", value: "Words" }, false) === "over");

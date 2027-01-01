@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
-import { ALL_PREFIXES, judge, namesLine, oneEnding, readKey, readTyped, saysRefused, typedKey, WHO_KEY, withoutRefusal, type Typed } from "@/lib/typed-keep";
+import { ALL_PREFIXES, CAME_BACK, judge, namesLine, oneEnding, readKey, readTyped, saysRefused, typedKey, WHO_KEY, withoutRefusal, type Typed } from "@/lib/typed-keep";
 
 type Box = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const TEXT_TYPES = new Set(["text", "url", "number", "search", "tel", "email", "date", "time", "datetime-local"]);
@@ -27,11 +27,11 @@ function nameOf(b: Box): string {
   return b.getAttribute("placeholder")?.slice(0, 40) || "One of the boxes";
 }
 
-function setValue(b: Box, v: string) {
+function setValue(b: Box, v: string, detail?: string) {
   const proto = b instanceof HTMLSelectElement ? HTMLSelectElement : b instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
   Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!.call(b, v);
   // The page's own listeners hear it as typing: an article's "Unsaved changes", the live preview.
-  b.dispatchEvent(new Event("input", { bubbles: true }));
+  b.dispatchEvent(new CustomEvent("input", { bubbles: true, detail }));
 }
 
 /** Words that are back inside something folded would be named at the top and seen nowhere. */
@@ -86,9 +86,9 @@ export function TypedKeeper({ who, scope }: { who?: string; scope: string }) {
         const e = store.get(key), box = e && boxFor(key);
         if (!e || !box) continue;
         const refused = saysRefused(window.location.search) || !!box.form?.querySelector("[role=alert]");
-        const what = judge(e, { base: baseOf(box), value: box.value }, refused);
+        const what = judge(e, { base: baseOf(box), value: box.value, offered: box.hasAttribute("data-keep-offer") }, refused);
         if (what === "over") store.drop(key);
-        else if (what === "back") { setValue(box, e.v); if (box.value === e.v) { came.push({ key, name: nameOf(box) }); unfold(box); } else { setValue(box, baseOf(box)); store.drop(key); } }
+        else if (what === "back") { setValue(box, e.v, CAME_BACK); if (box.value === e.v) { came.push({ key, name: nameOf(box) }); unfold(box); } else { setValue(box, baseOf(box)); store.drop(key); } }
         else if (what === "clash") clashes.push({ key, name: nameOf(box), words: e.v });
       }
       // The line speaks of boxes on the page that hold unsaved words: saved, or another item opened, and it goes.

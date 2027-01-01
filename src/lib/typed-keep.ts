@@ -47,12 +47,17 @@ export function readTyped(raw: string | null): Typed | null {
  *   over  — saved, or sent off and nobody refused it: forget them.
  *   back  — the box holds what it held when they were typed: put them back.
  *   clash — something else was saved since: never over it, but shown.
+ * `offered` (a box that says `data-keep-offer`): what stands in the box is only waiting there, a colleague's answer or
+ * words found for it, and nobody saved it. The typed words go back, and the box shows what waits beside them.
  */
-export function judge(e: Typed, box: { base: string; value: string }, refused: boolean): "wait" | "over" | "back" | "clash" {
+export function judge(e: Typed, box: { base: string; value: string; offered?: boolean }, refused: boolean): "wait" | "over" | "back" | "clash" {
   if (box.value !== box.base) return "wait";
   if (e.v === box.base || (e.sent && !refused)) return "over";
-  return e.base === box.base ? "back" : "clash";
+  return e.base === box.base || box.offered ? "back" : "clash";
 }
+
+/** The `detail` of the input event that puts kept words back, so a box can tell it from typing (AnswerBox). */
+export const CAME_BACK = "mys:came-back";
 
 const REFUSALS = ["err", "flashErr", "error", "failed"] as const;
 /** An action that saved the words and has bad news about something else says so with this beside its `flashErr`. */
