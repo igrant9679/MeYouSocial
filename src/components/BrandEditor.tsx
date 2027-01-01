@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { HeldNote } from "@/components/HeldNote";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { KeptNotice } from "@/components/KeptNotice";
@@ -112,7 +112,7 @@ export function BrandEditor({
   const [open, setOpen] = useState<GroupKey | null>("colours");
   const [hint, setHint] = useState<{ text: string; group: GroupKey | null } | null>(null);
   const [shownNotice, setShownNotice] = useState<Notice>(notice);
-  const [look, setLook] = useState<Look>(NO_LOOK);
+  const [look, setLook] = useLook(keepAs);
   const [state, formAction, pending] = useActionState<BrandSaveState, FormData>(saveBrandAction, { error: null, group: null, at: 0 });
 
   const changes = useMemo(() => brandChanges(saved, draft), [saved, draft]);
@@ -284,7 +284,7 @@ export function BrandEditor({
               {c.key === "images" && <Images draft={draft} set={set} can={admin} from={lookFrom} facts={facts} />}
               {c.key === "company" && <Company key={seed.n} draft={draft} saved={seed.from} set={set} setDraft={setDraft} can={editor} />}
               {(c.key === "diffs" || c.key === "products") && <Facts list={c.key} draft={draft} setDraft={setDraft} can={admin} />}
-              {c.key === "diffs" && admin && <SiteFacts look={look} setLook={setLook} full={draft.diffs.length >= FACT_LIMITS.perList} onAdd={(f) => setDraft((d) => ({ ...d, diffs: [...d.diffs, { id: null, key: newKey(), subject: "", title: f.text, detail: factSource(f).slice(0, FACT_LIMITS.detail) }] }))} />}
+              {c.key === "diffs" && admin && <SiteFacts look={look} setLook={setLook} listed={draft.diffs} full={draft.diffs.length >= FACT_LIMITS.perList} onAdd={(f) => setDraft((d) => ({ ...d, diffs: [...d.diffs, { id: null, key: newKey(), subject: "", title: f.text, detail: factSource(f).slice(0, FACT_LIMITS.detail) }] }))} />}
               {c.key === "docs" && <Documents draft={draft} setDraft={setDraft} can={admin} fileRef={fileRef} accept={docAccept} maxBytes={docMaxBytes} />}
             </Group>
           ))}
@@ -647,9 +647,27 @@ function Facts({ list, draft, setDraft, can }: { list: ListKey; draft: BrandDraf
 
 type Look = { busy: boolean; line: string | null; ok: boolean; facts: SiteFact[]; added: number };
 const NO_LOOK: Look = { busy: false, line: null, ok: true, facts: [], added: 0 };
+type SetLook = (next: Look | ((was: Look) => Look)) => void;
+
+// ⚠ Outside the component: a save draws the page anew, and the search somebody started just before or during it lost its answer.
+const looks = new Map<string, Look>();
+const watchers = new Set<() => void>();
+function setLookOf(workspace: string, next: Look | ((was: Look) => Look)) {
+  looks.set(workspace, typeof next === "function" ? next(looks.get(workspace) ?? NO_LOOK) : next);
+  for (const w of watchers) w();
+}
+const watchLooks = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+function useLook(workspace: string): [Look, SetLook] {
+  const look = useSyncExternalStore(watchLooks, () => looks.get(workspace) ?? NO_LOOK, () => NO_LOOK);
+  // "2 added, press Save changes" belongs to the page it was said on.
+  useEffect(() => setLookOf(workspace, (l) => (l.added ? { ...l, added: 0 } : l)), [workspace]);
+  return [look, useCallback((next) => setLookOf(workspace, next), [workspace])];
+}
 
 /** Reads the website on a press and offers the figures on it in the site's own words. Each one is added by a person, then saved with the rest. */
-function SiteFacts({ look, setLook, full, onAdd }: { look: Look; setLook: React.Dispatch<React.SetStateAction<Look>>; full: boolean; onAdd: (f: SiteFact) => void }) {
+function SiteFacts({ look, setLook, listed, full, onAdd }: { look: Look; setLook: SetLook; listed: FactDraft[]; full: boolean; onAdd: (f: SiteFact) => void }) {
+  // One added and not saved yet is on the list above, whatever a second search brings.
+  const offered = look.facts.filter((f) => !listed.some((d) => d.title === f.text));
   const run = async () => {
     setLook({ ...NO_LOOK, busy: true });
     try {
@@ -667,9 +685,9 @@ function SiteFacts({ look, setLook, full, onAdd }: { look: Look; setLook: React.
           {look.busy ? "This can take a minute. You can keep editing." : look.line ?? "The writer may only use figures it was given. This looks for the ones your website already states."}
         </span>
       </div>
-      {look.facts.length > 0 && (
+      {offered.length > 0 && (
         <ul className="m-0 p-0 list-none flex flex-col gap-2">
-          {look.facts.map((f) => (
+          {offered.map((f) => (
             <li key={f.text} className="flex flex-wrap items-center gap-2 text-sm" data-site-fact>
               <span className="flex-1 basis-60 min-w-0 break-words">{f.text} <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-2xs">{f.page}</a></span>
               <button type="button" disabled={full} onClick={() => { onAdd(f); setLook((l) => ({ ...l, facts: l.facts.filter((x) => x !== f), added: l.added + 1 })); }} aria-label={`Add “${f.text}”`} className={`${SMALL_BTN} disabled:opacity-50`}>Add</button>
