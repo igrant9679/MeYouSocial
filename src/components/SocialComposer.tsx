@@ -1687,10 +1687,10 @@ function ComposerForm({
                     <div className="flex items-center gap-2 mb-1">
                       <Wand2 className="w-3 h-3" style={{ color: "var(--accent-on)" }} />
                       <span className="text-micro font-mono uppercase tracking-wider" style={{ color: "var(--accent-on)" }}>
-                        Suggested for {net?.label ?? p} · {proposed[p.toLowerCase()].length}/{limit}
+                        Suggested for {net?.label ?? p} · {postLength(p, proposed[p.toLowerCase()])}/{limit}
                       </span>
                       <span className="flex-1" />
-                      <button type="button" className="btn sm primary" onClick={() => acceptProposal(p)}>
+                      <button type="button" className="btn sm primary !whitespace-nowrap shrink-0" onClick={() => acceptProposal(p)}>
                         <Check className="w-3 h-3" /> Use it
                       </button>
                       <button

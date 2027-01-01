@@ -250,7 +250,7 @@ async function writePostFromIdea(
   ].join("\n");
   const madeUp = (said: string): DraftResult => {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept stating something nobody gave it — skipped`);
-    return unusable(`The post kept stating something nobody gave the writer: "${said.slice(0, 140)}".`, `Try again, ${idea.sourceBlogPost ? "give the article its source" : "say it's fine on the idea, or put the fact on Brand,"} if it is true, or write it in Compose.`);
+    return unusable(`The post kept stating something nobody gave the writer: "${said.slice(0, 140).replace(/[.\s]+$/, "")}".`, `Try again, ${idea.sourceBlogPost ? "give the article its source" : "say it's fine on the idea, or put the fact on Brand,"} if it is true, or write it in Compose.`);
   };
   const wrong = (text: string): DraftResult | null => {
     const day = wrongDay(text, dates);

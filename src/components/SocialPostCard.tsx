@@ -374,7 +374,7 @@ export function Banner({ kind, text }: { kind: "ok" | "err"; text: string }) {
   const ok = kind === "ok";
   return (
     <div className="card mb-4 flex items-center gap-2 text-sm" style={{ background: ok ? "var(--green-soft)" : "var(--rose-soft)", borderColor: ok ? "var(--green)" : "var(--rose)" }}>
-      {ok ? <Check className="w-4 h-4" style={{ color: "var(--green-on)" }} /> : <X className="w-4 h-4" style={{ color: "var(--rose-on)" }} />}
+      {ok ? <Check className="w-4 h-4 shrink-0" style={{ color: "var(--green-on)" }} /> : <X className="w-4 h-4 shrink-0" style={{ color: "var(--rose-on)" }} />}
       {text}
     </div>
   );

@@ -650,7 +650,7 @@ function Card({ c, editor, topics, lane, turns, stops, dups, says, tried, zone, 
 
 /** Its place in the engine's line, and about when it's written (lib/idea-turns.ts). */
 const TurnLine = ({ text, title }: { text: string; title: string }) => (
-  <p className="text-micro mt-1 mb-0 font-mono" style={{ color: "var(--violet-on)" }} title={title} data-idea-turn>{text}</p>
+  <p className="text-xs mt-1 mb-0 font-mono" style={{ color: "var(--violet-on)" }} title={title} data-idea-turn>{text}</p>
 );
 
 /** It states something nobody has a source for; its page says what, and has the ways out (components/IdeaClaims.tsx). */
@@ -741,7 +741,7 @@ function IdeasTable({ cards, page, editor, turns, pageHref }: { cards: BoardCard
                   <td className={td}><Link href={ideaHref(c)} className="font-semibold hover:underline">{cardTitle(c)}</Link></td>
                   <td className={td}><FormatChip format={c.format} channel={c.format === "video" ? c.row.channel.name : undefined} /></td>
                   <td className={td}>{ideaTopic(c) ?? <span className="text-[var(--mute)]">—</span>}</td>
-                  <td className={td}><span style={{ color: `var(--${st.hue}-on)` }}>{st.title}</span>{turns.has(c.row.id) && <span className="block text-micro text-[var(--mute)]" data-idea-turn>{turns.get(c.row.id)}</span>}</td>
+                  <td className={td}><span style={{ color: `var(--${st.hue}-on)` }}>{st.title}</span>{turns.has(c.row.id) && <span className="block text-xs text-[var(--mute)]" data-idea-turn>{turns.get(c.row.id)}</span>}</td>
                   <td className={`${td} text-right font-mono tabular-nums`}>{ideaScore(c)}</td>
                   <td className={`${td} text-right font-mono tabular-nums text-[var(--mute)] whitespace-nowrap`}>{formatDay(c.createdAt)}</td>
                 </tr>
