@@ -45,6 +45,8 @@ export type InUseFacts = {
   /** Ideas waiting for a yes or no, and whether they were ever sorted in one look. */
   ideas: number;
   sorted: boolean;
+  /** Somebody once asked for posts from the website's pages. */
+  sitePosts: boolean;
   /** AI assistants it may ask, by name: those with a key, and none on a free trial; and whether a buyer's question was ever asked. */
   assistants: string[];
   asked: boolean;
@@ -98,6 +100,10 @@ export function unusedHere(f: InUseFacts): Unused[] {
     f.ai && f.ideas >= ENOUGH.ideas && !f.sorted && {
       id: "sort", who: "EDITOR", title: `Sort ${f.ideas} waiting ideas in one look`, href: "/ideas/review/all", cta: "Open the list", cost: AI,
       why: "Publisher suggests a yes or a no for each, with its reason. You change what you like and decide them all with one press.",
+    },
+    f.ai && !!f.site && !f.sitePosts && (f.engineWrites || f.sent > 0) && {
+      id: "website", who: "EDITOR", title: "Make posts from your own website", href: "/ideas/website", cta: "Pick pages", cost: AI,
+      why: `Nobody has made posts from the pages of ${f.site} yet. Tick a few, and Publisher suggests posts from what they say, each with the sentence it rests on and a link to its page.`,
     },
     f.assistants.length > 0 && !f.asked && {
       id: "answers", who: "EDITOR", title: "See whether AI assistants name you", href: "/measure/ai-answers", cta: "Open AI answers", cost: "Each answer costs a few cents on your AI account.",
