@@ -660,7 +660,8 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
   if (!workspace) return 0;
   const org = await db.orgProfile.findUnique({ where: { workspaceId } });
   // Without what the article states and nobody has a source for (lib/unsourced.ts).
-  const backed = await (await import("@/lib/unsourced")).backedBody(workspaceId, post);
+  const { backedBody, backedTitle } = await import("@/lib/unsourced");
+  const [backed, title] = await Promise.all([backedBody(workspaceId, post), backedTitle(workspaceId, post)]);
   const summary = backed.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1500);
   const dates = { now: new Date(), goesOut: null, timeZone: await getPostingTimeZone(workspaceId) };
 
@@ -680,7 +681,8 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
   ]);
 
   const prompt = [
-    `Blog post title: "${post.title}"`,
+    // A title that states what nobody has a source for is left out: every post would quote it, and every one be thrown away.
+    title ? `Blog post title: "${title}"` : null,
     org?.description ? `The organization: ${org.description.slice(0, 400)}` : null,
     channelMotifs,
     guardrails,
@@ -725,7 +727,7 @@ export async function generateVariantsCore(workspaceId: string, postId: string, 
   }
   const platforms = ["linkedin", "x", "instagram", "facebook"] as const;
   // Read back like every other post: one that names a wrong day, or states what nobody gave the writer, is rewritten once, else left out.
-  const given = [await (await import("@/lib/unsourced")).backedTitle(workspaceId, post), org?.description ?? "", guardrails ?? "", backed].join("\n");
+  const given = [title, org?.description ?? "", guardrails ?? "", backed].join("\n");
   const rewrite = async (text: string, request: string): Promise<string | null> => {
     const r = await llm.complete({
       purpose: "article.variants", language: post.language, model: "", workspaceId, maxTokens: 8000, timeoutMs: 60_000,
