@@ -4,8 +4,8 @@ process.env.AUTH_SECRET ||= "eval-only-secret";
 
 const { db } = await import("../src/lib/db");
 const { shareToken, makeApprovalLink } = await import("../src/lib/share-links");
-const { bodyHash } = await import("../src/lib/blog-gates");
-const { cantHandOff, handedPage, handoffPage, handoffsFor, takeLive, textOf } = await import("../src/lib/web-handoff-data");
+const { bodyHash, lostDay, returnToReviewAfterEdit } = await import("../src/lib/blog-gates");
+const { cantHandOff, handedPage, handoffPage, handoffsFor, takeLive, tellDaysThatCame, textOf } = await import("../src/lib/web-handoff-data");
 const { HANDOFF_KIND } = await import("../src/lib/web-handoff");
 const { getInboxLists } = await import("../src/lib/inbox");
 const { askedPage } = await import("../src/lib/ask-expert-data");
@@ -114,8 +114,41 @@ try {
   await db.shareLink.updateMany({ where: { workspaceId: ws.id, targetKey: post.id }, data: { revokedAt: new Date(), answeredAt: new Date(), answerNote: '{"url":"https://example.org/blog/forms","text":""}' } });
   check("a new version: an old answer says nothing about it, and the page it replaces is named", (await handoffsFor(ws.id, [post.id])).size === 0 && (await lists()).website[0]?.replaces === "https://example.org/blog/forms");
 
+  // The article's day (31 December 2026): nobody was told, and nothing happened, where no website is connected.
+  await db.blogPost.update({ where: { id: post.id }, data: { status: "published" } });
+  const dayNow = new Date(), ago = (h: number) => new Date(dayNow.getTime() - h * 3_600_000);
+  const due = await finished("Due today"), old = await finished("Long ago"), ahead = await finished("Next week"), heldDue = await finished("Held on its day", "<p>Forty percent [NEEDS SOURCE].</p>"), said = await finished("Said already");
+  const set = (id: string, scheduledAt: Date) => db.blogPost.update({ where: { id }, data: { scheduledAt } });
+  await Promise.all([set(due.id, ago(1)), set(old.id, ago(24 * 9)), set(ahead.id, ago(-24 * 7)), set(heldDue.id, ago(2)), set(said.id, ago(1))]);
+  await takeLive(shareToken((await make(said.id)).id), "https://example.org/blog/said");
+  await make(due.id);
+  const days = () => db.notification.findMany({ where: { workspaceId: ws.id, kind: "scheduled" }, orderBy: { title: "asc" } });
+  await tellDaysThatCame(dayNow);
+  const came = await days();
+  check("its day has come: the admin is told, with who has the link, and only of what is due", came.length === 2 && came.every((x) => x.userId === user.id) && /^“Due today” is due/.test(came[0].title) && /Kira has the link/.test(came[0].body!), came.map((x) => [x.title, x.body]));
+  check("…and what holds one is said", /a check holds it/.test(came[1]?.body ?? ""), came[1]?.body);
+  await tellDaysThatCame(dayNow); await tellDaysThatCame(dayNow);
+  check("⚠ once for each day, however often it looks", (await days()).length === 2);
+  await set(heldDue.id, ago(0.5));
+  await tellDaysThatCame(dayNow);
+  check("a new day is a new matter", (await db.webhookReceipt.count({ where: { source: "article-day", eventId: { startsWith: heldDue.id } } })) === 2);
+  check("⚠ the day publishes nothing", (await again(due.id)).status === "final_approval");
+
+  const week = (await again(ahead.id)).scheduledAt!;
+  check("an edit takes the day off with the approval", (await returnToReviewAfterEdit(ws.id, ahead.id, "edit", user.id)) === "review" && (await again(ahead.id)).scheduledAt === null);
+  check("…and the article still knows which day it was", (await lostDay(ws.id, ahead.id))?.getTime() === week.getTime());
+  check("…a second edit, without a day, doesn't forget it", (await db.blogPost.update({ where: { id: ahead.id }, data: { status: "final_approval" } })) && (await returnToReviewAfterEdit(ws.id, ahead.id, "edit", user.id)) === "review" && (await lostDay(ws.id, ahead.id))?.getTime() === week.getTime());
+  check("a day that is over isn't offered", (await lostDay(ws.id, ahead.id, new Date(week.getTime() + 1))) === null && (await lostDay(ws.id, due.id)) === null);
+  await db.auditLog.create({ data: { workspaceId: ws.id, action: "blog.unscheduled", entityType: "blog_post", entityId: ahead.id } });
+  check("somebody decided about it since: not offered", (await lostDay(ws.id, ahead.id)) === null);
+  await db.blogPost.deleteMany({ where: { id: { in: [due.id, old.id, ahead.id, heldDue.id, said.id] } } });
+  await db.blogPost.update({ where: { id: post.id }, data: { status: "final_approval" } });
+
   await db.wordPressConnection.create({ data: { workspaceId: ws.id, baseUrl: "https://example.org", username: "u", encAppPassword: "x", status: "connected" } });
   const fresh = await finished("Goes by itself");
+  await set(fresh.id, ago(1));
+  await tellDaysThatCame(dayNow);
+  check("⚠ where a website is connected nobody is asked to do it", (await db.webhookReceipt.count({ where: { source: "article-day", eventId: { startsWith: fresh.id } } })) === 0);
   const late = shareToken((await make(fresh.id)).id);
   check("a website connected while a link is out: the page says there is nothing to do, and takes no address", (await handoffPage(late))?.state === "own" && !(await takeLive(late, "https://example.org/blog/fresh")).ok && (await get(late, "body")).status === 404);
   check("a website is connected: only the by-hand page's new version stays a person's", (await lists()).website.map((w) => w.id).join() === post.id && /connected/.test((await cantHandOff(ws.id, await again(fresh.id))) ?? ""), (await lists()).website);

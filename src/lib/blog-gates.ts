@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
+import { readJson } from "@/lib/db/json";
 import { publishStops, runBlogChecks, requiredChecksPass, type CheckResult } from "@/lib/blog-checks";
 import { loadAssetGate } from "@/lib/blog-images";
 import { loadEditorialContext } from "@/lib/blog-slop";
@@ -189,12 +190,13 @@ export async function returnToReviewAfterEdit(
   // (and so its Inbox card) now, not only under full autonomy (ART-19).
   const { syncMarkerRows } = await import("@/lib/citation-rows");
   await syncMarkerRows(postId).catch(() => 0);
+  const day = (await db.blogPost.findFirst({ where: { id: postId, workspaceId }, select: { scheduledAt: true } }))?.scheduledAt;
   const back = await db.blogPost.updateMany({
     where: { id: postId, workspaceId, status: "final_approval" },
     data: { ...CLEAR_APPROVAL, status: "draft_review" },
   });
   if (back.count) {
-    await writeAudit({ workspaceId, actorId: actorId ?? null, action: "blog.returned_to_review", entityType: "blog_post", entityId: postId, meta: { via } });
+    await writeAudit({ workspaceId, actorId: actorId ?? null, action: "blog.returned_to_review", entityType: "blog_post", entityId: postId, meta: { via, ...(day ? { day: day.toISOString() } : {}) } });
     return "review";
   }
   const revise = await db.blogPost.updateMany({
@@ -204,6 +206,24 @@ export async function returnToReviewAfterEdit(
   if (revise.count) {
     await writeAudit({ workspaceId, actorId: actorId ?? null, action: "blog.refresh_started", entityType: "blog_post", entityId: postId, meta: { via } });
     return "refresh";
+  }
+  return null;
+}
+
+/**
+ * The day an article had when a change to its words took its approval off, while that day is still ahead and nobody has
+ * chosen another since. Every way to edit goes through `returnToReviewAfterEdit`, and none of them said that the day went
+ * with it. ⚠ It is offered, never put back: setting the time is the approval to publish.
+ */
+export async function lostDay(workspaceId: string, postId: string, now = new Date()): Promise<Date | null> {
+  const rows = await db.auditLog.findMany({
+    where: { workspaceId, entityType: "blog_post", entityId: postId, action: { in: ["blog.returned_to_review", "blog.client_sent_back", "blog.scheduled", "blog.unscheduled"] } },
+    orderBy: { createdAt: "desc" }, take: 20, select: { action: true, meta: true },
+  });
+  for (const r of rows) {
+    if (r.action === "blog.scheduled" || r.action === "blog.unscheduled") return null;
+    const day = new Date(readJson<{ day?: string }>(r.meta, {}).day ?? "");
+    if (!Number.isNaN(day.getTime())) return day > now ? day : null;
   }
   return null;
 }

@@ -1085,7 +1085,7 @@ export const TOOLS: Tool[] = [
     // proposal could publish an article.
     minRole: "ADMIN",
     async run(a, ctx) {
-      const post = await db.blogPost.findFirst({ where: { id: str(a.articleId, 40), workspaceId: ctx.workspaceId }, select: { id: true, status: true } });
+      const post = await db.blogPost.findFirst({ where: { id: str(a.articleId, 40), workspaceId: ctx.workspaceId }, select: { id: true, status: true, refreshStartedAt: true, wpPostId: true } });
       if (!post) return "no such article";
       if (post.status !== "final_approval") return `refused: only an article at final approval can be scheduled (this one is ${post.status})`;
       const raw = str(a.at, 40);
@@ -1098,7 +1098,8 @@ export const TOOLS: Tool[] = [
       if (!d) return "that is not a valid date-time";
       await db.blogPost.update({ where: { id: post.id }, data: { scheduledAt: d } });
       await writeAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: "blog.scheduled", entityType: "blog_post", entityId: post.id, meta: { scheduledAt: d.toISOString(), via: "assistant" } });
-      return `set to publish at ${await whenLocal(d, ctx.workspaceId)}`;
+      const { handArticle } = await import("@/lib/web-handoff-data");
+      return (await handArticle(ctx.workspaceId, post)) ? `its day is set: ${await whenLocal(d, ctx.workspaceId)}. Publisher can't put this one on the website itself, so a person does it that day; the admins get a notice when it comes` : `set to publish at ${await whenLocal(d, ctx.workspaceId)}`;
     },
   },
   {

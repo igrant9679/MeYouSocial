@@ -22,7 +22,7 @@ import { db } from "@/lib/db";
 import { ARTICLE_CHECK_ID, articleReason } from "@/lib/article-brand";
 import { publishStops, runBlogChecks } from "@/lib/blog-checks";
 import { BrandReason } from "@/components/BrandReason";
-import { bodyHash, overrideHolds, stopsPublishing } from "@/lib/blog-gates";
+import { bodyHash, lostDay, overrideHolds, stopsPublishing } from "@/lib/blog-gates";
 import { formatInZone, getPostingTimeZone, toZonedInput } from "@/lib/social/slots";
 import { contentScore } from "@/lib/blog-score";
 import { BLOG_TEMPLATES } from "@/lib/blog-templates";
@@ -85,7 +85,7 @@ import {
 import { FindingCards } from "@/components/FindingCards";
 import { askedFor } from "@/lib/ask-expert-data";
 import { LookOnWebsite, SeenOnWebsite, SendToWebsite } from "@/components/SendToWebsite";
-import { dayAhead } from "@/lib/web-handoff";
+import { byHand, daySet } from "@/lib/web-handoff";
 import { handoffsFor } from "@/lib/web-handoff-data";
 import { seenFor } from "@/lib/seen-live-run";
 import { getPublicUrl } from "@/lib/public-url";
@@ -139,7 +139,7 @@ import { brandedShortReadiness } from "@/lib/branded-video";
 import { HelpTip } from "@/components/HelpTip";
 import { resolveImageProviderName } from "@/lib/images";
 import { BLOG_EDITOR_TIPS, IMAGE_TIPS } from "@/lib/help-tips";
-import { formatDay, formatZonedMoment } from "@/lib/zoned-dates";
+import { formatZonedMoment } from "@/lib/zoned-dates";
 import { actorRecordedFrom, versionActor } from "@/lib/version-actor";
 import { SearchSocialPreview } from "./SearchSocialPreview";
 import { ArticlePerformance } from "./ArticlePerformance";
@@ -458,13 +458,15 @@ export default async function BlogPostPage({
   };
   const featuredSpec = specFor("featured", brand);
   const ogSpec = specFor("og", brand);
+  const hand = byHand({ site: !!wpConn, refreshStartedAt: post.refreshStartedAt, wpPostId: post.wpPostId });
+  const lost = !post.scheduledAt && (post.status === "final_approval" || post.status === "draft_review") ? await lostDay(workspace.id, post.id) : null;
   const groups: Record<GroupKey, GroupState> = {
     search: searchGroup({ slug: post.slug, metaTitle: post.metaTitle, failing: failingIn(checks, "search"), brokenOff: !!brokenOff }),
     share: shareGroup({ ogTitle: post.ogTitle, ogDescription: post.ogDescription }),
     pictures: picturesGroup({ featured: pictureState("featured"), og: pictureState("og"), featuredSize: `${featuredSpec.width}×${featuredSpec.height}`, ogSize: `${ogSpec.width}×${ogSpec.height}`, failing: failingIn(checks, "pictures") }),
     writing: writingGroup({ topic: post.topic?.name ?? null, template: BLOG_TEMPLATES.find((t) => t.key === post.templateKey)?.name ?? null, model: post.model }),
     voice: voiceGroup({ own: postMotifs.length ? motifSummaryLabel(postMotifs) : null, inherited: effectiveMotifs.length ? motifSummaryLabel(effectiveMotifs) : null }),
-    going: goingGroup({ status: post.status, mode: modes.publishing, day: publishDayName(publishDayRaw), site: !!wpConn, scheduled: post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null, sharing: shareMode !== "off" && share?.state !== "skipped", liveUrl: post.publishedUrl, held: stopped, hours: hoursWords }),
+    going: goingGroup({ status: post.status, mode: modes.publishing, day: publishDayName(publishDayRaw), site: !!wpConn, scheduled: post.scheduledAt ? formatInZone(post.scheduledAt, tz) : null, sharing: shareMode !== "off" && share?.state !== "skipped", liveUrl: post.publishedUrl, held: stopped, hours: hoursWords, hand, lost: lost ? formatInZone(lost, tz) : null }),
     review: reviewGroup({ reviewer: post.reviewerId ? (memberName.get(post.reviewerId) ?? "a former member") : null, openComments, citations: post.citations.length, unverified, failing: failingIn(checks, "review") }),
     results: resultsGroup({ status: post.status, url: post.publishedUrl, publishedAt: post.publishedAt, tz }),
   };
@@ -1240,11 +1242,11 @@ export default async function BlogPostPage({
                 approval; autopilot (assisted or auto) publishes when due. */}
             {post.status === "final_approval" && admin && (
               <div className="flex flex-wrap items-center gap-2 text-xs" data-schedule>
-                <b>Schedule:</b>
+                <b>{hand ? "Its day:" : "Schedule:"}</b>
                 {post.scheduledAt ? (
-                  <span className="font-mono px-2 py-0.5 rounded-full" style={stopped ? { background: "var(--amber-soft)", color: "var(--amber-on)" } : { background: "var(--blue-soft)", color: "var(--blue-on)" }}>{stopped ? "held; set for" : "publishes"} {formatInZone(post.scheduledAt, tz)} {tz}</span>
+                  <span className="font-mono px-2 py-0.5 rounded-full" style={stopped ? { background: "var(--amber-soft)", color: "var(--amber-on)" } : { background: "var(--blue-soft)", color: "var(--blue-on)" }}>{stopped ? "held; set for " : hand ? "" : "publishes "}{formatInZone(post.scheduledAt, tz)} {tz}</span>
                 ) : (
-                  <span className="text-[var(--mute)]">not scheduled</span>
+                  <span className="text-[var(--mute)]">{hand ? "none yet" : "not scheduled"}</span>
                 )}
                 <form action={scheduleBlogPostAction} className="flex flex-wrap items-center gap-2 basis-full">
                   <input type="hidden" name="id" value={post.id} />
@@ -1257,6 +1259,20 @@ export default async function BlogPostPage({
                     <input type="hidden" name="id" value={post.id} />
                     <input type="hidden" name="scheduledAt" value="" />
                     <button className="btn sm">Clear</button>
+                  </form>
+                )}
+                {hand && post.scheduledAt && <p className="basis-full text-[var(--mute)] m-0" data-schedule-hand>{daySet(true)}</p>}
+              </div>
+            )}
+
+            {lost && (
+              <div className="flex flex-wrap items-center gap-2 text-xs" data-lost-day>
+                <span style={{ color: "var(--amber-on)" }}>{`It was set for ${formatInZone(lost, tz)}. A change to its text took that off${post.status === "final_approval" ? "." : ": once it is approved again, you can set it here again."}`}</span>
+                {post.status === "final_approval" && admin && (
+                  <form action={scheduleBlogPostAction}>
+                    <input type="hidden" name="id" value={post.id} />
+                    <input type="hidden" name="scheduledAt" value={toZonedInput(lost, tz)} />
+                    <SubmitButton className="btn sm" pendingText="Setting…">Set that day again</SubmitButton>
                   </form>
                 )}
               </div>
@@ -1273,7 +1289,7 @@ export default async function BlogPostPage({
               ? <SeenOnWebsite seen={seen} replaces={handRefresh} admin={admin} timeZone={tz} />
               : editor && !handoff?.live && <LookOnWebsite postId={post.id} />)}
             {(handoff ? post.status !== "published" : buttons.byHand && !stopped) && (
-              <SendToWebsite postId={post.id} title={post.title} replaces={post.refreshStartedAt ? post.publishedUrl : null} handoff={handoff} day={dayAhead(post.scheduledAt, (d) => formatDay(d, tz))} admin={admin} origin={await getPublicUrl()} timeZone={tz} />
+              <SendToWebsite postId={post.id} title={post.title} replaces={post.refreshStartedAt ? post.publishedUrl : null} handoff={handoff} scheduledAt={post.scheduledAt} admin={admin} origin={await getPublicUrl()} timeZone={tz} />
             )}
 
             {/* WordPress publish (FR-11) — from final approval onward */}

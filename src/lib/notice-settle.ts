@@ -1,3 +1,4 @@
+import { DUE_ON_SITE } from "@/lib/web-handoff";
 import { ARRIVAL, arrivalOf } from "@/lib/social/message-notices";
 
 /**
@@ -17,7 +18,7 @@ export type Notice = {
 };
 
 type PostFact = { status: string; approval: string | null };
-type ArticleFact = { status: string; publishedAt: Date | null; retiredAt: Date | null; reviewerId: string | null };
+type ArticleFact = { status: string; publishedAt: Date | null; retiredAt: Date | null; reviewerId: string | null; scheduledAt?: Date | null };
 type AccountFact = { /** The network's slug. */ network: string; label: string; broken: boolean; checkedAt: Date | null };
 
 /** One workspace's state. A lookup holds every id asked for that exists, so an id that isn't in it is gone. */
@@ -120,6 +121,11 @@ function aboutArticle(n: Notice, f: Facts): string | null {
   if (n.kind === "publish_failed") return a.status === "final_approval" ? null : a.status === "published" ? "The article was published." : "The article went back to review.";
   // Found on the website by lib/seen-live-run.ts: an admin was asked to check the page and mark it.
   if (n.kind === "published" && n.title.endsWith(ON_YOUR_SITE)) return a.status === "published" ? "The article is marked as published." : a.status === "final_approval" ? null : "The article went back to review.";
+  // Its day came and a person has to put it on the website (lib/web-handoff-data.ts).
+  if (n.kind === "scheduled" && n.title.endsWith(DUE_ON_SITE)) {
+    if (a.status !== "final_approval") return a.status === "published" ? "The article is marked as published." : "The article went back to review.";
+    return !a.scheduledAt ? "Its day was taken off." : a.scheduledAt > f.now ? "It has a new day." : null;
+  }
   if (!["generation_failed", "assigned", "scheduled"].includes(n.kind)) return null;
   // Published AFTER the notice: answers that came in for a live article, or its next picture, still wait for somebody.
   if (a.status === "published" && after(a.publishedAt, n)) return "The article was published.";

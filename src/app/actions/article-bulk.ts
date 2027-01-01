@@ -8,6 +8,8 @@ import { closeArticleLinks } from "@/lib/share-links";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { advanceIfReadyCore } from "@/lib/blog-gates";
+import { daySet } from "@/lib/web-handoff";
+import { handArticle } from "@/lib/web-handoff-data";
 import { bulkIds } from "@/lib/article-list";
 import { allReturn } from "@/lib/articles-view";
 import { formatInZone, getPostingTimeZone, parseZonedInput } from "@/lib/social/slots";
@@ -88,7 +90,7 @@ export async function bulkArticlesAction(formData: FormData) {
     const first = parseZonedInput(`${day}T${time}`, tz);
     if (!first || first.getTime() <= Date.now()) backTo(formData, "err", "The first time has to be in the future.");
     const order = new Map(ids.map((id, i) => [id, i]));
-    const posts = (await db.blogPost.findMany({ where: { id: { in: ids }, workspaceId: workspace.id, status: "final_approval" }, select: { id: true, title: true } }))
+    const posts = (await db.blogPost.findMany({ where: { id: { in: ids }, workspaceId: workspace.id, status: "final_approval" }, select: { id: true, title: true, refreshStartedAt: true, wpPostId: true } }))
       .sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     if (!posts.length) backTo(formData, "err", "None of those is at final approval, so there's nothing to schedule.");
     const [y, m, d] = day.split("-").map(Number);
@@ -104,15 +106,17 @@ export async function bulkArticlesAction(formData: FormData) {
       await db.blogPost.updateMany({ where: { id: posts[i].id, workspaceId: workspace.id, status: "final_approval" }, data: { scheduledAt: when[i] } });
       await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.scheduled", entityType: "blog_post", entityId: posts[i].id, meta: { scheduledAt: when[i].toISOString(), bulk: true } });
     }
+    const hands = (await Promise.all(posts.map((p) => handArticle(workspace.id, p)))).filter(Boolean).length;
+    const byWhom = !hands ? daySet(false) : posts.length === 1 ? daySet(true) : `${hands === posts.length ? "Publisher can't put these on the website itself" : `Publisher can't put ${hands} of these on the website itself`}, so a person does it on each day. The admins get a notice when one comes.`;
     await notify({
       workspaceId: workspace.id, kind: "scheduled", excludeUserId: user.id,
       title: posts.length === 1 ? `"${posts[0].title}" is scheduled for ${formatInZone(when[0], tz)} ${tz}` : `${posts.length} articles scheduled, the first ${formatInZone(when[0], tz)} ${tz}`,
-      body: "The gates are re-checked at the moment of publish.",
+      body: byWhom,
       path: "/blog/calendar",
     });
     revalidatePath("/blog");
     const skipped = ids.length - posts.length;
-    backTo(formData, "ok", `Scheduled ${posts.length} article${s(posts.length)} from ${formatInZone(when[0], tz)}, ${every === 1 ? "one a day" : `every ${every} days`}${skipped ? `; ${skipped} not at final approval were left alone` : ""}.`);
+    backTo(formData, "ok", `Scheduled ${posts.length} article${s(posts.length)} from ${formatInZone(when[0], tz)}, ${every === 1 ? "one a day" : `every ${every} days`}${skipped ? `; ${skipped} not at final approval were left alone` : ""}.${hands ? ` ${byWhom}` : ""}`);
   }
 
   if (op === "delete") {

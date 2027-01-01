@@ -25,13 +25,12 @@ export function ArticleCalendarBody({ m, admin, open = null }: { m: ArticleMonth
   return (
     <div className="flex flex-col gap-3">
       {!m.hasSite && m.pending > 0 && (
-        <div className="card text-xs" style={{ borderColor: "var(--rose)", background: "var(--rose-soft)", color: "var(--rose-on)" }}>
-          No website is connected, so nothing here can publish when it falls due.{" "}
-          {admin ? <Link href="/admin/connections" className="underline">Connect WordPress</Link> : "An admin connects WordPress under Settings → Connections."}
-          {" "}Or publish by hand from each article.
+        <div className="card text-xs" style={{ borderColor: "var(--amber)", background: "var(--amber-soft)", color: "var(--amber-on)" }} data-calendar-by-hand>
+          {"No website is connected, so nothing here publishes by itself: on an article's day the admins get a notice, and a person puts it on the website. "}
+          {admin ? <><Link href="/admin/connections" className="underline">Connect WordPress</Link>{", and Publisher does it."}</> : "An admin connects WordPress under Settings → Connections."}
         </div>
       )}
-      {m.publishDay === null && <p className="text-2xs text-[var(--mute)] m-0">No publish day is set, so the autopilot publishes on any day; set one under Settings → Automation.</p>}
+      {m.hasSite && m.publishDay === null && <p className="text-2xs text-[var(--mute)] m-0">No publish day is set, so the autopilot publishes on any day; set one under Settings → Automation.</p>}
       <ArticleCalendar key={m.label} cells={m.cells} blanks={m.blanks} articles={m.articles} canSchedule={admin} initialOpen={open} />
     </div>
   );

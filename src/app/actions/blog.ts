@@ -22,6 +22,8 @@ import { notify } from "@/lib/notify";
 import { autoTaskForAssets, autoTaskForReview } from "@/lib/auto-tasks";
 import { cleanTitle } from "@/lib/list-marker";
 import { noAnswerSays, PAUSED_SAYS, pressSays } from "@/lib/press-says";
+import { daySet } from "@/lib/web-handoff";
+import { handArticle } from "@/lib/web-handoff-data";
 import { modelChoiceProblem } from "@/lib/llm";
 import { formatInZone, getPostingTimeZone, parseZonedInput } from "@/lib/social/slots";
 
@@ -155,7 +157,7 @@ export async function updateBlogPostAction(formData: FormData) {
   } else if (newBody !== post.body) {
     await snapshotVersion(post.id, "saved", newBody, user.id);
   }
-  if (wordsChanged) await returnToReviewAfterEdit(workspace.id, post.id, "edit", user.id);
+  const moved = wordsChanged ? await returnToReviewAfterEdit(workspace.id, post.id, "edit", user.id) : null;
   revalidatePath(`/blog/${post.id}`);
   revalidatePath("/blog");
   const savedAt = `/blog/${post.id}?${keepOpen ? `open=${keepOpen}&` : ""}`;
@@ -164,7 +166,11 @@ export async function updateBlogPostAction(formData: FormData) {
   }
   if (modelProblem) redirect(`${savedAt}flashErr=${encodeURIComponent(`Your other changes were saved; the model wasn't changed. ${modelProblem}`)}`);
   // Said, not silent (tracker #30): Save used to refresh the page and nothing else.
-  redirect(`${savedAt}flash=${encodeURIComponent(newBody !== post.body ? "Saved — the text is kept as a version under Versions." : "Saved.")}${wordsChanged ? encodeURIComponent(" The wording changed, so it goes back through review.") : ""}`);
+  // …and only what happened: an article still being drafted doesn't "go back", and a day that went with the approval is named.
+  const tzOf = moved === "review" && post.scheduledAt ? await getPostingTimeZone(workspace.id) : null;
+  const then = moved === "review" ? ` The wording changed, so it goes back through review.${tzOf ? ` That took off its day, ${formatInZone(post.scheduledAt!, tzOf)}: once it is approved, Going out offers it again.` : ""}`
+    : moved === "refresh" ? " The wording changed, so this is a new version: the live page stays as it is until this one passes review and is published." : "";
+  redirect(`${savedAt}flash=${encodeURIComponent(`${newBody !== post.body ? "Saved — the text is kept as a version under Versions." : "Saved."}${then}`)}`);
 }
 
 /** Move a post one step forward/backward along the review chain. */
@@ -532,13 +538,17 @@ export async function scheduleBlogPostAction(formData: FormData) {
   const when = String(formData.get("scheduledAt") ?? "").trim();
   const { user, workspace } = await requireRole("ADMIN");
   const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id } });
-  if (!post || post.status !== "final_approval") return;
+  if (!post) redirect("/publish");
+  const back = `/blog/${post.id}?open=going#group-going`;
+  if (post.status !== "final_approval") pressSays(back, "err", "Only an article at final approval can have a day: setting it is the approval to publish.");
 
   // Wall clock in the posting timezone: read as server UTC, 09:00 New York
   // published at 05:00 while the editor still showed 09:00 (ART-04).
   const tz = await getPostingTimeZone(workspace.id);
   const date = when ? parseZonedInput(when, tz) : null;
-  if (when && !date) return;
+  if (when && !date) pressSays(back, "err", "That time couldn't be read. Pick a day and a time.");
+  const hand = await handArticle(workspace.id, post);
+  if (hand && date && date <= new Date()) pressSays(back, "err", `${formatInZone(date, tz)} has already passed. Pick a day ahead.`);
   await db.blogPost.update({ where: { id: post.id }, data: { scheduledAt: date } });
   await writeAudit({
     workspaceId: workspace.id,
@@ -553,7 +563,7 @@ export async function scheduleBlogPostAction(formData: FormData) {
       workspaceId: workspace.id,
       kind: "scheduled",
       title: `"${post.title}" is scheduled for ${formatInZone(date, tz)} ${tz}`,
-      body: "The gates are re-checked at the moment of publish.",
+      body: daySet(hand),
       path: `/blog/${post.id}`,
       entityType: "blog_post",
       entityId: post.id,
@@ -561,6 +571,7 @@ export async function scheduleBlogPostAction(formData: FormData) {
     });
   }
   revalidatePath(`/blog/${post.id}`);
+  pressSays(back, "ok", date ? `Set for ${formatInZone(date, tz)} ${tz}. ${daySet(hand)}` : "Its day was taken off.");
 }
 
 // ---- Citations ---------------------------------------------------------------

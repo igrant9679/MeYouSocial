@@ -12,7 +12,7 @@ import { isHomePage, isPrivatePage, parseLiveLink, sameLivePage } from "@/lib/li
  */
 
 export const HANDOFF_KIND = "article-handoff";
-export const HANDOFF_DAYS = [7, 14, 30] as const;
+export const HANDOFF_DAYS = [7, 14, 30, 60] as const;
 
 /** A person puts it on the site: no website is connected, or it's a new version of a page that was put there by hand. */
 export const byHand = (i: { site: boolean; refreshStartedAt: Date | null; wpPostId: number | null }): boolean =>
@@ -93,6 +93,40 @@ export function handoffManyMessage(i: { name: string; articles: { title: string;
 /** The day an article is set for, when that is a later day than today in the workspace's own zone; null otherwise. */
 export function dayAhead(scheduledAt: Date | null, format: (d: Date) => string, now = new Date()): string | null {
   return scheduledAt && scheduledAt > now && format(scheduledAt) !== format(now) ? format(scheduledAt) : null;
+}
+
+/** How many days a new link stays open: two weeks, and at least a week past the article's day, so it is still there when it is needed. */
+export function openFor(scheduledAt: Date | null, now = new Date()): number {
+  const need = scheduledAt && scheduledAt > now ? (scheduledAt.getTime() - now.getTime()) / 86_400_000 + 7 : 0;
+  return HANDOFF_DAYS.find((d) => d >= Math.max(14, need)) ?? HANDOFF_DAYS[HANDOFF_DAYS.length - 1];
+}
+
+/** An article's day where a person puts it on the site: nothing happens by itself then, so every place says it is a person's. */
+export type HandDay = { when: "ahead" | "today" | "past"; label: string };
+export function handDay(scheduledAt: Date | null, format: (d: Date) => string, now = new Date()): HandDay | null {
+  if (!scheduledAt) return null;
+  const label = format(scheduledAt);
+  return { when: label === format(now) ? "today" : scheduledAt > now ? "ahead" : "past", label };
+}
+export const handDayLine = (d: HandDay): string =>
+  d.when === "ahead" ? `Its day to go on the website is ${d.label}.` : d.when === "today" ? "Today is its day to go on the website." : `Its day was ${d.label}, and nobody has marked it as published yet.`;
+export const handDayShort = (d: HandDay): string => (d.when === "ahead" ? `due ${d.label}` : d.when === "today" ? "due today" : `was due ${d.label}`);
+
+/** What setting a time does, for the person who set it and for the notice to the others. */
+export const daySet = (hand: boolean): string =>
+  hand ? "Publisher can't put this one on the website itself, so a person does it that day. The admins get a notice when the day comes." : "Its checks run again before it goes out.";
+
+/** The notice when the day has come (lib/web-handoff-data.ts `tellDaysThatCame`). Its title ends so that it can close itself (lib/notice-settle.ts). */
+export const DUE_ON_SITE = "is due on your website";
+export function dayCame(title: string, handoff: Handoff | null, stops: string[]): { title: string; body: string } {
+  return {
+    title: `“${title.slice(0, 120)}” ${DUE_ON_SITE}`,
+    body: stops.length
+      ? `Its day has come, but a check holds it: ${stops.join("; ").slice(0, 200)}. Put that right first, then it can go on the website.`
+      : handoff
+        ? `Its day has come. ${handoff.name} has the link and hasn't said yet that it is live: ask, or look on your website.`
+        : "Its day has come. Nobody has it yet: download it and put it on your website, or send it to whoever runs the site.",
+  };
 }
 
 const times = (n: number) => (n === 1 ? "once" : `${n} times`);

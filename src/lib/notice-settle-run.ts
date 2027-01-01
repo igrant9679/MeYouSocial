@@ -48,7 +48,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
   const nets = [...new Set(own("social_account").flatMap((id) => id.slice(id.indexOf(":") + 1).split(",")))].filter(Boolean);
   const [p, a, i, c, img, acc, sent, wp, jobs, open, drafts, owners, aside, batches, unseen] = await Promise.all([
     posts.length ? db.socialPost.findMany({ where: { workspaceId, id: { in: posts } }, select: { id: true, status: true, approval: true } }) : [],
-    articles.length ? db.blogPost.findMany({ where: { workspaceId, id: { in: articles } }, select: { id: true, status: true, publishedAt: true, retiredAt: true, reviewerId: true } }) : [],
+    articles.length ? db.blogPost.findMany({ where: { workspaceId, id: { in: articles } }, select: { id: true, status: true, publishedAt: true, retiredAt: true, reviewerId: true, scheduledAt: true } }) : [],
     ideas.length ? db.blogIdea.findMany({ where: { workspaceId, id: { in: ideas } }, select: { id: true, status: true } }) : [],
     inArticles.length ? db.blogCitation.findMany({ where: { id: { in: inArticles }, post: { workspaceId } }, select: { id: true, verified: true } }) : [],
     inArticles.length ? db.blogImage.findMany({ where: { id: { in: inArticles }, post: { workspaceId } }, select: { id: true, status: true } }) : [],

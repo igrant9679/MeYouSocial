@@ -610,6 +610,10 @@ export function goingGroup(i: {
   held?: boolean;
   /** The publishing hours in words ("08:00 to 17:00", roadmap step 3a); absent or null = any time of day. */
   hours?: string | null;
+  /** A person puts it on the site (`byHand`, lib/web-handoff.ts): its day is a reminder, nothing publishes then. */
+  hand?: boolean;
+  /** The day a change to its words took off (`lostDay`, lib/blog-gates.ts). */
+  lost?: string | null;
 }): GroupState {
   if (i.status === "published") {
     if (!i.liveUrl) return { summary: "Published, but Publisher has no live link for it", state: "Link missing", warn: true };
@@ -619,7 +623,10 @@ export function goingGroup(i: {
   }
   const share = i.sharing ? " · shared on social" : " · not shared on social";
   if (i.held && i.scheduled) return { summary: `Set for ${i.scheduled}, but a check holds it${share}`, state: "Held", warn: true };
+  if (i.scheduled && i.hand) return { summary: `A person puts it on the website on ${i.scheduled}${share}`, state: "By hand", warn: false };
   if (i.scheduled) return { summary: `Set for ${i.scheduled}${share}`, state: "Scheduled", warn: false };
+  if (i.lost) return { summary: `Was set for ${i.lost} until its text changed${share}`, state: i.status === "final_approval" ? "Set its day" : "No day", warn: i.status === "final_approval" };
+  if (i.hand && i.site) return { summary: `Was put on the website by hand: replace the page there${share}`, state: "By hand", warn: false };
   if (!i.site) return { summary: `No website connected: Download HTML and add it by hand${share}`, state: "By hand", warn: false };
   if (i.mode === "auto") {
     const when = i.day ? `${i.day}s${i.hours ? `, ${i.hours}` : ""}` : i.hours ? `Any day, ${i.hours}` : "The next cycle";

@@ -8,7 +8,7 @@ import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { UnsourcedNote } from "@/components/Unsourced";
 import { LookOnWebsite, SeenOnWebsite, SendToWebsite } from "@/components/SendToWebsite";
-import { dayAhead, handoffStatus } from "@/lib/web-handoff";
+import { handDay, handDayLine, handDayShort, handoffStatus } from "@/lib/web-handoff";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { answeredBy, lastSent, wasAsked, type Asked } from "@/lib/ask-expert";
 import { CopyButton } from "@/components/CopyButton";
@@ -124,7 +124,7 @@ export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | nul
       return item.article.failing.length
         ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`
         : item.findings.length ? `${plural(asks(item.findings), "question", "questions")}${others(item.findings)}` : "passes every check";
-    case "website": return `${handoffStatus(item.article.handoff, !!item.article.seen)}${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`;
+    case "website": return `${item.article.scheduledAt && !item.article.handoff?.live && !item.article.seen ? `${handDayShort(handDay(item.article.scheduledAt, (d) => formatShortDay(d, timeZone))!)} · ` : ""}${handoffStatus(item.article.handoff, !!item.article.seen)}${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`;
     case "invite": return `expires ${formatShortDay(item.invitation.expiresAt, timeZone)}`;
   }
 }
@@ -410,8 +410,8 @@ function partsFor(p: Props): Parts {
       const done = a.replaces ? "Mark as refreshed" : "Mark as published";
       const live = a.handoff?.live ?? a.seen;
       const canAnswer = editor && item.findings.length > 0;
-      const day = dayAhead(a.scheduledAt, (d) => formatDay(d, timeZone), new Date(p.now));
-      const send = <SendToWebsite postId={a.id} title={a.title} replaces={a.replaces} handoff={a.handoff} day={day} admin={admin} origin={p.origin} back={p.stayBack} timeZone={timeZone} />;
+      const day = handDay(a.scheduledAt, (d) => formatDay(d, timeZone), new Date(p.now));
+      const send = <SendToWebsite postId={a.id} title={a.title} replaces={a.replaces} handoff={a.handoff} scheduledAt={a.scheduledAt} admin={admin} origin={p.origin} back={p.stayBack} timeZone={timeZone} />;
       const file = <a href={`/blog/${a.id}/export`} className={admin && !live ? "btn primary" : "btn"} title="A file with the article, its title and description for Google, and its pictures" {...(admin && !live ? { "data-inbox-key": "a" } : {})}>Download the article{admin && !live ? <> <BtnKey>A</BtnKey></> : null}</a>;
       return {
         where: ["At final approval"],
@@ -445,7 +445,7 @@ function partsFor(p: Props): Parts {
                 {live ? admin ? <>Press <b>{done}</b>. If it isn&apos;t, change it here first.</> : "An admin marks it as published once the page is checked." : a.replaces
                   ? <>This is a new version of an article that was put on your site by hand. Replace the page at <a href={a.replaces} target="_blank" rel="noopener noreferrer" className="underline break-all">{a.replaces}</a> with it.</>
                   : "It passes every required check, but no website is connected, so Publisher can't put it there. Download it and add it to your site, or send it to whoever runs the site."}
-                {day && !live && <> It is set to go out on <b>{day}</b>.</>}
+                {day && !live && <b data-inbox-day={day.when}>{` ${handDayLine(day)}`}</b>}
               </p>
               {admin && (
                 <label className="text-xs flex flex-col gap-1 mt-1">

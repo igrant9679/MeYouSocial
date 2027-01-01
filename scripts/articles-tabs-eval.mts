@@ -162,6 +162,7 @@ check("day names: a leap day", dayName("2028-02-29") === "Tue 29 Feb");
 check("day names: not a date, as given", dayName("soon") === "soon");
 check("when: published", whenLine({ kind: "published", day: "2026-12-09", time: "09:40" }) === "Went out Wed 9 Dec at 09:40.");
 check("when: scheduled", whenLine({ kind: "scheduled", day: "2026-12-16", time: "09:00" }) === "Publishes Wed 16 Dec at 09:00, if its checks still pass.");
+check("⚠ when: a person puts it there, so it never says it publishes", ["scheduled", "ready"].every((kind) => { const s = whenLine({ kind: kind as "scheduled", day: kind === "ready" ? null : "2026-12-16", time: "09:00", hand: true }); return /person puts it on the website/.test(s) && !/Publishes/.test(s); }));
 check("when: waiting", whenLine({ kind: "ready", day: null, time: null }).startsWith("At final approval with no time."));
 check("tray line", trayLine(0) === "Nothing waits at final approval without a time." && trayLine(2) === "2 at final approval with no time yet:");
 

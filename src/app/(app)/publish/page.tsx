@@ -16,8 +16,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { BrokenDescriptionsSection } from "@/components/BrokenDescriptions";
 import { UnsourcedSection } from "@/components/Unsourced";
 import { AddLiveLink } from "@/components/AddLiveLink";
-import { handoffStatus } from "@/lib/web-handoff";
+import { handDay, handDayShort, handoffStatus } from "@/lib/web-handoff";
 import { handoffsFor } from "@/lib/web-handoff-data";
+import { formatShortDay } from "@/lib/zoned-dates";
 import { seenFor } from "@/lib/seen-live-run";
 import { FlashNotice } from "@/components/FlashNotice";
 import { languageName } from "@/lib/writing-language";
@@ -197,6 +198,7 @@ export default async function PublishStage({ searchParams }: { searchParams: Pro
                   <div className="flex-[1_1_18rem] min-w-0">
                     <Link href={`/blog/${p.id}`} className="text-sm font-semibold hover:underline line-clamp-1">{p.title}</Link>
                     <div className="text-2xs text-[var(--mute)]">
+                      {byHand && handDay(p.scheduledAt, (d) => formatShortDay(d, tz)) && !held.has(p.id) && <b className="text-[var(--ink)]" data-ready-day>{`${handDayShort(handDay(p.scheduledAt, (d) => formatShortDay(d, tz))!)} · `}</b>}
                       {held.has(p.id)
                         ? <span className="font-semibold" style={{ color: "var(--amber-on)" }} data-held-line>{held.get(p.id)}</span>
                         : !wp

@@ -5,6 +5,8 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
+import { daySet } from "@/lib/web-handoff";
+import { handArticle } from "@/lib/web-handoff-data";
 import { formatInZone, getPostingTimeZone, zonedParts, zonedTimeToUtc } from "@/lib/social/slots";
 
 /** An article put on no time keeps this one: the morning of the day it's dropped on. */
@@ -19,7 +21,7 @@ const DEFAULT_MINUTE = 9 * 60;
  */
 export async function rescheduleArticleAction(id: string, day: string | null): Promise<{ ok: boolean; message: string; label?: string }> {
   const { user, workspace } = await requireRole("ADMIN");
-  const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id }, select: { id: true, title: true, status: true, scheduledAt: true } });
+  const post = await db.blogPost.findFirst({ where: { id, workspaceId: workspace.id }, select: { id: true, title: true, status: true, scheduledAt: true, refreshStartedAt: true, wpPostId: true } });
   if (!post) return { ok: false, message: "That article is gone." };
   if (post.status !== "final_approval") return { ok: false, message: "Only an article at final approval can be scheduled — setting its time is the approval to publish." };
   const tz = await getPostingTimeZone(workspace.id).catch(() => "UTC");
@@ -43,16 +45,17 @@ export async function rescheduleArticleAction(id: string, day: string | null): P
   const r = await db.blogPost.updateMany({ where: { id: post.id, status: "final_approval" }, data: { scheduledAt: at } });
   if (!r.count) return { ok: false, message: "It moved on from final approval in the meantime." };
   await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "blog.scheduled", entityType: "blog_post", entityId: post.id, meta: { scheduledAt: at.toISOString(), via: "calendar" } });
+  const hand = await handArticle(workspace.id, post);
   await notify({
     workspaceId: workspace.id,
     kind: "scheduled",
     title: `"${post.title}" is scheduled for ${formatInZone(at, tz)} ${tz}`,
-    body: "The gates are re-checked at the moment of publish.",
+    body: daySet(hand),
     path: `/blog/${post.id}`,
     entityType: "blog_post",
     entityId: post.id,
     excludeUserId: user.id,
   });
   touch();
-  return { ok: true, message: `Scheduled for ${formatInZone(at, tz)} (${tz}).`, label: formatInZone(at, tz) };
+  return { ok: true, message: `Scheduled for ${formatInZone(at, tz)} (${tz}).${hand ? ` ${daySet(true)}` : ""}`, label: formatInZone(at, tz) };
 }

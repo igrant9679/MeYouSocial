@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-article-day",
+    date: "2026-12-31",
+    title: "An article's day, when a person puts it on the website",
+    body: "Without a connected website, a day on an article used to say it \"publishes\" then, and nothing happened. Now admins get a notice when the day comes, and the Inbox shows what is due. If you change an article that has a day, Publisher tells you the day came off and offers it again once it is approved.",
+    href: "/blog/calendar",
+    cta: "Open the calendar",
+  },
+  {
     id: "2026-12-31-next-door",
     date: "2026-12-31",
     title: "Shared accounts keep clear of each other",

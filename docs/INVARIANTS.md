@@ -7225,3 +7225,25 @@ lists it: `lib/inbox-everywhere.ts` (pure, `npm run eval:inbox-everywhere`), `li
 - The red "N elsewhere" beside the workspace menu opens it, and an Inbox with nothing left to open says how much waits elsewhere.
 - ⚠ The workspace menu is keyed by the active workspace: it keeps its own value, and after a switch made from a page it still named the old one.
 - ⚠ Each row is a `<form>`: never put one inside a `<p>`, the browser closes the paragraph and React draws the page again.
+
+## An article's day when a person puts it on the website — 2026-12-31
+
+The owner's "choose the improvement that is worth most and make it", after going through the earlier lists by hand. Where no website is connected
+(or it is a new version of a page put up by hand: `byHand`, `lib/web-handoff.ts`), an article with a day said "publishes Thu 14 Jan": nothing
+would have published it, nobody was told that the day had come, and a link for the web person could close a day after it.
+
+- ⚠ A day there is a person's, and every place says so: `handDayLine` / `handDayShort` (the Inbox, Articles), `goingGroup` with `hand`, `whenLine` with
+  `hand` (the calendar), `daySet(hand)` (what setting it does, in the flash, the notice and Elsie). A new way to set `scheduledAt` asks `handArticle`.
+- `tellDaysThatCame` (`lib/web-handoff-data.ts`, every three minutes with the notices) tells the admins once per article and day (`WebhookReceipt`,
+  source `article-day`), up to three days late, never when somebody said where it is or Publisher found it there. It names who has the link, or what
+  holds the article. ⚠ It publishes nothing. The notice closes itself (`DUE_ON_SITE` in `lib/notice-settle.ts`).
+- "No website connected" is no longer a fault on each article in the calendar: only a failing check is.
+- A change to an article's words takes its approval off and the day with it (ART-21, unchanged). The audit row now keeps the day (`meta.day`), and
+  `lostDay` (`lib/blog-gates.ts`) offers it once the article is approved again. ⚠ It is never put back by itself: setting the day is the approval to go out.
+- A link to put it on the site starts on the shortest time that lasts a week past the article's day (`openFor`), and one that closes before the day says so.
+- `npm run eval:web-handoff`, `eval:articles`, `eval:articles-tabs`, `eval:notice-settle`; `eval:web-handoff-db` (a throwaway database).
+
+Found by the same walk through the earlier lists, both put right that day:
+- ⚠ What a person vouched for is recognised by its short words too (`says`, `lib/draft-claims.ts`): three words in common, or two where the source has only
+  one long word. "How 64% of Loaves Dry Out" was said to be fine, and its own article still asked for a source.
+- A speaker's name without bold ("HOST:", "Narrator:") is a script's own label (`LEAD`, `lib/script-claims.ts`): "Say it without this" took it away.

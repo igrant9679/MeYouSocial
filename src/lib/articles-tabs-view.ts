@@ -272,9 +272,11 @@ export function dayName(day: string): string {
   return `${wd} ${d.getUTCDate()} ${mo}`;
 }
 
-export function whenLine(a: { kind: CalendarKind; day: string | null; time: string | null }): string {
+export function whenLine(a: { kind: CalendarKind; day: string | null; time: string | null; /** A person puts it on the site. */ hand?: boolean }): string {
   if (a.kind === "published" && a.day) return `Went out ${dayName(a.day)} at ${a.time ?? "?"}.`;
+  if (a.kind === "scheduled" && a.day && a.hand) return `Set for ${dayName(a.day)}. A person puts it on the website that day: Publisher can't, and tells the admins when the day comes.`;
   if (a.kind === "scheduled" && a.day) return `Publishes ${dayName(a.day)} at ${a.time ?? "09:00"}, if its checks still pass.`;
+  if (a.hand) return "At final approval with no day. A person puts it on the website: give it a day, and the admins are told when it comes.";
   return "At final approval with no time. On the publish day the engine picks from these, or give it a day.";
 }
 

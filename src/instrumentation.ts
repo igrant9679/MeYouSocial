@@ -159,6 +159,10 @@ export async function register() {
     const { remindAboutMessages } = await import("@/lib/social/message-notices-run");
     const r = await remindAboutMessages();
     if (r) console.log(`[messages] reminded about ${r} message(s)`);
+    // A finished article whose day has come, where only a person can put it on the website.
+    const { tellDaysThatCame } = await import("@/lib/web-handoff-data");
+    const d = await tellDaysThatCame();
+    if (d) console.log(`[website] told about ${d} article(s) whose day has come`);
   });
   setTimeout(noticesSweep, 60 * 1000);
   globals.__noticesTimer = setInterval(noticesSweep, 3 * 60 * 1000);

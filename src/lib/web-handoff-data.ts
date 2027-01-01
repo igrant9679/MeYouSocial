@@ -5,7 +5,7 @@ import { writeAudit } from "@/lib/governance";
 import { groupsOf } from "@/lib/link-group-data";
 import { notify } from "@/lib/notify";
 import { openShare, verifyShareToken } from "@/lib/share-links";
-import { HANDOFF_KIND, byHand, liveAddress, readCopied, readNote, type Handoff, type HandoffNote } from "@/lib/web-handoff";
+import { HANDOFF_KIND, byHand, dayCame, liveAddress, readCopied, readNote, type Handoff, type HandoffNote } from "@/lib/web-handoff";
 
 /** The database half of "Put it on the website" (lib/web-handoff.ts). */
 
@@ -35,6 +35,43 @@ export async function handoffsFor(workspaceId: string, postIds: string[]): Promi
     } else if (!r.revokedAt && r.expiresAt > new Date()) out.set(id, { ...base, live: null });
   }
   return out;
+}
+
+/** Does a person put this article on the site? */
+export const handArticle = async (workspaceId: string, post: { refreshStartedAt: Date | null; wpPostId: number | null }): Promise<boolean> => byHand({ site: await siteOf(workspaceId), ...post });
+
+/** How long after its day an article is still announced: a server that was down for a night, not a list of old ones. */
+const STILL_TOLD_MS = 3 * 86_400_000;
+
+/**
+ * The day an article was set for has come, and only a person can put it on the site: its admins are told, once for that day.
+ * Until 31 December 2026 nothing happened on it at all. ⚠ Not when somebody already said where it is, or Publisher found it there.
+ */
+export async function tellDaysThatCame(now = new Date()): Promise<number> {
+  const due = await db.blogPost.findMany({
+    where: { status: "final_approval", scheduledAt: { lte: now, gt: new Date(now.getTime() - STILL_TOLD_MS) }, workspace: { deletedAt: null } },
+    select: { id: true, workspaceId: true, title: true, body: true, status: true, scheduledAt: true, refreshStartedAt: true, wpPostId: true },
+  });
+  let told = 0;
+  for (const p of due) {
+    try {
+      if (!(await handArticle(p.workspaceId, p))) continue;
+      const handoff = (await handoffsFor(p.workspaceId, [p.id])).get(p.id) ?? null;
+      const { seenFor } = await import("@/lib/seen-live-run");
+      if (handoff?.live || (await seenFor(p.workspaceId, [p])).has(p.id)) continue;
+      const first = await db.webhookReceipt.createMany({ data: [{ source: "article-day", eventId: `${p.id}:${p.scheduledAt!.toISOString()}` }], skipDuplicates: true });
+      if (!first.count) continue;
+      const admins = await db.membership.findMany({ where: { workspaceId: p.workspaceId, role: "ADMIN" }, select: { userId: true } });
+      if (!admins.length) continue;
+      const hold = await publishHold(p.workspaceId, p.id);
+      // Quiet, like "found on your website": no email by default, and the Inbox lists the article anyway.
+      await notify({ workspaceId: p.workspaceId, kind: "scheduled", userIds: admins.map((a) => a.userId), entityType: "blog_post", entityId: p.id, path: `/inbox?at=article:${p.id}`, ...dayCame(p.title, handoff, hold?.stops.map((c) => c.label) ?? []) });
+      told++;
+    } catch (e) {
+      console.warn(`[website] ${p.workspaceId}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return told;
 }
 
 /** Why an article can't be handed over now, in a sentence; null when it can. */

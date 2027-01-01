@@ -6,34 +6,36 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { NAME_MAX } from "@/lib/ask-expert";
 import { sameLine, type Seen } from "@/lib/seen-live";
 import { shareToken } from "@/lib/share-links";
-import { HANDOFF_DAYS, HANDOFF_KIND, dayAhead, handoffLine, handoffManyMessage, handoffMessage, type Handoff } from "@/lib/web-handoff";
+import { HANDOFF_DAYS, HANDOFF_KIND, dayAhead, handoffLine, handoffManyMessage, handoffMessage, openFor, type Handoff } from "@/lib/web-handoff";
 import { formatDay } from "@/lib/zoned-dates";
 
 /**
  * On a finished article a person has to put on the site (the Inbox, and the article's Going out group): send it to
  * whoever runs the website, through a link that needs no account. An admin makes it and sends the message themselves.
  */
-export function SendToWebsite({ postId, title, replaces, handoff, day, admin, origin, back, timeZone }: {
+export function SendToWebsite({ postId, title, replaces, handoff, scheduledAt, admin, origin, back, timeZone }: {
   postId: string; title: string; /** The page a new version replaces. */ replaces: string | null; handoff: Handoff | null;
-  /** The day it is set to go out, when that is still ahead (`dayAhead`). */ day: string | null;
+  /** The day it is set to go out. */ scheduledAt: Date | null;
   admin: boolean; origin: string; back?: string; timeZone: string;
 }) {
   const until = handoff ? formatDay(handoff.until, timeZone) : "";
   const to = back ? <input type="hidden" name="back" value={back} /> : null;
   const live = handoff?.live ?? null;
+  const day = dayAhead(scheduledAt, (d) => formatDay(d, timeZone));
   if (live) {
     return (
       <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-1.5" data-send-website="live" aria-label="Where it went live">
         <p className="text-sm m-0 break-words"><b>{handoff!.name}</b> says it is live at <a href={live.url} target="_blank" rel="noopener noreferrer" className="underline break-all">{live.url}</a> ({formatDay(live.at, timeZone)}).</p>
         <p className="text-xs text-[var(--mute)] m-0">Open the page and check it{admin ? <>, then press <b>{replaces ? "Mark as refreshed" : "Mark as published"}</b></> : ""}. Until then Publisher doesn&apos;t count it as published.</p>
         {live.changed && <p className="text-xs m-0 font-semibold" style={{ color: "var(--amber-on)" }} data-send-website-changed>The article was changed here after {handoff!.name} copied it, so the page may have the older text.</p>}
-        {admin && <MakeLink postId={postId} to={to} summary="Something wrong on the page? Make a new link" />}
+        {admin && <MakeLink postId={postId} to={to} days={openFor(scheduledAt)} summary="Something wrong on the page? Make a new link" />}
       </section>
     );
   }
   if (!admin) return handoff ? <p className="text-xs m-0" data-send-website="sent">{handoffLine(handoff, until)}</p> : null;
-  if (!handoff) return <MakeLink postId={postId} to={to} summary="Someone else runs the website? Send it to them" />;
+  if (!handoff) return <MakeLink postId={postId} to={to} days={openFor(scheduledAt)} summary="Someone else runs the website? Send it to them" />;
   const also = (handoff.group?.articles ?? []).filter((a) => a.postId !== postId);
+  const early = [{ title, scheduledAt }, ...also].filter((a) => a.scheduledAt && a.scheduledAt > handoff.until);
   // The signature may end in "_" or "-", which some chats leave out of a link; the slash after it keeps it whole.
   const url = `${origin.replace(/\/+$/, "")}/w/${shareToken(also.length ? handoff.group!.first : handoff.id)}/`;
   const message = also.length
@@ -42,6 +44,9 @@ export function SendToWebsite({ postId, title, replaces, handoff, day, admin, or
   return (
     <section className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-send-website="sent" aria-label="Who has the link">
       <p className="text-xs m-0 flex items-start gap-1.5"><Globe className="w-4 h-4 shrink-0" aria-hidden /> <span>{handoffLine(handoff, until)}</span></p>
+      {early.map((a) => (
+        <p key={a.title} className="text-xs m-0 font-semibold" style={{ color: "var(--amber-on)" }} data-link-too-short>{`The link closes before the day of “${a.title}”, ${formatDay(a.scheduledAt!, timeZone)}. Turn it off and make one that stays open longer.`}</p>
+      ))}
       <CoversLine titles={also.map((a) => a.title)} />
       <AskMessage key={message} message={message} url={url} />
       <div className="flex flex-wrap justify-end gap-2">
@@ -87,7 +92,7 @@ export function LookOnWebsite({ postId, back }: { postId: string; back?: string 
   );
 }
 
-function MakeLink({ postId, to, summary }: { postId: string; to: React.ReactNode; summary: string }) {
+function MakeLink({ postId, to, summary, days }: { postId: string; to: React.ReactNode; summary: string; days: number }) {
   return (
     <details className="rounded-lg border border-[var(--line)] p-3" data-send-website="none">
       <summary className="cursor-pointer text-sm font-semibold">{summary}</summary>
@@ -98,7 +103,7 @@ function MakeLink({ postId, to, summary }: { postId: string; to: React.ReactNode
           Their name
           <input name="name" required maxLength={NAME_MAX} autoComplete="off" className="w-full text-sm" />
         </label>
-        <select name="days" defaultValue="14" className="text-sm" aria-label="How long the link stays open">
+        <select name="days" defaultValue={String(days)} className="text-sm" aria-label="How long the link stays open">
           {HANDOFF_DAYS.map((d) => <option key={d} value={d}>Open {d} days</option>)}
         </select>
         <MoreArticles kind={HANDOFF_KIND} postId={postId} />

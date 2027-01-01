@@ -31,6 +31,8 @@ export type CalendarArticle = {
   kind: "published" | "scheduled" | "ready";
   /** Why it won't publish when it falls due — failing checks, no website. */
   problems: string[];
+  /** A person puts it on the site: nothing publishes on its day. */
+  hand?: boolean;
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -114,6 +116,7 @@ export function ArticleCalendar({ cells, blanks, articles: initial, canSchedule,
               {a.time && <span>{a.time}</span>}
               <span>· {KIND_LABEL[a.kind]}</span>
               {a.problems.length > 0 && <span className="ml-auto" style={{ color: "var(--rose-on)" }}>won&apos;t publish</span>}
+              {a.hand && !a.problems.length && a.kind === "scheduled" && <span className="ml-auto text-[var(--mute)]">by hand</span>}
             </span>
             <span className="text-2xs font-semibold leading-snug line-clamp-2">{a.title}</span>
           </>
@@ -199,7 +202,7 @@ function Panel({ a, canSchedule, onMove }: { a: CalendarArticle; canSchedule: bo
       <h2 className="text-base font-bold leading-snug m-0 break-words">{a.title}</h2>
       <p className="text-sm m-0">{whenLine(a)}</p>
       {a.problems.map((p) => (
-        <p key={p} className="text-sm font-semibold m-0 px-2.5 py-2 rounded-lg" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>Won&apos;t publish: {p}</p>
+        <p key={p} className="text-sm font-semibold m-0 px-2.5 py-2 rounded-lg" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>{a.hand ? `A check holds it: ${p}` : `Won't publish: ${p}`}</p>
       ))}
       {c.move && (
         <label className="text-sm flex flex-col gap-1">
@@ -211,7 +214,7 @@ function Panel({ a, canSchedule, onMove }: { a: CalendarArticle; canSchedule: bo
             aria-label={`Schedule “${a.title.slice(0, 40)}” for a day`}
             className="w-full font-mono"
           />
-          <span className="text-xs text-[var(--mute)]">At {a.time ?? "09:00"}. The checks run again when it falls due.</span>
+          <span className="text-xs text-[var(--mute)]">At {a.time ?? "09:00"}.{a.hand ? "" : " The checks run again when it falls due."}</span>
         </label>
       )}
       <div className="flex flex-wrap gap-2">

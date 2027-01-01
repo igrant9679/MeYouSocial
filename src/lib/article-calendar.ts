@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { blockingChecks } from "@/lib/blog-gates";
+import { byHand } from "@/lib/web-handoff";
 import { getPostingTimeZone, zonedParts, zonedTimeToUtc } from "@/lib/social/slots";
 import { daysAgo, requestNow } from "@/lib/request-time";
 import type { CalendarArticle, CalendarCell } from "@/components/ArticleCalendar";
@@ -60,23 +61,21 @@ export async function articleMonth(workspaceId: string, month: string | undefine
 
   const [published, scheduled, waiting, wp, publishDayRaw] = await Promise.all([
     db.blogPost.findMany({ where: { workspaceId, status: "published", publishedAt: { gte: start, lt: end } }, orderBy: { publishedAt: "asc" }, select: { id: true, title: true, publishedAt: true }, take: 200 }),
-    db.blogPost.findMany({ where: { workspaceId, status: "final_approval", scheduledAt: { gte: start, lt: end } }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, scheduledAt: true }, take: 200 }),
-    db.blogPost.findMany({ where: { workspaceId, status: "final_approval", scheduledAt: null }, orderBy: { updatedAt: "asc" }, select: { id: true, title: true }, take: 40 }),
+    db.blogPost.findMany({ where: { workspaceId, status: "final_approval", scheduledAt: { gte: start, lt: end } }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, scheduledAt: true, refreshStartedAt: true, wpPostId: true }, take: 200 }),
+    db.blogPost.findMany({ where: { workspaceId, status: "final_approval", scheduledAt: null }, orderBy: { updatedAt: "asc" }, select: { id: true, title: true, refreshStartedAt: true, wpPostId: true }, take: 40 }),
     db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } }),
     getSetting("autopilot:publish_day", workspaceId).catch(() => ""),
   ]);
   const publishDay = /^[0-6]$/.test(publishDayRaw.trim()) ? +publishDayRaw.trim() : null;
 
   // What would stop each one publishing when it falls due — the same checks
-  // publishing re-runs, plus having somewhere to publish to.
-  const problemsFor = async (id: string) => {
-    const failing = (await blockingChecks(workspaceId, id)) ?? [];
-    return wp ? failing : ["no website connected", ...failing];
-  };
+  // publishing re-runs. Nowhere to publish to is no fault of the article's: a person puts it there (`hand`).
+  const problemsFor = async (id: string) => (await blockingChecks(workspaceId, id)) ?? [];
+  const hand = (p: { refreshStartedAt: Date | null; wpPostId: number | null }) => byHand({ site: !!wp, refreshStartedAt: p.refreshStartedAt, wpPostId: p.wpPostId });
   const articles: CalendarArticle[] = [
     ...published.map((p) => ({ id: p.id, title: p.title, day: keyOf(p.publishedAt!), time: timeOf(p.publishedAt!), kind: "published" as const, problems: [] })),
-    ...(await Promise.all(scheduled.map(async (p) => ({ id: p.id, title: p.title, day: keyOf(p.scheduledAt!), time: timeOf(p.scheduledAt!), kind: "scheduled" as const, problems: await problemsFor(p.id) })))),
-    ...(await Promise.all(waiting.map(async (p) => ({ id: p.id, title: p.title, day: null, time: null, kind: "ready" as const, problems: await problemsFor(p.id) })))),
+    ...(await Promise.all(scheduled.map(async (p) => ({ id: p.id, title: p.title, day: keyOf(p.scheduledAt!), time: timeOf(p.scheduledAt!), kind: "scheduled" as const, problems: await problemsFor(p.id), hand: hand(p) })))),
+    ...(await Promise.all(waiting.map(async (p) => ({ id: p.id, title: p.title, day: null, time: null, kind: "ready" as const, problems: await problemsFor(p.id), hand: hand(p) })))),
   ];
 
   const todayKey = `${today.year}-${pad(today.month)}-${pad(today.day)}`;
