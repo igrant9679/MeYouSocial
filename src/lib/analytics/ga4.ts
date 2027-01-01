@@ -1,3 +1,4 @@
+import type { PropertyOffer } from "@/lib/ga4-tag";
 import { getSetting } from "@/lib/settings";
 import { explainGoogleError, googleApi } from "@/lib/google/service-account";
 import {
@@ -142,26 +143,66 @@ export async function ga4RunReport(
  * `properties/{id}/dataStreams`, its web streams' default addresses. `analytics.readonly` is enough. An app-only
  * property comes back as an empty list. Null when GA4 isn't connected here; throws when Google refuses.
  */
-export async function ga4WebStreams(workspaceId: string | null | undefined): Promise<Array<{ name: string; uri: string | null }> | null> {
+export async function ga4WebStreams(workspaceId: string | null | undefined): Promise<Stream[] | null> {
   const cfg = await getGa4Config(workspaceId);
   if (!cfg) return null;
-  const token = await analyticsCredentialToken(workspaceId, cfg.cred, SCOPE);
-  const out: Array<{ name: string; uri: string | null }> = [];
+  return streamsOf(await analyticsCredentialToken(workspaceId, cfg.cred, SCOPE), cfg.propertyId);
+}
+
+type Stream = { name: string; uri: string | null; tag: string | null };
+
+async function streamsOf(token: string, propertyId: string): Promise<Stream[]> {
+  const out: Stream[] = [];
   let pageToken = "";
   for (let i = 0; i < 5; i++) {
     const q = new URLSearchParams({ pageSize: "50", ...(pageToken ? { pageToken } : {}) });
     const data = await googleApi<{
-      dataStreams?: Array<{ type?: string; displayName?: string; webStreamData?: { defaultUri?: string } }>;
+      dataStreams?: Array<{ type?: string; displayName?: string; webStreamData?: { defaultUri?: string; measurementId?: string } }>;
       nextPageToken?: string;
-    }>(`https://analyticsadmin.googleapis.com/v1beta/properties/${encodeURIComponent(cfg.propertyId)}/dataStreams?${q}`, token, { method: "GET" });
+    }>(`https://analyticsadmin.googleapis.com/v1beta/properties/${encodeURIComponent(propertyId)}/dataStreams?${q}`, token, { method: "GET" });
     for (const s of data.dataStreams ?? []) {
       if (s.type !== "WEB_DATA_STREAM") continue;
-      out.push({ name: s.displayName ?? "", uri: s.webStreamData?.defaultUri ?? null });
+      out.push({ name: s.displayName ?? "", uri: s.webStreamData?.defaultUri ?? null, tag: s.webStreamData?.measurementId ?? null });
     }
     if (!data.nextPageToken) break;
     pageToken = data.nextPageToken;
   }
   return out;
+}
+
+/** At most this many properties are looked through for the one a website sends to. */
+const MAX_LOOKED = 60;
+
+/**
+ * The property, among those this workspace's own account can see, that takes one of `tags`. Null when none does.
+ * ⚠ Never for the shared credential: what that sees belongs to other companies. Throws when Google refuses the list.
+ */
+export async function ga4PropertyOf(workspaceId: string, tags: string[]): Promise<PropertyOffer | null> {
+  const cfg = await getGa4Config(workspaceId);
+  if (!cfg || cfg.cred.kind === "platform_sa" || !tags.length) return null;
+  const token = await analyticsCredentialToken(workspaceId, cfg.cred, SCOPE);
+  const seen: Array<{ id: string; name: string }> = [];
+  let pageToken = "";
+  do {
+    const q = new URLSearchParams({ pageSize: "200", ...(pageToken ? { pageToken } : {}) });
+    const data = await googleApi<{ accountSummaries?: Array<{ propertySummaries?: Array<{ property?: string; displayName?: string }> }>; nextPageToken?: string }>(
+      `https://analyticsadmin.googleapis.com/v1beta/accountSummaries?${q}`, token, { method: "GET" });
+    for (const p of (data.accountSummaries ?? []).flatMap((a) => a.propertySummaries ?? [])) {
+      const id = (p.property ?? "").replace("properties/", "");
+      if (id && id !== cfg.propertyId) seen.push({ id, name: p.displayName || `Property ${id}` });
+    }
+    pageToken = data.nextPageToken ?? "";
+  } while (pageToken && seen.length < MAX_LOOKED);
+  for (const p of seen.slice(0, MAX_LOOKED)) {
+    const tag = (await streamsOf(token, p.id).catch(() => [])).find((s) => s.tag && tags.includes(s.tag))?.tag;
+    if (!tag) continue;
+    const sessions28 = await googleApi<{ rows?: Array<{ metricValues?: Array<{ value: string }> }> }>(
+      `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(p.id)}:runReport`, token,
+      { method: "POST", body: { dateRanges: [{ startDate: "28daysAgo", endDate: "yesterday" }], metrics: [{ name: "sessions" }], limit: 1 } },
+    ).then((d) => Number(d.rows?.[0]?.metricValues?.[0]?.value ?? 0) || 0).catch(() => null);
+    return { ...p, tag, sessions28 };
+  }
+  return null;
 }
 
 /**

@@ -290,9 +290,9 @@ export const HELP_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Is GA4 measuring the right website?",
-        a: "Each sync reads which websites your GA4 property measures (its web data streams) and how many visits it recorded over 28 days. The Inbox warns when none of them is the website Publisher publishes to, when the property measures no website, or when it recorded under 10 visits a week and fewer than Google search alone sent. Settings → Analytics shows the answer, with **Check now**, and lists the events your site records, the ones that look like leads first, and how to mark one as a key event in GA4.\n\nWhen Google refuses Publisher your search figures, see \"Why are my search figures missing?\"",
+        a: "Each sync reads which websites your GA4 property measures (its web data streams) and how many visits it recorded over 28 days. It also reads which Google Analytics tag your home page sends its visits to. If that isn't this property's, the Inbox says so: a property can name the right website and still be an old one that nothing is sent to. When your Google account can see the right property, press **Use this one** under Settings → Analytics; otherwise you find a message there, ready to copy, for whoever looks after your Analytics.\n\nThe Inbox also warns when none of them is the website Publisher publishes to, when the property measures no website, or when it recorded under 10 visits a week and fewer than Google search alone sent. Settings → Analytics shows the answer, with **Check now**, and lists the events your site records, the ones that look like leads first, and how to mark one as a key event in GA4.\n\nWhen Google refuses Publisher your search figures, see \"Why are my search figures missing?\"",
         links: [{ label: "Analytics settings →", href: "/admin/analytics#ga4-site" }],
-        tags: ["ga4", "property", "data stream", "wrong site", "visits", "sessions", "key events", "leads", "events", "search console", "permission", "restricted", "403"],
+        tags: ["ga4", "tag", "measurement id", "G-", "gtm", "tag manager", "property", "data stream", "wrong site", "visits", "sessions", "key events", "leads", "events", "search console", "permission", "restricted", "403"],
       },
       {
         q: "Can I use my own picture for an article's featured or OG image?",

@@ -136,11 +136,29 @@ export async function checkGa4SiteAction() {
   const { workspace } = await requireRole("ADMIN");
   const { refreshGa4SiteCheck, connectedSiteHost } = await import("@/lib/analytics/ga4-site");
   const { ga4SiteVerdict, ga4VerdictLine } = await import("@/lib/get-found");
-  const check = await refreshGa4SiteCheck(workspace.id).catch(() => null);
+  const check = await refreshGa4SiteCheck(workspace.id, true).catch(() => null);
   revalidatePath("/admin/analytics");
   if (!check) back("GA4 isn't connected here, so there's nothing to check.");
   const v = ga4SiteVerdict(check, await connectedSiteHost(workspace.id).catch(() => null));
   redirect(`/admin/analytics?${v.kind === "ok" ? "ok" : "err"}=${encodeURIComponent(ga4VerdictLine(v).slice(0, 600))}#ga4-site`);
+}
+
+/** Read the property the website sends to. ⚠ Only the one Google lists for this workspace's own account now. */
+export async function useGa4PropertyAction() {
+  const { workspace, membership } = await requireRole("ADMIN");
+  const { refreshGa4SiteCheck } = await import("@/lib/analytics/ga4-site");
+  const before = await refreshGa4SiteCheck(workspace.id, true).catch(() => null);
+  const offer = before?.offer;
+  if (!offer) return back("The account can't see the property the website sends to any more. Nothing was changed.");
+  await setWorkspaceSetting(workspace.id, "ga4:property_id", offer.id);
+  await writeAudit({ workspaceId: workspace.id, actorId: membership.userId, action: "analytics.property_changed", entityType: "workspace", entityId: workspace.id, meta: { was: before.propertyId, ga4: offer.id, name: offer.name } });
+  const { queueAnalyticsBackfill, syncWorkspaceAnalytics } = await import("@/lib/analytics/sync");
+  const ran = await syncWorkspaceAnalytics(workspace.id).then(() => true, () => false);
+  await refreshGa4SiteCheck(workspace.id, true).catch(() => null);
+  // Every window is read again, so the old property's visits don't stay in the history.
+  const pulled = await queueAnalyticsBackfill(workspace.id).catch(() => null);
+  revalidatePath("/admin/analytics");
+  return back(`Publisher reads “${offer.name}” (property ${offer.id}) now.${ran ? "" : " Its figures come with the next sync."}${pulled ? " The last 16 months follow in the background." : ""}`, true);
 }
 
 export async function clearGa4Action() {

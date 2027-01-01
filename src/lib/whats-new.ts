@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-ga4-tag",
+    date: "2027-01-01",
+    title: "Publisher checks that your website sends its visits to the Analytics it reads",
+    body: "It reads the Google Analytics tag on your home page and compares it with the connected property. If the website sends its visits elsewhere, the Inbox says so, and you can switch to the right property in one press when your Google account can see it.",
+    href: "/admin/analytics",
+    cta: "Open Analytics",
+    admin: true,
+  },
+  {
     id: "2027-01-01-search-access",
     date: "2027-01-01",
     title: "See why your Google search figures are missing, and how to get them",

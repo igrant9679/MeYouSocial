@@ -7403,3 +7403,16 @@ A connection that Google had refused hundreds of times in a row still said "conn
 - Publisher sends the message to nobody. Without a known email address there is no message.
 - **The history has its own mark for Search Console** (`GSC_HISTORY_KEY`): `BACKFILL_SETTING` is also set by a pull in which only GA4
   answered. It is pulled when Google first answers, or after a silence longer than the sync looks back (`historyMissing`).
+
+## GA4 is compared with the tag the website really sends to (2027-01-01)
+
+A property can name the right website and still be one nothing is sent to: 1 visit in 28 days was called "records visits".
+`lib/ga4-tag.ts` (pure, `npm run eval:ga4-tag`), `readSiteTags` / `refreshGa4SiteCheck` (`lib/analytics/ga4-site.ts`,
+`npm run eval:ga4-tag-db`, throwaway DB only), the verdicts `other-tag` and `quiet` in `lib/get-found.ts`.
+
+- **Nothing is said from half an answer** (`matchTags`): a home page, a container or a property's tags that couldn't be read is
+  `unknown`. A website may send to several tags; one of them being the property's is enough.
+- The home page is read through the site audit's vetted reader, once a day; Check now reads it at once.
+- **The right property is offered, never taken by itself**, and only from the workspace's own Google account (`ga4PropertyOf`).
+  The press asks Google again, then pulls the history anew, so the old property's visits don't stay.
+- Under `QUIET_SESSIONS` visits in 28 days is never called fine. It isn't an Inbox item: a new website has few.

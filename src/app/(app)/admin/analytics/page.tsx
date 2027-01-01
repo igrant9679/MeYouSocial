@@ -25,6 +25,7 @@ import {
   checkGa4SiteAction,
   checkSearchAccessAction,
   usePropertyAction,
+  useGa4PropertyAction,
 } from "@/app/actions/analytics-connections";
 import { readSyncStatus, readUnmatched, SOURCE_LABEL, BACKFILL_SETTING } from "@/lib/analytics/sync";
 import { connectedSiteHost, ga4EventCounts, readGa4SiteCheck } from "@/lib/analytics/ga4-site";
@@ -33,6 +34,7 @@ import { keyEventSetupLine, readKeyEventSetup } from "@/lib/key-events";
 import { readAiSearchStatus } from "@/lib/ai-search";
 import { getSetting } from "@/lib/settings";
 import { ACCESS_MARK, accessOf, askForAccess, refusedSays, type Access } from "@/lib/search-access";
+import { askForViewer, offerLine } from "@/lib/ga4-tag";
 import { AskMessage } from "@/components/AskMessage";
 import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
@@ -96,6 +98,7 @@ export default async function AnalyticsConnectionsPage({
   const ga4V = ga4 ? ga4SiteVerdict(ga4Check, siteHostNow) : null;
   const gscAccess = accessOf(Boolean(gsc), syncStatus.gsc);
   const ask = gsc ? askForAccess({ identity: gsc.identity, site: gsc.siteUrl, company: workspace.name }) : null;
+  const askViewer = ga4 && ga4V?.kind === "other-tag" ? askForViewer({ identity: ga4.identity, site: ga4V.site, tag: ga4V.sends[0], company: workspace.name }) : null;
   const keyNames = new Set(keySetup?.names ?? []);
   const orderedEvents = events ? orderEvents(events.rows, keyNames) : [];
   const sharedSaEmail = (() => {
@@ -348,12 +351,24 @@ export default async function AnalyticsConnectionsPage({
           <p className="text-sm m-0 mb-1" style={{ color: ga4V.kind === "ok" ? "var(--green-on)" : ga4V.kind === "unknown" ? "var(--mute)" : "var(--amber-on)" }}>
             {ga4VerdictLine(ga4V)}
           </p>
+          {ga4V.kind === "other-tag" && (ga4Check?.offer ? (
+            <form action={useGa4PropertyAction} className="flex flex-wrap items-center gap-2 mb-2" data-ga4-offer>
+              <p className="text-sm m-0 flex-1 min-w-52">{offerLine(ga4Check.offer, ga4V.site)}</p>
+              <SubmitButton className="btn primary" pendingText="Reading it…">Use this one</SubmitButton>
+            </form>
+          ) : askViewer ? (
+            <div className="flex flex-col gap-2 mb-2" data-ga4-ask>
+              <p className="text-sm m-0">{`The connected account can't see that property. Send this to whoever looks after the website's Analytics. Publisher sends nothing itself; once you are added, press Check now and it offers you the property.`}</p>
+              <AskMessage message={askViewer} url={ga4!.identity} what="email address" />
+            </div>
+          ) : null)}
           {ga4Check && (
             <p className="text-2xs text-[var(--mute)] m-0 mb-2">
               {ga4Check.streams ? <>Websites it measures: {ga4Check.streams.length ? ga4Check.streams.map((s) => s.uri ?? s.name).join(", ") : "none"}. </> : null}
-              {ga4Check.sessions28 !== null ? <>{ga4Check.sessions28} visits in 28 days. </> : null}
+              {ga4Check.sessions28 !== null ? <>{ga4Check.sessions28} visit{ga4Check.sessions28 === 1 ? "" : "s"} in 28 days. </> : null}
               {ga4Check.searchClicks28 !== null ? <>Google search sent the site {ga4Check.searchClicks28} clicks over the same days. </> : null}
               {siteHostNow ? <>The connected site: {siteHostNow}. </> : null}
+              {ga4Check.siteTags?.length ? <>Its home page sends to {ga4Check.siteTags.join(", ")}. </> : null}
               Read {formatZonedMoment(new Date(ga4Check.at), tz)}; the sync reads it again every few hours.
             </p>
           )}

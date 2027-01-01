@@ -12,6 +12,7 @@
  * Nothing here reads a database or the network. `npm run eval:get-found` checks it.
  */
 
+import { matchTags, type PropertyOffer, type TagMatch } from "@/lib/ga4-tag";
 const DAY = 86_400_000;
 
 // ── A. The live page says what we wrote ───────────────────────────────────────
@@ -249,7 +250,8 @@ export function closestShown(phrase: string, shown: Array<{ query: string; impre
 
 // ── D. Is analytics measuring the right site? ────────────────────────────────
 
-export type WebStream = { name: string; uri: string | null };
+/** `tag`: the measurement id its pages send to. */
+export type WebStream = { name: string; uri: string | null; tag?: string | null };
 
 /** The host a site address or Search Console identifier names: no scheme, no www, lower case. */
 export function siteHost(s: string | null | undefined): string | null {
@@ -272,6 +274,9 @@ export function sameSite(a: string | null, b: string | null): boolean {
 /** The visits a week under which a property with search clicks is "close to empty". */
 export const THIN_SESSIONS_PER_WEEK = 10;
 
+/** Fewer visits than this in 28 days is said in the verdict, never called "fine": not one a week. */
+export const QUIET_SESSIONS = 4;
+
 export type Ga4SiteCheck = {
   at: string;
   /** The sites the property's web streams measure; null when the streams couldn't be read. */
@@ -280,6 +285,13 @@ export type Ga4SiteCheck = {
   /** Sessions over the last 28 days, and the site's Search Console clicks over the same days (null = not known). */
   sessions28: number | null;
   searchClicks28: number | null;
+  /** The tags the website's home page sends to: null = it couldn't be read, [] = it names none. Read once a day (`tagsAt`). */
+  siteTags?: string[] | null;
+  tagsAt?: string;
+  tagsOf?: string;
+  /** The property the website does send to, when the connected account can see it; null = looked, not seen. */
+  offer?: PropertyOffer | null;
+  propertyId?: string;
 };
 
 export type Ga4Verdict =
@@ -287,6 +299,8 @@ export type Ga4Verdict =
   | { kind: "unknown"; why: string }
   | { kind: "wrong-site"; measures: string[]; site: string }
   | { kind: "no-web-stream"; site: string }
+  | { kind: "other-tag"; site: string; sends: string[]; measures: string[] }
+  | { kind: "quiet"; site: string; sessions28: number; tag: TagMatch }
   | { kind: "thin"; sessions28: number; searchClicks28: number };
 
 /**
@@ -302,11 +316,15 @@ export function ga4SiteVerdict(check: Ga4SiteCheck | null, site: string | null):
     if (!check.streams.length || !hosts.length) return { kind: "no-web-stream", site };
     if (!hosts.some((h) => sameSite(h, site))) return { kind: "wrong-site", measures: [...new Set(hosts)], site };
   }
+  const tag = matchTags(check.siteTags, check.streams?.map((s) => s.tag) ?? null);
+  // The website itself says where it sends its visits, which outranks every count.
+  if (tag === "other") return { kind: "other-tag", site, sends: check.siteTags!, measures: check.streams!.flatMap((s) => (s.tag ? [s.tag] : [])) };
   // Thin: under 10 visits a week AND fewer than Google search alone sent — a small site whose search clicks are a few
   // is not flagged for a quiet month.
   if (check.sessions28 !== null && check.searchClicks28 !== null && check.sessions28 < THIN_SESSIONS_PER_WEEK * 4 && check.sessions28 < check.searchClicks28) {
     return { kind: "thin", sessions28: check.sessions28, searchClicks28: check.searchClicks28 };
   }
+  if (check.streams && check.sessions28 !== null && check.sessions28 < QUIET_SESSIONS) return { kind: "quiet", site, sessions28: check.sessions28, tag };
   if (!check.streams) return { kind: "unknown", why: check.streamsError ?? "the property's websites couldn't be read" };
   return { kind: "ok" };
 }
@@ -318,6 +336,8 @@ export function ga4VerdictLine(v: Ga4Verdict): string {
     case "unknown": return `Not known yet: ${v.why.replace(/[.\s]+$/, "")}.`;
     case "wrong-site": return `This GA4 property measures ${v.measures.join(", ")}, not ${v.site}. Put the ID of the property ${v.site} sends to in the Property ID above (GA4 → Admin → Property details).`;
     case "no-web-stream": return `This GA4 property measures no website (it has no web data stream), so nothing from ${v.site} reaches it.`;
+    case "other-tag": return `${v.site} sends its visits to ${v.sends.join(" and ")}, but this GA4 property only takes ${v.measures.join(" and ")}. So almost nothing from the website reaches it, and the visits Measure shows aren't the website's.`;
+    case "quiet": return `GA4 recorded only ${v.sessions28} visit${v.sessions28 === 1 ? "" : "s"} in 28 days. ${v.tag === "same" ? `${v.site} does carry this property's tag, so ask whoever looks after the website whether its cookie banner holds the visits back.` : v.tag === "none" ? `Publisher found no Google Analytics tag on the home page of ${v.site}, so the website may not be sending visits at all.` : `Publisher couldn't compare the website's tag with this property's.`}`;
     case "thin": return `GA4 recorded ${v.sessions28} visit${v.sessions28 === 1 ? "" : "s"} in 28 days while Google search alone sent ${v.searchClicks28} click${v.searchClicks28 === 1 ? "" : "s"} — very likely not the property the website sends to, or its tag is missing from pages.`;
   }
 }

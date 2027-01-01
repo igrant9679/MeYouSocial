@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { getSetting, setWorkspaceSetting } from "@/lib/settings";
 import { explainGoogleError } from "@/lib/google/service-account";
-import { ga4RunReport, ga4WebStreams, getGa4Config } from "@/lib/analytics/ga4";
+import { matchTags, tagScript, tagsIn } from "@/lib/ga4-tag";
+import { ga4PropertyOf, ga4RunReport, ga4WebStreams, getGa4Config } from "@/lib/analytics/ga4";
 import { siteHost, type Ga4SiteCheck } from "@/lib/get-found";
 
 /**
@@ -38,8 +39,32 @@ export async function connectedSiteHost(workspaceId: string): Promise<string | n
   return siteHost(await getSetting("gsc:site_url", workspaceId).catch(() => ""));
 }
 
+/** The tags are read again after this long; the sync runs every few hours. */
+const TAGS_FOR_MS = 20 * 3_600_000;
+
+/**
+ * The measurement ids a website's home page sends to, those its Google tags load included. Null when a page that may name one
+ * couldn't be read: nothing may be concluded from half an answer.
+ */
+export async function readSiteTags(host: string, deps?: import("@/lib/site-audit/crawl").CrawlDeps): Promise<string[] | null> {
+  const { fetchFollow, liveDeps } = await import("@/lib/site-audit/crawl");
+  const read = async (url: string) => {
+    const r = await fetchFollow(deps ?? liveDeps(), url, { body: "text", maxBytes: 5_000_000, timeoutMs: 15_000 }).catch(() => null);
+    return r?.status === 200 && r.body ? tagsIn(r.body) : null;
+  };
+  const home = await read(`https://${host}/`);
+  if (!home) return null;
+  const ids = new Set(home.ids);
+  for (const c of [...home.containers, ...home.ids].slice(0, 6)) {
+    const t = await read(tagScript(c));
+    if (!t) return null;
+    t.ids.forEach((i) => ids.add(i));
+  }
+  return [...ids];
+}
+
 /** Read the property's websites and its 28 days of visits, and keep them. Null when GA4 isn't connected here. */
-export async function refreshGa4SiteCheck(workspaceId: string): Promise<Ga4SiteCheck | null> {
+export async function refreshGa4SiteCheck(workspaceId: string, now = false): Promise<Ga4SiteCheck | null> {
   const cfg = await getGa4Config(workspaceId);
   if (!cfg) {
     await setWorkspaceSetting(workspaceId, GA4_SITE_KEY, "");
@@ -66,7 +91,13 @@ export async function refreshGa4SiteCheck(workspaceId: string): Promise<Ga4SiteC
   // The site's Search Console clicks over the stored 28-day window (every page, not only articles). No rows = not known.
   const pages = await db.searchPage.aggregate({ where: { workspaceId }, _sum: { clicks: true }, _count: { _all: true } });
   const searchClicks28 = pages._count._all ? pages._sum.clicks ?? 0 : null;
-  const check: Ga4SiteCheck = { at: new Date().toISOString(), streams, streamsError, sessions28, searchClicks28 };
+  const check: Ga4SiteCheck = { at: new Date().toISOString(), streams, streamsError, sessions28, searchClicks28, propertyId: cfg.propertyId };
+  const [was, host] = await Promise.all([readGa4SiteCheck(workspaceId), connectedSiteHost(workspaceId).catch(() => null)]);
+  const keep = !now && !!was?.siteTags && was.tagsOf === host && Date.now() - (Date.parse(was.tagsAt ?? "") || 0) < TAGS_FOR_MS;
+  if (host) Object.assign(check, keep ? { siteTags: was!.siteTags, tagsAt: was!.tagsAt, tagsOf: host } : { siteTags: await readSiteTags(host).catch(() => null), tagsAt: check.at, tagsOf: host });
+  if (matchTags(check.siteTags, streams?.map((s) => s.tag) ?? null) === "other") {
+    check.offer = keep && was!.propertyId === cfg.propertyId && was!.offer !== undefined ? was!.offer : await ga4PropertyOf(workspaceId, check.siteTags!).catch(() => undefined);
+  }
   await setWorkspaceSetting(workspaceId, GA4_SITE_KEY, JSON.stringify(check));
   return check;
 }

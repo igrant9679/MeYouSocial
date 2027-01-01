@@ -460,7 +460,8 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
     // Search Console reports clicks for the site. Read by the sync; nothing here asks Google.
     if (ga4Property) {
       const { readGa4SiteCheck, connectedSiteHost } = await import("@/lib/analytics/ga4-site");
-      const { ga4SiteVerdict } = await import("@/lib/get-found");
+      const { ga4SiteVerdict, ga4VerdictLine } = await import("@/lib/get-found");
+      const { offerLine } = await import("@/lib/ga4-tag");
       const [check, site] = await Promise.all([readGa4SiteCheck(workspaceId).catch(() => null), connectedSiteHost(workspaceId).catch(() => null)]);
       const v = ga4SiteVerdict(check, site);
       const where = "In GA4: Admin → Data streams shows the websites a property measures; the right property's ID goes in Settings → Analytics.";
@@ -473,6 +474,16 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
           detail: `GA4 property ${String(ga4Property).replace(/\D/g, "")} records visits to ${v.measures.join(", ")}, so the visits and leads Measure shows aren't ${v.site}'s. ${where}`.slice(0, 400),
           href: "/admin/analytics#ga4-site",
           cta: "Open Analytics",
+        });
+      } else if (v.kind === "other-tag") {
+        decisions.push({
+          module: "Setup",
+          kind: `ga4-other-tag-${v.sends.join(",")}`,
+          severity: "warn",
+          title: `${v.site} sends its visits to another Analytics property`,
+          detail: check?.offer ? `${offerLine(check.offer, v.site)} Publisher reads a different one, so the visits Measure shows aren't the website's.`.slice(0, 400) : ga4VerdictLine(v).slice(0, 400),
+          href: "/admin/analytics#ga4-site",
+          cta: check?.offer ? "Use the right one" : "Get access",
         });
       } else if (v.kind === "no-web-stream") {
         decisions.push({
