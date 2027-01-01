@@ -9,6 +9,7 @@ const { draftingBlockers, isHeld } = await import("../src/lib/idea-blockers");
 const { ideaLines, stuckIdeas, turnWords } = await import("../src/lib/idea-turns-run");
 const { ideasToDraft, previewNextSweep } = await import("../src/lib/sweep-plan");
 const { recordTry } = await import("../src/lib/idea-tries-run");
+const { exampleIdeas } = await import("../src/lib/social/example-post");
 const { getHomeData } = await import("../src/lib/home");
 
 let bad = 0, n = 0;
@@ -80,6 +81,27 @@ try {
   check("but a switch that is off is still named", isHeld((await draftingBlockers(ws.id)).social));
   await set("social:autogen", "true");
   await db.auditLog.deleteMany({ where: { workspaceId: ws.id, action: "ideas.ai_discovery" } });
+
+  // ── The Topics take turns, on the board, on the sweep's card and in the example alike ──
+  const topic = (name: string) => db.topic.create({ data: { workspaceId: ws.id, name, keywords: "[]" } });
+  const rye = await topic("Rye"), salt = await topic("Salt"), oven = await topic("Ovens");
+  const aside = (await db.socialIdea.findMany({ where: { workspaceId: ws.id, status: "approved" }, select: { id: true } })).map((i) => i.id);
+  await db.socialIdea.updateMany({ where: { id: { in: aside } }, data: { status: "rejected" } });
+  const batch: { id: string; hook: string }[] = [];
+  for (const [t, d] of [[rye, 9], [salt, 8], [oven, 7]] as const) for (const k of [1, 2]) batch.push(await post(`${t.name} ${k}`, d - k / 10, { topicId: t.id }));
+  const names = async () => { const x = (await lines()).social.turns; return batch.slice().sort((p, q) => x.get(p.id)!.place - x.get(q.id)!.place).map((p) => p.hook).join(" · "); };
+  check("nothing posted yet: one of each, in the order of approval", (await names()) === "Rye 1 · Salt 1 · Ovens 1 · Rye 2 · Salt 2 · Ovens 2", await names());
+  const sent = (t: { id: string }, d: number, over = {}) => db.socialPost.create({ data: { workspaceId: ws.id, text: `Said ${d}`, status: "posted", topicId: t.id, mediaKeys: "[]", publishedAt: ago(d), createdAt: ago(d), ...over } });
+  await sent(salt, 5); await sent(rye, 2); await sent(oven, 1, { status: "draft" });
+  check("the latest posts count; a person's loose draft doesn't", (await names()) === "Ovens 1 · Salt 1 · Rye 1 · Ovens 2 · Salt 2 · Rye 2", await names());
+  check("the sweep's card and the example say the same", (await previewNextSweep(ws.id)).social.next?.hook === "Ovens 1" && (await exampleIdeas(ws.id)).ideas.map((i) => i.title).join(" · ") === (await names()));
+  await set("social:about_us", JSON.stringify({ every: 2, also: ["Ovens"] }));
+  await sent(rye, 0, { text: "Ovens are ours." });
+  check("with a share set, an idea for the reader still goes ahead", (await names()).startsWith("Salt 1 · Ovens 1 · Rye 1"), await names());
+  await set("social:about_us", "");
+  await db.socialIdea.deleteMany({ where: { id: { in: batch.map((b) => b.id) } } });
+  await db.socialPost.deleteMany({ where: { workspaceId: ws.id } });
+  await db.socialIdea.updateMany({ where: { id: { in: aside } }, data: { status: "approved" } });
 
   // ── Articles: the very order the engine drafts in ──
   const art = (title: string, priority: number | null, d: number, over = {}) => db.blogIdea.create({ data: { workspaceId: ws.id, title, status: "approved", source: "manual", priority, createdAt: ago(d), ...over } });

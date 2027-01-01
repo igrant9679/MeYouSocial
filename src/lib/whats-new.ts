@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-topics-in-turn",
+    date: "2027-01-01",
+    title: "Your Topics take turns in the feed",
+    body: "Approved social ideas were written in the order they were approved, so a feed could stay on one Topic for weeks. Now the next post comes from the Topic whose last post is longest ago. Each card on Ideas shows its new place, and Settings → Automation names the next one.",
+    href: "/ideas?format=social",
+    cta: "See the line",
+  },
+  {
     id: "2027-01-01-example-post",
     date: "2027-01-01",
     title: "See an automatic post before you switch anything on",

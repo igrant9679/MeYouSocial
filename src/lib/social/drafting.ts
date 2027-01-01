@@ -17,14 +17,15 @@ import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
-import { aboutUs, inTurn, readerRule, settleReader } from "@/lib/social/about-us";
+import { aboutUs, readerRule, settleReader } from "@/lib/social/about-us";
 import { shareFor } from "@/lib/social/about-us-data";
 import type { PostChoices } from "@/lib/social/post-choices";
 import { settleRepeats } from "@/lib/social/feed-memory";
 import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, linesOf, settleInvented } from "@/lib/draft-claims";
 import { ideaVouches } from "@/lib/idea-claims";
-import { notResting, recordTry } from "@/lib/idea-tries-run";
+import { recordTry } from "@/lib/idea-tries-run";
+import { inLine, LINE_PICK } from "@/lib/social/idea-line";
 import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
 
@@ -67,14 +68,12 @@ export async function draftSocialIdeasForWorkspace(workspaceId: string): Promise
   const waiting = await db.socialIdea.findMany({
     where: { workspaceId, ...SOCIAL_LINE },
     orderBy: SOCIAL_ORDER,
-    include: IDEA_INCLUDE,
-    take: 100,
+    select: LINE_PICK,
   });
-  // One whose post couldn't be used rests first (lib/idea-tries.ts), and the ideas behind it get their turn.
-  // How often the feed is about the company itself (lib/social/about-us.ts): an idea for the reader may go ahead of one about us.
-  const [rested, share] = await Promise.all([notResting(workspaceId, waiting, tryOf), shareFor(workspaceId)]);
-  const ideas = (share ? inTurn(rested, (i) => aboutUs(`${i.hook}\n${i.angle ?? ""}`, share.own), share.recent, share.every) : rested).slice(0, TRIES_PER_SWEEP);
-  for (const idea of ideas) {
+  for (const { id } of (await inLine(workspaceId, waiting)).slice(0, TRIES_PER_SWEEP)) {
+    // Rejected or written while an idea before it was tried: the next one goes.
+    const idea = await db.socialIdea.findFirst({ where: { id, workspaceId, ...SOCIAL_LINE }, include: IDEA_INCLUDE });
+    if (!idea) continue;
     const r = await writePostFromIdea(workspaceId, idea, { actorId: null, role: null });
     if (r.ok) return true;
     // Only a text that couldn't be used is this idea's own problem; no account or no provider stops them all.

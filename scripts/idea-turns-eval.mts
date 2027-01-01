@@ -2,6 +2,7 @@
 import { byTurn, isLong, lineText, stuckOf, turnText, turnTimes, type Line } from "../src/lib/idea-turns";
 import { isHeld } from "../src/lib/idea-blockers";
 import { refreshStop } from "../src/lib/idea-drafting";
+import { topicsInTurn } from "../src/lib/social/idea-order";
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -47,6 +48,16 @@ check("nothing off, nothing written for a week: a fault, and said", silent?.n ==
 const mixed = stuckOf({ stopped: 1, person: 2, social: { n: 5, line: line(5), why: null } });
 check("given up on, and changes on the site, count without the ones in line", mixed?.n === 3 && /2 wait for a person/.test(mixed.why) && mixed.flagged === 3 && /1 couldn't be written/.test(mixed.why), mixed);
 check("one reason for both formats is said once", stuckOf({ stopped: 0, article: { n: 1, line: line(1), why: "Paused." }, social: { n: 2, line: line(2), why: "Paused." } })?.why === "Paused.");
+
+// ── The Topics take turns in the line of posts ──
+const of = (s: string) => s.split(" ").map((id) => ({ id, topicId: id[0] === "-" ? null : id[0], priority: null as number | null }));
+const turnsOf = (s: string, last: (string | null)[] = []) => topicsInTurn(of(s), last).map((i) => i.id).join(" ");
+check("approved a Topic at a time, written in turn", turnsOf("a1 a2 a3 b1 b2 b3 c1 c2 c3") === "a1 b1 c1 a2 b2 c2 a3 b3 c3", turnsOf("a1 a2 a3 b1 b2 b3 c1 c2 c3"));
+check("the Topic posted about longest ago goes first, and one never posted about before it", turnsOf("a1 a2 b1 b2 c1 c2", ["a", "b"]) === "c1 b1 a1 c2 b2 a2" && turnsOf("a1 b1", ["a", "b", "a"]) === "b1 a1", turnsOf("a1 a2 b1 b2 c1 c2", ["a", "b"]));
+check("one Topic only, or none at all: the order it had", turnsOf("a1 a2 a3", ["a"]) === "a1 a2 a3" && turnsOf("-1 -2") === "-1 -2");
+check("ideas without a Topic take one turn together", turnsOf("-1 -2 a1 a2", ["a"]) === "-1 a1 -2 a2" && turnsOf("-1 -2 a1 a2", [null, "a"]) === "a1 -1 a2 -2");
+check("a higher priority still goes first", topicsInTurn([{ id: "a1", topicId: "a", priority: 9 }, { id: "a2", topicId: "a", priority: 9 }, { id: "b1", topicId: "b", priority: 1 }], ["a"]).map((i) => i.id).join(" ") === "a1 a2 b1");
+check("none lost, and the list given stays as it was", (() => { const g = of("a1 b1 a2 -1"), was = g.map((i) => i.id).join(); const r = topicsInTurn(g, []); return r.length === 4 && new Set(r).size === 4 && g.map((i) => i.id).join() === was; })());
 
 // ── A refresh the app can't make as it stands ──
 const live = { id: "p", status: "published", body: "<p>Rye</p>", protectedFromRewrite: false, wpPostId: 7, publishedUrl: null, retiredAt: null };

@@ -2,8 +2,7 @@ import { db } from "@/lib/db";
 import { DRAFT_ORDER, ideaStops, linkRefreshTargets, type IdeaStop } from "@/lib/idea-drafting";
 import { draftingBlockers, isHeld, weeklyPace, type Blocker, type DraftingBlockers } from "@/lib/idea-blockers";
 import { notResting, stoppedIdeas } from "@/lib/idea-tries-run";
-import { aboutUs, inTurn } from "@/lib/social/about-us";
-import { shareFor } from "@/lib/social/about-us-data";
+import { inLine, LINE_PICK } from "@/lib/social/idea-line";
 import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
 import { stuckOf, turnText, turnTimes, type Line, type Stuck } from "@/lib/idea-turns";
 
@@ -29,18 +28,15 @@ export async function ideaLines(workspaceId: string, blockers: DraftingBlockers,
     weeklyPace(workspaceId),
     db.auditLog.findMany({ where: { workspaceId, action: { in: Object.values(WRITTEN) }, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, select: { action: true, createdAt: true } }),
     db.blogIdea.findMany({ where: { workspaceId, status: "approved" }, orderBy: DRAFT_ORDER, select: { id: true, title: true, angle: true, source: true, refreshPostId: true } }),
-    db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE }, orderBy: SOCIAL_ORDER, select: { id: true, hook: true, angle: true } }),
+    db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE }, orderBy: SOCIAL_ORDER, select: LINE_PICK }),
   ]);
   // The engine's own reading: a refresh a person typed finds its article by its title.
   const articles = await linkRefreshTargets(workspaceId, approved, { write: false });
   const stops = await ideaStops(workspaceId, articles);
-  const [a, rested, share] = await Promise.all([
+  const [a, s] = await Promise.all([
     notResting(workspaceId, articles.filter((i) => !stops.has(i.id)), (i) => ({ id: i.id, title: i.title, why: i.angle }), now),
-    notResting(workspaceId, posts, (i) => ({ id: i.id, title: i.hook, why: i.angle }), now),
-    posts.length > 1 ? shareFor(workspaceId) : null,
+    inLine(workspaceId, posts, { now }),
   ]);
-  // The writer's own order: an idea for the reader may go ahead of one about us.
-  const s = share ? inTurn(rested, (i) => aboutUs(`${i.hook}\n${i.angle ?? ""}`, share.own), share.recent, share.every) : rested;
   const times = (f: keyof typeof WRITTEN) => rows.filter((r) => r.action === WRITTEN[f]).map((r) => r.createdAt);
   return {
     article: line(a.map((i) => i.id), blockers.article, pace.article, times("article"), now),

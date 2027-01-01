@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { writeAudit } from "@/lib/governance";
@@ -34,9 +35,14 @@ export async function workedPosts(workspaceId: string, now = new Date()) {
  * The latest posts that went out, will go out or wait for a yes. An evergreen repeat is its source's text; a loose draft may never be
  * sent. `engineDrafts`: with those the engine wrote while no slot was free, which are queued later.
  */
+export const countsInFeed = (workspaceId: string, engineDrafts = false) => ({
+  workspaceId, recycledFromId: null, text: { not: "" },
+  OR: [{ status: { in: ["posted", "partial", "publishing", "scheduled"] } }, { approval: { in: ["pending", "approved"] } }, ...(engineDrafts ? [{ status: "draft", source: "engine" }] : [])],
+}) satisfies Prisma.SocialPostWhereInput;
+
 export async function recentPosts(workspaceId: string, opts: { engineDrafts?: boolean } = {}): Promise<string[]> {
   const rows = await db.socialPost.findMany({
-    where: { workspaceId, recycledFromId: null, text: { not: "" }, OR: [{ status: { in: ["posted", "partial", "publishing", "scheduled"] } }, { approval: { in: ["pending", "approved"] } }, ...(opts.engineDrafts ? [{ status: "draft", source: "engine" }] : [])] },
+    where: countsInFeed(workspaceId, opts.engineDrafts),
     orderBy: { createdAt: "desc" },
     take: RECENT_POSTS,
     select: { text: true },

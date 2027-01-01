@@ -1006,7 +1006,7 @@ function SocialCard({ idea, editor, topics, select, turn, dup, bare, failed, bac
       </div>
       {bare && <BareLine href={`/ideas/social/${idea.id}`} />}
       {failed}
-      {turn && <TurnLine text={turn} title="Approved social ideas are written in the order they were approved" />}
+      {turn && <TurnLine text={turn} title="Your Topics take turns; within a Topic, social ideas are written in the order they were approved" />}
       {dup && <DupLine format="social" id={idea.id} dup={dup} canMerge={editor && (idea.status === "discovered" || idea.status === "approved")} back={back} />}
       {idea.angle && <p className="text-2xs text-[var(--mute)] mt-1">{idea.angle}</p>}
       {source && (

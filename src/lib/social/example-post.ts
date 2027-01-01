@@ -1,12 +1,12 @@
 import type { PreviewPost } from "@/components/PostPreview";
 import { isNamed } from "@/lib/ai-answers";
 import { db } from "@/lib/db";
-import { notResting } from "@/lib/idea-tries-run";
 import { stop } from "@/lib/sentence";
-import { aboutUs, inTurn, readAbout } from "@/lib/social/about-us";
-import { ownNames, shareFor } from "@/lib/social/about-us-data";
+import { readAbout, type About } from "@/lib/social/about-us";
+import { ownNames } from "@/lib/social/about-us-data";
 import { composePost, IDEA_INCLUDE } from "@/lib/social/drafting";
 import { FULLER_NETWORKS, fullerLine } from "@/lib/social/fuller";
+import { inLine, LINE_PICK, type LineIdea } from "@/lib/social/idea-line";
 import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
 import { NO_LEAD } from "@/lib/social/lead-to";
 import { readLeadForm } from "@/lib/social/lead-to-data";
@@ -26,16 +26,17 @@ export type ExampleFrom = "line" | "waiting" | "posted" | "resting" | "none";
 const SHOWN = 15;
 const WRITTEN = { status: "drafted", socialPostId: { not: null }, source: { not: "share" } } as const;
 
-/** The ideas an example can be written from, in the engine's order. */
-export async function exampleIdeas(workspaceId: string): Promise<{ from: ExampleFrom; ideas: (ExampleIdea & { about: string })[] }> {
-  const pick = { id: true, hook: true, angle: true } as const;
-  const shown = (from: ExampleFrom, rows: { id: string; hook: string; angle: string | null }[]) => ({ from, ideas: rows.map((i) => ({ id: i.id, title: i.hook, about: `${i.hook}\n${i.angle ?? ""}` })) });
-  const line = await db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE }, orderBy: SOCIAL_ORDER, take: 100, select: pick });
+/** The ideas an example can be written from, in the engine's order with this share of posts about us, or with the saved one. */
+export async function exampleIdeas(workspaceId: string, about?: About): Promise<{ from: ExampleFrom; ideas: ExampleIdea[] }> {
+  const pick = LINE_PICK;
+  const shown = (from: ExampleFrom, rows: LineIdea[]) => ({ from, ideas: rows.map((i) => ({ id: i.id, title: i.hook })) });
+  const line = await db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE }, orderBy: SOCIAL_ORDER, select: pick });
   // As the engine does: one that gave no usable post rests first (lib/idea-tries.ts).
-  const ready = await notResting(workspaceId, line, (i) => ({ id: i.id, title: i.hook, why: i.angle }));
+  const ready = await inLine(workspaceId, line, { about });
   if (ready.length) return shown("line", ready);
   const waiting = await db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE, status: "discovered" }, orderBy: [{ priority: "desc" }, { createdAt: "desc" }], take: 100, select: pick });
-  if (waiting.length) return shown("waiting", waiting);
+  const open = await inLine(workspaceId, waiting, { about });
+  if (open.length) return shown("waiting", open);
   const posted = await db.socialIdea.findMany({ where: { workspaceId, ...WRITTEN }, orderBy: { updatedAt: "desc" }, take: SHOWN, select: pick });
   if (posted.length) return shown("posted", posted);
   return line.length ? shown("resting", line) : { from: "none", ideas: [] };
@@ -55,11 +56,7 @@ export async function examplePost(workspaceId: string, form: ChoicesForm, ideaId
   const about = readAbout(JSON.stringify({ every: form.every, also: form.also }));
   const choices = { about, lead: lead.to, fuller: form.fuller };
 
-  let id = ideaId;
-  if (!id) {
-    const [{ ideas }, share] = await Promise.all([exampleIdeas(workspaceId), shareFor(workspaceId, about)]);
-    id = (share ? inTurn(ideas, (i) => aboutUs(i.about, share.own), share.recent, share.every) : ideas)[0]?.id ?? null;
-  }
+  const id = ideaId ?? (await exampleIdeas(workspaceId, about)).ideas[0]?.id ?? null;
   const idea = id ? await db.socialIdea.findFirst({ where: { id, workspaceId, status: { in: ["approved", "discovered", "drafted"] } }, include: IDEA_INCLUDE }) : null;
   if (!idea) return { ok: false, message: ideaId ? "That idea isn't there any more. Pick another one." : "There is no idea for a post yet to write an example from." };
   const was = idea.socialPostId ? await db.socialPost.findFirst({ where: { id: idea.socialPostId, workspaceId }, select: { text: true } }) : null;

@@ -7668,3 +7668,16 @@ the old cards' anchors.
 - Unsaved choices stay in the browser tab (`useKeptDraft`, slot `posts:<workspace>`); a name only typed comes back as a ticked one. Suggestions read the
   website for a while, so they look at the boxes as they stand when the answer comes. A refusal shows only while the choices it refused are still there.
 - `lib/social/about-us.ts` reaches server code: a client component gets its choices as a prop.
+
+## The Topics take turns in the line of posts (2027-01-01)
+
+Ideas are found and approved a Topic at a time, and the engine wrote them in the order of approval: with twelve waiting and two posts a week, a feed stayed on
+one subject for two weeks, then on the next.
+
+- ⚠ **One order, asked in one place**: `inLine` (`lib/social/idea-line.ts`) takes the ideas in `SOCIAL_ORDER` and leaves out those that rest, lets the Topics
+  take turns, and then puts an idea for the reader ahead where a share is set. The sweep, the board, "Next sweep will…" and the example all ask it. Three of
+  them had their own copy, and one had forgotten the resting ones.
+- `topicsInTurn` (`lib/social/idea-order.ts`, pure; `npm run eval:idea-turns`, `eval:idea-turns-db` on a throwaway DB): among ideas of one priority the next is
+  from the Topic whose last post is longest ago, by the same posts the writer counts as the feed (`countsInFeed`). Within a Topic the order stays; ideas
+  without a Topic take one turn together; a higher priority still goes first.
+- It changes which approved idea is next, never which ideas are approved or how many are written. An unscored idea sorts last (`nulls: "last"`).
