@@ -7420,4 +7420,5 @@ A property can name the right website and still be one nothing is sent to: 1 vis
   Sessions, an article's Results, a campaign's visits, Elsie's brief, the connection's mark. They are labelled, never hidden:
   what was read before the website changed its tag can be right. Only for a proven verdict (`wrongVisits`), never for few
   visits. A new place that shows GA4 figures asks `wrongVisitsHere`. Reports carry none.
+- Search Console refused and the property unseen at once, for the same address: **one message asks for both** (`askForBoth`).
 - Under `QUIET_SESSIONS` visits in 28 days is never called fine. It isn't an Inbox item: a new website has few.

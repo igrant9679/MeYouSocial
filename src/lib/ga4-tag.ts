@@ -31,18 +31,21 @@ export type PropertyOffer = { id: string; name: string; tag: string; sessions28:
 export const offerLine = (o: PropertyOffer, site: string) =>
   `${site} sends its visits to “${o.name}” (property ${o.id}), which the connected account can read${o.sessions28 === null ? "" : `: ${o.sessions28.toLocaleString("en-US")} visit${o.sessions28 === 1 ? "" : "s"} in 28 days`}.`;
 
+/** What an administrator of the property does, step by step. */
+export const viewerSteps = (o: { identity: string; site: string; tag: string }) => [
+  `1. Open https://analytics.google.com and choose the property ${o.site} uses. Its measurement ID is ${o.tag} (Admin, then Data streams).`,
+  "2. Open Admin, then Property access management.",
+  `3. Press the plus sign, then Add users, and enter ${o.identity}`,
+  "4. Choose Viewer as the role and press Add.",
+].join("\n");
+
 /** The message to whoever looks after the website's Analytics. Null when nobody knows which address to add. */
 export function askForViewer(o: { identity: string; site: string; tag: string; company: string }): string | null {
   if (!/^\S+@\S+\.\S+$/.test(o.identity)) return null;
   return [
     "Hello,",
     `Could you let Publisher, the tool ${o.company} uses for its articles, read the Google Analytics figures of ${o.site}? It can only read them. It can't change anything on the website or in Analytics.`,
-    [
-      `1. Open https://analytics.google.com and choose the property ${o.site} uses. Its measurement ID is ${o.tag} (Admin, then Data streams).`,
-      "2. Open Admin, then Property access management.",
-      `3. Press the plus sign, then Add users, and enter ${o.identity}`,
-      "4. Choose Viewer as the role and press Add.",
-    ].join("\n"),
+    viewerSteps(o),
     "Only an administrator of the property can do this. If that isn't you, please pass this on to whoever set it up.",
     "Thank you!",
   ].join("\n\n");

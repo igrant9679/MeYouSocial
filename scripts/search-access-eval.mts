@@ -1,5 +1,5 @@
 /** Why the search figures are missing, and how to get them (lib/search-access.ts). Made-up sites; no network, no database. */
-import { ACCESS_MARK, accessOf, askForAccess, historyMissing, refusedSays, sameWebsite, searchNote } from "../src/lib/search-access";
+import { ACCESS_MARK, accessOf, askForAccess, askForBoth, historyMissing, refusedSays, sameWebsite, searchNote } from "../src/lib/search-access";
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -27,6 +27,9 @@ check("one try, and read before", /at the last try\. Until/.test(refusedSays(st(
 
 const ask = askForAccess({ identity: "ana@bakery.example", site: "sc-domain:bakery.example", company: "Ana's Bakery" });
 check("the message names the address, the site and the permission", !!ask && ask.includes("enter ana@bakery.example") && ask.includes("figures of bakery.example") && ask.includes("Restricted") && !ask.includes("sc-domain"), ask);
+const two = askForBoth({ identity: "ana@bakery.example", site: "sc-domain:bakery.example", tag: "G-AAAAAAAAA1", company: "Ana's Bakery" });
+check("one message asks for both, each with its own steps", !!two && /Google Search Console:\n1\./.test(two) && /Google Analytics:\n1\./.test(two) && two.split("ana@bakery.example").length === 3 && two.includes("G-AAAAAAAAA1") && two.includes("Restricted") && two.includes("Viewer") && !two.includes("sc-domain"), two);
+check("⚠ nor for both without an address", askForBoth({ identity: "the connected Google account", site: W, tag: "G-AAAAAAAAA1", company: "x" }) === null);
 check("⚠ no address known, no message", askForAccess({ identity: "the connected Google account", site: W, company: "x" }) === null);
 
 const now = Date.parse("2027-01-20T00:00:00Z");

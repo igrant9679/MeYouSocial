@@ -33,7 +33,7 @@ import { ga4SiteVerdict, ga4VerdictLine, wrongVisits, looksLikeLead, orderEvents
 import { keyEventSetupLine, readKeyEventSetup } from "@/lib/key-events";
 import { readAiSearchStatus } from "@/lib/ai-search";
 import { getSetting } from "@/lib/settings";
-import { ACCESS_MARK, accessOf, askForAccess, refusedSays, type Access } from "@/lib/search-access";
+import { ACCESS_MARK, accessOf, askForAccess, askForBoth, refusedSays, type Access } from "@/lib/search-access";
 import { askForViewer, offerLine } from "@/lib/ga4-tag";
 import { AskMessage } from "@/components/AskMessage";
 import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
@@ -99,6 +99,9 @@ export default async function AnalyticsConnectionsPage({
   const gscAccess = accessOf(Boolean(gsc), syncStatus.gsc), gaAccess = accessOf(Boolean(ga4), syncStatus.ga4);
   const ask = gsc ? askForAccess({ identity: gsc.identity, site: gsc.siteUrl, company: workspace.name }) : null;
   const askViewer = ga4 && ga4V?.kind === "other-tag" ? askForViewer({ identity: ga4.identity, site: ga4V.site, tag: ga4V.sends[0], company: workspace.name }) : null;
+  // Both are missing, and for the same address: one message asks for both (2027-01-01).
+  const both = gsc && gscAccess === "refused" && !syncStatus.gsc?.offer && ask && askViewer && !ga4Check?.offer && ga4V?.kind === "other-tag" && ga4?.identity === gsc.identity
+    ? askForBoth({ identity: gsc.identity, site: gsc.siteUrl, tag: ga4V.sends[0], company: workspace.name }) : null;
   const keyNames = new Set(keySetup?.names ?? []);
   const orderedEvents = events ? orderEvents(events.rows, keyNames) : [];
   const sharedSaEmail = (() => {
@@ -278,7 +281,7 @@ export default async function AnalyticsConnectionsPage({
         <section id="search-access" className="card mb-3 scroll-mt-20 flex flex-col gap-2" style={{ borderColor: "var(--rose)" }} data-search-access>
           <div className="flex flex-wrap items-center gap-2">
             <Search className="w-4 h-4 shrink-0" style={{ color: "var(--rose-on)" }} />
-            <h2 className="font-mono font-bold text-sm flex-1 min-w-48 m-0">Get access to your search figures</h2>
+            <h2 className="font-mono font-bold text-sm flex-1 min-w-48 m-0">{both ? "Get access to your search figures and visits" : "Get access to your search figures"}</h2>
             <form action={checkSearchAccessAction}>
               <SubmitButton className="btn sm" pendingText="Asking Google…">Check again</SubmitButton>
             </form>
@@ -291,8 +294,8 @@ export default async function AnalyticsConnectionsPage({
             </form>
           ) : ask ? (
             <>
-              <p className="text-sm m-0">{`Send this to whoever looks after the website. It takes them two minutes. Publisher sends nothing itself, and notices within six hours that it was let in.`}</p>
-              <AskMessage message={ask} url={gsc.identity} what="email address" />
+              <p className="text-sm m-0">{both ? `The website's Google Analytics is missing too (below), so this message asks for both. Send it to whoever looks after the website; it takes them five minutes. Publisher sends nothing itself, and notices within six hours that it was let in.` : `Send this to whoever looks after the website. It takes them two minutes. Publisher sends nothing itself, and notices within six hours that it was let in.`}</p>
+              <AskMessage key={both ? "both" : "search"} message={both ?? ask} url={gsc.identity} what="email address" />
               {gsc.cred.kind === "oauth" && (
                 <p className="text-xs text-[var(--mute)] m-0">{`Does another Google account of yours already open this site in Search Console? Then disconnect ${gsc.identity} above and connect that one.`}</p>
               )}
@@ -356,6 +359,8 @@ export default async function AnalyticsConnectionsPage({
               <p className="text-sm m-0 flex-1 min-w-52">{offerLine(ga4Check.offer, ga4V.site)}</p>
               <SubmitButton className="btn primary" pendingText="Reading it…">Use this one</SubmitButton>
             </form>
+          ) : both ? (
+            <p className="text-sm m-0 mb-2" data-ga4-both>{ga4Check?.offer === null ? "The connected account can't see that property. " : ""}<a href="#search-access" className="underline font-semibold">The message above</a>{" asks for it, together with Search Console. Once the address is added, press Check now and it offers you the property."}</p>
           ) : askViewer ? (
             <div className="flex flex-col gap-2 mb-2" data-ga4-ask>
               <p className="text-sm m-0">{`${ga4Check?.offer === null ? "The connected account can't see that property." : "Publisher couldn't look through every property the connected account can see, so press Check now again in a few minutes. If it still isn't offered, the account has no access to it."} Send this to whoever looks after the website's Analytics. Publisher sends nothing itself; once the address is added, ${ga4?.cred.kind === "platform_sa" ? "enter the property's ID above" : "press Check now and it offers you the property"}.`}</p>

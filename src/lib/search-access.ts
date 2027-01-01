@@ -1,4 +1,5 @@
 import { siteHost } from "@/lib/get-found";
+import { viewerSteps } from "@/lib/ga4-tag";
 
 /**
  * Search Console is set up here and Google gives nothing (2027-01-01). Pure: what the last read says, whether the account
@@ -65,6 +66,27 @@ export function refusedSays(st: Read, site: string): string {
   return `Google refuses Publisher the search figures of ${name}: ${tries(st)}${st.lastOkAt ? "" : ", never once read"}. Until that changes, Measure and Keywords have no search figures, and no article can be seen to lose clicks.`;
 }
 
+const searchSteps = (name: string, identity: string) => [
+  `1. Open https://search.google.com/search-console and choose ${name} at the top left.`,
+  "2. Open Settings, then Users and permissions.",
+  `3. Press Add user and enter ${identity}`,
+  "4. Choose Restricted as the permission and press Add.",
+].join("\n");
+
+/** One message for both, where Search Console and Analytics are missing at once: it is usually one person who looks after them. */
+export function askForBoth(o: { identity: string; site: string; tag: string; company: string }): string | null {
+  if (!/^\S+@\S+\.\S+$/.test(o.identity)) return null;
+  const name = siteHost(o.site) ?? o.site;
+  return [
+    "Hello,",
+    `Could you let Publisher, the tool ${o.company} uses for its articles, read the Google Search Console and Google Analytics figures of ${name}? It can only read them. It can't change anything on the website, in Search Console or in Analytics.`,
+    `In Google Search Console:\n${searchSteps(name, o.identity)}`,
+    `In Google Analytics:\n${viewerSteps({ identity: o.identity, site: name, tag: o.tag })}`,
+    "The first needs an owner in Search Console, the second an administrator of the Analytics property. If you can only do one of them, please do that one and pass this on for the other.",
+    "Thank you!",
+  ].join("\n\n");
+}
+
 /** The message to whoever looks after the website's Search Console. Null when nobody knows which address to add. */
 export function askForAccess(o: { identity: string; site: string; company: string }): string | null {
   if (!/^\S+@\S+\.\S+$/.test(o.identity)) return null;
@@ -72,12 +94,7 @@ export function askForAccess(o: { identity: string; site: string; company: strin
   return [
     "Hello,",
     `Could you let Publisher, the tool ${o.company} uses for its articles, read the Google Search Console figures of ${name}? It can only read them. It can't change anything on the website or in Search Console.`,
-    [
-      `1. Open https://search.google.com/search-console and choose ${name} at the top left.`,
-      "2. Open Settings, then Users and permissions.",
-      `3. Press Add user and enter ${o.identity}`,
-      "4. Choose Restricted as the permission and press Add.",
-    ].join("\n"),
+    searchSteps(name, o.identity),
     "Only an owner in Search Console can do this. If that isn't you, please pass this on to whoever set it up.",
     "Thank you!",
   ].join("\n\n");
