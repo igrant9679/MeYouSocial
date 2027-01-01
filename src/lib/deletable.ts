@@ -217,7 +217,9 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
     // Its link stops opening with it. What an article or a post already quotes stays there: the page lists those.
     async remove(id, workspaceId) {
       await db.$transaction([
-        db.shareLink.updateMany({ where: { workspaceId, kind: "customer-story", targetKey: id, revokedAt: null }, data: { revokedAt: new Date() } }),
+        // ⚠ Gone, not turned off: the link and the notice carry the customer's name.
+        db.shareLink.deleteMany({ where: { workspaceId, kind: "customer-story", targetKey: id } }),
+        db.notification.deleteMany({ where: { workspaceId, entityType: "customer_story", entityId: id } }),
         db.customerStory.deleteMany({ where: { id, workspaceId } }),
       ]);
     },

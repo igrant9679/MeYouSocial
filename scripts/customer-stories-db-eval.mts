@@ -88,7 +88,9 @@ try {
   const kim = await link(s3.id);
   check("another workspace can't delete it", (await DELETABLE.customerStory.find(s3.id, other.id)) === null);
   await DELETABLE.customerStory.remove(s3.id, ws.id, ana.id);
-  check("deleted: its link opens nothing", (await R.storyPage(kim)) === null && (await R.storySent(kim)) === null && (await db.shareLink.count({ where: { targetKey: s3.id, revokedAt: null } })) === 0);
+  check("deleted: its link opens nothing", (await R.storyPage(kim)) === null && (await R.storySent(kim)) === null && (await db.shareLink.count({ where: { targetKey: s3.id } })) === 0);
+  await DELETABLE.customerStory.remove(s2.id, ws.id, ana.id);
+  check("…and the notice with the customer's name goes too", (await db.notification.count({ where: { workspaceId: ws.id, entityId: s2.id } })) === 0 && (await db.notification.count({ where: { workspaceId: ws.id, entityId: s1.id } })) === 1);
   const s4 = await ask("Max");
   const late = await link(s4.id, -1);
   check("an expired link opens nothing and takes nothing", (await R.storyPage(late)) === null && !(await R.takeStory(late, sent(full))).ok);
