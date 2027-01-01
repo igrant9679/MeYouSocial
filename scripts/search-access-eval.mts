@@ -1,5 +1,5 @@
 /** Why the search figures are missing, and how to get them (lib/search-access.ts). Made-up sites; no network, no database. */
-import { ACCESS_MARK, accessOf, askForAccess, askForBoth, historyMissing, refusedSays, sameWebsite, searchNote } from "../src/lib/search-access";
+import { ACCESS_MARK, accessOf, addItYourself, askForAccess, askForBoth, historyMissing, oldAddress, refusedSays, sameWebsite, searchNote } from "../src/lib/search-access";
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -15,6 +15,10 @@ check("⚠ but a part of the site isn't the site", sameWebsite(own("https://shop
 check("⚠ another site is never offered", sameWebsite(own("sc-domain:mybakery.example", "https://cakes.example/"), W) === null);
 check("⚠ nor one the account was never confirmed on", sameWebsite([{ siteUrl: "sc-domain:bakery.example", permissionLevel: "siteUnverifiedUser" }], W) === null);
 check("nothing is offered when the one entered can be read", sameWebsite(own(W, "sc-domain:bakery.example"), W) === null && sameWebsite([{ siteUrl: W, permissionLevel: "siteUnverifiedUser" }, ...own("sc-domain:bakery.example")], W) === "sc-domain:bakery.example");
+
+check("an owner of the old http:// address is known", oldAddress(own("https://cakes.example/", "http://bakery.example/"), W) === "http://bakery.example/" && oldAddress(own("http://bakery.example/"), "sc-domain:bakery.example") === "http://bakery.example/");
+check("⚠ not somebody who only reads it, another site, or a site entered with http://", oldAddress([{ siteUrl: "http://bakery.example/", permissionLevel: "siteFullUser" }], W) === null && oldAddress(own("http://cakes.example/", "http://bakery.example/blog/"), W) === null && oldAddress(own("http://bakery.example/"), "http://www.bakery.example/") === null);
+check("it is a thing to try, not a promise", /may be able to add it/.test(addItYourself("http://bakery.example/", "ana@bakery.example")) && /send the message below/.test(addItYourself("http://bakery.example/", "ana@bakery.example")));
 
 const st = (message: string, over: object = {}) => ({ ok: false, message, failures: 562, lastOkAt: null, ...over });
 const no = st("User does not have sufficient permission for site 'https://www.bakery.example/'. (HTTP 403) The connected Google account needs access.");

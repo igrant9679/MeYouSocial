@@ -1,6 +1,6 @@
 import { getSetting } from "@/lib/settings";
 import { explainGoogleError, googleApi } from "@/lib/google/service-account";
-import { canRead, sameWebsite, type Property } from "@/lib/search-access";
+import { canRead, oldAddress, sameWebsite, type Property } from "@/lib/search-access";
 import {
   analyticsCredentialToken,
   resolveAnalyticsCredential,
@@ -65,10 +65,14 @@ async function properties(workspaceId: string | null | undefined, cfg: GscConfig
  * The same website under another name that this workspace's own account can read, when Google refuses the one that was typed.
  * ⚠ Null for the shared credential: what that sees belongs to other companies.
  */
-export async function otherProperty(workspaceId: string): Promise<string | null> {
+export async function otherNames(workspaceId: string): Promise<{ offer: string | null; old: string | null }> {
   const cfg = await getGscConfig(workspaceId);
-  return cfg && cfg.cred.kind !== "platform_sa" ? sameWebsite(await properties(workspaceId, cfg), cfg.siteUrl) : null;
+  if (!cfg || cfg.cred.kind === "platform_sa") return { offer: null, old: null };
+  const listed = await properties(workspaceId, cfg);
+  return { offer: sameWebsite(listed, cfg.siteUrl), old: oldAddress(listed, cfg.siteUrl) };
 }
+
+export const otherProperty = async (workspaceId: string): Promise<string | null> => (await otherNames(workspaceId)).offer;
 
 /**
  * Live probe: list the properties this service account can actually see, and
@@ -98,6 +102,8 @@ export async function gscVerify(workspaceId?: string | null): Promise<{ ok: bool
       const own = cfg.cred.kind !== "platform_sa";
       const other = own ? sameWebsite(listed, cfg.siteUrl) : null;
       if (other) return { ok: false, message: `${cfg.identity} can't read "${cfg.siteUrl}", but can read "${other}", which is the same website. Enter that as the site.`, sites };
+      const old = own ? oldAddress(listed, cfg.siteUrl) : null;
+      if (old) return { ok: false, message: `${cfg.identity} can't read "${cfg.siteUrl}", only "${old}". Google keeps the two apart, and the one with http:// holds next to nothing. Get access under "Get access to your search figures" below.`, sites };
       return {
         ok: false,
         message: own

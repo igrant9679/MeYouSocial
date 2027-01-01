@@ -14,8 +14,9 @@ export const canRead = (p: Property) => p.permissionLevel !== "siteUnverifiedUse
 
 /**
  * The property to read in place of `wanted`: the same website under another name, or null. A domain property covers every
- * address under it; one that starts with https:// only its own. ⚠ Never a page of another site, nor only a part of this one: an http:// property counts only
- * the old addresses, which send visitors on to https, so it would read as connected and hold next to nothing.
+ * address under it; one that starts with https:// only
+ * its own. ⚠ Never a page of another site, nor only a part of this one: an http:// property counts only the old addresses, which
+ * send visitors on to https, so it would read as connected and hold next to nothing.
  */
 export function sameWebsite(list: Property[], wanted: string): string | null {
   const host = siteHost(wanted);
@@ -29,6 +30,17 @@ export function sameWebsite(list: Property[], wanted: string): string | null {
   };
   return list.filter(canRead).map((p) => ({ url: p.siteUrl, n: score(p.siteUrl) })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]?.url ?? null;
 }
+
+/** The https site's old http:// address, where the connected account OWNS it: an owner may be able to add the right one without asking anybody. */
+export function oldAddress(list: Property[], wanted: string): string | null {
+  const host = siteHost(wanted);
+  if (!host || /^http:/i.test(wanted)) return null;
+  return list.find((p) => p.permissionLevel === "siteOwner" && /^http:\/\/[^/]+\/?$/i.test(p.siteUrl) && siteHost(p.siteUrl) === host)?.siteUrl ?? null;
+}
+
+/** ⚠ "May": Google says an owner's other addresses are confirmed by themselves only for some of them. */
+export const addItYourself = (old: string, identity: string) =>
+  `Try this first: ${identity} owns ${old} in Search Console, this website's old address. Google keeps the https address apart, and an owner may be able to add it without asking anybody. Open https://search.google.com/search-console, press Add property at the top left, choose URL prefix and enter the website's address as the browser shows it, with https://. If Google confirms it, press Check again. If Google asks for a proof you don't have, send the message below.`;
 
 type Read = { ok: boolean; message: string; failures: number; lastOkAt: string | null; offer?: string };
 /** `elsewhere`: GA4 answers, but its property isn't the one the website sends to (`wrongVisitsHere`). */

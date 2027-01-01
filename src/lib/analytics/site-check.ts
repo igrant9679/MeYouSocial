@@ -44,11 +44,26 @@ export async function workspaceSiteHost(workspaceId: string): Promise<SiteHost |
   return fromPages ? { host: fromPages, from: "its site pages" } : null;
 }
 
+/** Whether the website's own addresses, as Publisher knows them, start with https://. */
+async function onHttps(workspaceId: string): Promise<boolean> {
+  const https = { startsWith: "https://" };
+  const [wp, post, page] = await Promise.all([
+    db.wordPressConnection.count({ where: { workspaceId, baseUrl: https } }),
+    db.blogPost.count({ where: { workspaceId, publishedUrl: https } }),
+    db.sitePage.count({ where: { workspaceId, url: https } }),
+  ]);
+  return wp + post + page > 0;
+}
+
 /** A sentence when the Search Console site isn't this workspace's website. */
 export async function gscSiteWarning(workspaceId: string, siteUrl: string): Promise<string | null> {
   const connected = bareHost(siteUrl);
   const own = await workspaceSiteHost(workspaceId);
-  if (!connected || !own || sameSite(connected, own.host)) return null;
+  if (!connected || !own) return null;
+  if (sameSite(connected, own.host)) {
+    if (!/^http:/i.test(siteUrl) || !(await onHttps(workspaceId))) return null;
+    return `This is the website's old address. Search Console keeps http:// and https:// apart, and the http:// one holds next to nothing now. Enter ${siteUrl.replace(/^http:/i, "https:")} instead.`;
+  }
   return `This workspace's website looks like ${own.host} (from ${own.from}), but the Search Console site is ${connected} — check it's the right property, or the numbers will be another site's.`;
 }
 

@@ -33,7 +33,7 @@ import { ga4SiteVerdict, ga4VerdictLine, wrongVisits, looksLikeLead, orderEvents
 import { keyEventSetupLine, readKeyEventSetup } from "@/lib/key-events";
 import { readAiSearchStatus } from "@/lib/ai-search";
 import { getSetting } from "@/lib/settings";
-import { ACCESS_MARK, accessOf, askForAccess, askForBoth, refusedSays, type Access } from "@/lib/search-access";
+import { ACCESS_MARK, accessOf, askForAccess, askForBoth, addItYourself, refusedSays, type Access } from "@/lib/search-access";
 import { askForViewer, offerLine } from "@/lib/ga4-tag";
 import { AskMessage } from "@/components/AskMessage";
 import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
@@ -294,6 +294,7 @@ export default async function AnalyticsConnectionsPage({
             </form>
           ) : ask ? (
             <>
+              {syncStatus.gsc.old && <p className="text-sm m-0" data-search-old>{addItYourself(syncStatus.gsc.old, gsc.identity)}</p>}
               <p className="text-sm m-0">{both ? `The website's Google Analytics is missing too (below), so this message asks for both. Send it to whoever looks after the website; it takes them five minutes. Publisher sends nothing itself, and notices within six hours that it was let in.` : `Send this to whoever looks after the website. It takes them two minutes. Publisher sends nothing itself, and notices within six hours that it was let in.`}</p>
               <AskMessage key={both ? "both" : "search"} message={both ?? ask} url={gsc.identity} what="email address" />
               {gsc.cred.kind === "oauth" && (

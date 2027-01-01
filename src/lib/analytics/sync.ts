@@ -1,6 +1,6 @@
 import { accessOf, historyMissing, type Access } from "@/lib/search-access";
 import { db } from "@/lib/db";
-import { gscQueryAll, getGscConfig, otherProperty } from "@/lib/analytics/gsc";
+import { gscQueryAll, getGscConfig, otherNames } from "@/lib/analytics/gsc";
 import { ga4KeyEventNames, ga4RunReportAll, getGa4Config } from "@/lib/analytics/ga4";
 import { keySessionsOf, marksNone, metricNum, rateScale, readKeyEventSetup, refreshKeyEventSetup, type KeyEventSetup } from "@/lib/key-events";
 import { explainGoogleError } from "@/lib/google/service-account";
@@ -369,8 +369,9 @@ export async function syncWorkspaceAnalytics(
     } catch (e) {
       outcome.gsc = { ok: false, message: sourceError(e, gsc.cred.kind === "oauth" ? `The connected Google account (${gsc.identity}) needs access to this property in Search Console.` : `Add ${gsc.identity} as a user on this property in Search Console → Settings → Users and permissions.`), rows: 0 };
       if (!range && accessOf(true, { ...outcome.gsc, failures: 1, lastOkAt: null }) === "refused") {
-        const offer = await otherProperty(workspaceId).catch(() => null);
-        if (offer) outcome.gsc.offer = offer;
+        const names = await otherNames(workspaceId).catch(() => null);
+        if (names?.offer) outcome.gsc.offer = names.offer;
+        else if (names?.old) outcome.gsc.old = names.old;
       }
     }
   }
@@ -572,8 +573,9 @@ export async function syncWorkspaceAnalytics(
 // Insights and the Inbox.
 
 type Source = "gsc" | "ga4";
-/** `offer`: the same website under another name that the account CAN read, when Google refused the one typed. */
-export type SourceOutcome = { ok: boolean; message: string; rows: number; offer?: string };
+/** `offer`: the same website under another name that the account CAN read, when Google refused the one typed.
+ *  `old`: none, but the account owns the site's http:// address, so it may be able to add the right one itself. */
+export type SourceOutcome = { ok: boolean; message: string; rows: number; offer?: string; old?: string };
 export type SourceStatus = SourceOutcome & { at: string; failures: number; lastOkAt: string | null };
 export type SyncStatus = Partial<Record<Source, SourceStatus>>;
 

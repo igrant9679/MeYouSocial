@@ -7397,13 +7397,19 @@ A connection that Google had refused hundreds of times in a row still said "conn
 - **"connected" only while the last read worked** (`accessOf`, `ACCESS_MARK`). A page that explains a missing search figure asks
   `searchAccess` and uses `searchNote`; `gscConfigured` only says that something was typed.
 - An API that is switched off or a lost sign-in is a failed read, never "no access": adding an address wouldn't help.
-- ⚠ An `http://` property never stands in for an https site: it counts only the old addresses, so "connected" would show nothing.
+- ⚠ An `http://` property never stands in for an https site: it counts only the old addresses, so "connected" would show nothing. Save & verify
+  never sends anybody there, and a site typed with http:// whose pages are on https is questioned (`gscSiteWarning`). An account
+  that OWNS it (`oldAddress`, `siteOwner` only) is told to try adding the https one itself. That is a "may": Google promises it nowhere.
 - **The same website under another name is offered, never taken by itself** (`sameWebsite`): a person presses Use this one, and the
   server asks Google again. Never a part of the site, another site, or what the shared service account sees.
 - Google lists properties the account was never confirmed on (`siteUnverifiedUser`); those read nothing (`canRead`).
 - Publisher sends the message to nobody. Without a known email address there is no message.
 - **The history has its own mark for Search Console** (`GSC_HISTORY_KEY`): `BACKFILL_SETTING` is also set by a pull in which only GA4
   answered. It is pulled when Google first answers, or after a silence longer than the sync looks back (`historyMissing`).
+- ⚠ **The stored history knows whose it is** (`analytics:history_of`: the site and the property it was read from). Another one that
+  answers has it pulled anew, or the old one's figures stay for 16 months among the new; a pull cut short is begun again.
+- Whatever changes or removes the site, the property, a key or the Google account calls `sourceChanged`: what Google said of the one
+  before says nothing about this one, and the Inbox went on warning of a site nobody read any more. A save then reads at once.
 
 ## GA4 is compared with the tag the website really sends to (2027-01-01)
 
@@ -7413,7 +7419,8 @@ A property can name the right website and still be one nothing is sent to: 1 vis
 
 - **Nothing is said from half an answer** (`matchTags`): a home page, a container or a property's tags that couldn't be read is
   `unknown`. A website may send to several tags; one of them being the property's is enough.
-- The home page is read through the site audit's vetted reader, once a day; Check now reads it at once.
+- The home page is read through the site audit's vetted reader, once a day; Check now reads it at once. A read that
+  fails keeps what was found for a week (`TAGS_STAND_MS`): a website that is down for a moment hasn't changed its tag.
 - **The right property is offered, never taken by itself**, and only from the workspace's own Google account (`ga4PropertyOf`).
   "The account can't see it" is said only after every property was looked at (`offer: null`; absent = the look missed some).
   The press asks Google again, then pulls the history anew, so the old property's visits don't stay.

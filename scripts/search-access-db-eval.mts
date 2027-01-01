@@ -21,6 +21,7 @@ const { db } = await import("../src/lib/db");
 const { encryptSecret } = await import("../src/lib/blog-crypto");
 const { setWorkspaceSetting, getSetting } = await import("../src/lib/settings");
 const { GSC_HISTORY_KEY, BACKFILL_SETTING, readSyncStatus, runAnalyticsBackfill, searchAccess, sourceChanged, syncWorkspaceAnalytics } = await import("../src/lib/analytics/sync");
+const { gscSiteWarning } = await import("../src/lib/analytics/site-check");
 const { gscVerify, otherProperty } = await import("../src/lib/analytics/gsc");
 
 let bad = 0, n = 0;
@@ -97,6 +98,16 @@ try {
   await syncWorkspaceAnalytics(ws.id);
   check("⚠ a pull that was cut short is begun again", (await pulls()) === had + 2);
   await settled();
+
+  // The account owns the old address only.
+  listed = [{ siteUrl: "http://bakery.example/", permissionLevel: "siteOwner" }];
+  await setWorkspaceSetting(ws.id, "gsc:site_url", "https://bakery.example/");
+  await syncWorkspaceAnalytics(ws.id);
+  const now = (await readSyncStatus(ws.id)).gsc;
+  check("an owner of the http:// address is told, and it isn't offered", now?.old === "http://bakery.example/" && !now.offer, now);
+  const said = await gscVerify(ws.id);
+  check("⚠ Save & verify doesn't send anybody to the http:// address", !said.ok && !/Copy the identifier/.test(said.message) && /next to nothing/.test(said.message), said.message);
+  check("⚠ an http:// site is questioned where the articles are on https", !!(await gscSiteWarning(ws.id, "http://www.bakery.example/"))?.includes("https://www.bakery.example/") && (await gscSiteWarning(ws.id, "https://www.bakery.example/")) === null);
 } finally {
   await db.workspace.delete({ where: { id: ws.id } });
 }
