@@ -62,6 +62,12 @@ check("the page about it", named("Grant Management") === "https://example.com/so
 check("none rather than a poor one", named("Employee recognition software") === undefined && named("Sourdough") === undefined, named("Employee recognition software"));
 check("never a post, a policy or the home page", named("Privacy") === undefined && named("Blog tips") === undefined);
 check("related phrases alone don't make a fit", named("Sourdough", ["scholarships"]) === undefined);
+// Real Topics are often a sentence long; the first version guessed nothing for any of them.
+const more = [...rows, ...["/partners/ovenly", "/ai", "/partners/humanitarian-ai", "/services/ai-automation", "/awards-management-software", "/reporting"].map((p) => ({ url: `https://example.com${p}`, title: null }))];
+check("a name among generic words", named("Ovenly school platform", [], more) === "https://example.com/partners/ovenly", named("Ovenly school platform", [], more));
+check("of several pages with the word, the one about nothing else", named("AI and agentic AI in grants, scholarship and awards management", [], more) === "https://example.com/ai", named("AI and agentic AI in grants, scholarship and awards management", [], more));
+check("a word the name repeats counts more", named("Full award lifecycle: Pre-Award → Award → Post-Award → Financial Reporting", [], more) === "https://example.com/awards-management-software", named("Full award lifecycle: Pre-Award → Award → Post-Award → Financial Reporting", [], more));
+check("a generic word alone is no fit", named("Employee recognition software", [], more) === undefined && named("Management tools", [], more) === undefined, named("Employee recognition software", [], more));
 check("a page's title counts too", named("Award reviews", [], [...rows, { url: "https://example.com/p/17", title: "Review awards in one place" }]) === "https://example.com/p/17");
 
 // ── What it says ──

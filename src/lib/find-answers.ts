@@ -106,15 +106,27 @@ export function corePages(rows: PageRow[], own: Set<string>): PageRow[] {
   return [...out.values()];
 }
 
-/** For each page: how many of these words its name and address have, and what share of their weight. A word on many of the pages weighs little, and one on none of them half of what it would. */
-export function weighWords(words: string, pages: PageRow[]): { hits: number; share: number }[] {
-  const has = pages.map((p) => { let path = ""; try { path = decodeURIComponent(new URL(p.url).pathname); } catch {} return wordSet(`${p.title ?? ""} ${path}`); });
-  const asked = wordsOf(words).map((w) => {
+/** Words half the business pages in the world have: they say nothing about which page is meant. */
+const GENERIC = new Set("software platform system solution service product management program programme tool technology partner company team online digital".split(" ").map(stem));
+
+/**
+ * How well each page fits a name, 0 to 1: the share of the name's own weight that the page's title and address have. A word on many of
+ * the pages weighs little, one on none of them half, one the name repeats more, and generic ones nothing. `cover` is how much of the
+ * address those words make up: /ai is about AI, /partners/some-ai is about something else too.
+ */
+export function weighWords(words: string, pages: PageRow[]): { share: number; cover: number }[] {
+  const paths = pages.map((p) => { try { return wordSet(decodeURIComponent(new URL(p.url).pathname)); } catch { return new Set<string>(); } });
+  const has = pages.map((p, i) => new Set([...paths[i], ...wordSet(p.title ?? "")]));
+  const said = (words.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).map(stem);
+  const asked = wordsOf(words).filter((w) => !GENERIC.has(w)).map((w) => {
     const on = has.filter((h) => h.has(w)).length;
-    return { w, weight: Math.max(0.1, Math.log((pages.length + 1) / (on + 0.5))) * (on ? 1 : 0.5) };
+    return { w, weight: Math.max(0.1, Math.log((pages.length + 1) / (on + 0.5))) * (on ? 1 : 0.5) * Math.min(3, Math.max(1, said.filter((x) => x === w).length)) };
   });
   const all = asked.reduce((n, a) => n + a.weight, 0) || 1;
-  return has.map((h) => { const hit = asked.filter((a) => h.has(a.w)); return { hits: hit.length, share: hit.reduce((n, a) => n + a.weight, 0) / all }; });
+  return has.map((h, i) => {
+    const hit = asked.filter((a) => h.has(a.w)), own = [...paths[i]].filter((w) => !GENERIC.has(w));
+    return { share: hit.reduce((n, a) => n + a.weight, 0) / all, cover: own.length ? own.filter((w) => hit.some((a) => a.w === w)).length / own.length : 0 };
+  });
 }
 
 /** How many of the questions' words a text uses: which documents to read first. */

@@ -102,6 +102,9 @@ export function withLead<T extends Leg>(text: string, legs: readonly T[], page: 
   });
 }
 
+/** A Topic's name can be a whole sentence, so a quarter of its weight is a fit: the person checks every guess. */
+const FITS = 0.25;
+
 export type TopicWords = { id: string; name: string; keywords: string[] };
 
 /**
@@ -114,8 +117,8 @@ export function suggestLeads(topics: TopicWords[], rows: PageRow[], own: Set<str
   for (const t of topics) {
     const named = weighWords(t.name, pages), also = weighWords(t.keywords.join(" "), pages);
     const best = pages
-      .map((p, i) => ({ p, i, hits: named[i].hits, score: named[i].share * 3 + also[i].share - depth(p.url) * 0.02 }))
-      .filter((c) => c.hits > 0 && named[c.i].share >= 0.5)
+      .map((p, i) => ({ p, i, score: named[i].share * (0.5 + named[i].cover / 2) + also[i].share * 0.2 - depth(p.url) * 0.01 }))
+      .filter((c) => named[c.i].share >= FITS)
       .sort((a, b) => b.score - a.score || a.i - b.i)[0];
     if (best) out[t.id] = best.p.url;
   }
