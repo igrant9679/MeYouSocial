@@ -53,7 +53,7 @@ const RUNS_WHILE_PAUSED = ["hook.deliver"];
  * keys, and their jobs say for themselves what is missing.
  */
 const WAITS_FOR_OWN_KEY = [
-  "agent.run", "blog.draftidea", "blog.finishdraft", "blog.translate", "onboarding.voice", "onboarding.audience", "onboarding.ideas", "social.article_share",
+  "agent.run", "blog.draftidea", "blog.finishdraft", "blog.translate", "onboarding.voice", "onboarding.audience", "onboarding.ideas", "social.article_share", "ai.answers",
 ];
 
 /** Live = still to run. At most one live job per (name, refId) — ENG-22. */
@@ -484,6 +484,7 @@ export async function registerAllJobs(): Promise<void> {
     { registerArticleShareJobs },
     { registerSiteAuditJobs },
     { registerOutgoingJobs },
+    { registerAiAnswersJob },
   ] = await Promise.all([
     import("@/lib/jobs/onboarding"),
     import("@/lib/jobs/agent"),
@@ -497,6 +498,7 @@ export async function registerAllJobs(): Promise<void> {
     import("@/lib/social/article-share"),
     import("@/lib/jobs/site-audit"),
     import("@/lib/outgoing/send"),
+    import("@/lib/jobs/ai-answers"),
   ]);
   registerOnboardingJobs();
   registerAgentJobs();
@@ -510,4 +512,5 @@ export async function registerAllJobs(): Promise<void> {
   registerArticleShareJobs();
   registerSiteAuditJobs();
   registerOutgoingJobs();
+  registerAiAnswersJob();
 }

@@ -44,6 +44,7 @@ export const FOR_READERS: Record<string, boolean> = {
   "article.slides": true,
   "article.video": true, // the words on screen
   "ideas.discover": true,
+  "answers.questions": true, // as the company's buyers would ask them
   "social.draft": true,
   "social.tailor": true,
   "social.hashtags": true,
@@ -62,6 +63,8 @@ export const FOR_READERS: Record<string, boolean> = {
   "social.brand_check": false,
   "blog.brand_check": false,
   keywords: false,
+  "answers.names": false, // copies names
+  "answers.ask": false, // the question as it stands
   research: false,
   assistant: false,
   "assistant.summary": false,

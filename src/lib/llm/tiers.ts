@@ -54,6 +54,8 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   "article.seo": "light",
   "article.images": "light",
   keywords: "light",
+  "answers.names": "light",
+  "answers.questions": "light",
   "social.tailor": "light",
   "social.hashtags": "light",
   "social.headline": "light",
@@ -99,8 +101,8 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   "script.agent": "best",
 };
 
-/** Purposes that never pass through the text router's tiers: reading images, and the one test call a DeepSeek pick makes (lib/llm/probe.ts). */
-export const UNTIERED_PURPOSES: readonly string[] = ["vision", "article.recording", "model.check"];
+/** Purposes that never pass through the text router's tiers: reading images, a buyer's question to each assistant (lib/ai-answers-run.ts), and the one test call a DeepSeek pick makes (lib/llm/probe.ts). */
+export const UNTIERED_PURPOSES: readonly string[] = ["vision", "article.recording", "model.check", "answers.ask"];
 
 /** The tier a kind of job has in code — before a workspace's own setting for Elsie. */
 export function defaultTierOf(purpose: string | null | undefined): Tier {

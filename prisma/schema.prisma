@@ -121,6 +121,7 @@ model Workspace {
   thumbnailTests  ThumbnailTest[]
   reachHealth     ReachHealth[]
   siteAudits      SiteAudit[]
+  aiAnswers       AiAnswer[]
   captionBatches  CaptionBatch[]
   wordPressConnection WordPressConnection?
   functionModes   FunctionMode[]
@@ -3325,6 +3326,25 @@ model Goal {
 // A technical check of the workspace's website: its pages read the way a search
 // engine reads them (robots.txt respected), each page's findings, and page speed
 // from Google PageSpeed Insights. Measure → Site audit. The last 12 are kept.
+// What an AI assistant answered to a buyer's question, with its web search on (2027-01-01, lib/ai-answers.ts). One round = one
+// `round` instant. Whether it names the company is read from the answer when shown, never stored: the names that count can change.
+model AiAnswer {
+  id          String   @id @default(cuid())
+  workspaceId String
+  round       DateTime
+  question    String
+  assistant   String // google | anthropic | openai
+  answer      String   @default("")
+  names       String? // JSON: the companies and products it names; null = not read
+  sources     String   @default("[]") // JSON: [{host, title, url}], the pages it read
+  problem     String? // why it gave no answer
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, round, assistant, question])
+}
+
 model SiteAudit {
   id              String    @id @default(cuid())
   workspaceId     String

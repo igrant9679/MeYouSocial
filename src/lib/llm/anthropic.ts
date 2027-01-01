@@ -26,6 +26,9 @@ const MODEL_MAP: Record<string, string> = {
   "claude-haiku":  "claude-haiku-5-5",
 };
 
+/** The model behind one of our names, for the one caller that asks Claude directly (lib/ai-answers-run.ts). */
+export const claudeModel = (id: string): string => MODEL_MAP[id] ?? MODEL_MAP["claude-sonnet"];
+
 /**
  * Every `maxTokens` in this codebase means "bound the ANSWER". The model's
  * reasoning is paid for out of the same number, so it is padded on top here,

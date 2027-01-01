@@ -1448,6 +1448,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["site audit", "technical seo", "broken links", "404", "sitemap", "robots.txt", "canonical", "hreflang", "core web vitals", "page speed", "pagespeed", "health score", "https"],
       },
       {
+        q: "Do ChatGPT, Claude or Gemini name my company when a buyer asks?",
+        a: "**Measure → AI answers** finds out. Write up to ten questions the way a buyer would ask them who has never heard of you, or press **Suggest questions**, and **Ask now**. Publisher puts each one, word for word, to every assistant your workspace has an AI key for (Google's Gemini, Anthropic's Claude, OpenAI, the maker of ChatGPT), with its own web search on.\n\n· **Named or not**: an answer names you when your company's name, your website's address, or one of **Your products and other names** stands in it.\n· **Who else is named** and **Where the answers come from**: the companies in the answers, and the websites the assistants read. Being written about on those sites is one way to be found.\n· **Make an article idea** turns a question into an article idea, with who was named and what was read. An assistant can only name what it finds.\n\nThe same question can get another answer tomorrow, so watch the trend and not one answer, and the app on somebody's phone also knows where they are and what they asked before. Each answer costs a little on the account behind the key: one or more web searches at 1 to 1.5 cents, and the text. Nothing asks by itself until an admin ticks **Ask them again every week**. The last twelve rounds are kept.",
+        links: [{ label: "AI answers →", href: "/measure/ai-answers" }, { label: "Settings → Keys →", href: "/admin/api-keys" }],
+        tags: ["ai answers", "chatgpt", "gemini", "claude", "ai search", "geo", "generative engine optimization", "aeo", "named", "mentioned", "ai visibility", "competitors", "buyers questions"],
+      },
+      {
         q: "Insights is empty. Is it broken?",
         a: "Almost certainly not — it needs published content and connected analytics before it has anything to say. Connect Search Console, GA4 or YouTube under Settings → Analytics, and publish a few posts; the panels fill in as the data arrives.",
         links: [{ label: "Settings → Analytics →", href: "/admin/analytics" }],

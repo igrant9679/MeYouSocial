@@ -201,6 +201,8 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
       { href: "/youtube", label: "YouTube audit" },
       // The website read the way a search engine reads it (2026-12-01, the owner's "Build site audit").
       { href: "/measure/site-audit", label: "Site audit" },
+      // Whether AI assistants name the company when a buyer asks (2027-01-01).
+      { href: "/measure/ai-answers", label: "AI answers" },
       // What each Topic earned, per format — the spine's far end (2026-09-21).
       { href: "/measure/topics", label: "By Topic" },
     ],

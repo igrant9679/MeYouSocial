@@ -7562,3 +7562,24 @@ The engine's text has to fit X, so every network got 240 characters. `lib/social
   the post, nor has a good short one rewritten for words it never had. It also goes when the short text is rewritten (`legs(text)`).
 - **Whoever approves is told**: a preview tab whose network has words of its own says "own text" (`PreviewPost.ownText`).
 - **The link is put back in code** (`insertLinkAt`), not by the writer, and `leadFor` runs after it, on the legs as they stand.
+
+## Do AI assistants name the company? (2027-01-01)
+
+Buyers ask an assistant before they search, and it names three or four. Publisher read the *visits* assistants send (`AiVisit`) and Google's
+own AI figures, and nothing said whether the company is named at all. `lib/ai-answers.ts` (pure), `ai-answers-run.ts`, **Measure → AI answers**.
+
+- ⚠ **It costs, so it waits for a person.** Each answer runs web searches on the key's account. Ask now is an editor's press and the same
+  questions aren't asked twice within six hours; **Ask them again every week** is an admin's tick, off. A trial, a pause, a hold or a missing key
+  ends in a sentence (`askStop`), and the job `ai.answers` waits for a member's own key.
+- ⚠ **Nothing of ours goes with the question**: no system prompt, no company, no language rule. It would change who is named.
+- **The models are asked directly** (`askLive`), not through the router, whose calls have no search and whose fallback is the mock. Purpose
+  `answers.ask` is untiered. `GOOGLE_ANSWER_MODEL` / `OPENAI_ANSWER_MODEL` override the ids. OpenAI goes through `/v1/responses`.
+- **Named is read when shown, never stored** (`isNamed`), so a product added later counts in old rounds too. A capital letter is needed where the
+  name has one: "a community bakery" isn't Community Bakery. The website's address counts. A question with the name in it is refused.
+- **Who else is named** is one short AI call over all answers; only names that stand in the answer count (`namesRead`). No AI answer = "couldn't be
+  read", never "names nobody".
+- **"In N of M answers", over the answers that came.** Never a score, a rank or a percentage. The change compares the same question at the same assistant.
+- **A refusal is asked once and named**; the other assistants go on. A restart asks only what has no row yet.
+- ⚠ **Claude's words before its last search are left out**: "let me look up X" names whoever was searched for.
+- **Google gives its own redirect address** for a page and the site's name as its title, so a Google source is the site (`sourcesFrom`).
+- **An idea's reason carries no figure** (`ideaAngle`): ideas are read for claims nobody has a source for.

@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-ai-answers",
+    date: "2027-01-01",
+    title: "See whether AI assistants name your company",
+    body: "Write the questions your buyers would ask, or let Publisher suggest them, and press Ask now. Gemini, Claude and OpenAI answer them with their own web search, whichever you have a key for, and you see who is named, which websites they read, and the questions that leave you out. One press makes an article idea from such a question.",
+    href: "/measure/ai-answers",
+    cta: "Open AI answers",
+  },
+  {
     id: "2027-01-01-longer-posts",
     date: "2027-01-01",
     title: "Longer posts where people read them",

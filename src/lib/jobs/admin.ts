@@ -13,6 +13,7 @@ export const JOB_LABELS: Record<string, string> = {
   "hook.deliver": "Tell another tool",
   "blog.finishdraft": "Finish an article draft",
   "blog.translate": "Make an article in another language",
+  "ai.answers": "Ask AI assistants your buyers' questions",
   "analytics.backfill": "Pull 16 months of analytics history",
   "brand.extractdoc": "Read a brand document",
   "onboarding.audience": "Build a channel's audience avatar",

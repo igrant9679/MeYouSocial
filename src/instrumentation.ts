@@ -185,6 +185,10 @@ export async function register() {
     const { watchWebsites } = await import("@/lib/seen-live-run");
     const n = await watchWebsites();
     if (n) console.log(`[website] found ${n} finished article(s) on their website`);
+    // Buyers' questions to the AI assistants, each week, where an admin ticked it.
+    const { askWhenDue } = await import("@/lib/ai-answers-run");
+    const a = await askWhenDue();
+    if (a) console.log(`[ai-answers] asking for ${a} workspace(s)`);
   });
   setTimeout(websiteSweep, 7 * 60 * 1000);
   globals.__websiteTimer = setInterval(websiteSweep, 3 * 60 * 60 * 1000);
