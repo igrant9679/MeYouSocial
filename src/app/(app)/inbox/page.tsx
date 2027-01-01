@@ -33,6 +33,7 @@ import { InboxKeys } from "@/components/InboxKeys";
 import { Tag } from "@/components/IdeaChips";
 import { WhatsNew } from "@/components/WhatsNew";
 import { FirstDay } from "@/components/FirstDay";
+import { NotInUse } from "@/components/NotInUse";
 import { firstDayFor } from "@/lib/first-day-data";
 import { SAID_BY_LIST, type FirstDayView } from "@/lib/first-day";
 import { showFirstDayAction } from "@/app/actions/first-day";
@@ -140,7 +141,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <InboxTabs on={status ? "status" : "queue"} waiting={waiting} several={several} />
 
       {status ? (
-        <HowThingsAre inbox={inbox} workspaceId={workspace.id} role={membership.role} editor={editor} paused={paused} canShowFirstDay={Boolean(firstDays?.hidden)} />
+        <HowThingsAre inbox={inbox} workspaceId={workspace.id} role={membership.role} editor={editor} paused={paused} userId={user.id} canShowFirstDay={Boolean(firstDays?.hidden)} />
       ) : (
         <NeedsYou
           inbox={inbox} all={queue} left={behind} sp={sp} workspace={workspace} role={membership.role} joinedAt={membership.createdAt}
@@ -238,6 +239,9 @@ async function NeedsYou({
   const chip = "font-mono text-2xs font-semibold px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5";
   const chipOn = { background: "var(--accent-soft)", borderColor: "var(--accent)", color: "var(--accent-on)" };
   const chipOff = { borderColor: "var(--line)", color: "var(--ink)" };
+
+  // One helper nobody has switched on, beside the queue; not while a new workspace still has its first steps to do.
+  const unused = firstDays ? null : <Suspense fallback={null}><NotInUse first={stayBack} workspaceId={workspace.id} userId={userId} role={role} /></Suspense>;
 
   return (
     <>
@@ -377,6 +381,7 @@ async function NeedsYou({
             <InboxWhy item={item} inbox={inbox} timeZone={timeZone} autoqueue={autoqueue} now={now} />
             <Conditions warn={warn} info={info} role={role} />
             <RunningByItself inbox={inbox} />
+            {unused}
           </aside>
         </div>
       ) : (
@@ -390,6 +395,7 @@ async function NeedsYou({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
             <Conditions warn={warn} info={info} role={role} />
             <RunningByItself inbox={inbox} />
+            {unused}
           </div>
         </>
       )}
@@ -518,7 +524,7 @@ function RunningByItself({ inbox }: { inbox: InboxData }) {
 
 // ── How things are — Home, on its own tab ────────────────────────────────────
 
-async function HowThingsAre({ inbox, workspaceId, role, editor, paused, canShowFirstDay }: { inbox: InboxData; workspaceId: string; role: Role; editor: boolean; paused: boolean; canShowFirstDay: boolean }) {
+async function HowThingsAre({ inbox, workspaceId, userId, role, editor, paused, canShowFirstDay }: { inbox: InboxData; workspaceId: string; userId: string; role: Role; editor: boolean; paused: boolean; canShowFirstDay: boolean }) {
   const [stats, feed, channels, autonomous] = await Promise.all([
     homeStats(workspaceId),
     autopilotFeed(workspaceId, 6),
@@ -600,6 +606,11 @@ async function HowThingsAre({ inbox, workspaceId, role, editor, paused, canShowF
             </ul>
           )}
         </section>
+      </div>
+
+      {/* ── What nobody has switched on yet; the address stands outside what streams in, so a link finds it ── */}
+      <div id="not-in-use" className="scroll-mt-4">
+        <Suspense fallback={null}><NotInUse workspaceId={workspaceId} userId={userId} role={role} /></Suspense>
       </div>
 
       {/* ── Results — measured numbers only, streamed (E-SHL-14) ─────────── */}

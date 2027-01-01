@@ -7583,3 +7583,19 @@ own AI figures, and nothing said whether the company is named at all. `lib/ai-an
 - ⚠ **Claude's words before its last search are left out**: "let me look up X" names whoever was searched for.
 - **Google gives its own redirect address** for a page and the site's name as its title, so a Google source is the site (`sourcesFrom`).
 - **An idea's reason carries no figure** (`ideaAngle`): ideas are read for claims nobody has a source for.
+
+## What nobody uses yet is said on the Inbox (2027-01-01)
+
+Helper after helper was built to be off until somebody switches it on, and nothing told anybody: What's new had 136 entries waiting.
+`lib/not-in-use.ts` (pure) is the list, `not-in-use-data.ts` its reads, `components/NotInUse.tsx` the card: the first row beside the queue, all of them on
+How things are (`#not-in-use`).
+
+- **Only what would do something here**: a row needs its ground (posts without a link, eight waiting ideas, a key, a connected network), says what was counted,
+  and says what it costs. It is not a list of features.
+- ⚠ **It only points.** No row switches anything on, asks an AI or sends; the page it opens does, with its own checks and its own yes.
+- **A row goes by what the workspace has**, never by a press. ⚠ Something switched off again was decided: a saved row, an emptied setting's history
+  (`lastSettingChanges`) or a revoked team link counts as used.
+- **Nobody sees what their role can't switch on** (`who`), and an editor's count leaves it out too. Alerts are the person's own, so a viewer sees them.
+- **Not for us** is an `ElsieDismissal` under `start:unused-<id>`, for that person in that workspace; `start:` keeps it out of Elsie's "Show them again".
+- Not while a new workspace still has its first-day list, and a read that fails shows nothing: it is a hint, never the page.
+- A new helper that is off until somebody switches it on adds its row in the same commit.

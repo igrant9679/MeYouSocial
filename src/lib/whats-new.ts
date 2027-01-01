@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-not-in-use",
+    date: "2027-01-01",
+    title: "See what you aren't using yet",
+    body: "The Inbox now shows helpers this workspace is ready for and nobody has switched on, such as alerts on your phone or a link in every post. Each says what it would do here and what it costs. One stands beside the queue, the rest are under How things are. Not for us puts one away.",
+    href: "/inbox?view=status#not-in-use",
+    cta: "See the list",
+  },
+  {
     id: "2027-01-01-ai-answers",
     date: "2027-01-01",
     title: "See whether AI assistants name your company",
