@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/acl";
+import { sourceArticle } from "@/lib/article-script";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { readJson, writeJson } from "@/lib/db/json";
@@ -57,8 +58,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         outline.questions?.concerns ? `Audience concerns: ${outline.questions.concerns}` : "",
         outline.questions?.points ? `Points to cover: ${outline.questions.points}` : "",
         outline.questions?.action ? `Desired viewer action: ${outline.questions.action}` : "",
-      ].filter(Boolean).join("\n")
-    : `Outline:\n\n${outline.markdown ?? "(no outline)"}\n\nExpand into a full spoken-style script.`;
+      ].filter(Boolean).join("\n") + (await sourceArticle(script.id))
+    : `Outline:\n\n${outline.markdown ?? "(no outline)"}${await sourceArticle(script.id)}\n\nExpand the outline into a full spoken-style script.`;
 
   // Build the SSE stream.
   const encoder = new TextEncoder();

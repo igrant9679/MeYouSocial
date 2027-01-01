@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-article-to-video",
+    date: "2027-01-01",
+    title: "Turn an article into a video script",
+    body: "Open an article and unfold Video script under the text. Pick a length, press Write the script, and a minute or two later there is a script in your channel's voice, with what to say and what to show. It uses only what the article says, so its figures and names stay right.",
+    href: "/blog",
+    cta: "Open Articles",
+  },
+  {
     id: "2027-01-01-team-sharing",
     date: "2027-01-01",
     title: "Let your team pass your posts on",

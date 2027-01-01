@@ -6,6 +6,7 @@ import { EMAIL_COLOR, readNewsletter } from "@/lib/newsletter-text";
 import { postOfSlides } from "@/lib/slides";
 import { readStored as readSlides } from "@/lib/slides-text";
 import { SlidesCard } from "./SlidesCard";
+import { VideoScriptCard } from "./VideoScriptCard";
 import { SourceFinder } from "@/components/SourceFinder";
 import { TakeOut } from "@/components/TakeOut";
 import { outLine, takenOutOf } from "@/lib/draft-claims";
@@ -832,6 +833,8 @@ export default async function BlogPostPage({
               source={bodyHash(post.body)} editor={editor} made={slidesPost}
             />
           )}
+
+          <VideoScriptCard workspaceId={workspace.id} postId={post.id} editor={editor} body={post.body} retired={!!post.retiredAt} />
 
           {/* E-ART-17: the article in a real page of the site, as readers will see it — loaded when opened. */}
           {open === "preview" ? (

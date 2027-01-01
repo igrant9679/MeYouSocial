@@ -653,6 +653,12 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         links: [{ label: "Articles →", href: "/blog" }],
         tags: ["carousel", "slides", "swipe", "pdf", "linkedin document", "instagram carousel", "slideshow", "pictures", "infographic"],
       },
+      {
+        q: "Can Publisher turn an article into a video script?",
+        a: "Yes. Open the article, unfold **Video script** under the text, pick a length of about 2, 4 or 8 minutes and press **Write the script**. A minute or two later there is a new script in **Video**, and the card links to it. A shorter article offers only the lengths it can fill. With more than one channel you also pick whose voice it is in.\n\n· **It uses only what the saved article says.** A claim marked **[NEEDS SOURCE]**, or a figure nobody has a source for, is left out. If the script still says something the article doesn't, its page lists the sentence for you to check.\n· **What to show** stands between the words, such as [B-roll: the front desk]. The script's **Shots** part lists them all.\n· **From there it is a script like any other.** Change the words, cut a Short from it, or read it from the teleprompter. Its page links back to the article.\n· The article doesn't change, and nothing is filmed or published.\n\nThe card shows only while the workspace uses Video and has a channel.",
+        links: [{ label: "Articles →", href: "/blog" }, { label: "Video →", href: "/studio" }],
+        tags: ["video", "script", "article to video", "youtube", "repurpose", "turn article into video", "blog to video"],
+      },
     ],
   },
   {

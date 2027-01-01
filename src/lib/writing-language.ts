@@ -77,6 +77,7 @@ export const FOR_READERS: Record<string, boolean> = {
   "script.canvas": false,
   "script.publish": false,
   "script.short": false,
+  "script.article": false, // its own prompt names the channel's language (lib/article-script-text.ts)
   "script.generate": false,
   "script.agent": false,
 };

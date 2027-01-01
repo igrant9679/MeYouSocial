@@ -350,6 +350,12 @@ You can't read or change which version is on; send the person to that card. Page
     body: `In Social posts → Compose and in a post's editor, "What the picture shows" has a box per picture (at most 500 characters). The words are read out by screen readers on Instagram's feed, Facebook, Threads, X, LinkedIn, Bluesky and Pinterest; not on Stories, Reels, videos, TikTok or YouTube. A person types them, or presses "Describe it" (you can't press it for them): an AI looks at the picture and puts a suggestion in the box, to be read before sending; it needs a Google or OpenAI key. Slides made from an article, a branded picture's headline and a description from Media are filled in already. An empty box sends nothing. The words belong to the picture, so they come along in every post that uses it. A post the engine writes gets only its picture's headline. The brand check reads the words, the preview and a client's approval page show them, and changing them on an approved post sends it for approval again where posts need approval.`,
   },
   {
+    id: "article-video-script",
+    title: "A video script written from an article",
+    keywords: ["article to video", "video script", "blog to video", "repurpose", "turn into a video", "youtube script"],
+    body: `On an article's page, the card "Video script" under the text (#video-script), shown while the workspace uses Video and has a channel. An editor or admin picks a length (about 2, 4 or 8 minutes) and, with several channels, whose voice, and presses "Write the script" (you can't press it for them). A minute or two later there is a new script in draft in Video, and the card links to it; the script's page links back to the article. It is told in the channel's voice, audience memory and language, from what the SAVED article says: claims marked [NEEDS SOURCE] and figures nobody has a source for are left out. Lines such as [B-roll: ...] and [Graphic: ...] say what to show and are listed under Shots. If it still states something the article doesn't, the script's page lists it. The article doesn't change; nothing is filmed or published. The engine never does this by itself. For slides, see "Slides to swipe"; for a 30-60 second vertical storyboard from a long script, "Cut a Short" on the script.`,
+  },
+  {
     id: "article-slides",
     title: "Slides to swipe (a carousel) made from an article",
     keywords: ["slides", "carousel", "swipe", "slideshow", "pdf", "linkedin document", "instagram carousel"],

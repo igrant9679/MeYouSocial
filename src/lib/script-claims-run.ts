@@ -34,11 +34,13 @@ type Typed = { frame?: Record<string, unknown>; payoffs?: unknown[]; research?: 
 async function given(workspaceId: string, s: Loaded): Promise<string> {
   const plan = readJson<{ questions?: Record<string, unknown> }>(s.outline ?? null, {}).questions ?? {};
   const typed = readJson<Typed>(s.builderSteps ?? null, {});
+  // A Short says what its long script says, so what that one was given counts for it too.
+  const long = s.cutFromId ? await db.researchSource.findMany({ where: { scriptId: s.cutFromId, channelId: s.channelId }, select: { title: true, content: true } }) : [];
   return [
     await channelGiven(workspaceId, s.channel),
     // What its idea rests on, and what a person called fine there.
     s.idea?.workspaceTopic?.description ?? "", ...parseEvidence(s.idea?.evidence).map((e) => e.title), ...(await fineOf(workspaceId, s)),
-    ...s.research.map((r) => `${r.title ?? ""}\n${r.content ?? ""}`),
+    ...[...s.research, ...long].map((r) => `${r.title ?? ""}\n${r.content ?? ""}`),
     ...[...Object.values(plan), ...Object.values(typed.frame ?? {}), ...(typed.payoffs ?? [])].filter((x): x is string => typeof x === "string"),
     ...(typed.research?.items ?? []).map((i) => `${i.title ?? ""}\n${i.ref ?? ""}`),
   ].join("\n");

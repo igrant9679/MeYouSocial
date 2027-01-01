@@ -87,6 +87,8 @@
     "eval:ask-expert-db": "tsx scripts/ask-expert-db-eval.mts",
     "eval:email-visits": "tsx scripts/email-visits-eval.mts",
     "eval:newsletter-db": "tsx scripts/newsletter-db-eval.mts",
+    "eval:article-script": "tsx scripts/article-script-eval.mts",
+    "eval:article-script-db": "tsx scripts/article-script-db-eval.mts",
     "eval:slides-db": "tsx scripts/slides-db-eval.mts",
     "eval:writing-language": "tsx scripts/writing-language-eval.mts",
     "eval:writing-language-db": "tsx scripts/writing-language-db-eval.mts",

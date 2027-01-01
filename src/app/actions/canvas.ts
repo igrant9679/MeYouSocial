@@ -8,6 +8,7 @@ import { stopWithoutAi } from "@/lib/press-says";
 import { db } from "@/lib/db";
 import { readJson, writeJson } from "@/lib/db/json";
 import { llm, modelChoiceProblem } from "@/lib/llm";
+import { sourceArticle } from "@/lib/article-script";
 import { softLimitProblem } from "@/lib/soft-limits";
 import { passStamp } from "@/lib/provenance";
 import { STUDIO_TIMEOUT_MS, placeholderProblem, templateBlock } from "@/lib/studio-ai";
@@ -163,7 +164,7 @@ export async function generateOutlineAction(formData: FormData) {
         outline.questions?.concerns ? `Audience concerns: ${outline.questions.concerns}` : "",
         outline.questions?.points ? `Points to cover: ${outline.questions.points}` : "",
         outline.questions?.action ? `Desired viewer action: ${outline.questions.action}` : "",
-      ].filter(Boolean).join("\n") },
+      ].filter(Boolean).join("\n") + (await sourceArticle(script.id)) },
     ],
     workspaceId: script.channel.workspaceId,
     timeoutMs: STUDIO_TIMEOUT_MS.outline,
@@ -224,7 +225,7 @@ export async function generateScriptAction(formData: FormData) {
       lengthGuide: "8-12 minutes (~1500-2400 words)",
       memory: script.channel.memory.map((m) => m.body),
     }),
-    messages: [{ role: "user", content: `Outline:\n\n${outline.markdown}\n\nExpand into a full script.` }],
+    messages: [{ role: "user", content: `Outline:\n\n${outline.markdown}${await sourceArticle(script.id)}\n\nExpand the outline into a full script.` }],
     workspaceId: script.channel.workspaceId,
     timeoutMs: STUDIO_TIMEOUT_MS.script,
     maxTokens: 8000,

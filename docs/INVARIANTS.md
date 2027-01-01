@@ -7303,3 +7303,26 @@ had no easy way to find the live posts. The addresses were stored already, so th
 - A page a colleague shares carries `utm_source=team` (`teamTag`, over `bioTag`), so its visits stand apart from the networks' own on an article's Results.
 - ⚠ Publisher likes, comments, shares and sends nothing for anybody; the page asks people to say how they are connected to the company.
 - `npm run eval:team-page`; on a throwaway database `eval:team-page-db`.
+
+## An article becomes a video script — 2027-01-01
+
+The owner's "Read what you've done so far as a careful reviewer would … then take the next step": an article could become posts,
+slides and an email, and a video only by typing it again. `lib/article-script-text.ts` (pure, `npm run eval:article-script`),
+`lib/article-script.ts` (`npm run eval:article-script-db`, throwaway DB only), `VideoScriptCard.tsx`, `articleScriptAction`.
+
+- On a person's press only, and always a NEW script in draft. The article, its `updatedAt` and its status don't change.
+- ⚠ Written from `backedBody` / `backedTitle`, like slides and the email: what nobody has a source for never reaches the writer.
+- ⚠ The article as it was given is kept with the script: a `ResearchSource` of kind `article`, `ref` = the article's id, no upload key
+  (so never kind `text`, whose `ref` the file owner back-fill reads as a file). It vouches for the script's figures
+  (`given` in `lib/script-claims-run.ts`), and for those of a Short cut from it.
+- ⚠ Every later writer of that script is told the article (`sourceArticle`): the outline, the script from it, the streamed one and the
+  full run. Without it, "Regenerate" wrote about the title alone. A new way to write a script's words adds it.
+- The channel must be a finished one (`differentiation`), and its language is named in the ask (the purpose `script.article` is not `FOR_READERS`).
+- An answer that states something the article doesn't is asked for once more, naming the sentences; the better one is kept and the script's
+  page lists what is left. A title that promises such a thing gives way to the article's own.
+- ⚠ Only lengths the article can fill (`lengthsFor`; under 150 usable words none): asked for more, a writer pads it or makes things up.
+- Under 40% of the length asked, or with a blank such as [your name], nothing is kept and the reason is said.
+- ⚠ The result message floats at the foot of the window while its place at the top of the page is out of sight (`FlashBanner`): a press
+  that comes back to an anchor looked like a dead button, here and everywhere else.
+- The press ends on the article, never on the script: words typed in the article and not saved stay there.
+- The card shows only while the workspace uses Video (`studioState`), and to a viewer only once a script exists.

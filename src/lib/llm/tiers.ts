@@ -83,6 +83,7 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   "script.canvas": "standard",
   "script.publish": "standard",
   "script.short": "standard",
+  "script.article": "standard",
   chat: "standard",
   research: "standard",
   experts: "standard",

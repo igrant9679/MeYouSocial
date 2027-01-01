@@ -1,4 +1,6 @@
 import { jobs } from "@/lib/jobs";
+import { sourceArticle } from "@/lib/article-script";
+import { ARTICLE_KIND, articleBlock } from "@/lib/article-script-text";
 import { passStamp } from "@/lib/provenance";
 import { db } from "@/lib/db";
 import { llm, resolveUsableModel } from "@/lib/llm";
@@ -112,7 +114,7 @@ export function registerAgentJobs() {
       // ── 1. Research ────────────────────────────────────────────────────
       await mark("research", { status: "running", startedAt: new Date().toISOString() });
       const researchText = script.research
-        .map((r) => `- [${r.kind}] ${r.title ?? r.ref}: ${(r.content ?? "").slice(0, 400)}`)
+        .map((r) => r.kind === ARTICLE_KIND ? articleBlock(r.title, r.content ?? "") : `- [${r.kind}] ${r.title ?? r.ref}: ${(r.content ?? "").slice(0, 400)}`)
         .join("\n") || "(no attached research; LLM will work from voice + audience only)";
       ctx.log("research collected: " + script.research.length + " sources");
       await pause(800);
@@ -151,6 +153,7 @@ export function registerAgentJobs() {
 
       // ── 3. Script ──────────────────────────────────────────────────────
       await mark("script", { status: "running", startedAt: new Date().toISOString() });
+      const article = await sourceArticle(scriptId);
       const scriptRes = await keptReply(ctx, "agent:script", () => llm.complete({
         purpose: "script.agent",
         ...call,
@@ -162,7 +165,7 @@ export function registerAgentJobs() {
           lengthGuide: "8-12 minutes (~1500-2400 words)",
           memory,
         }),
-        messages: [{ role: "user", content: `Outline:\n\n${outline}\n\nExpand into a full spoken-style script.` }],
+        messages: [{ role: "user", content: `Outline:\n\n${outline}${article}\n\nExpand the outline into a full spoken-style script.` }],
       }));
       let body = real(scriptRes, "script");
       if (await isCancelled()) return await finish("cancelled", "Cancelled before the draft was written.");

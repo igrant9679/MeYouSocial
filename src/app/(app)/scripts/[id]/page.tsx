@@ -1,4 +1,5 @@
 import { durationSeconds } from "@/lib/canvas/duration";
+import { articleOfScript } from "@/lib/article-script";
 import { spokenWords } from "@/lib/script-outline";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -93,6 +94,7 @@ export default async function CanvasPage({
   // E-VID-11: Shorts cut from this script, each with its storyboard.
   const shorts = await db.script.findMany({ where: { cutFromId: script.id, channel: { workspaceId: workspace.id } }, select: { id: true, title: true }, orderBy: { createdAt: "desc" }, take: 6 });
   const shortBoards = shorts.length ? await db.videoRender.findMany({ where: { workspaceId: workspace.id, scriptId: { in: shorts.map((s) => s.id) } }, select: { id: true, scriptId: true } }) : [];
+  const fromArticle = await articleOfScript(workspace.id, script.id);
   const cutFrom = script.cutFromId ? await db.script.findFirst({ where: { id: script.cutFromId, channel: { workspaceId: workspace.id } }, select: { id: true, title: true } }) : null;
   // What the folded settings line says: the saved model, template and voice, worded as their pickers word them.
   const settingsModel = script.model ? (choices.find((m) => m.id === script.model)?.label ?? modelLabel(script.model)) : `Channel default (${inherited})`;
@@ -281,8 +283,9 @@ export default async function CanvasPage({
         )}
       </div>
 
-      {(shorts.length > 0 || cutFrom) && (
+      {(shorts.length > 0 || cutFrom || fromArticle) && (
         <p className="text-2xs text-[var(--mute)] m-0" data-shorts="">
+          {fromArticle && <>Written from the article <Link href={`/blog/${fromArticle.id}`} className="underline" data-from-article>{fromArticle.title}</Link>. </>}
           {cutFrom && <>A Short cut from <Link href={`/scripts/${cutFrom.id}`} className="underline">{cutFrom.title}</Link>. </>}
           {shorts.length > 0 && <>Shorts cut from this: {shorts.map((s, i) => {
             const board = shortBoards.find((b) => b.scriptId === s.id);

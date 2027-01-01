@@ -63,6 +63,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   "script.agent": "Agent Mode",
   "script.publish": "Publishing packages for scripts",
   "script.short": "Shorts cut from long scripts",
+  "script.article": "Video scripts from articles",
   chat: "Channel chat",
   research: "Research reports",
   experts: "Expert interviews",
