@@ -29,6 +29,13 @@ export function securityTitle(action: string, entityId: string | null | undefine
       return meta.direction === "taken"
         ? `${str(meta.fromWorkspace) ?? "Another workspace"} no longer shares its ${entityId ?? "API"} key with this workspace${meta.because === "key_removed" ? " — it removed the key" : ""}`
         : `The ${entityId ?? "API"} key is no longer shared with ${str(meta.withWorkspace) ?? "another workspace"}`;
+    // A social account lent to another workspace (lib/social/account-shares.ts): both sides' admins hear.
+    case "social_account.shared": return `${str(meta.withWorkspace) ?? "Another workspace"} can now post to this workspace's ${str(meta.account) ?? "social account"}`;
+    case "social_account.share_received": return `${str(meta.fromWorkspace) ?? "Another workspace"} now shares its ${str(meta.account) ?? "social account"} with this workspace`;
+    case "social_account.share_stopped":
+      return meta.direction === "taken"
+        ? `${str(meta.fromWorkspace) ?? "Another workspace"} no longer shares its ${str(meta.account) ?? "social account"} with this workspace${meta.because === "account_removed" ? ": it removed the account" : ""}`
+        : `${str(meta.withWorkspace) ?? "Another workspace"} can no longer post to this workspace's ${str(meta.account) ?? "social account"}`;
     case "api_token.created": return `An API token “${str(meta.name) ?? "unnamed"}” (${meta.scope === "write" ? "read and write" : "read"}) was made`;
     case "api_token.revoked": return `The API token “${str(meta.name) ?? "unnamed"}” was revoked`;
     // An AI app an admin signed in (lib/mcp/signin.ts). Its own name is only what it says; the site is where it runs.

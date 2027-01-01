@@ -1,0 +1,244 @@
+// One workspace posts to an account another one lends, against a real database (2026-12-31): who may start and end a
+// share, whose Zernio connection each leg goes through, where comments land, and that an ended share sends nothing.
+//
+//   DATABASE_URL=<a THROWAWAY database> npx tsx scripts/account-shares-db-eval.mts   (npm run eval:account-shares-db)
+//
+// ⚠ It writes and deletes its own workspaces and people — never point it at production. It refuses a URL that isn't
+// localhost. Zernio is a stand-in for fetch that refuses an account outside the key's own profile, as the real one does.
+import { createHmac, randomBytes } from "node:crypto";
+
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) {
+  console.log("Refusing: DATABASE_URL must be a throwaway database on localhost.");
+  process.exit(2);
+}
+process.env.ZERNIO_BASE_URL = "https://zernio.test/api/v1";
+process.env.ZERNIO_API_KEY = "";
+process.env.TOKEN_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
+process.env.AUTH_SECRET ??= randomBytes(32).toString("base64");
+process.env.AUTOPILOT = "off";
+
+const tag = randomBytes(4).toString("hex");
+type Acc = { _id: string; platform: string; username: string; displayName: string; isActive: boolean; profileId: string };
+/** Zernio's side: whose key it is, its profile, and that profile's accounts. */
+const users = new Map<string, { profile: string; accounts: Acc[] }>();
+const posts = new Map<string, { key: string; platforms: Record<string, unknown>[]; content: string }>();
+const sends: { key: string; profileId: unknown; accounts: string[] }[] = [];
+const asked: { key: string; path: string }[] = [];
+let n = 0;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const u = new URL(String(input instanceof Request ? input.url : input));
+  if (u.hostname !== "zernio.test") throw new Error(`unexpected request to ${u}`);
+  const key = new Headers(init?.headers).get("authorization")?.replace(/^Bearer /, "") ?? "";
+  const path = u.pathname.replace("/api/v1", "");
+  asked.push({ key, path });
+  const user = users.get(key);
+  if (!user) return Response.json({ error: "bad key" }, { status: 401 });
+  if (path === "/accounts") return Response.json({ accounts: user.accounts.filter((a) => a.profileId === u.searchParams.get("profileId")) });
+  if (path === "/accounts/follower-stats") {
+    const ids = (u.searchParams.get("accountIds") ?? "").split(",").filter((id) => user.accounts.some((a) => a._id === id));
+    return Response.json({ accounts: [], stats: Object.fromEntries(ids.map((id) => [id, [{ date: new Date().toISOString().slice(0, 10), followers: 120 }]])) });
+  }
+  if (path === "/analytics") {
+    const mine = [...posts].filter(([, p]) => p.key === key);
+    return Response.json({ posts: mine.map(([id, p]) => ({ _id: id, platformAnalytics: p.platforms.map((l) => ({ ...l, analytics: { likes: 7, comments: 1, impressions: 90 } })) })), pagination: { page: 1, pages: 1 } });
+  }
+  if (path === "/posts" && init?.method === "POST") {
+    const b = JSON.parse(String(init.body)) as { content: string; profileId?: string; platforms: { platform: string; accountId: string }[] };
+    sends.push({ key, profileId: b.profileId, accounts: b.platforms.map((p) => p.accountId) });
+    if (b.platforms.some((p) => !user.accounts.some((a) => a._id === p.accountId && a.profileId === b.profileId))) return Response.json({ error: "accounts do not belong to this user" }, { status: 403 });
+    const id = `zp-${tag}-${++n}`;
+    const platforms = b.platforms.map((p) => ({ ...p, status: "published", platformPostUrl: `https://example.test/${p.accountId}` }));
+    posts.set(id, { key, platforms, content: b.content });
+    return Response.json({ post: { _id: id, status: "published", platforms } }, { status: 201 });
+  }
+  return Response.json({ error: `unexpected ${path}` }, { status: 404 });
+}) as typeof fetch;
+
+const { db } = await import("../src/lib/db");
+const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
+const S = await import("../src/lib/social/account-shares");
+const { publishSocialPost } = await import("../src/lib/social/publish");
+const { syncZernioAccounts, resolveSocialAccount } = await import("../src/lib/zernio/accounts");
+const { syncWorkspaceSocialPerformance } = await import("../src/lib/social/performance");
+const { syncFollowers } = await import("../src/lib/social/followers");
+const { softDeleteWorkspace, restoreWorkspace } = await import("../src/lib/workspace-lifecycle");
+const { POST: webhook } = await import("../src/app/api/zernio/webhook/route");
+const { NextRequest } = await import("next/server");
+const { DELETABLE } = await import("../src/lib/deletable").then((m) => ({ DELETABLE: (m as Record<string, unknown>).DELETABLE ?? (m as Record<string, unknown>).REGISTRY }));
+
+let pass = 0, bad = 0;
+const check = (name: string, ok: boolean, got?: unknown) => {
+  if (ok) pass++;
+  else { bad++; console.log(`✗ ${name}${got === undefined ? "" : ` — got ${JSON.stringify(got)?.slice(0, 700)}`}`); }
+};
+
+const wsIds: string[] = [], userIds: string[] = [];
+const workspace = async (name: string, accounts: [string, string][]) => {
+  const key = `sk_${name.toLowerCase().replace(/\W/g, "")}_${tag}_${"k".repeat(30)}`, profile = `prof-${name}-${tag}`, secret = `whsec-${name}-${tag}`;
+  const w = await db.workspace.create({ data: { name: `${name} ${tag}`, zernioProfileId: profile } });
+  wsIds.push(w.id);
+  await setWorkspaceSetting(w.id, "zernio:api_key", key);
+  await setWorkspaceSetting(w.id, "zernio:webhook_secret", secret);
+  users.set(key, { profile, accounts: accounts.map(([id, platform]) => ({ _id: `${id}-${tag}`, platform, username: id, displayName: `${name} ${platform}`, isActive: true, profileId: profile })) });
+  return { id: w.id, name: w.name, key, profile, secret };
+};
+const person = async (roles: [string, string][]) => {
+  const u = await db.user.create({ data: { email: `${randomBytes(5).toString("hex")}@example.test`, name: "Ann Example" } });
+  userIds.push(u.id);
+  for (const [workspaceId, role] of roles) await db.membership.create({ data: { userId: u.id, workspaceId, role, status: "active" } as never });
+  return u.id;
+};
+
+try {
+  const parent = await workspace("Parent", [["pfb", "facebook"], ["pli", "linkedin"]]);
+  const product = await workspace("Product", [["xtw", "twitter"]]);
+  const third = await workspace("Third", []);
+  for (const w of [parent, product]) await syncZernioAccounts(w.id);
+  const boss = await person([[parent.id, "ADMIN"], [product.id, "ADMIN"], [third.id, "ADMIN"]]);
+  const half = await person([[parent.id, "ADMIN"], [product.id, "EDITOR"]]);
+  const other = await person([[parent.id, "EDITOR"], [product.id, "ADMIN"]]);
+  const row = (ws: string, id: string) => db.zernioAccount.findUnique({ where: { workspaceId_accountId: { workspaceId: ws, accountId: `${id}-${tag}` } } });
+  const li = (await row(parent.id, "pli"))!, fb = (await row(parent.id, "pfb"))!, tw = (await row(product.id, "xtw"))!;
+  const share = (rowIds: string[], actorId = boss, auto = false, to = product.id, from = parent.id) => S.shareAccounts({ fromWorkspaceId: from, toWorkspaceId: to, rowIds, auto, actorId });
+
+  // ── Who may ──
+  let r = await share([li.id], half);
+  check("an admin of only the giving side can't", !r.ok && /admin too/.test(r.error), r);
+  r = await share([li.id], other);
+  check("an admin of only the taking side can't", !r.ok && /Only an admin of this workspace/.test(r.error), r);
+  r = await share([tw.id]);
+  check("another workspace's row can't be named", !r.ok && !(await row(product.id, "xtw"))!.sharedFromId, r);
+  r = await share([li.id], boss, false, parent.id);
+  check("not with itself", !r.ok);
+  check("…and nothing was made", (await db.zernioAccount.count({ where: { sharedFromId: parent.id } })) === 0);
+  r = await share([li.id]);
+  check("an admin of both can", r.ok && r.shared.length === 1, r);
+  let lent = (await row(product.id, "pli"))!;
+  check("the borrower has it, connected and named as it is", lent.status === "connected" && lent.sharedFromId === parent.id && lent.displayName === "Parent linkedin" && !lent.isDefault, lent);
+  r = await share([li.id]);
+  check("a second time changes nothing and says so", r.ok && !r.shared.length && /can already use it/.test(r.skipped[0] ?? ""), r);
+  r = await share([lent.id], boss, false, third.id, product.id);
+  check("a borrowed account can't be passed on", !r.ok && /can't be passed on/.test(r.error), r);
+  const logs = await db.auditLog.findMany({ where: { action: { startsWith: "social_account." } , workspaceId: { in: [parent.id, product.id] } }, select: { workspaceId: true, action: true } });
+  check("both logs say it", logs.some((l) => l.workspaceId === parent.id && l.action === "social_account.shared") && logs.some((l) => l.workspaceId === product.id && l.action === "social_account.share_received"), logs);
+  check("the other admins of each side are told", (await db.notification.count({ where: { workspaceId: parent.id, userId: half, title: { contains: "can now post to" } } })) === 1 && (await db.notification.count({ where: { workspaceId: product.id, userId: other, title: { contains: "now shares its" } } })) === 1);
+
+  // ── The engine keeps its hands off, until an admin ticks it ──
+  const pickable = async () => (await db.zernioAccount.findMany({ where: { workspaceId: product.id, status: "connected", ...S.PICKABLE } })).map((a) => a.platform).sort().join();
+  check("Publisher doesn't pick it by itself", (await pickable()) === "twitter" && (await resolveSocialAccount(product.id, "linkedin")) === null);
+  check("…until an admin there says so", (await S.setAccountForAuto(product.id, lent.id, true)) !== null && (await pickable()) === "linkedin,twitter" && !!(await resolveSocialAccount(product.id, "linkedin")));
+  check("…which only that workspace can", (await S.setAccountForAuto(third.id, lent.id, false)) === null);
+  await S.setAccountForAuto(product.id, lent.id, false);
+
+  // ── Sending ──
+  const post = async (legs: [string, string][], status = "draft") => (await db.socialPost.create({
+    data: { workspaceId: product.id, text: `Hello ${randomBytes(3).toString("hex")}`, status, ...(status === "scheduled" ? { scheduledAt: new Date(Date.now() + 86_400_000) } : {}), targets: { create: legs.map(([provider, id]) => ({ provider, accountId: `${id}-${tag}`, accountName: id })) } },
+  })).id;
+  const read = (id: string) => db.socialPost.findUniqueOrThrow({ where: { id }, include: { targets: { orderBy: { provider: "asc" } } } });
+  sends.length = 0;
+  const p1 = await post([["twitter", "xtw"], ["linkedin", "pli"]]);
+  await publishSocialPost(p1);
+  let p = await read(p1);
+  check("a post to an own and a borrowed account goes out on both", p.status === "posted" && p.targets.every((t) => t.status === "posted"), p);
+  check("…each through its own connection", sends.length === 2
+    && sends.some((s) => s.key === product.key && s.profileId === product.profile && s.accounts.join() === `xtw-${tag}`)
+    && sends.some((s) => s.key === parent.key && s.profileId === parent.profile && s.accounts.join() === `pli-${tag}`), sends);
+  check("…and the leg remembers which", p.targets.find((t) => t.provider === "linkedin")!.sentVia === parent.id && p.targets.find((t) => t.provider === "twitter")!.sentVia === null);
+
+  // ── What came of it ──
+  const perf = await syncWorkspaceSocialPerformance(product.id);
+  check("engagement is read from both connections", perf.ok && perf.rowsWritten === 2, perf);
+  await syncFollowers(product.id, { force: true });
+  check("followers are read through the lender's", (await db.followerReading.count({ where: { accountId: lent.id, followers: 120 } })) === 1);
+  const deliver = async (secret: string, body: Record<string, unknown>) => {
+    const raw = JSON.stringify(body);
+    const res = await webhook(new NextRequest("https://app.test/api/zernio/webhook", { method: "POST", body: raw, headers: { "x-zernio-signature": createHmac("sha256", secret).update(raw).digest("hex"), "x-forwarded-for": "10.1.1.1" } }));
+    return { status: res.status, body: await res.json() as Record<string, unknown> };
+  };
+  let got = await deliver(parent.secret, { id: `ev1-${tag}`, type: "comment.received", account: { id: `pli-${tag}`, platform: "linkedin" }, comment: { id: "c1", text: "Nice work", author: { name: "Omar Diaz" } }, post: { id: "urn:li:share:1" } });
+  check("a comment under it goes to the lender, not the borrower", got.status === 200 && (await db.socialInboxEvent.count({ where: { workspaceId: parent.id, kind: "comment" } })) === 1 && (await db.socialInboxEvent.count({ where: { workspaceId: product.id } })) === 0, got);
+  // A notice about the borrower's post is signed by the lender's Zernio account.
+  const leg = p.targets.find((t) => t.provider === "linkedin")!;
+  await db.socialPostTarget.update({ where: { id: leg.id }, data: { status: "pending", platformPostUrl: null } });
+  got = await deliver(parent.secret, { id: `ev2-${tag}`, type: "post.published", data: { postId: leg.providerPostId, accountId: leg.accountId, platformPostUrl: "https://example.test/now" } });
+  check("the lender's notice settles the borrower's leg", (await read(p1)).targets.find((t) => t.provider === "linkedin")!.platformPostUrl === "https://example.test/now", got);
+  const own = p.targets.find((t) => t.provider === "twitter")!;
+  await db.socialPostTarget.update({ where: { id: own.id }, data: { status: "pending" } });
+  got = await deliver(parent.secret, { id: `ev3-${tag}`, type: "post.failed", data: { postId: own.providerPostId, accountId: own.accountId } });
+  check("…and can't touch a leg that wasn't sent through it", got.body.ignored === "signed for another workspace" && (await read(p1)).targets.find((t) => t.provider === "twitter")!.status === "pending", got);
+
+  // ── Its state is the lender's ──
+  await syncZernioAccounts(product.id);
+  check("the borrower's own refresh leaves it connected", (await row(product.id, "pli"))!.status === "connected");
+  users.get(parent.key)!.accounts = users.get(parent.key)!.accounts.filter((a) => a.platform !== "linkedin");
+  await syncZernioAccounts(parent.id);
+  check("gone at the lender, it is disconnected at the borrower", (await row(product.id, "pli"))!.status === "disconnected");
+  sends.length = 0;
+  const p2 = await post([["linkedin", "pli"]]);
+  await publishSocialPost(p2);
+  p = await read(p2);
+  check("…and a post to it stops with the reason, unsent", p.status === "failed" && /is disconnected in Parent/.test(p.targets[0].error ?? "") && sends.length === 0, p.targets[0]);
+  users.get(parent.key)!.accounts.push({ _id: `pli-${tag}`, platform: "linkedin", username: "pli", displayName: "Parent linkedin", isActive: true, profileId: parent.profile });
+  await db.socialPostTarget.updateMany({ where: { postId: p2 }, data: { retryOnReconnectAt: new Date(), retryOnReconnectBy: boss } });
+  await syncZernioAccounts(parent.id);
+  check("back at the lender, it is back here", (await row(product.id, "pli"))!.status === "connected");
+  check("…and the leg that waited for it went", (await read(p2)).status === "posted", await read(p2));
+
+  // ── A deleted lender ──
+  await softDeleteWorkspace(parent.id, boss);
+  check("a deleted lender's account reads as disconnected", (await row(product.id, "pli"))!.status === "disconnected");
+  const p3 = await post([["linkedin", "pli"]]);
+  sends.length = 0;
+  await publishSocialPost(p3);
+  check("…and nothing is sent through it", sends.length === 0 && /was deleted/.test((await read(p3)).targets[0].error ?? ""), (await read(p3)).targets[0]);
+  await restoreWorkspace(parent.id);
+  check("restored, it works again", (await row(product.id, "pli"))!.status === "connected");
+
+  // ── Ending it ──
+  await post([["linkedin", "pli"]], "scheduled");
+  let e = await S.stopAccountShare({ rowId: lent.id, workspaceId: third.id, actorId: boss });
+  check("a third workspace can't end it", !e.ok);
+  e = await S.stopAccountShare({ rowId: lent.id, workspaceId: parent.id, actorId: half });
+  check("the giving side can, and hears what was still due", e.ok && e.side === "giver" && e.ahead === 1, e);
+  lent = (await row(product.id, "pli"))!;
+  check("the row stays for the record, disconnected", lent.status === "disconnected" && !!lent.shareEndedAt);
+  const taken = await db.auditLog.findFirst({ where: { workspaceId: product.id, action: "social_account.share_stopped" }, select: { actorId: true } });
+  const given = await db.auditLog.findFirst({ where: { workspaceId: parent.id, action: "social_account.share_stopped" }, select: { actorId: true } });
+  check("both logs say who, where they are a member", given?.actorId === half && taken?.actorId === half, { given, taken });
+  sends.length = 0;
+  const p4 = await post([["linkedin", "pli"], ["twitter", "xtw"]]);
+  await publishSocialPost(p4);
+  p = await read(p4);
+  check("a post after that reaches only the own account", p.status === "partial" && /no longer shares/.test(p.targets.find((t) => t.provider === "linkedin")!.error ?? "") && sends.length === 1 && sends[0].key === product.key, { p, sends });
+  await syncZernioAccounts(parent.id);
+  check("the lender's refresh doesn't bring it back", (await row(product.id, "pli"))!.status === "disconnected");
+  invalidateSettingsCache();
+  await db.socialPostTarget.updateMany({ where: { id: leg.id }, data: { status: "pending", platformPostUrl: null } });
+  await deliver(parent.secret, { id: `ev4-${tag}`, type: "post.published", data: { postId: leg.providerPostId, accountId: leg.accountId } });
+  check("what was sent before is still settled after", (await read(p1)).targets.find((t) => t.provider === "linkedin")!.status === "posted");
+
+  // ── Again, and removed ──
+  r = await share([li.id, fb.id], boss, true);
+  lent = (await row(product.id, "pli"))!;
+  check("it can be shared again, two at a time", r.ok && r.shared.length === 2 && lent.status === "connected" && !lent.shareEndedAt && lent.sharedForAuto, r);
+  const entry = (DELETABLE as Record<string, { remove: (id: string, ws: string, by: string) => Promise<unknown> }> | undefined)?.zernioAccount;
+  if (entry) await entry.remove(fb.id, parent.id, boss); else { await S.endSharesOfAccount(parent.id, fb.accountId, boss); await db.zernioAccount.delete({ where: { id: fb.id } }); }
+  const gone = (await row(product.id, "pfb"))!;
+  check("removing the account ends its shares", gone.status === "disconnected" && !!gone.shareEndedAt && !(await row(parent.id, "pfb")), gone);
+
+  // ── Its own after all ──
+  users.get(product.key)!.accounts.push({ _id: `pli-${tag}`, platform: "linkedin", username: "pli", displayName: "Own now", isActive: true, profileId: product.profile });
+  await syncZernioAccounts(product.id);
+  lent = (await row(product.id, "pli"))!;
+  check("connected by the workspace itself, it becomes its own", lent.sharedFromId === null && lent.status === "connected" && lent.displayName === "Own now", lent);
+  await syncZernioAccounts(parent.id);
+  check("…and the former lender's refresh leaves it alone", (await row(product.id, "pli"))!.displayName === "Own now");
+  r = await share([li.id]);
+  check("…and it isn't lent over an own connection", r.ok && !r.shared.length && /its own connection/.test(r.skipped[0] ?? ""), r);
+} finally {
+  for (const id of wsIds) await db.workspace.delete({ where: { id } }).catch((e) => console.error("cleanup:", e instanceof Error ? e.message : e));
+  for (const id of userIds) await db.user.delete({ where: { id } }).catch(() => null);
+  await db.$disconnect();
+}
+console.log(`${pass} passed, ${bad} failed`);
+process.exit(bad ? 1 : 0);

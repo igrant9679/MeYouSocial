@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { OWN } from "@/lib/social/account-shares";
 import { answeredReviews, threadLink, untoldReviews } from "@/lib/social/message-notices";
 import { listInboxReviews } from "@/lib/zernio/inbox";
 import { reviewPreview } from "@/lib/zernio/notices";
@@ -35,7 +36,7 @@ const REVIEWED = ["facebook", "googlebusiness"];
 
 export async function watchReviews(now = new Date(), read: typeof listInboxReviews = listInboxReviews): Promise<number> {
   const accounts = await db.zernioAccount.findMany({
-    where: { status: "connected", platform: { in: REVIEWED, mode: "insensitive" }, workspace: { deletedAt: null, zernioProfileId: { not: null } } },
+    where: { ...OWN, status: "connected", platform: { in: REVIEWED, mode: "insensitive" }, workspace: { deletedAt: null, zernioProfileId: { not: null } } },
     select: { workspaceId: true, accountId: true, workspace: { select: { zernioProfileId: true } } },
   });
   const byWorkspace = new Map<string, { profileId: string; ids: Set<string> }>();

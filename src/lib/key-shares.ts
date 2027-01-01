@@ -189,7 +189,7 @@ export async function shareKey(p: { fromWorkspaceId: string; toWorkspaceId: stri
  * they belong there too, otherwise nobody — a workspace's log never names a
  * person who isn't one of its members.
  */
-async function actorIn(workspaceId: string, actorId: string | null): Promise<string | null> {
+export async function actorIn(workspaceId: string, actorId: string | null): Promise<string | null> {
   if (!actorId) return null;
   const m = await db.membership.findUnique({ where: { userId_workspaceId: { userId: actorId, workspaceId } }, select: { status: true } });
   return m?.status === "active" ? actorId : null;

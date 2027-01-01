@@ -98,7 +98,7 @@ function mediaWords(items: PreviewMedia[]): string {
 }
 
 /** `handle` is the account's username on the network, for "Preview as posted". */
-export type ComposerAccount = { id: string; provider: string; name: string | null; handle?: string | null };
+export type ComposerAccount = { id: string; provider: string; name: string | null; handle?: string | null; /** The workspace that lends it, when it isn't this one's own. */ from?: string | null };
 /** A published article "Add link" can put in the post. */
 export type ComposerArticle = { title: string; url: string };
 
@@ -274,7 +274,7 @@ function ComposerForm({
   // second implementation would drift from the composer's per-network rules.
   const editing = Boolean(initial);
   const [selected, setSelected] = useState<Set<string>>(
-    new Set(initial ? initial.accountIds : seed?.accountIds ? seed.accountIds : defaultAccountIds.length ? defaultAccountIds : accounts.length === 1 ? [accounts[0].id] : []),
+    new Set(initial ? initial.accountIds : seed?.accountIds ? seed.accountIds : defaultAccountIds.length ? defaultAccountIds : accounts.length === 1 && !accounts[0].from ? [accounts[0].id] : []),
   );
   // "Make this my default": saved without leaving the page, so the post being written survives.
   const [defaultNote, setDefaultNote] = useState<string | null>(null);
@@ -944,6 +944,7 @@ function ComposerForm({
                 <span className="w-2 h-2 rounded-full" style={{ background: net?.color ?? "var(--mute)" }} />
                 {net?.label ?? a.provider}
                 <span className="text-[var(--mute)] font-normal truncate max-w-[140px]">{a.name}</span>
+                {a.from && <span className="text-micro font-normal px-1 py-0.5 rounded" style={{ background: "var(--panel)", color: "var(--slate)" }} title={`${a.from} shares this account: the post goes out as theirs, and comments are answered there`} data-lent>from {a.from}</span>}
               </label>
             );
           })}

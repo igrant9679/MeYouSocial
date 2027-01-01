@@ -1,6 +1,7 @@
 import { approvalsHref } from "@/lib/social/approvals-view";
 import { holdNew, withinRules } from "@/lib/social/brand-hold";
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { readJson } from "@/lib/db/json";
 import { writeAudit } from "@/lib/governance";
@@ -56,7 +57,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
   });
   if (thisWeek >= target) return false;
 
-  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected" } });
+  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE } });
   // Text-capable accounts, plus Instagram and Pinterest when a picture is coming (lib/social/picture-networks.ts).
   const targets = engineTargets(accounts, await pictureWillCome(workspaceId));
   if (targets.length === 0) return false;

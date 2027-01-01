@@ -1,5 +1,6 @@
 import { bodyHash } from "@/lib/blog-gates";
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { writeAudit } from "@/lib/governance";
 import { drawable } from "@/lib/images/social-frame";
 import { drawSlide, slidesPdf, type SlideBrand } from "@/lib/images/slides";
@@ -160,7 +161,7 @@ export async function draftFromSlides(workspaceId: string, postId: string, at: s
   const there = await db.socialPost.findUnique({ where, select: { id: true } });
   if (there) return { ok: true, id: there.id, already: true, said: "These slides are already in this post." };
 
-  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected" }, orderBy: { createdAt: "asc" }, select: { accountId: true, platform: true, displayName: true, username: true } });
+  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE }, orderBy: { createdAt: "asc" }, select: { accountId: true, platform: true, displayName: true, username: true } });
   const { legs, leftOut } = slideLegs(accounts, s.slides.length);
   if (!legs.length) {
     return { ok: false, message: accounts.length ? "None of the connected accounts takes this many pictures in a post. Download the PDF, or connect LinkedIn, Instagram, Facebook or Threads." : "No social account is connected yet, so there is nowhere to post these. Connect one under Settings → Connections, or download the PDF." };

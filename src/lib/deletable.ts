@@ -1,5 +1,6 @@
 import { contextName } from "@/lib/chat-attach";
 import { db } from "@/lib/db";
+import { OWN } from "@/lib/social/account-shares";
 import type { Role } from "@prisma/client";
 import { withdrawInvitationsFor } from "@/lib/invitations";
 import { DELETABLE_POST_STATUSES } from "@/lib/social/post-lists";
@@ -481,7 +482,15 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
     role: "ADMIN",
     find: (id, workspaceId) => db.zernioAccount.findFirst({ where: { id, workspaceId }, select: { id: true, platform: true } })
       .then((r) => (r ? { id: r.id, name: r.platform } : null)),
-    async remove(id, workspaceId) { await db.zernioAccount.deleteMany({ where: { id, workspaceId } }); },
+    async remove(id, workspaceId, actorId) {
+      const row = await db.zernioAccount.findFirst({ where: { id, workspaceId }, select: { accountId: true, sharedFromId: true, shareEndedAt: true } });
+      if (!row) return;
+      // Its shares end with it, and both sides hear: a lent account's pointer doesn't outlive the account.
+      const { endSharesOfAccount, stopAccountShare } = await import("@/lib/social/account-shares");
+      if (row.sharedFromId && !row.shareEndedAt) await stopAccountShare({ rowId: id, workspaceId, actorId });
+      if (!row.sharedFromId) await endSharesOfAccount(workspaceId, row.accountId, actorId);
+      await db.zernioAccount.deleteMany({ where: { id, workspaceId } });
+    },
     revalidate: ["/admin/connections", "/social"],
   },
 
@@ -513,7 +522,7 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
       const { postId, commentId, accountId } = parts;
       // THE TENANT CHECK. Everything below is reachable by the shared API key.
       const account = await db.zernioAccount.findFirst({
-        where: { workspaceId, accountId, status: "connected" },
+        where: { workspaceId, accountId, status: "connected", ...OWN },
         select: { id: true },
       });
       if (!account) return null;
@@ -532,7 +541,7 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
       if (!parts) throw new Error("That comment reference isn't valid.");
       const { postId, commentId, accountId } = parts;
       const account = await db.zernioAccount.findFirst({
-        where: { workspaceId, accountId, status: "connected" },
+        where: { workspaceId, accountId, status: "connected", ...OWN },
         select: { id: true },
       });
       if (!account) throw new Error("That account isn't connected to this workspace.");

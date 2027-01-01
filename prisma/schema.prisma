@@ -71,6 +71,7 @@ model Workspace {
   settings        WorkspaceSetting[]
   keySharesGiven  KeyShare[]         @relation("KeySharesGiven")
   keySharesTaken  KeyShare[]         @relation("KeySharesTaken")
+  accountsLent    ZernioAccount[]    @relation("AccountsLent")
   unipileAccounts UnipileAccount[]
   zernioAccounts  ZernioAccount[]
   socialPosts     SocialPost[]
@@ -2625,11 +2626,25 @@ model ZernioAccount {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  // ── Lent by another workspace (2026-12-31, lib/social/account-shares.ts) ──
+  // Set = this row isn't a connection of its own: it points at the account of the
+  // same `accountId` in the workspace that lends it, whose state it mirrors. Posts go
+  // out through the lender's connection; its comments and messages stay there.
+  sharedFromId  String?
+  sharedById    String?
+  sharedAt      DateTime?
+  /** The share ended: the row stays for the record and can't be posted to. */
+  shareEndedAt  DateTime?
+  /** Posts Publisher writes by itself may go to it too, not only those a person picks it for. */
+  sharedForAuto Boolean   @default(false)
+
   followers FollowerReading[]
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sharedFrom Workspace? @relation("AccountsLent", fields: [sharedFromId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, accountId])
   @@index([workspaceId, platform])
+  @@index([sharedFromId])
 }
 
 // How many followers an account had on a day (2026-12-28), as its network told Zernio, which counts once a day. A count
@@ -2970,6 +2985,9 @@ model SocialPostTarget {
   // key and time. Written before the request, so a repeat of a send that got no
   // answer goes out under the same key, on the same version.
   sendAttempt     String?
+  // The workspace whose Zernio connection it was sent through, when that isn't the post's own: an account another
+  // workspace lends (ZernioAccount.sharedFromId). What Zernio says of it is read there, also after the share ended.
+  sentVia         String?
 
   post      SocialPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
   snapshots SocialSnapshot[]

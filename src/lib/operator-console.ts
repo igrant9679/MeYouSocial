@@ -50,7 +50,7 @@ export async function consoleRow(ws: { id: string; name: string }, now = Date.no
     readSyncStatus(ws.id).catch(() => ({})),
     lastProbe(ws.id).catch(() => null),
     connectionRows(ws.id).catch(() => []),
-    db.zernioAccount.findMany({ where: { workspaceId: ws.id, status: { not: "connected" } }, select: { platform: true, username: true, status: true } }).catch(() => []),
+    db.zernioAccount.findMany({ where: { workspaceId: ws.id, shareEndedAt: null, status: { not: "connected" } }, select: { platform: true, username: true, status: true } }).catch(() => []),
     db.notification.findMany({ where: { workspaceId: ws.id, kind: { in: ["publish_failed", "account_broken"] }, createdAt: { gte: since } }, select: { title: true }, distinct: ["title"], take: 5 }),
   ]);
 

@@ -45,6 +45,16 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-account-shares",
+    on: ["/setup/connections"],
+    date: "2026-12-31",
+    title: "Workspaces can share social accounts",
+    body: "For products or subsidiaries of one company: an admin of both workspaces can let the other one post to a connected account, without signing in again. Comments and messages stay with the workspace that owns the account.",
+    href: "/admin/connections#shared-accounts",
+    cta: "Open Connections",
+    admin: true,
+  },
+  {
     id: "2026-12-31-engage-new-comment",
     on: ["/social/engage"],
     date: "2026-12-31",

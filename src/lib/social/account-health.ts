@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { OWN, borrowersOf } from "@/lib/social/account-shares";
 import { notify } from "@/lib/notify";
 import { networkFor } from "@/lib/social/networks";
 import { troubleWith } from "@/lib/social/overview";
@@ -40,6 +41,17 @@ const SELECT = {
   intentionalDisconnectAt: true, tokenExpiresAt: true,
 } as const;
 
+/** An account that just went into trouble, and what is scheduled against it in the next 7 days. */
+type Broke = { accountId: string; label: string; reason: string; scheduledAhead: number };
+
+const aheadFor = (workspaceId: string, accountId: string, from: Date, to: Date) => db.socialPostTarget.count({
+  where: { accountId, status: { not: "posted" }, post: { workspaceId, status: "scheduled", scheduledAt: { gte: from, lte: to } } },
+});
+
+const atRiskLine = (n: number) => (n > 0
+  ? ` ${n} scheduled post leg${n === 1 ? "" : "s"} in the next 7 days will fail until it's reconnected.`
+  : " Nothing is scheduled against it yet.");
+
 function isBroken(a: Snapshot): boolean {
   return troubleWith(a)?.severity === "warn";
 }
@@ -53,7 +65,7 @@ function isBroken(a: Snapshot): boolean {
  */
 export async function checkWorkspaceAccountHealth(
   workspaceId: string,
-): Promise<{ checked: number; broke: { label: string; reason: string; scheduledAhead: number }[] }> {
+): Promise<{ checked: number; broke: Broke[] }> {
   if (!(await zernioConfigured(workspaceId))) return { checked: 0, broke: [] };
 
   // ⚠ ONLY workspaces already bound to a Zernio profile. This is a health
@@ -74,7 +86,7 @@ export async function checkWorkspaceAccountHealth(
   if (!ws?.zernioProfileId) return { checked: 0, broke: [] };
 
   const before = new Map(
-    (await db.zernioAccount.findMany({ where: { workspaceId }, select: SELECT })).map((a) => [a.accountId, a]),
+    (await db.zernioAccount.findMany({ where: { workspaceId, ...OWN }, select: SELECT })).map((a) => [a.accountId, a]),
   );
 
   // The reconcile is what actually refreshes health — saveZernioAccount mirrors
@@ -82,11 +94,11 @@ export async function checkWorkspaceAccountHealth(
   const { syncZernioAccounts } = await import("@/lib/zernio/accounts");
   await syncZernioAccounts(workspaceId);
 
-  const after = await db.zernioAccount.findMany({ where: { workspaceId }, select: SELECT });
+  const after = await db.zernioAccount.findMany({ where: { workspaceId, ...OWN }, select: SELECT });
 
   const now = new Date();
   const in7 = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const broke: { label: string; reason: string; scheduledAhead: number }[] = [];
+  const broke: Broke[] = [];
 
   for (const a of after) {
     const was = before.get(a.accountId);
@@ -94,14 +106,9 @@ export async function checkWorkspaceAccountHealth(
     // been reported; repeating it every sweep is how alerts become wallpaper.
     if (!isBroken(a) || (was && isBroken(was))) continue;
 
-    const scheduledAhead = await db.socialPostTarget.count({
-      where: {
-        accountId: a.accountId,
-        status: { not: "posted" },
-        post: { workspaceId, status: "scheduled", scheduledAt: { gte: now, lte: in7 } },
-      },
-    });
+    const scheduledAhead = await aheadFor(workspaceId, a.accountId, now, in7);
     broke.push({
+      accountId: a.accountId,
       label: networkFor(a.platform)?.label ?? a.platform,
       reason: troubleWith(a)!.reason,
       scheduledAhead,
@@ -122,18 +129,26 @@ export async function sweepAccountHealth(): Promise<{ workspaces: number; alerte
     try {
       const { broke } = await checkWorkspaceAccountHealth(ws.id);
       for (const b of broke) {
-        const atRisk = b.scheduledAhead > 0
-          ? ` ${b.scheduledAhead} scheduled post leg${b.scheduledAhead === 1 ? "" : "s"} in the next 7 days will fail until it's reconnected.`
-          : " Nothing is scheduled against it yet.";
         await notify({
           workspaceId: ws.id,
           kind: "account_broken",
           title: `${b.label} can't publish`,
-          body: `${b.label} — ${b.reason}.${atRisk}`,
+          body: `${b.label} — ${b.reason}.${atRiskLine(b.scheduledAhead)}`,
           path: "/admin/connections",
           entityType: "zernioAccount",
         });
         alerted++;
+        // The workspaces that borrow it can't post to it either, and it is reconnected here, not there.
+        for (const w of await borrowersOf(ws.id, [b.accountId])) {
+          const now = new Date();
+          const ahead = await aheadFor(w.workspaceId, b.accountId, now, new Date(now.getTime() + 7 * 86_400_000));
+          await notify({
+            workspaceId: w.workspaceId, kind: "account_broken", title: `${b.label} can't publish`,
+            body: `${b.label} — ${b.reason}. ${ws.name} shares this account, so it is reconnected there.${atRiskLine(ahead)}`,
+            path: "/admin/connections", entityType: "zernioAccount",
+          });
+          alerted++;
+        }
       }
     } catch (e) {
       console.warn(`[account-health] ${ws.name}: ${e instanceof Error ? e.message : String(e)}`);

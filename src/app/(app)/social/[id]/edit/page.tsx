@@ -50,7 +50,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
     db.zernioAccount.findMany({
       where: { workspaceId: workspace.id, status: "connected" },
       orderBy: { createdAt: "asc" },
-      select: { id: true, platform: true, displayName: true, username: true, accountId: true },
+      select: { id: true, platform: true, displayName: true, username: true, sharedFrom: { select: { name: true } }, accountId: true },
     }),
     db.topic.findMany({
       where: { workspaceId: workspace.id, status: "active" },
@@ -77,6 +77,7 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
     provider: a.platform,
     name: a.displayName ?? a.username,
     handle: a.username,
+    from: a.sharedFrom?.name,
   }));
   // "Add link" and "Preview as posted" (2026-11-21).
   const extras = await composerExtras(workspace);

@@ -19,7 +19,7 @@ async function legFrom(formData: FormData, workspaceId: string) {
   const id = String(formData.get("target") ?? "");
   const leg = await db.socialPostTarget.findFirst({
     where: { id, post: { workspaceId } },
-    select: { id: true, postId: true, provider: true, status: true, post: { select: { approval: true, status: true } } },
+    select: { id: true, postId: true, provider: true, accountId: true, status: true, post: { select: { approval: true, status: true } } },
   });
   if (!leg) redirect("/social/sent?err=" + encodeURIComponent("That post isn't in this workspace."));
   return leg;
@@ -51,6 +51,8 @@ export async function reconnectAndRetryAction(formData: FormData) {
   });
   revalidatePath(`/social/${leg.postId}`);
 
+  const lender = await db.zernioAccount.findFirst({ where: { workspaceId: workspace.id, accountId: leg.accountId, sharedFromId: { not: null } }, select: { sharedFrom: { select: { name: true } } } });
+  if (lender) toPost(leg.postId, `Saved — ${lender.sharedFrom?.name ?? "another workspace"} shares this account, so it is reconnected there. This goes again by itself once it is (within a day).`, "ok");
   if (membership.role !== "ADMIN") {
     toPost(leg.postId, `Saved — it goes again by itself once an admin reconnects ${net} (within a day).`, "ok");
   }
@@ -74,11 +76,14 @@ export async function checkReconnectAction(formData: FormData) {
   if (!post) redirect("/social/sent?err=" + encodeURIComponent("That post isn't in this workspace."));
   // Re-read the accounts first — only for a workspace already bound to a
   // Zernio profile, so this can never adopt one (see account-health.ts).
-  const ws = await db.workspace.findUnique({ where: { id: workspace.id }, select: { zernioProfileId: true } });
-  if (ws?.zernioProfileId) {
-    const { syncZernioAccounts } = await import("@/lib/zernio/accounts");
-    await syncZernioAccounts(workspace.id).catch(() => null);
-  }
+  // And the workspaces that lend an account this post goes to: it is reconnected there.
+  const lenders = await db.zernioAccount.findMany({
+    where: { workspaceId: workspace.id, sharedFromId: { not: null }, shareEndedAt: null, accountId: { in: (await db.socialPostTarget.findMany({ where: { postId }, select: { accountId: true } })).map((t) => t.accountId) } },
+    select: { sharedFromId: true },
+  });
+  const bound = await db.workspace.findMany({ where: { id: { in: [workspace.id, ...lenders.map((l) => l.sharedFromId!)] }, zernioProfileId: { not: null }, deletedAt: null }, select: { id: true } });
+  const { syncZernioAccounts } = await import("@/lib/zernio/accounts");
+  for (const w of bound) await syncZernioAccounts(w.id).catch(() => null);
   const out = await retryAfterReconnect(workspace.id, { postId });
   revalidatePath(`/social/${postId}`);
   revalidatePath("/social", "layout");

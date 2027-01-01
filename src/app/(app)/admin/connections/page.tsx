@@ -2,6 +2,10 @@ import Link from "next/link";
 import { Plug, Mail, CheckCircle2, AlertTriangle, Star, Trash2, Share2, RefreshCw, KeyRound } from "lucide-react";
 import { requireRole, isPlatformOperator as isOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { accountLabel, accountsLent } from "@/lib/social/account-shares";
+import { shareTargets } from "@/lib/key-shares";
+import { formatDay } from "@/lib/zoned-dates";
+import { setAccountForAutoAction, shareAccountsAction, stopAccountShareAction } from "@/app/actions/account-shares";
 import { DeleteButton } from "@/components/DeleteButton";
 import { SubmitButton } from "@/components/SubmitButton";
 import { unipileConfigured } from "@/lib/unipile";
@@ -78,11 +82,17 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
     db.zernioAccount.findMany({
       where: { workspaceId: workspace.id },
       orderBy: [{ status: "asc" }, { platform: "asc" }, { createdAt: "asc" }],
+      include: { sharedFrom: { select: { name: true } } },
     }),
     getPublicUrl(),
     getWorkspaceSettingRaw(workspace.id, "zernio:api_key"),
     getWorkspaceSettingRaw(workspace.id, "zernio:webhook_secret"),
   ]);
+
+  const [lent, targets, zone] = await Promise.all([accountsLent(workspace.id), shareTargets(user.id, workspace.id), displayTimeZone(workspace.id)]);
+  /** The workspaces that post to one of ours, named before it is disconnected or removed. */
+  const usedBy = (accountId: string) => lent.filter((l) => l.accountId === accountId && !l.toDeleted).map((l) => l.toName);
+  const lendable = socialAccounts.filter((a) => !a.sharedFromId && a.status === "connected");
 
   const cfgRows = isPlatformOperator
     ? await db.setting.findMany({
@@ -196,7 +206,12 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                 </span>
                 <span className="text-sm font-semibold truncate">{a.displayName ?? a.username ?? "(connected account)"}</span>
                 {a.username && a.displayName && <span className="text-xs text-[var(--mute)] truncate">{a.username}</span>}
-                {!live && <span className="text-micro font-mono uppercase tracking-wider" style={{ color: "var(--rose-on)" }}>disconnected</span>}
+                {a.sharedFrom && (
+                  <span className="text-micro px-1.5 py-0.5 rounded" style={{ background: "var(--blue-soft)", color: "var(--blue-on)" }} data-lent-by>
+                    {a.shareEndedAt ? `no longer shared by ${a.sharedFrom.name}` : `shared by ${a.sharedFrom.name}`}
+                  </span>
+                )}
+                {!live && !a.shareEndedAt && <span className="text-micro font-mono uppercase tracking-wider" style={{ color: "var(--rose-on)" }}>disconnected{a.sharedFrom ? ` in ${a.sharedFrom.name}` : ""}</span>}
                 {a.isDefault && live && (
                   <span className="text-micro font-mono uppercase tracking-wider px-1.5 py-0.5 rounded flex items-center gap-1" style={{ background: "var(--green-soft)", color: "var(--green-on)" }}>
                     <Star className="w-3 h-3" /> default
@@ -206,7 +221,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                 {a.profileUrl && (
                   <a href={a.profileUrl} target="_blank" rel="noopener noreferrer" className="btn sm" title="Open the profile">View</a>
                 )}
-                {!a.isDefault && live && (
+                {!a.isDefault && live && (!a.sharedFromId || a.sharedForAuto) && (
                   <form action={setDefaultSocialAccountAction}>
                     <input type="hidden" name="id" value={a.id} />
                     <button className="btn sm" title="Post from this account by default">Make default</button>
@@ -217,26 +232,42 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                     for ever — while its tooltip claimed it forgot the account.
                     Disconnect keeps the record (and its post history); Remove
                     deletes it. */}
-                {live && (
+                {a.sharedFromId && !a.shareEndedAt && (
+                  <>
+                    <form action={setAccountForAutoAction}>
+                      <input type="hidden" name="row" value={a.id} />
+                      <input type="hidden" name="on" value={a.sharedForAuto ? "0" : "1"} />
+                      <SubmitButton className="btn sm" pendingText="…" title={a.sharedForAuto ? "Publisher may pick this account for posts it writes here. Press so that only people can." : "Only people pick this account now. Press so that Publisher may pick it for posts it writes here."}>
+                        {a.sharedForAuto ? "Let only people pick it" : "Let Publisher pick it too"}
+                      </SubmitButton>
+                    </form>
+                    <form action={stopAccountShareAction}>
+                      <input type="hidden" name="row" value={a.id} />
+                      <SubmitButton className="btn sm" pendingText="…" title="This workspace can no longer post to it. What it sent stays.">Stop using it</SubmitButton>
+                    </form>
+                  </>
+                )}
+                {live && !a.sharedFromId && (
                   <form action={disconnectSocialAccountAction}>
                     <input type="hidden" name="id" value={a.id} />
-                    <button className="btn sm" title="Mark as disconnected — keeps the record. Revoke access in Zernio too.">Disconnect</button>
+                    <button className="btn sm" title={`Mark as disconnected — keeps the record. Revoke access in Zernio too.${usedBy(a.accountId).length ? ` ${usedBy(a.accountId).join(", ")} can't post to it either until it is connected again.` : ""}`}>Disconnect</button>
                   </form>
                 )}
-                <DeleteButton
+                {(!a.sharedFromId || a.shareEndedAt) && <DeleteButton
                   kind="zernioAccount"
                   id={a.id}
                   name={a.displayName ?? a.username ?? a.platform}
                   returnTo="/admin/connections"
                   label="Remove"
-                />
+                  warning={usedBy(a.accountId).length ? `${usedBy(a.accountId).join(", ")} can no longer post to it either.` : undefined}
+                />}
               </li>
             );
           })}
         </ul>
       )}
 
-      <div className="flex flex-wrap gap-2 mb-8">
+      <div className="flex flex-wrap gap-2 mb-4">
         {ZERNIO_PLATFORMS.map((p) => (
           <form key={p.slug} action={connectSocialAccountAction}>
             <input type="hidden" name="platform" value={p.slug} />
@@ -246,6 +277,64 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           </form>
         ))}
       </div>
+
+      {/* ── Accounts other workspaces may post to (lib/social/account-shares.ts) ── */}
+      <section id="shared-accounts" className="card mb-8 scroll-mt-20 text-xs flex flex-col gap-3" data-shared-accounts>
+        <div>
+          <b className="text-sm">Share accounts with another workspace</b>
+          <p className="text-[var(--mute)] m-0 mt-0.5 leading-relaxed">
+            For products or subsidiaries of the same company. People in the other workspace can then post to the accounts
+            you tick, under that workspace&apos;s own approval rules. Nobody signs in again. Comments, messages and
+            reviews stay here, and only this workspace can reconnect or remove the account.
+          </p>
+        </div>
+        {lent.length > 0 && (
+          <ul className="m-0 p-0 flex flex-col gap-1.5">
+            {lent.map((l) => (
+              <li key={l.rowId} className="list-none flex items-center gap-2 flex-wrap" data-lent-to={l.toWorkspaceId}>
+                <span><b>{l.label}</b> → {l.toName}{l.toDeleted ? " (deleted, so not using it)" : ""}</span>
+                <span className="text-[var(--mute)]">{l.at ? `since ${formatDay(l.at, zone)}, ` : ""}{l.auto ? "for people and Publisher's own posts" : "when a person picks it"}</span>
+                <span className="flex-1" />
+                <form action={stopAccountShareAction}>
+                  <input type="hidden" name="row" value={l.rowId} />
+                  <SubmitButton className="btn sm" pendingText="…">Stop sharing</SubmitButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        {lendable.length === 0 ? (
+          <p className="text-[var(--mute)] m-0">This workspace has no connected account of its own to share. One it borrows can&apos;t be passed on.</p>
+        ) : targets.length === 0 ? (
+          <p className="text-[var(--mute)] m-0">An account can be shared only with another workspace where you are an admin too, and you aren&apos;t an admin of any other.</p>
+        ) : (
+          <form action={shareAccountsAction} className="flex flex-col gap-2.5 pt-2 border-t border-[var(--line)]">
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="font-semibold mb-1">Accounts</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {lendable.map((a) => (
+                  <label key={a.id} className="inline-flex items-center gap-1.5 cursor-pointer min-h-9">
+                    <input type="checkbox" name="account" value={a.id} /> {accountLabel(a)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer min-h-9">
+              <input type="checkbox" name="auto" /> Publisher may also pick them there for posts it writes itself
+            </label>
+            <div className="flex items-end gap-2 flex-wrap">
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[var(--mute)]">Share with</span>
+                <select name="to" required defaultValue={targets.length === 1 ? targets[0].id : ""} className="text-sm">
+                  {targets.length > 1 && <option value="" disabled>Choose a workspace</option>}
+                  {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              <SubmitButton className="btn sm" pendingText="Sharing…">Share accounts</SubmitButton>
+            </div>
+          </form>
+        )}
+      </section>
 
       {/* ── Email (Unipile) ─────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 mb-2 flex-wrap">

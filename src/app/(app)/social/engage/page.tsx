@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { MessagesSquare, ExternalLink, AlertTriangle, ChevronDown } from "lucide-react";
 import { requireRole, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { OWN, accountLabel } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { networkFor } from "@/lib/social/networks";
 import { lastArrivals, stillStands } from "@/lib/social/item-state";
@@ -124,8 +125,13 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
   }
 
   const accounts = await db.zernioAccount.findMany({
-    where: { workspaceId: workspace.id, status: "connected" },
+    where: { workspaceId: workspace.id, status: "connected", ...OWN },
     select: { platform: true },
+  });
+  // What people write to an account another workspace lends is answered there, so it is said here rather than left out.
+  const borrowed = await db.zernioAccount.findMany({
+    where: { workspaceId: workspace.id, sharedFromId: { not: null }, shareEndedAt: null },
+    select: { platform: true, displayName: true, username: true, sharedFrom: { select: { name: true } } }, orderBy: { createdAt: "asc" },
   });
   const nets: NetInfo[] = [...new Set(accounts.map((a) => a.platform.toLowerCase()))].map((p) => {
     const s = inboxSupportFor(p);
@@ -302,6 +308,11 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
             The comments on {netLabel(f.platform)}{f.name ? ` (${f.name})` : ""} couldn&apos;t be read this time, so none of them are in this list: {f.error}
           </span>
         ))}
+        {borrowed.length > 0 && (
+          <span data-borrowed>
+            Not in this list: {borrowed.map((b) => `${accountLabel(b)}, answered in ${b.sharedFrom?.name ?? "the workspace that shares it"}`).join("; ")}.
+          </span>
+        )}
         {failed.map(([name, l]) => (
           <span key={name} style={{ color: "var(--amber-on)" }}>Couldn&apos;t read {name}: {(l.error ?? "").slice(0, 200)}</span>
         ))}

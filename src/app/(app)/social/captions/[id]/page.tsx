@@ -33,7 +33,7 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
   const items = readJson<BatchItem[]>(batch.items, []);
   const [tz, accounts, used, videos] = await Promise.all([
     getPostingTimeZone(workspace.id),
-    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected" }, orderBy: { createdAt: "asc" }, select: { id: true, platform: true, displayName: true, username: true } }),
+    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected" }, orderBy: { createdAt: "asc" }, select: { id: true, platform: true, displayName: true, username: true, sharedForAuto: true, sharedFrom: { select: { name: true } } } }),
     db.socialPost.findMany({ where: { workspaceId: workspace.id, category: { not: null } }, distinct: ["category"], select: { category: true } }),
     videosAmong(workspace.id, items.flatMap((it) => (it.mediaKey ? [it.mediaKey] : []))),
   ]);
@@ -148,10 +148,10 @@ export default async function CaptionBatchPage({ params, searchParams }: { param
               {accounts.length === 0 && <span className="text-[var(--mute)]">No connected accounts — you can still save these as drafts.</span>}
               {accounts.map((a) => (
                 <label key={a.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--line-2)] cursor-pointer">
-                  <input type="checkbox" name="accountIds" value={a.id} defaultChecked />
+                  <input type="checkbox" name="accountIds" value={a.id} defaultChecked={!a.sharedFrom || a.sharedForAuto} />
                   <span className="w-1.5 h-1.5 rounded-full" style={{ background: networkFor(a.platform)?.color ?? "var(--mute)" }} />
                   {networkFor(a.platform)?.label ?? a.platform}
-                  <span className="text-[var(--mute)]">{a.displayName ?? a.username}</span>
+                  <span className="text-[var(--mute)]">{a.displayName ?? a.username}{a.sharedFrom ? ` · from ${a.sharedFrom.name}` : ""}</span>
                 </label>
               ))}
               <span className="flex-1" />

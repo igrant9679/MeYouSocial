@@ -66,9 +66,11 @@ export default async function SocialPostPage({ params, searchParams }: { params:
   const accounts = new Map(
     (await db.zernioAccount.findMany({
       where: { workspaceId: workspace.id, accountId: { in: post.targets.map((t) => t.accountId) } },
-      select: { accountId: true, status: true, needsReconnection: true, platformStatus: true, platformStatusReason: true, intentionalDisconnectAt: true, tokenExpiresAt: true },
+      select: { accountId: true, status: true, needsReconnection: true, platformStatus: true, platformStatusReason: true, intentionalDisconnectAt: true, tokenExpiresAt: true, shareEndedAt: true, sharedFrom: { select: { name: true } } },
     })).map((a) => [a.accountId, a]),
   );
+  /** The workspace that lends the account of a leg, if one does. */
+  const lentBy = (accountId: string) => accounts.get(accountId)?.sharedFrom?.name ?? null;
   const admin = membership.role === "ADMIN";
   const cutoff = retryCutoff();
   const waitingOn = (t: { status: string; retryOnReconnectAt: Date | null }) => t.status === "failed" && !!t.retryOnReconnectAt && t.retryOnReconnectAt >= cutoff;
@@ -250,17 +252,17 @@ export default async function SocialPostPage({ params, searchParams }: { params:
                       </>
                     )}
                   </div>
-                ) : editor && needsReconnect(t, accounts.get(t.accountId)) ? (
+                ) : editor && !accounts.get(t.accountId)?.shareEndedAt && needsReconnect(t, accounts.get(t.accountId)) ? (
                   <form action={reconnectAndRetryAction} className="mt-2 flex items-center gap-2 flex-wrap" data-reconnect-retry>
                     <input type="hidden" name="target" value={t.id} />
                     <SubmitButton
                       className="btn sm"
                       pendingText="Opening…"
-                      title={admin ? `Connect ${net?.label ?? t.provider} again; this goes out by itself once it's back` : "An admin reconnects accounts — this goes out by itself once they do"}
+                      title={lentBy(t.accountId) ? `An admin of ${lentBy(t.accountId)} reconnects it there; this goes out by itself once they do` : admin ? `Connect ${net?.label ?? t.provider} again; this goes out by itself once it's back` : "An admin reconnects accounts — this goes out by itself once they do"}
                     >
-                      <Link2 className="w-3 h-3" /> {admin ? "Reconnect and retry" : "Retry when reconnected"}
+                      <Link2 className="w-3 h-3" /> {admin && !lentBy(t.accountId) ? "Reconnect and retry" : "Retry when reconnected"}
                     </SubmitButton>
-                    <span className="text-[var(--mute)]">{net?.label ?? t.provider} lost access{admin ? "" : " — an admin can reconnect it"}.</span>
+                    <span className="text-[var(--mute)]">{net?.label ?? t.provider} lost access{lentBy(t.accountId) ? `: ${lentBy(t.accountId)} shares this account, and it is reconnected there` : admin ? "" : " — an admin can reconnect it"}.</span>
                   </form>
                 ) : null}
                 {t.text && <p className="m-0 mt-1.5 text-[var(--slate)] whitespace-pre-wrap"><span className="text-[var(--mute)]">Own text: </span>{t.text}</p>}

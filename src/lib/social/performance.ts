@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getZernioConfig, listZernioAnalytics, type ZernioAnalyticsRow } from "@/lib/zernio";
 import { writeAudit } from "@/lib/governance";
+import { sentThrough } from "@/lib/social/account-shares";
 import { engagementOf, fromZernioMetrics, hasAnyStat, EMPTY_STATS, type SocialStats } from "@/lib/social/stats";
 
 /**
@@ -64,14 +65,15 @@ export async function syncWorkspaceSocialPerformance(
   lookbackDays = DEFAULT_LOOKBACK_DAYS,
 ): Promise<SocialSyncOutcome> {
   const cfg = await getZernioConfig(workspaceId);
-  if (!cfg) {
+  const lent = await db.zernioAccount.count({ where: { workspaceId, sharedFromId: { not: null } } });
+  if (!cfg && !lent) {
     return {
       ok: true, skipped: true, targetsPolled: 0, rowsWritten: 0, failures: 0,
       message: "Zernio isn't configured, so there's nothing to pull. Add the API key under Settings → Connections.",
     };
   }
   const ws = await db.workspace.findUnique({ where: { id: workspaceId }, select: { zernioProfileId: true } });
-  if (!ws?.zernioProfileId) {
+  if (!ws?.zernioProfileId && !lent) {
     return {
       ok: true, skipped: true, targetsPolled: 0, rowsWritten: 0, failures: 0,
       message: "This workspace has no Zernio profile yet — connect a social account first.",
@@ -82,7 +84,7 @@ export async function syncWorkspaceSocialPerformance(
   // Our targets, keyed by the Zernio post id + account they were sent as.
   const targets = await db.socialPostTarget.findMany({
     where: { status: "posted", providerPostId: { not: null }, postedAt: { gte: since }, post: { workspaceId } },
-    select: { id: true, providerPostId: true, accountId: true, provider: true },
+    select: { id: true, providerPostId: true, accountId: true, provider: true, sentVia: true },
   });
   if (targets.length === 0) {
     return {
@@ -102,16 +104,21 @@ export async function syncWorkspaceSocialPerformance(
   let lastError = "";
 
   let rows: ZernioAnalyticsRow[] = [];
-  try {
-    const read = await listZernioAnalytics({ profileId: ws.zernioProfileId, fromDate: since, max: MAX_ROWS, workspaceId });
-    rows = read.rows;
-    if (read.error) {
+  // One read per connection: posts to an account another workspace lends are in that workspace's profile.
+  for (const via of new Set(targets.map((t) => sentThrough(t, workspaceId)))) {
+    try {
+      const profileId = via === workspaceId ? ws?.zernioProfileId : (await db.workspace.findUnique({ where: { id: via }, select: { zernioProfileId: true } }))?.zernioProfileId;
+      if (!profileId) continue;
+      const read = await listZernioAnalytics({ profileId, fromDate: since, max: MAX_ROWS, workspaceId: via });
+      rows = rows.concat(read.rows);
+      if (read.error) {
+        failures++;
+        lastError = read.error;
+      }
+    } catch (e) {
       failures++;
-      lastError = read.error;
+      lastError = e instanceof Error ? e.message : String(e);
     }
-  } catch (e) {
-    failures++;
-    lastError = e instanceof Error ? e.message : String(e);
   }
 
   for (const row of rows) {
@@ -172,7 +179,7 @@ export async function syncWorkspaceSocialPerformance(
  *  config check (inside syncWorkspaceSocialPerformance) decides. */
 export async function syncAllWorkspacesSocialPerformance(): Promise<{ workspaces: number; rowsWritten: number }> {
   const workspaces = await db.workspace.findMany({
-    where: { zernioProfileId: { not: null }, deletedAt: null },
+    where: { deletedAt: null, OR: [{ zernioProfileId: { not: null } }, { zernioAccounts: { some: { sharedFromId: { not: null } } } }] },
     select: { id: true },
   });
   let rowsWritten = 0;

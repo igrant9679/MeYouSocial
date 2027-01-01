@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
+import { OWN, refreshLent, sentThrough } from "@/lib/social/account-shares";
 import { verifyZernioSignature } from "@/lib/zernio";
 import { CONVERSATION_STARTED, arrivalOfV1, isV2Notice, reviewPreview } from "@/lib/zernio/notices";
 import { accountCameBack, handleV2Notice, heardOnV2, oncePerEvent, recordInbox, rollUpAfterNotice } from "@/lib/zernio/notices-apply";
@@ -112,9 +113,10 @@ export async function POST(req: NextRequest) {
 
     if (type === "account.disconnected") {
       await db.zernioAccount.updateMany({
-        where: { workspaceId: workspace.id, accountId },
+        where: { workspaceId: workspace.id, accountId, ...OWN },
         data: { status: "disconnected" },
       });
+      await refreshLent(workspace.id, [accountId]);
       return NextResponse.json({ ok: true });
     }
 
@@ -158,7 +160,7 @@ export async function POST(req: NextRequest) {
     const workspace =
       (profileId ? await db.workspace.findFirst({ where: { zernioProfileId: profileId }, select: { id: true } }) : null) ??
       (accountId
-        ? await db.zernioAccount.findFirst({ where: { accountId }, select: { workspaceId: true } })
+        ? await db.zernioAccount.findFirst({ where: { accountId, ...OWN }, select: { workspaceId: true } })
             .then((a) => (a ? { id: a.workspaceId } : null))
         : null);
     if (!workspace) return NextResponse.json({ ok: true, ignored: "unknown account/profile" });
@@ -228,11 +230,13 @@ export async function POST(req: NextRequest) {
     if (!postId) return NextResponse.json({ ok: true, ignored: "no post id" });
     const target = await db.socialPostTarget.findFirst({
       where: { providerPostId: postId },
-      select: { postId: true, post: { select: { workspaceId: true } } },
+      select: { postId: true, sentVia: true, post: { select: { workspaceId: true } } },
     });
     if (!target) return NextResponse.json({ ok: true, ignored: "unknown post" });
-    if (!allowed(target.post.workspaceId)) return NextResponse.json({ ok: true, ignored: "signed for another workspace" });
-    if (await heardOnV2(target.post.workspaceId, bound)) return viaV2();
+    // Sent through a lent account: the notice is signed for, and heard by, the workspace that lends it.
+    const via = sentThrough(target, target.post.workspaceId);
+    if (!allowed(via)) return NextResponse.json({ ok: true, ignored: "signed for another workspace" });
+    if (await heardOnV2(via, bound)) return viaV2();
 
     const eventId = String(event.id ?? data.eventId ?? "").slice(0, 200);
     // ⚠ IN ORDER, per leg (SOC-15): an event older than the last one applied to

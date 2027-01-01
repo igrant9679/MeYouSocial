@@ -29,10 +29,12 @@
  * Nothing here sends.
  */
 import { tellPostSettled } from "@/lib/outgoing/send";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { ZERNIO_FAILED, ZERNIO_POSTED, inFlightNote, rollUpPostStatus } from "@/lib/social/leg-outcome";
 import { MAY_HAVE_POSTED, isUnanswered, legFailure } from "@/lib/social/unknown-outcome";
+import { sentThrough } from "@/lib/social/account-shares";
 import { readAttempt, rowsForAttempt, type SendAttempt } from "@/lib/social/send-attempt";
 import { threadLeg } from "@/lib/social/publish";
 import { listZernioPosts, zernioConfigured, type ZernioListedPost } from "@/lib/zernio";
@@ -68,7 +70,7 @@ export type UnansweredOutcome = {
   detail?: string;
 };
 
-type Leg = { id: string; accountId: string; provider: string; text: string | null; options: string | null; status: string; providerPostId: string | null; error: string | null; sendAttempt: string | null };
+type Leg = { id: string; accountId: string; provider: string; text: string | null; options: string | null; status: string; providerPostId: string | null; error: string | null; sendAttempt: string | null; sentVia: string | null };
 
 const norm = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim();
 
@@ -140,6 +142,7 @@ export function outcomeForLeg(
 }
 
 type Outcome = ReturnType<typeof outcomeForLeg>;
+type PostWithLegs = Prisma.SocialPostGetPayload<{ include: { targets: true } }>;
 type Counts = { posted: number; failed: number; pending: number };
 
 /** Write what Zernio recorded for one waiting leg, unless something else settled it meanwhile. */
@@ -162,6 +165,9 @@ async function record(t: Leg, o: Outcome, postText: string, first: Date, n: Coun
   }
 }
 
+/** Legs of this workspace's posts that were sent through the same connection: what a list read there can be checked against. */
+const sentFrom = (workspaceId: string, via: string) => ({ sentVia: via === workspaceId ? null : via, post: { workspaceId } });
+
 const sentOnV2 = (t: Leg): SendAttempt | null => {
   const a = readAttempt(t.sendAttempt);
   return a?.api === "v2" ? a : null;
@@ -179,11 +185,11 @@ const STILL_ARRIVING_MS = 10 * 60_000;
  * The legs sent on version 2, looked up by this app's own post id. "Not there" is recorded only when the same question
  * finds a post this app knows it sent that way, and the send is old enough to have arrived.
  */
-async function settleByOurId(post: { id: string; workspaceId: string; text: string }, legs: { t: Leg; a: SendAttempt }[], first: Date, n: Counts): Promise<{ left: number; why?: string; error?: string; postIds: string[] }> {
+async function settleByOurId(post: { id: string; workspaceId: string; text: string }, via: string, legs: { t: Leg; a: SendAttempt }[], first: Date, n: Counts): Promise<{ left: number; why?: string; error?: string; postIds: string[] }> {
   const left: { t: Leg; a: SendAttempt }[] = [];
   const postIds = new Set<string>();
   try {
-    const rows = await v2PostsByExternalId(post.id, post.workspaceId);
+    const rows = await v2PostsByExternalId(post.id, via);
     for (const { t, a } of legs) {
       const o = forAttempt(t, a, rows);
       if (o.kind === "no_entry") { left.push({ t, a }); continue; }
@@ -192,11 +198,11 @@ async function settleByOurId(post: { id: string; workspaceId: string; text: stri
     }
     if (!left.length) return { left: 0, postIds: [...postIds] };
     const known = await db.socialPostTarget.findFirst({
-      where: { status: "posted", providerPostId: { not: null }, sendAttempt: { contains: '"api":"v2"' }, postId: { not: post.id }, post: { workspaceId: post.workspaceId } },
+      where: { status: "posted", providerPostId: { not: null }, sendAttempt: { contains: '"api":"v2"' }, postId: { not: post.id }, ...sentFrom(post.workspaceId, via) },
       orderBy: { postedAt: "desc" },
       select: { postId: true, providerPostId: true },
     });
-    const proven = known ? (await v2PostsByExternalId(known.postId, post.workspaceId)).some((r) => r.postId === known.providerPostId) : false;
+    const proven = known ? (await v2PostsByExternalId(known.postId, via)).some((r) => r.postId === known.providerPostId) : false;
     const young = left.some(({ a }) => Date.now() - Date.parse(a.at) < STILL_ARRIVING_MS);
     if (!proven || young) {
       return { left: left.length, postIds: [...postIds], why: young ? "It was sent only minutes ago, so it may still be on its way." : "This app has no other post sent this way to check Zernio's answer against." };
@@ -219,8 +225,12 @@ export async function settleBeforeResend<T extends Leg>(post: { id: string; work
   const unanswered = new Set(waiting.map((t) => t.id));
   if (!asked.length) return { send: legs, unanswered };
   const drop = new Set<string>();
-  const rows = await v2PostsByExternalId(post.id, post.workspaceId).catch(() => null);
+  // Each asked of the connection it was sent through (an account can be lent by another workspace).
+  const read = new Map<string, ZernioListedPost[] | null>();
   for (const { t, a } of asked) {
+    const via = sentThrough(t, post.workspaceId);
+    if (!read.has(via)) read.set(via, await v2PostsByExternalId(post.id, via).catch(() => null));
+    const rows = read.get(via) ?? null;
     if (!rows) {
       drop.add(t.id);
       await db.socialPostTarget.updateMany({ where: { id: t.id, status: "failed", providerPostId: null }, data: { error: `Nothing was sent again: Zernio couldn't be asked whether the last send arrived, and it ${MAY_HAVE_POSTED}. Try again in a few minutes.` } });
@@ -243,11 +253,27 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
   const none = (verdict: UnansweredVerdict, detail?: string): UnansweredOutcome => ({ postId, verdict, posted: 0, failed: 0, pending: 0, detail });
   const post = await db.socialPost.findUnique({ where: { id: postId }, include: { targets: true } });
   if (!post) return none("nothing");
-  const waiting: Leg[] = post.targets.filter(isUnanswered);
-  if (!waiting.length) return none("nothing");
+  const legs = post.targets.filter(isUnanswered);
+  if (!legs.length) return none("nothing");
+  // One look per connection: an account another workspace lends was sent to through that workspace's.
+  const out: UnansweredOutcome[] = [];
+  for (const via of new Set(legs.map((t) => sentThrough(t, post.workspaceId)))) {
+    out.push(await lookUpVia(post, legs.filter((t) => sentThrough(t, post.workspaceId) === via), via, actorId));
+  }
+  if (out.length === 1) return out[0];
+  // Several: the least certain answer is the post's, with what each look settled added up.
+  const worst = (["error", "unproven", "settled", "no_record", "nothing"] as const).find((v) => out.some((o) => o.verdict === v))!;
+  return {
+    postId, verdict: worst, posted: out.reduce((n, o) => n + o.posted, 0), failed: out.reduce((n, o) => n + o.failed, 0), pending: out.reduce((n, o) => n + o.pending, 0),
+    detail: out.find((o) => o.verdict === worst)?.detail,
+  };
+}
 
-  const ws = await db.workspace.findUnique({ where: { id: post.workspaceId }, select: { zernioProfileId: true } });
-  if (!ws?.zernioProfileId || !(await zernioConfigured(post.workspaceId))) return none("error", "Zernio isn't connected for this workspace.");
+async function lookUpVia(post: PostWithLegs, waiting: Leg[], via: string, actorId?: string | null): Promise<UnansweredOutcome> {
+  const postId = post.id;
+  const none = (verdict: UnansweredVerdict, detail?: string): UnansweredOutcome => ({ postId, verdict, posted: 0, failed: 0, pending: 0, detail });
+  const ws = await db.workspace.findUnique({ where: { id: via }, select: { zernioProfileId: true } });
+  if (!ws?.zernioProfileId || !(await zernioConfigured(via))) return none("error", "Zernio isn't connected for this workspace.");
 
   // The days the send could have reached Zernio in: from the first attempt
   // (its slot, or when a Post-now post was made) to the last write on the post.
@@ -257,7 +283,7 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
   // Sent on version 2: asked for by this app's post id. What is left below is what version 1 sent.
   const byId = waiting.flatMap((t) => { const a = sentOnV2(t); return a ? [{ t, a }] : []; });
   if (byId.length) {
-    const r = await settleByOurId(post, byId, first, n);
+    const r = await settleByOurId(post, via, byId, first, n);
     if (n.posted + n.failed + n.pending > 0) await finish(post, first, n, r.postIds, actorId);
     if (byId.length === waiting.length) {
       if (r.postIds.length) return { postId, verdict: "settled", ...n };
@@ -275,7 +301,7 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
       status: "posted",
       providerPostId: { not: null },
       postedAt: { gte: new Date(first.getTime() - CONTROL_REACH_DAYS * DAY), lte: new Date(last.getTime() + CONTROL_REACH_DAYS * DAY) },
-      post: { workspaceId: post.workspaceId },
+      ...sentFrom(post.workspaceId, via),
     },
     select: { providerPostId: true, postedAt: true, accountId: true, post: { select: { text: true } } },
     take: 200,
@@ -287,11 +313,11 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
 
   let rows: ZernioListedPost[];
   try {
-    rows = await listZernioPosts({ profileId: ws.zernioProfileId, fromDate: new Date(lo), toDate: new Date(hi), workspaceId: post.workspaceId });
+    rows = await listZernioPosts({ profileId: ws.zernioProfileId, fromDate: new Date(lo), toDate: new Date(hi), workspaceId: via });
     // A date filter that means something other than "when it went out" would
     // hide the control (and the send with it): walk back from the newest post instead.
     if (control && !readsControl(rows, control).row) {
-      const all = await listZernioPosts({ profileId: ws.zernioProfileId, workspaceId: post.workspaceId, max: 600 });
+      const all = await listZernioPosts({ profileId: ws.zernioProfileId, workspaceId: via, max: 600 });
       const merged = new Map([...rows, ...all].map((r) => [r.postId, r]));
       rows = [...merged.values()];
     }
@@ -302,7 +328,8 @@ export async function lookUpUnanswered(postId: string, actorId?: string | null):
 
   const known = new Set(
     (await db.socialPostTarget.findMany({
-      where: { providerPostId: { in: rows.map((r) => r.postId) }, post: { workspaceId: post.workspaceId } },
+      // Posts of either workspace: the lender's own stand in the same list.
+      where: { providerPostId: { in: rows.map((r) => r.postId) }, post: { workspaceId: { in: [post.workspaceId, via] } } },
       select: { providerPostId: true },
     })).map((t) => t.providerPostId!),
   );

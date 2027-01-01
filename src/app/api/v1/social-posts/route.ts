@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiCaller } from "@/lib/api-auth";
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { writeAudit } from "@/lib/governance";
 import { probeVideo, videoKind } from "@/lib/media-probe";
 import { getPublicUrl } from "@/lib/public-url";
@@ -98,7 +99,7 @@ async function storePictures(intake: Extract<Intake, { pictures: object }>, work
     (bySize[j.size] ??= []).push(stored.key);
   }
 
-  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected" }, select: { accountId: true, platform: true, displayName: true, username: true } });
+  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE }, select: { accountId: true, platform: true, displayName: true, username: true } });
   const { legs, leftOut, base } = pictureLegs(accounts, intake.pictures);
   const legKeys = Object.fromEntries(legs.map((l) => [l.accountId, bySize[l.size] ?? []]));
   return {
@@ -117,7 +118,7 @@ export async function GET(req: NextRequest) {
   const workspaceId = c.caller.workspaceId;
   const [ws, accounts] = await Promise.all([
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true } }),
-    db.zernioAccount.count({ where: { workspaceId, status: "connected" } }),
+    db.zernioAccount.count({ where: { workspaceId, status: "connected", ...PICKABLE } }),
   ]);
   return NextResponse.json({ workspace: ws?.name ?? null, accounts, approvals: `${await getPublicUrl()}/social/approvals` });
 }
@@ -164,7 +165,7 @@ export async function POST(req: NextRequest) {
       },
       select: { id: true },
     });
-    const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected" }, select: { accountId: true, platform: true, displayName: true, username: true } });
+    const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE }, select: { accountId: true, platform: true, displayName: true, username: true } });
     s = { mediaKeys: [stored.key], mediaIds: [media.id], accounts };
   }
   const accounts = s.accounts;

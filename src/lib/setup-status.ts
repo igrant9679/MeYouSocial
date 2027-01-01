@@ -68,7 +68,7 @@ export async function connectionRows(workspaceId: string): Promise<ConnRow[]> {
     getVideoProviderSetting(workspaceId).catch(() => "auto" as const),
     getSetting("tts:provider", workspaceId).catch(() => ""),
     import("@/lib/storage").then((m) => m.getStorageBackendSetting()).catch(() => "local"),
-    db.zernioAccount.count({ where: { workspaceId } }),
+    db.zernioAccount.count({ where: { workspaceId, shareEndedAt: null } }),
     db.zernioAccount.count({ where: { workspaceId, status: "connected" } }),
     db.unipileAccount.count({ where: { workspaceId, status: "connected" } }),
     db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } }),

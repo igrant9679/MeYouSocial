@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { OWN } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import { sendInboxMessage, replyOnPost, replyToInboxReview, explainInboxSendError } from "@/lib/zernio/inbox";
@@ -69,7 +70,7 @@ const DRAFT_KIND = "review";
  */
 async function requireOwnAccount(workspaceId: string, accountId: string, back: Flash) {
   const account = await db.zernioAccount.findFirst({
-    where: { workspaceId, accountId, status: "connected" },
+    where: { workspaceId, accountId, status: "connected", ...OWN },
     select: { accountId: true, platform: true, displayName: true, username: true },
   });
   if (!account) back("That account isn't connected to this workspace.");

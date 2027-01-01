@@ -149,12 +149,12 @@ export async function getSocialOverview(workspaceId: string): Promise<SocialOver
   ]);
   const [accountRows, posts, queue, zernioReady, requireApproval, legsAhead] = await Promise.all([
     db.zernioAccount.findMany({
-      where: { workspaceId },
+      where: { workspaceId, shareEndedAt: null },
       orderBy: { createdAt: "asc" },
       select: {
         id: true, accountId: true, platform: true, displayName: true, username: true, status: true,
         needsReconnection: true, platformStatus: true, platformStatusReason: true,
-        tokenExpiresAt: true, intentionalDisconnectAt: true, healthCheckedAt: true,
+        tokenExpiresAt: true, intentionalDisconnectAt: true, healthCheckedAt: true, sharedFrom: { select: { name: true } },
       },
     }),
     db.socialPost.findMany({
@@ -194,7 +194,8 @@ export async function getSocialOverview(workspaceId: string): Promise<SocialOver
       color: net?.color ?? "var(--mute)",
       status: a.status,
       scheduledAhead: perAccountAhead.get(a.accountId) ?? 0,
-      trouble: troubleWith(a),
+      // A borrowed account is reconnected in the workspace that lends it.
+      trouble: ((t) => (t && a.sharedFrom ? { ...t, reason: `${t.reason}; ${a.sharedFrom.name} shares it, so it is reconnected there` } : t))(troubleWith(a)),
       tokenExpiresAt: a.tokenExpiresAt,
       healthCheckedAt: a.healthCheckedAt,
     };
@@ -224,7 +225,7 @@ export async function getSocialOverview(workspaceId: string): Promise<SocialOver
   // ── Attention ─────────────────────────────────────────────────────────────
   const attention: AttentionItem[] = [];
 
-  if (!zernioReady) {
+  if (!zernioReady && connected.length === 0) {
     attention.push({
       kind: "zernio-missing",
       severity: "warn",

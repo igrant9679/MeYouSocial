@@ -20,26 +20,29 @@ const RECENT_DAYS = 30;
 export type FollowerSync = { ok: boolean; accounts: number; days: number; message: string };
 
 const connected = (workspaceId: string) =>
-  db.zernioAccount.findMany({ where: { workspaceId, status: "connected" }, select: { id: true, accountId: true, platform: true, username: true, displayName: true, followersReadAt: true } })
+  db.zernioAccount.findMany({ where: { workspaceId, status: "connected" }, select: { id: true, accountId: true, platform: true, username: true, displayName: true, followersReadAt: true, sharedFromId: true } })
     .then((rows) => rows.filter((a) => networkFor(a.platform)));
 
 /** Read the counts for one workspace. `force`: a person asked, so ask now. Never throws: what went wrong is the message. */
 export async function syncFollowers(workspaceId: string, opts: { force?: boolean; now?: Date } = {}): Promise<FollowerSync> {
   const now = opts.now ?? new Date();
   const nothing = { ok: true, accounts: 0, days: 0, message: "" };
-  if (!(await getZernioConfig(workspaceId))) return nothing;
   const due = (await connected(workspaceId)).filter((a) => opts.force || !a.followersReadAt || now.getTime() - a.followersReadAt.getTime() >= ASK_EVERY);
   if (!due.length) return nothing;
-  // One ask per starting day: the new accounts a year back, the others from where they were left.
-  const groups = new Map<number, typeof due>();
+  // One ask per starting day (the new accounts a year back, the others from where they were left) and per connection: an
+  // account another workspace lends is read through that workspace's.
+  const groups = new Map<string, { back: number; via: string; rows: typeof due }>();
   for (const a of due) {
     const back = a.followersReadAt ? Math.min(HISTORY_DAYS, Math.max(RECENT_DAYS, Math.ceil((now.getTime() - a.followersReadAt.getTime()) / DAY) + 3)) : HISTORY_DAYS;
-    groups.set(back, [...(groups.get(back) ?? []), a]);
+    const via = a.sharedFromId ?? workspaceId;
+    const g = groups.get(`${back}|${via}`);
+    if (g) g.rows.push(a); else groups.set(`${back}|${via}`, { back, via, rows: [a] });
   }
   let accounts = 0, days = 0;
   try {
-    for (const [back, rows] of groups) {
-      const read = await listZernioFollowers({ accountIds: rows.map((a) => a.accountId), fromDate: new Date(now.getTime() - back * DAY), toDate: now, workspaceId });
+    for (const { back, via, rows } of groups.values()) {
+      if (!(await getZernioConfig(via))) continue;
+      const read = await listZernioFollowers({ accountIds: rows.map((a) => a.accountId), fromDate: new Date(now.getTime() - back * DAY), toDate: now, workspaceId: via });
       for (const a of rows) {
         const got = read.get(a.accountId) ?? [];
         await db.$transaction([

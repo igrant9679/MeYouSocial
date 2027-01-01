@@ -47,7 +47,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
     db.keyword.count({ where: { workspaceId: ws } }),
     db.keyword.groupBy({ by: ["cluster"], where: { workspaceId: ws, cluster: { not: null } } }).then((g) => g.length),
     db.zernioAccount.count({ where: { workspaceId: ws, status: "connected" } }),
-    db.zernioAccount.count({ where: { workspaceId: ws } }),
+    db.zernioAccount.count({ where: { workspaceId: ws, shareEndedAt: null } }),
   ]);
 
   // What Elsie knows about the customer (lib/assistant/customer-brief.ts) — the same object her prompt reads,

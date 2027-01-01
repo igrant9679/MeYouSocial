@@ -3410,6 +3410,8 @@ day" still took two looks. Now the default view shows both.
 
 ## One workspace can take another's look, never its identity (2026-11-22, the owner's Demo Workspace order)
 
+> Since 2026-12-31 a **social account** can be lent for posting, by an admin of both: "A social account can be lent to another workspace".
+
 - **Why**: the owner asked that Demo Workspace "share the LSI Media Workspace's Keys/Tokens/Storage/everything even its
   branding". They were asked to choose, and chose: **look like LSI, never publish**, and copy the branding **once**.
 - **`copyBrandingFromAction`** (`actions/branding.ts`), shown on Settings → Workspace as "Copy from another of your
@@ -7133,3 +7135,25 @@ the site stayed "not on your website yet" until a person came back and pasted it
 - "An AI, a voice or a picture that refused" is said by name everywhere since the same day: `placeholderProblem(res, outcome, workspaceId)`
   takes a whole sentence as its outcome ("The script is unchanged.") and adds the reason; `failureSays` puts a provider's raw error into words,
   and calls it the key only where the answer speaks of one (ElevenLabs answers 401 for a used-up quota too).
+
+## A social account can be lent to another workspace — 2026-12-31
+
+The owner's "I also want to be able to share Connected accounts and other settings. This would be for workspaces for different
+products/or subsidiaries of the same company." This changes the 22 November decision that social accounts are never shared
+("One workspace can take another's look, never its identity"); the rest of that section stands. `lib/social/account-shares.ts`,
+`actions/account-shares.ts`, Settings → Connections `#shared-accounts`, `npm run eval:account-shares-db` (throwaway DB only).
+
+- A share is a POINTER: a `ZernioAccount` row in the borrowing workspace with `sharedFromId`. No key and no sign-in is copied.
+- Only an active ADMIN of both workspaces starts one, checked on the server; an admin on either side ends it; both logs say so
+  and both sides' other admins are told. Only a workspace's OWN account can be lent, so shares don't chain.
+- ⚠ A post goes out through the LENDER's Zernio connection (`routesFor`), looked up at every send: an ended share, a deleted
+  lender or an account disconnected there stops that leg with the reason, and the post's other legs go. One post can therefore be
+  several requests (`sendLegs`, one per connection). `SocialPostTarget.sentVia` keeps which, and everything that asks about a
+  sent leg later (reading back, notices, unanswered sends, numbers) goes through `sentThrough`, also after the share ended.
+- ⚠ What people write to the account stays with the lender. Everything that reads, answers or deletes there uses `OWN`; Engage
+  names the borrowed accounts and where they are answered.
+- ⚠ Publisher never picks a borrowed account by itself unless an admin ticked it (`sharedForAuto`): everything that chooses
+  accounts without a person uses `PICKABLE`, and Compose never pre-ticks one. A new place that picks accounts does too.
+- The borrowed row mirrors the lender's (`refreshLent`, after anything that changes the lender's). The borrower's own refresh
+  never touches it, and reconnecting happens at the lender, which then sends the borrower's waiting legs (`accountsAreBack`).
+- An ended share keeps its row, disconnected, so what was sent still reads. Connected by the workspace itself, it becomes its own.

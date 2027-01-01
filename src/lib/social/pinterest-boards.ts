@@ -33,12 +33,14 @@ export async function setUsualBoard(workspaceId: string, accountId: string, boar
 
 /** The boards of one connected Pinterest account of THIS workspace, as Pinterest names them now. */
 export async function listPinterestBoards(workspaceId: string, accountRow: string): Promise<PinterestBoard[]> {
-  const account = await db.zernioAccount.findFirst({ where: { id: accountRow, workspaceId, platform: "pinterest", status: "connected" }, select: { accountId: true } });
+  const account = await db.zernioAccount.findFirst({ where: { id: accountRow, workspaceId, platform: "pinterest", status: "connected" }, select: { accountId: true, sharedFromId: true } });
   if (!account) throw new Error("That Pinterest account isn't connected here.");
-  if (await zernioV2("reads", workspaceId)) {
-    return (await v2ListBoards(account.accountId, workspaceId)).map((b) => readBoard(b.id, b.name)).filter((b): b is PinterestBoard => b !== null);
+  // An account another workspace lends is read through that workspace's connection.
+  const via = account.sharedFromId ?? workspaceId;
+  if (await zernioV2("reads", via)) {
+    return (await v2ListBoards(account.accountId, via)).map((b) => readBoard(b.id, b.name)).filter((b): b is PinterestBoard => b !== null);
   }
-  const body = await zernioJson(`/accounts/${encodeURIComponent(account.accountId)}/pinterest-boards`, workspaceId);
+  const body = await zernioJson(`/accounts/${encodeURIComponent(account.accountId)}/pinterest-boards`, via);
   if (!body) throw new Error("Zernio didn't return this account's boards.");
   const rows = Array.isArray(body.boards) ? (body.boards as Array<Record<string, unknown>>) : [];
   return rows.map((b) => readBoard(b.id, b.name)).filter((b): b is PinterestBoard => b !== null);

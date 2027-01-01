@@ -209,7 +209,7 @@ export default async function DistributeStage({ searchParams }: { searchParams: 
                 </p>
               </>
             )}
-            {!overview.zernioReady && (
+            {!overview.zernioReady && accounts.length === 0 && (
               <p className="text-2xs mt-3 px-2 py-1.5 rounded-lg m-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }}>
                 This workspace has no Zernio API key of its own, so nothing can publish. <Link href="/setup/connections" className="underline">Connections</Link>.
               </p>

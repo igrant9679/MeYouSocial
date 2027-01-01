@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { OWN } from "@/lib/social/account-shares";
 import { nothingToAnswer, replyFrom, replySystem, toCheck, TURNS, askedNow, type ReplyAsk, type ReplyKind, type Turn } from "@/lib/social/reply-draft";
 import { sameComment } from "@/lib/zernio/v2-shapes";
 import { cachedInboxList } from "@/lib/zernio/inbox-cache";
@@ -38,7 +39,7 @@ async function threadOf(workspaceId: string, i: ReplyInput): Promise<Pick<ReplyA
 export async function draftReply(workspaceId: string, i: ReplyInput): Promise<ReplyDraft> {
   const no = (error: string): ReplyDraft => ({ ok: false, error });
   // ⚠ The tenancy guard: one Zernio key can see several companies' accounts.
-  const account = await db.zernioAccount.findFirst({ where: { workspaceId, accountId: i.accountId, status: "connected" }, select: { platform: true } });
+  const account = await db.zernioAccount.findFirst({ where: { workspaceId, accountId: i.accountId, status: "connected", ...OWN }, select: { platform: true } });
   if (!account) return no("That account isn't connected to this workspace.");
   const [{ isGloballyPaused }, { ownKeyStop }] = await Promise.all([import("@/lib/governance"), import("@/lib/own-key")]);
   if (await isGloballyPaused(workspaceId)) return no("Everything is paused in this workspace, so the AI writes nothing. You can still write the reply yourself.");

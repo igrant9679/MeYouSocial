@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
@@ -66,7 +67,7 @@ export async function recycleEvergreenPosts(): Promise<number> {
 
     const connected = new Set(
       (await db.zernioAccount.findMany({
-        where: { workspaceId, status: "connected" },
+        where: { workspaceId, status: "connected", ...PICKABLE },
         select: { accountId: true },
       })).map((a) => a.accountId),
     );

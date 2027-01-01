@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { refreshLent } from "@/lib/social/account-shares";
 import { isPauseSwitchOn } from "@/lib/governance";
 import { getWorkspaceSettingRaw, getSetting, setPlatformSetting } from "@/lib/settings";
 import { env } from "@/lib/env";
@@ -39,6 +40,8 @@ export async function softDeleteWorkspace(id: string, actorId: string): Promise<
   });
   if (!r.count) return null;
   await db.automationState.upsert({ where: { workspaceId: id }, update: { globalPause: true }, create: { workspaceId: id, globalPause: true } });
+  // The workspaces that borrow its social accounts see them disconnected, and connected again if it is restored.
+  await refreshLent(id).catch((e) => console.warn("[workspace] lent accounts:", e));
   return { purgeAfter };
 }
 
@@ -51,6 +54,7 @@ export async function restoreWorkspace(id: string): Promise<boolean> {
   });
   if (!r.count) return false;
   if (!ws.pausedBeforeDelete) await db.automationState.updateMany({ where: { workspaceId: id }, data: { globalPause: false } });
+  await refreshLent(id).catch((e) => console.warn("[workspace] lent accounts:", e));
   return true;
 }
 

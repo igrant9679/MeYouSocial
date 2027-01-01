@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { OWN, PICKABLE, refreshLent } from "@/lib/social/account-shares";
 import { getPublicUrl } from "@/lib/public-url";
 import {
   hostedAuthLink,
@@ -145,7 +146,9 @@ export async function disconnectAccountAction(formData: FormData) {
 export async function disconnectSocialAccountAction(formData: FormData) {
   const { workspace } = await requireRole("ADMIN");
   const id = String(formData.get("id") ?? "");
-  await db.zernioAccount.updateMany({ where: { id, workspaceId: workspace.id }, data: { status: "disconnected" } });
+  await db.zernioAccount.updateMany({ where: { id, workspaceId: workspace.id, ...OWN }, data: { status: "disconnected" } });
+  // The workspaces that borrow it can't post to it either, until it is connected again here.
+  await refreshLent(workspace.id);
   revalidatePath("/admin/connections");
   redirect("/admin/connections?ok=disconnected");
 }
@@ -171,7 +174,7 @@ export async function setDefaultAccountAction(formData: FormData) {
 export async function setDefaultSocialAccountAction(formData: FormData) {
   const { workspace } = await requireRole("ADMIN");
   const id = String(formData.get("id") ?? "");
-  const row = await db.zernioAccount.findFirst({ where: { id, workspaceId: workspace.id } });
+  const row = await db.zernioAccount.findFirst({ where: { id, workspaceId: workspace.id, ...PICKABLE } });
   if (!row) redirect("/admin/connections");
   await db.$transaction([
     db.zernioAccount.updateMany({ where: { workspaceId: workspace.id, platform: row.platform }, data: { isDefault: false } }),

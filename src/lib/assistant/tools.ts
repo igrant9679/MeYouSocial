@@ -1,5 +1,6 @@
 import { slugOf } from "@/lib/writing-language";
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { answeredBy, readSuggested } from "@/lib/ask-expert";
 import { writeAudit } from "@/lib/governance";
 import { APP_GUIDE, appGuide } from "@/lib/assistant/knowledge";
@@ -1139,7 +1140,7 @@ export const TOOLS: Tool[] = [
       const text = str(a.text, 3000);
       if (!text) return "refused: write the text";
       const wanted = str(a.networks, 200).toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
-      const accounts = await db.zernioAccount.findMany({ where: { workspaceId: ctx.workspaceId, status: "connected" }, select: { accountId: true, platform: true, displayName: true, username: true } });
+      const accounts = await db.zernioAccount.findMany({ where: { workspaceId: ctx.workspaceId, status: "connected", ...PICKABLE }, select: { accountId: true, platform: true, displayName: true, username: true } });
       // ⚠ Zernio's account id, never our row id (SOC-07): every post this tool
       // drafted was rejected at send, and the edit page couldn't match its targets.
       const targets = (wanted.length ? accounts.filter((x) => wanted.some((w) => x.platform.toLowerCase().includes(w))) : accounts)

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
@@ -359,7 +360,7 @@ export async function importSocialCsvAction(_prev: CsvImportResult | null, formD
   if (file.size > CSV_MAX_BYTES) return done("That file is over 1 MB — split it up.");
 
   const [accounts, campaigns, media] = await Promise.all([
-    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected" }, select: { platform: true, accountId: true, displayName: true, username: true } }),
+    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected", ...PICKABLE }, select: { platform: true, accountId: true, displayName: true, username: true } }),
     db.campaign.findMany({ where: { workspaceId: workspace.id, status: "active" }, select: { id: true, name: true } }),
     db.mediaItem.findMany({ where: { workspaceId: workspace.id }, select: { key: true, name: true, contentType: true } }),
   ]);

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { getModes, isGloballyPaused } from "@/lib/governance";
 
@@ -93,7 +94,7 @@ export async function draftingBlockers(workspaceId: string): Promise<DraftingBlo
   else if (source.trim() === "rotation") social = { text: "Social posts come from Topic rotation on this workspace, not from these ideas — use Draft now." };
   else if (autogen !== "true") social = { text: "Social drafting is switched off (Settings → Automation), so approved social ideas wait for Draft now.", href: AUTOMATION };
   else {
-    const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected" }, select: { platform: true } });
+    const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE }, select: { platform: true } });
     const { engineTargets, pictureWillCome } = await import("@/lib/social/picture-networks");
     if (engineTargets(accounts, await pictureWillCome(workspaceId)).length === 0) {
       social = { text: "No connected account can take a post the engine writes: the others need a picture, and no picture will be made — connect another account, or set up images under Settings → Keys.", href: "/setup/connections" };

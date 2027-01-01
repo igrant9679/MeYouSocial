@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { createZernioProfile, listZernioProfiles, listZernioAccounts, zernioConnectLink, type ZernioAccountInfo } from "@/lib/zernio";
 import { getPublicUrl } from "@/lib/public-url";
+import { OWN, PICKABLE, borrowersOf, refreshLent } from "@/lib/social/account-shares";
 
 /**
  * DB-side resolvers for a workspace's Zernio profile and connected accounts.
@@ -74,7 +75,7 @@ export async function resolveSocialAccount(
   platform: string,
 ): Promise<{ accountId: string; name: string | null } | null> {
   const row = await db.zernioAccount.findFirst({
-    where: { workspaceId, platform: platform.toLowerCase(), status: "connected" },
+    where: { workspaceId, platform: platform.toLowerCase(), status: "connected", ...PICKABLE },
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
   });
   return row ? { accountId: row.accountId, name: row.displayName ?? row.username } : null;
@@ -100,9 +101,11 @@ export async function saveZernioAccount(workspaceId: string, a: ZernioAccountInf
   };
   await db.zernioAccount.upsert({
     where: { workspaceId_accountId: { workspaceId, accountId: a.id } },
-    update: data,
+    // Listed in this workspace's own profile, so it is its own from here on, also where another lent it before.
+    update: { ...data, sharedFromId: null, sharedById: null, sharedAt: null, shareEndedAt: null, sharedForAuto: false },
     create: { workspaceId, accountId: a.id, ...data },
   });
+  await refreshLent(workspaceId, [a.id]);
 }
 
 /**
@@ -133,21 +136,31 @@ export async function syncZernioAccounts(
   // Recorded, and every admin told (E-SEC-12): it decides whose accounts post here.
   if (adopted) await writeAudit({ workspaceId, action: "integration.adopted", entityType: "zernio_profile", entityId: profileId, meta: { kind: "zernio_profile" } });
 
-  const healthBefore = new Map((await db.zernioAccount.findMany({ where: { workspaceId }, select: HEALTH })).map((a) => [a.accountId, a]));
+  const healthBefore = new Map((await db.zernioAccount.findMany({ where: { workspaceId, ...OWN }, select: HEALTH })).map((a) => [a.accountId, a]));
   const remote = await listZernioAccounts({ profileId, workspaceId });
   for (const a of remote) await saveZernioAccount(workspaceId, a);
 
   const keep = remote.map((a) => a.id);
   const { count } = await db.zernioAccount.updateMany({
-    where: { workspaceId, accountId: { notIn: keep.length ? keep : ["__none__"] }, status: "connected" },
+    // ⚠ Its own only: an account another workspace lends is never in this profile (lib/social/account-shares.ts).
+    where: { workspaceId, ...OWN, accountId: { notIn: keep.length ? keep : ["__none__"] }, status: "connected" },
     data: { status: "disconnected" },
   });
+  if (count) await refreshLent(workspaceId);
   // An account this sync saw come back (broken before, healthy now) or arrive
   // is evidence of a reconnect: send the legs that were waiting on it (E-SOC-07).
-  const { recovered, retryAfterReconnect } = await import("@/lib/social/reconnect-retry");
-  const back = recovered(healthBefore, await db.zernioAccount.findMany({ where: { workspaceId }, select: HEALTH }));
-  if (back.length) await retryAfterReconnect(workspaceId, { accountIds: back }).catch(() => []);
+  const { recovered } = await import("@/lib/social/reconnect-retry");
+  const back = recovered(healthBefore, await db.zernioAccount.findMany({ where: { workspaceId, ...OWN }, select: HEALTH }));
+  if (back.length) await accountsAreBack(workspaceId, back);
   return { found: remote.length, removed: count, profileId, adopted };
+}
+
+/** Accounts came back: the legs waiting on them go, here and in the workspaces that borrow them. */
+export async function accountsAreBack(workspaceId: string, accountIds: string[]): Promise<void> {
+  const { retryAfterReconnect } = await import("@/lib/social/reconnect-retry");
+  const by = new Map([[workspaceId, accountIds]]);
+  for (const b of await borrowersOf(workspaceId, accountIds)) by.set(b.workspaceId, [...(by.get(b.workspaceId) ?? []), b.accountId]);
+  for (const [id, ids] of by) await retryAfterReconnect(id, { accountIds: ids }).catch((e) => console.warn("[zernio] retry after reconnect failed:", e));
 }
 
 const HEALTH = {

@@ -2,6 +2,7 @@ import { approvalsHref } from "@/lib/social/approvals-view";
 import { holdNew, withinRules } from "@/lib/social/brand-hold";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { PICKABLE } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { readJson } from "@/lib/db/json";
 import { writeAudit, isGloballyPaused } from "@/lib/governance";
@@ -151,7 +152,7 @@ async function writePostFromIdea(
     share?: boolean;
   },
 ): Promise<DraftResult> {
-  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected" } });
+  const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE } });
   // Text-capable accounts, plus Instagram and Pinterest when the auto-image job will attach a picture
   // (lib/social/picture-networks.ts) — the sweep holds the send until it has.
   const targets = engineTargets(accounts, await pictureWillCome(workspaceId));

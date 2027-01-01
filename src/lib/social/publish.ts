@@ -1,5 +1,6 @@
 import { tellPostSettled } from "@/lib/outgoing/send";
 import { createHash, randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { pausedWorkspaceIds } from "@/lib/governance";
 import { storage } from "@/lib/storage";
@@ -23,7 +24,8 @@ import { zernioV2 } from "@/lib/zernio/version";
 import { sendOnV2 } from "@/lib/social/send-v2";
 import { wordsOf } from "@/lib/social/picture-words-data";
 import { apiFor, keyFor, readAttempt, type SendAttempt, type SentFile, type ZernioApi } from "@/lib/social/send-attempt";
-import { MAY_HAVE_POSTED, legFailure } from "@/lib/social/unknown-outcome";
+import { MAY_HAVE_POSTED, isUnanswered, legFailure } from "@/lib/social/unknown-outcome";
+import { routesFor, sentThrough } from "@/lib/social/account-shares";
 import { threadFor } from "@/lib/social/thread";
 import { usualBoards } from "@/lib/social/pinterest-boards";
 import {
@@ -167,7 +169,7 @@ async function stripImageMetadata(bytes: Uint8Array, contentType: string): Promi
 type Watermarker = ((bytes: Uint8Array, contentType: string) => Promise<Uint8Array>) | null;
 
 /** `cache`, by storage key: an image shared by three networks uploads once, and a repeated send names the same files. */
-function makeUploader(workspaceId: string, watermark: Watermarker, api: ZernioApi, cache: Map<string, SentFile>): MediaUploader {
+function makeUploader(workspaceId: string, via: string, watermark: Watermarker, api: ZernioApi, cache: Map<string, SentFile>): MediaUploader {
   return async (keys) => {
     const words = await wordsOf(workspaceId, keys.filter((k) => !cache.has(k)));
     const out: ZernioMediaItem[] = [];
@@ -200,7 +202,7 @@ function makeUploader(workspaceId: string, watermark: Watermarker, api: ZernioAp
         // With the file, so a repeated send names the words it named the first time.
         const altText = type === "image" ? words.get(key) : undefined;
         cache.set(key, {
-          url: await (api === "v2" ? v2UploadMedia : uploadZernioMedia)({ bytes, filename, contentType, workspaceId }),
+          url: await (api === "v2" ? v2UploadMedia : uploadZernioMedia)({ bytes, filename, contentType, workspaceId: via }),
           type,
           ...(altText ? { altText } : {}),
         });
@@ -276,7 +278,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
   // Only the legs asked for, when a caller names them: a retry after a
   // reconnect sends what was waiting on that account, not every other failure
   // on the post (E-SOC-07). The roll-up below still reads every leg.
-  let sending = opts.only ? sendable.filter((t) => opts.only!.includes(t.id)) : sendable;
+  const sending = opts.only ? sendable.filter((t) => opts.only!.includes(t.id)) : sendable;
   if (sending.length === 0) return;
 
   // The brand check (2026-12-26): a post that breaks a rule the company wrote
@@ -297,10 +299,51 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
     if (claim.count !== 1) return;
   }
 
+  // An account another workspace lends goes out through that workspace's Zernio connection, so the legs are sent in one
+  // request per connection (lib/social/account-shares.ts). Where a leg goes is looked up now: a share may have ended.
+  const routeOf = await routesFor(post.workspaceId, sending.map((t) => t.accountId));
+  const groups = new Map<string, Target[]>();
+  for (const t of sending) {
+    const { via, stop } = routeOf(t.accountId);
+    if (stop) await db.socialPostTarget.update({ where: { id: t.id }, data: { status: "failed", error: (isUnanswered(t) ? `${stop} The send before this one ${MAY_HAVE_POSTED}.` : stop).slice(0, 500) } });
+    else groups.set(via, [...(groups.get(via) ?? []), t]);
+  }
+  for (const [via, legs] of groups) await sendLegs(post, legs, via, opts.claimed === true);
+
+  // Roll up the post status from its targets. A target left PENDING is still in
+  // flight, not a failure: while one is, the post stays "publishing" — whether
+  // or not other legs are already out — so the webhook or the reconcile pass
+  // settles it, rather than it being called partly failed on no evidence.
+  const fresh = await db.socialPostTarget.findMany({ where: { postId: post.id } });
+  const posted = fresh.filter((t) => t.status === "posted").length;
+  const status = rollUpPostStatus(fresh);
+  await db.socialPost.update({
+    where: { id: post.id },
+    data: { status, publishedAt: posted > 0 ? new Date() : null },
+  });
+  // Say so now, not when someone next opens Sent (E-SOC-22).
+  if (status === "failed" || status === "partial") {
+    const { alertSendFailure } = await import("@/lib/social/send-alerts");
+    await alertSendFailure(post.id);
+  }
+  await tellPostSettled(post.id);
+}
+
+type PostToSend = Prisma.SocialPostGetPayload<{ include: { targets: true; campaign: { select: { utmCampaign: true } } } }>;
+type Target = PostToSend["targets"][number];
+
+/**
+ * Send some of a post's legs in one request, through `via`'s Zernio connection: the post's own workspace, or the one
+ * that lends these accounts. What is written and how (text, links, labels, marks) stays the post's own workspace's.
+ * Never throws: each leg keeps what came of it.
+ */
+async function sendLegs(post: PostToSend, legs: Target[], via: string, claimed: boolean): Promise<void> {
+  let sending = legs;
+  const sentVia = via === post.workspaceId ? null : via;
   // Legs refused before sending, with the reason each would have failed for.
   const refused = new Map<string, string>();
   try {
-    if (!(await zernioConfigured(post.workspaceId))) throw new Error("Zernio is not configured");
+    if (!(await zernioConfigured(via))) throw new Error("Zernio is not configured");
 
     // A leg whose last send got no answer: asked about first where Zernio can say, and sent again on the version it went
     // out on. Everything else goes where the switch points.
@@ -309,20 +352,20 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
     sending = before.send;
     if (sending.length === 0) throw new NothingToSend();
     const legsNow = () => sending.filter((t) => !refused.has(t.id)).map((t) => ({ unanswered: before.unanswered.has(t.id), attempt: readAttempt(t.sendAttempt) }));
-    const api = apiFor(legsNow(), await zernioV2("sending", post.workspaceId));
+    const api = apiFor(legsNow(), await zernioV2("sending", via));
     const remember = async (key: string, fp: string, at: string, files?: Record<string, SentFile>) => {
       for (const t of sending) {
         if (refused.has(t.id)) continue;
         // In flight from here: one that dies on the way is "interrupted", never the failure it had before, and the id of
         // an earlier, dead try doesn't stand for this one.
         const attempt: SendAttempt = { api, key, fp, at, account: t.accountId, ...(files && Object.keys(files).length ? { files } : {}) };
-        await db.socialPostTarget.update({ where: { id: t.id }, data: { sendAttempt: JSON.stringify(attempt), status: "pending", providerPostId: null, error: null } });
+        await db.socialPostTarget.update({ where: { id: t.id }, data: { sendAttempt: JSON.stringify(attempt), sentVia, status: "pending", providerPostId: null, error: null } });
       }
     };
 
     const watermark = normaliseWatermark(post.watermark);
     const files = new Map<string, SentFile>();
-    const upload = makeUploader(post.workspaceId, await watermarkerFor(post.workspaceId, watermark), api, files);
+    const upload = makeUploader(post.workspaceId, via, await watermarkerFor(post.workspaceId, watermark), api, files);
     const baseKeys = readJson<string[]>(post.mediaKeys, []);
     // Which keys are videos, and how long — Drive keys have no extension (E-SOC-08).
     const videos = await videosAmong(post.workspaceId, [...baseKeys, ...sending.flatMap((t) => (t.mediaKeys ? readJson<string[]>(t.mediaKeys, []) : []))]);
@@ -349,7 +392,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
       : null;
     const aiLabel = wantsAiLabel(aiMode, sourceOf(original ?? post));
     // Roadmap step 4: the board a pin goes to when the post names none.
-    const boards = sending.some((t) => t.provider.toLowerCase() === "pinterest") ? await usualBoards(post.workspaceId) : {};
+    const boards = sending.some((t) => t.provider.toLowerCase() === "pinterest") ? { ...(sentVia ? await usualBoards(via) : {}), ...(await usualBoards(post.workspaceId)) } : {};
     for (const t of sending) {
       let text = await tagLinksForNetwork(
         t.text ?? post.text, post.workspaceId, t.provider, post.campaign?.utmCampaign,
@@ -442,10 +485,10 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
     for (const draft of drafts) specs.push(await draft());
     const baseMedia = baseKeys.length && !filesPerLeg ? await upload(baseKeys) : [];
 
-    // The workspace's Zernio profile scopes the accounts — without it Zernio
+    // The Zernio profile of the workspace whose accounts these are scopes them — without it Zernio
     // resolves the key's default profile and refuses other profiles' accounts.
     const ws = await db.workspace.findUnique({
-      where: { id: post.workspaceId },
+      where: { id: via },
       select: { zernioProfileId: true },
     });
 
@@ -459,11 +502,11 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
         platforms: specs,
         mediaItems: baseMedia,
         externalId: post.id,
-        workspaceId: post.workspaceId,
+        workspaceId: via,
         key: v2Key.key,
         at: v2Key.at,
         // The minute pass has other posts to send; a person at the page waits a little longer for a real answer.
-        waitMs: opts.claimed ? V2_WAIT_MS.sweep : V2_WAIT_MS.person,
+        waitMs: claimed ? V2_WAIT_MS.sweep : V2_WAIT_MS.person,
         remember: (key, at) => remember(key, fp, at, Object.fromEntries(files)),
       });
     } else try {
@@ -475,7 +518,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
         publishNow: true,
         requestId,
         profileId: ws?.zernioProfileId ?? undefined,
-        workspaceId: post.workspaceId,
+        workspaceId: via,
       });
     } catch (e) {
       const name = e instanceof Error ? e.name : "";
@@ -552,24 +595,6 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
       });
     }
   }
-
-  // Roll up the post status from its targets. A target left PENDING is still in
-  // flight, not a failure: while one is, the post stays "publishing" — whether
-  // or not other legs are already out — so the webhook or the reconcile pass
-  // settles it, rather than it being called partly failed on no evidence.
-  const fresh = await db.socialPostTarget.findMany({ where: { postId: post.id } });
-  const posted = fresh.filter((t) => t.status === "posted").length;
-  const status = rollUpPostStatus(fresh);
-  await db.socialPost.update({
-    where: { id: post.id },
-    data: { status, publishedAt: posted > 0 ? new Date() : null },
-  });
-  // Say so now, not when someone next opens Sent (E-SOC-22).
-  if (status === "failed" || status === "partial") {
-    const { alertSendFailure } = await import("@/lib/social/send-alerts");
-    await alertSendFailure(post.id);
-  }
-  await tellPostSettled(post.id);
 }
 
 /**
@@ -687,7 +712,7 @@ export async function reconcileStuckSocialPosts(): Promise<number> {
       byZernioPost.set(t.providerPostId, [...(byZernioPost.get(t.providerPostId) ?? []), t]);
     }
     for (const [zernioPostId, legs] of byZernioPost) {
-      const remote = await getZernioPost(zernioPostId, post.workspaceId, sentOn(legs)).catch(() => null);
+      const remote = await getZernioPost(zernioPostId, sentThrough(legs[0], post.workspaceId), sentOn(legs)).catch(() => null);
       const byAccount = new Map((remote?.perPlatform ?? []).filter((p) => p.accountId).map((p) => [p.accountId!, p]));
       const byPlatform = new Map((remote?.perPlatform ?? []).map((p) => [p.platform, p]));
       for (const t of legs) {
@@ -803,10 +828,10 @@ async function adoptLegacyInFlightLegs(): Promise<number> {
 export async function settleLegsFromZernio(zernioPostId: string, workspaceId: string, record?: ZernioPostResult): Promise<number> {
   const legs = await db.socialPostTarget.findMany({
     where: { providerPostId: zernioPostId, status: { not: "posted" }, post: { workspaceId } },
-    select: { id: true, accountId: true, provider: true, text: true, options: true, sendAttempt: true, post: { select: { text: true } } },
+    select: { id: true, accountId: true, provider: true, text: true, options: true, sendAttempt: true, sentVia: true, post: { select: { text: true } } },
   });
   if (!legs.length) return 0;
-  const remote = record ?? (await getZernioPost(zernioPostId, workspaceId, sentOn(legs)).catch(() => null));
+  const remote = record ?? (await getZernioPost(zernioPostId, sentThrough(legs[0], workspaceId), sentOn(legs)).catch(() => null));
   if (!remote) return 0;
   const byAccount = new Map(remote.perPlatform.filter((p) => p.accountId).map((p) => [p.accountId!, p]));
   const byPlatform = new Map(remote.perPlatform.map((p) => [p.platform, p]));

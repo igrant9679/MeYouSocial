@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { OWN } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { storage } from "@/lib/storage";
 import { readJson } from "@/lib/db/json";
@@ -64,7 +65,7 @@ export async function frameDetails(workspaceId: string, over?: FrameOverrides): 
     getSetting("gsc:site_url", workspaceId).catch(() => ""),
     db.brandKit.findUnique({ where: { workspaceId }, select: { primaryColor: true, secondaryColor: true, accentColor: true } }),
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, accentColor: true } }),
-    db.zernioAccount.findMany({ where: { workspaceId, status: "connected" }, select: { platform: true, username: true }, orderBy: { createdAt: "asc" } }),
+    db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...OWN }, select: { platform: true, username: true }, orderBy: { createdAt: "asc" } }),
     db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } }),
     loadBrandLogo(workspaceId, LOGO_MIN_PX_FOR_FRAME).catch(() => null),
   ]);

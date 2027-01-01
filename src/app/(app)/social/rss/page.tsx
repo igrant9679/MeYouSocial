@@ -40,9 +40,9 @@ export default async function RssPage({ searchParams }: { searchParams: Promise<
     listCategories(workspace.id),
     isFullyAutonomous(workspace.id),
     getPostingTimeZone(workspace.id),
-    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected" }, orderBy: [{ platform: "asc" }, { displayName: "asc" }], select: { id: true, platform: true, displayName: true, username: true } }),
+    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected" }, orderBy: [{ platform: "asc" }, { displayName: "asc" }], select: { id: true, platform: true, displayName: true, username: true, sharedFrom: { select: { name: true } } } }),
   ]);
-  const accountName = new Map(accounts.map((a) => [a.id, `${a.displayName ?? a.username ?? a.platform} (${networkFor(a.platform)?.label ?? a.platform})`]));
+  const accountName = new Map(accounts.map((a) => [a.id, `${a.displayName ?? a.username ?? a.platform} (${networkFor(a.platform)?.label ?? a.platform}${a.sharedFrom ? `, from ${a.sharedFrom.name}` : ""})`]));
   // The honest description of "drafts" depends on this workspace's autonomy.
   const draftsMeaning = autonomous
     ? "Draft posts — ⚠ full autonomy is on here, so the sweep queues them into free slots: they go out on their own."

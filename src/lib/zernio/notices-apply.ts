@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { db } from "@/lib/db";
 import { getSetting, setPlatformSetting, setWorkspaceSetting } from "@/lib/settings";
 import { getZernioPost, listZernioAccounts } from "@/lib/zernio";
-import { saveZernioAccount } from "@/lib/zernio/accounts";
+import { OWN, refreshLent, sentThrough } from "@/lib/social/account-shares";
+import { accountsAreBack, saveZernioAccount } from "@/lib/zernio/accounts";
 import { LAST_NOTICE_KEY, NOTICE_SECRET_KEY, readNotice, verifyNotice, type InboxNotice } from "@/lib/zernio/notices";
 import { accountOfV2, postOfV2 } from "@/lib/zernio/v2-shapes";
 import { zernioV2 } from "@/lib/zernio/version";
@@ -60,10 +61,7 @@ export async function accountCameBack(workspaceId: string, profileId: string, ac
   await saveZernioAccount(workspaceId, found);
   // A connect is the evidence "Reconnect and retry" waits for: the legs waiting on this account go now — after the
   // answer, so Zernio isn't kept waiting on a send (E-SOC-07).
-  after(async () => {
-    const { retryAfterReconnect } = await import("@/lib/social/reconnect-retry");
-    await retryAfterReconnect(workspaceId, { accountIds: [found.id] }).catch((e) => console.warn("[zernio] retry after reconnect failed:", e));
-  });
+  after(() => accountsAreBack(workspaceId, [found.id]));
   return ok();
 }
 
@@ -188,7 +186,7 @@ export async function handleV2Notice(raw: string, headers: Headers): Promise<Rep
   if (n.kind === "account") {
     const ws = n.profileId
       ? await db.workspace.findFirst({ where: { zernioProfileId: n.profileId }, select: { id: true } })
-      : await db.zernioAccount.findFirst({ where: { accountId: n.accountId }, select: { workspaceId: true } }).then((a) => (a ? { id: a.workspaceId } : null));
+      : await db.zernioAccount.findFirst({ where: { accountId: n.accountId, ...OWN }, select: { workspaceId: true } }).then((a) => (a ? { id: a.workspaceId } : null));
     if (!ws) return ok({ ignored: "unknown profile" });
     const no = await mayTouch(ws.id);
     if (no) return ok({ ignored: no });
@@ -198,15 +196,18 @@ export async function handleV2Notice(raw: string, headers: Headers): Promise<Rep
     }
     // Version 2 also says "disconnected" of an account that only needs signing in again: what is stored is what the
     // record says, so it reads as "needs reconnecting", with its reason, and not as gone.
-    const known = await db.zernioAccount.findFirst({ where: { workspaceId: ws.id, accountId: n.accountId }, select: { id: true } });
+    const known = await db.zernioAccount.findFirst({ where: { workspaceId: ws.id, accountId: n.accountId, ...OWN }, select: { id: true } });
     if (!known) return ok({ ignored: "unknown account" });
-    if (n.truncated) await db.zernioAccount.update({ where: { id: known.id }, data: { status: "disconnected" } });
-    else await saveZernioAccount(ws.id, { ...accountOfV2(n.object), ...(n.intentionalAt ? { intentionalDisconnectAt: n.intentionalAt } : {}) });
+    if (n.truncated) {
+      await db.zernioAccount.update({ where: { id: known.id }, data: { status: "disconnected" } });
+      await refreshLent(ws.id, [n.accountId]);
+    } else await saveZernioAccount(ws.id, { ...accountOfV2(n.object), ...(n.intentionalAt ? { intentionalDisconnectAt: n.intentionalAt } : {}) });
     return ok();
   }
 
   if (n.kind === "inbox") {
-    const rows = await db.zernioAccount.findMany({ where: { accountId: n.accountId, ...(bound ? { workspaceId: bound } : {}) }, select: { workspaceId: true, platform: true } });
+    // What people write goes to the workspace whose account it is, never to one that borrows it.
+    const rows = await db.zernioAccount.findMany({ where: { accountId: n.accountId, ...OWN, ...(bound ? { workspaceId: bound } : {}) }, select: { workspaceId: true, platform: true } });
     if (!rows.length) return ok({ ignored: "unknown account" });
     // As in version 1, one workspace: the first the account belongs to.
     const { workspaceId, platform } = rows[0];
@@ -215,23 +216,26 @@ export async function handleV2Notice(raw: string, headers: Headers): Promise<Rep
   }
 
   // A post. The payload carries every leg, so each takes the outcome named for it; one too large to send is read back.
-  const target = await db.socialPostTarget.findFirst({ where: { providerPostId: n.postId }, select: { postId: true, post: { select: { workspaceId: true } } } });
+  const target = await db.socialPostTarget.findFirst({ where: { providerPostId: n.postId }, select: { postId: true, sentVia: true, post: { select: { workspaceId: true } } } });
   if (!target) {
     // Not an id we hold. It may be a send that never got its answer: our own post id came back with it.
-    const ours = n.externalId ? await db.socialPost.findUnique({ where: { id: n.externalId }, select: { id: true, workspaceId: true, status: true } }) : null;
+    const ours = n.externalId ? await db.socialPost.findUnique({ where: { id: n.externalId }, select: { id: true, workspaceId: true, status: true, targets: { select: { sentVia: true } } } }) : null;
     if (!ours || (ours.status !== "failed" && ours.status !== "partial")) return ok({ ignored: "unknown post" });
-    const no = await mayTouch(ours.workspaceId);
+    // Signed for the workspace it was sent through, which may be one that lends this post's account.
+    const through = [...new Set(ours.targets.map((t) => sentThrough(t, ours.workspaceId)))];
+    const no = await mayTouch(bound && through.includes(bound) ? bound : ours.workspaceId);
     if (no) return ok({ ignored: no });
     const { lookUpUnanswered } = await import("@/lib/social/unanswered");
     const found = await lookUpUnanswered(ours.id);
     return ok({ lookedUp: found.verdict });
   }
   const { workspaceId } = target.post;
-  const no = await mayTouch(workspaceId);
+  const via = sentThrough(target, workspaceId);
+  const no = await mayTouch(via);
   if (no) return ok({ ignored: no });
   return oncePerEvent("zernio-v2", eventId, async () => {
     const { settleLegsFromZernio } = await import("@/lib/social/publish");
-    const record = n.object ? postOfV2(n.object) : await getZernioPost(n.postId, workspaceId, "v2");
+    const record = n.object ? postOfV2(n.object) : await getZernioPost(n.postId, via, "v2");
     if (!record) throw new Error("Zernio's record of the post couldn't be read");
     const updated = await settleLegsFromZernio(n.postId, workspaceId, record);
     await rollUpAfterNotice(target.postId);
