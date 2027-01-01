@@ -10,6 +10,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
   if (u.includes("oauth2.googleapis.com")) return Response.json({ access_token: "t", expires_in: 3600 });
   if (u.endsWith("/webmasters/v3/sites")) return Response.json({ siteEntry: listed });
   const site = /\/sites\/(.+)\/searchAnalytics\/query$/.exec(u)?.[1];
+  if (u.includes(":runReport")) return Response.json({ rows: [] });
   if (!site) return new Response("not in this test", { status: 503 });
   read.push(site);
   if (!listed.some((p) => p.siteUrl === site && p.permissionLevel !== "siteUnverifiedUser")) return Response.json({ error: { message: `User does not have sufficient permission for site '${site}'.` } }, { status: 403 });
@@ -19,7 +20,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 const { db } = await import("../src/lib/db");
 const { encryptSecret } = await import("../src/lib/blog-crypto");
 const { setWorkspaceSetting, getSetting } = await import("../src/lib/settings");
-const { GSC_HISTORY_KEY, BACKFILL_SETTING, readSyncStatus, runAnalyticsBackfill, searchAccess, syncWorkspaceAnalytics } = await import("../src/lib/analytics/sync");
+const { GSC_HISTORY_KEY, BACKFILL_SETTING, readSyncStatus, runAnalyticsBackfill, searchAccess, sourceChanged, syncWorkspaceAnalytics } = await import("../src/lib/analytics/sync");
 const { gscVerify, otherProperty } = await import("../src/lib/analytics/gsc");
 
 let bad = 0, n = 0;
@@ -61,6 +62,41 @@ try {
   await setWorkspaceSetting(ws.id, GSC_HISTORY_KEY, "");
   await runAnalyticsBackfill(ws.id);
   check("⚠ a pull in which Google refused isn't marked", !(await getSetting(GSC_HISTORY_KEY, ws.id)));
+
+  // The history knows whose it is.
+  listed = [{ siteUrl: "sc-domain:bakery.example", permissionLevel: "siteFullUser" }, { siteUrl: "http://bakery.example/", permissionLevel: "siteOwner" }, { siteUrl: "https://new.example/", permissionLevel: "siteOwner" }];
+  const post = await db.blogPost.findFirstOrThrow({ where: { workspaceId: ws.id } });
+  const far = new Date(new Date().toISOString().slice(0, 10)); far.setUTCDate(far.getUTCDate() - 200);
+  const old = () => db.blogSnapshot.count({ where: { postId: post.id, capturedAt: far } });
+  await setWorkspaceSetting(ws.id, "analytics:history_of", "");
+  await setWorkspaceSetting(ws.id, "ga4:property_id", "1000001");
+  await runAnalyticsBackfill(ws.id);
+  await db.blogSnapshot.create({ data: { postId: post.id, capturedAt: far, sessions: 7, clicks: 3, source: "sync" } });
+  let had = await pulls();
+  await syncWorkspaceAnalytics(ws.id);
+  check("the same site and property: nothing is pulled again", (await pulls()) === had && (await old()) === 1);
+
+  await sourceChanged(ws.id, { ga4: "1000001" }, ["ga4"]);
+  await setWorkspaceSetting(ws.id, "ga4:property_id", "1000002");
+  check("⚠ what Google said of the old property is forgotten, and Search Console's stays", !(await readSyncStatus(ws.id)).ga4 && !!(await readSyncStatus(ws.id)).gsc);
+  await syncWorkspaceAnalytics(ws.id);
+  check("another property: the history is pulled anew", (await pulls()) === had + 1);
+  await settled();
+  check("⚠ and the old property's visits are gone from it", (await old()) === 0);
+  had = await pulls();
+  await syncWorkspaceAnalytics(ws.id);
+  check("once", (await pulls()) === had);
+
+  await sourceChanged(ws.id, { gsc: "sc-domain:bakery.example" }, ["gsc"]);
+  await setWorkspaceSetting(ws.id, "gsc:site_url", "https://new.example/");
+  await syncWorkspaceAnalytics(ws.id);
+  check("another site: pulled anew too", (await pulls()) === had + 1);
+  await settled();
+
+  await setWorkspaceSetting(ws.id, "analytics:history_of", JSON.stringify({ gsc: "unfinished", ga4: "1000002" }));
+  await syncWorkspaceAnalytics(ws.id);
+  check("⚠ a pull that was cut short is begun again", (await pulls()) === had + 2);
+  await settled();
 } finally {
   await db.workspace.delete({ where: { id: ws.id } });
 }

@@ -33,23 +33,26 @@ export async function saveGscAction(formData: FormData) {
     if (!parseServiceAccount(serviceAccount)) {
       back("That doesn't look like a service-account JSON key (needs client_email and private_key).");
     }
-    await setWorkspaceSetting(workspace.id, "gsc:service_account", serviceAccount);
   }
+  const { getGscConfig, gscVerify } = await import("@/lib/analytics/gsc");
+  const was = await getGscConfig(workspace.id);
+  if (serviceAccount) await setWorkspaceSetting(workspace.id, "gsc:service_account", serviceAccount);
   await setWorkspaceSetting(workspace.id, "gsc:site_url", siteUrl);
 
   const { invalidateGoogleTokenCache } = await import("@/lib/google/service-account");
   invalidateGoogleTokenCache();
 
-  if (!siteUrl) back("Search Console site cleared.", true);
-  const { gscVerify } = await import("@/lib/analytics/gsc");
+  if (!siteUrl) {
+    await forgotten(workspace.id, "gsc", was?.siteUrl);
+    back("Search Console site cleared.", true);
+  }
   const result = await gscVerify(workspace.id);
   // E-MEA-11: verified access says nothing about WHICH site — compare it with ours.
   const { gscSiteWarning } = await import("@/lib/analytics/site-check");
   const warn = result.ok ? await gscSiteWarning(workspace.id, siteUrl).catch(() => null) : null;
-  // E-MEA-09: the first working connection pulls the site's history too. ⚠ Asked of Search Console's own history: GA4's pull
-  // may have run while Google refused the searches.
-  const { queueMissingSearchHistory, readSyncStatus } = await import("@/lib/analytics/sync");
-  const history = result.ok && (await queueMissingSearchHistory(workspace.id, (await readSyncStatus(workspace.id)).gsc?.lastOkAt).catch(() => false)) ? HISTORY_SAYS : "";
+  // Read at once: the page shows what Google said at the last read, which was about the old site. The sync pulls a missing
+  // history by itself.
+  const history = await readChanged(workspace.id, "gsc", was?.siteUrl, (await getGscConfig(workspace.id))?.siteUrl, !!serviceAccount);
   revalidatePath("/admin/analytics");
   back(`${warn ? `${result.message} ⚠ ${warn}` : result.message}${history}`, result.ok && !warn);
 }
@@ -84,14 +87,17 @@ export async function usePropertyAction() {
   const site = await otherProperty(workspace.id).catch(() => null);
   if (!was || !site) return back("The account can't read this website under another name any more. Nothing was changed.");
   await setWorkspaceSetting(workspace.id, "gsc:site_url", site);
+  await import("@/lib/analytics/sync").then((m) => m.sourceChanged(workspace.id, { gsc: was }, ["gsc"]));
   await writeAudit({ workspaceId: workspace.id, actorId: membership.userId, action: "analytics.property_changed", entityType: "workspace", entityId: workspace.id, meta: { was, site } });
   return readAgain(workspace.id);
 }
 
 export async function clearGscAction() {
   const { workspace } = await requireRole("ADMIN");
+  const was = await import("@/lib/analytics/gsc").then((m) => m.getGscConfig(workspace.id));
   await setWorkspaceSetting(workspace.id, "gsc:service_account", "");
   await setWorkspaceSetting(workspace.id, "gsc:site_url", "");
+  await forgotten(workspace.id, "gsc", was?.siteUrl);
   revalidatePath("/admin/analytics");
   back("Search Console disconnected.", true);
 }
@@ -108,27 +114,32 @@ export async function saveGa4Action(formData: FormData) {
     if (!parseServiceAccount(serviceAccount)) {
       back("That doesn't look like a service-account JSON key (needs client_email and private_key).");
     }
-    await setWorkspaceSetting(workspace.id, "ga4:service_account", serviceAccount);
   }
 
-  const { normalizePropertyId, ga4Verify } = await import("@/lib/analytics/ga4");
+  const { getGa4Config, normalizePropertyId, ga4Verify } = await import("@/lib/analytics/ga4");
   const propertyId = normalizePropertyId(propertyRaw);
   if (propertyRaw && !propertyId) {
     back("A GA4 property ID is the numeric id (e.g. 123456789) — not the measurement ID (G-XXXX).");
   }
+  const was = await getGa4Config(workspace.id);
+  if (serviceAccount) await setWorkspaceSetting(workspace.id, "ga4:service_account", serviceAccount);
   await setWorkspaceSetting(workspace.id, "ga4:property_id", propertyId);
 
   const { invalidateGoogleTokenCache } = await import("@/lib/google/service-account");
   invalidateGoogleTokenCache();
 
-  if (!propertyId) back("GA4 property cleared.", true);
+  if (!propertyId) {
+    await forgotten(workspace.id, "ga4", was?.propertyId);
+    back("GA4 property cleared.", true);
+  }
   const result = await ga4Verify(workspace.id);
   // E-MEA-11: the property's web streams against this workspace's website.
   const { ga4StreamWarning } = await import("@/lib/analytics/site-check");
   // Read again at once, or the old property's verdict would stand here and in the Inbox until the next sync.
   if (result.ok) await import("@/lib/analytics/ga4-site").then((m) => m.refreshGa4SiteCheck(workspace.id, true)).catch(() => null);
   const warn = result.ok ? await ga4StreamWarning(workspace.id).catch(() => null) : null;
-  const history = result.ok ? await queueBackfillQuietly(workspace.id) : "";
+  const changed = await readChanged(workspace.id, "ga4", was?.propertyId, propertyId, !!serviceAccount);
+  const history = (result.ok ? await queueBackfillQuietly(workspace.id) : "") || changed;
   revalidatePath("/admin/analytics");
   back(`${warn ? `${result.message} ⚠ ${warn}` : result.message}${history}`, result.ok && !warn);
 }
@@ -154,7 +165,8 @@ export async function useGa4PropertyAction() {
   if (!offer) return back("The account can't see the property the website sends to any more. Nothing was changed.");
   await setWorkspaceSetting(workspace.id, "ga4:property_id", offer.id);
   await writeAudit({ workspaceId: workspace.id, actorId: membership.userId, action: "analytics.property_changed", entityType: "workspace", entityId: workspace.id, meta: { was: before.propertyId, ga4: offer.id, name: offer.name } });
-  const { queueAnalyticsBackfill, syncWorkspaceAnalytics } = await import("@/lib/analytics/sync");
+  const { queueAnalyticsBackfill, sourceChanged, syncWorkspaceAnalytics } = await import("@/lib/analytics/sync");
+  await sourceChanged(workspace.id, { ga4: before.propertyId }, ["ga4"]);
   const ran = await syncWorkspaceAnalytics(workspace.id).then(() => true, () => false);
   await refreshGa4SiteCheck(workspace.id, true).catch(() => null);
   // Every window is read again, so the old property's visits don't stay in the history.
@@ -165,8 +177,10 @@ export async function useGa4PropertyAction() {
 
 export async function clearGa4Action() {
   const { workspace } = await requireRole("ADMIN");
+  const was = await import("@/lib/analytics/ga4").then((m) => m.getGa4Config(workspace.id));
   await setWorkspaceSetting(workspace.id, "ga4:service_account", "");
   await setWorkspaceSetting(workspace.id, "ga4:property_id", "");
+  await forgotten(workspace.id, "ga4", was?.propertyId);
   revalidatePath("/admin/analytics");
   back("GA4 disconnected.", true);
 }
@@ -205,6 +219,20 @@ export async function linkUnmatchedPageAction(formData: FormData) {
 }
 
 const HISTORY_SAYS = " Pulling the last 16 months of history in the background.";
+
+/** What Google said about a site or property nobody reads any more is forgotten, or the Inbox would go on warning of it. */
+async function forgotten(workspaceId: string, which: "gsc" | "ga4", was: string | undefined): Promise<void> {
+  const { sourceChanged } = await import("@/lib/analytics/sync");
+  await sourceChanged(workspaceId, was ? { [which]: was } : {}, [which]);
+}
+
+/** After a save: when the site, the property or the key changed, forget what Google said of the one before. Then read, and say whether a history follows. */
+async function readChanged(workspaceId: string, which: "gsc" | "ga4", was: string | undefined, now: string | undefined, newKey: boolean): Promise<string> {
+  const { syncWorkspaceAnalytics } = await import("@/lib/analytics/sync");
+  if (newKey || was !== now) await forgotten(workspaceId, which, was === now ? undefined : was);
+  await syncWorkspaceAnalytics(workspaceId).catch(() => null);
+  return (await db.job.count({ where: { name: "analytics.backfill", refId: `analytics-backfill:${workspaceId}`, state: { in: ["queued", "running"] } } })) ? HISTORY_SAYS : "";
+}
 
 /** The automatic backfill on a first working connection; its words for the banner, or "" (E-MEA-09). */
 async function queueBackfillQuietly(workspaceId: string): Promise<string> {
@@ -264,6 +292,7 @@ export async function disconnectGoogleAnalyticsAction() {
   const { workspace } = await requireRole("ADMIN");
   const { disconnectAnalyticsOauth } = await import("@/lib/google/analytics-oauth");
   await disconnectAnalyticsOauth(workspace.id);
+  await import("@/lib/analytics/sync").then((m) => m.sourceChanged(workspace.id, {}));
   revalidatePath("/admin/analytics");
   back("Google account disconnected — analytics falls back to a service account if one is available.", true);
 }

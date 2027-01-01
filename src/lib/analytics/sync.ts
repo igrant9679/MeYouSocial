@@ -66,6 +66,10 @@ export async function runAnalyticsBackfill(
   const windows = backfillWindows(now);
   let rows = 0;
   let searchRead = false;
+  // Whose history this is: unfinished until the end, so a pull cut short is begun again by the next sync.
+  const from = await sourcesNow(workspaceId);
+  const read: HistoryOf = {};
+  await keepHistoryOf(workspaceId, Object.fromEntries(Object.keys(from).map((k) => [k, UNFINISHED])));
   const failed: string[] = [];
   for (let i = 0; i < windows.length; i++) {
     const w = windows[i];
@@ -74,6 +78,8 @@ export async function runAnalyticsBackfill(
       const out = await syncWorkspaceAnalytics(workspaceId, undefined, w);
       rows += out.rowsWritten;
       searchRead ||= !!out.gscOk;
+      if (out.gscOk) read.gsc = from.gsc;
+      if (out.ga4Ok) read.ga4 = from.ga4;
       if (!out.ok && out.rowsWritten === 0 && !/returned no data/.test(out.message)) failed.push(`${span}: ${out.message.slice(0, 120)}`);
       hooks.log?.(`${span}: ${out.rowsWritten} rows`);
     } catch (e) {
@@ -87,6 +93,10 @@ export async function runAnalyticsBackfill(
   // (a dead key) mustn't stop the automatic one from trying again.
   if (failed.length < windows.length) await setWorkspaceSetting(workspaceId, BACKFILL_SETTING, now.toISOString());
   if (searchRead) await setWorkspaceSetting(workspaceId, GSC_HISTORY_KEY, now.toISOString());
+  // ⚠ One that was changed on the way holds days of both: it stays unfinished.
+  const after = await sourcesNow(workspaceId);
+  for (const k of ["gsc", "ga4"] as const) if (read[k] !== after[k]) delete read[k];
+  await keepHistoryOf(workspaceId, read);
   await writeAudit({ workspaceId, action: "analytics.backfilled", entityType: "workspace", entityId: workspaceId, meta: { rows, windows: windows.length, failed } });
   return { rows, windows: windows.length, failed };
 }
@@ -119,6 +129,56 @@ export async function queueMissingSearchHistory(workspaceId: string, lastOkAt: s
   return (await queueAnalyticsBackfill(workspaceId)) === "queued";
 }
 
+/** Which site and which GA4 property the stored history was read from (2027-01-01). Changing either left the old one's figures in it. */
+const HISTORY_OF_KEY = "analytics:history_of";
+const UNFINISHED = "unfinished";
+type HistoryOf = Partial<Record<Source, string>>;
+
+async function sourcesNow(workspaceId: string): Promise<HistoryOf> {
+  const [gsc, ga4] = await Promise.all([getGscConfig(workspaceId), getGa4Config(workspaceId)]);
+  return { ...(gsc ? { gsc: gsc.siteUrl } : {}), ...(ga4 ? { ga4: ga4.propertyId } : {}) };
+}
+
+async function readHistoryOf(workspaceId: string): Promise<HistoryOf> {
+  const row = await db.workspaceSetting.findUnique({ where: { workspaceId_key: { workspaceId, key: HISTORY_OF_KEY } } });
+  try {
+    return row?.value ? (JSON.parse(row.value) as HistoryOf) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function keepHistoryOf(workspaceId: string, add: HistoryOf): Promise<void> {
+  if (Object.keys(add).length) await setWorkspaceSetting(workspaceId, HISTORY_OF_KEY, JSON.stringify({ ...(await readHistoryOf(workspaceId)), ...add }));
+}
+
+/** Pull the history anew when it was read from another site or property than the one that answers now. */
+async function queueChangedHistory(workspaceId: string, answering: HistoryOf): Promise<void> {
+  const { getSetting } = await import("@/lib/settings");
+  const of = await readHistoryOf(workspaceId);
+  const first: HistoryOf = {};
+  let changed = false;
+  for (const k of ["gsc", "ga4"] as const) {
+    if (!answering[k]) continue;
+    if (of[k]) changed ||= of[k] !== answering[k];
+    // Pulled before this was kept: it can only be taken to be of the one that is connected.
+    else if (await getSetting(k === "gsc" ? GSC_HISTORY_KEY : BACKFILL_SETTING, workspaceId)) first[k] = answering[k];
+  }
+  await keepHistoryOf(workspaceId, first);
+  if (changed) await queueAnalyticsBackfill(workspaceId);
+}
+
+/**
+ * A person changed what is read: the site, the property or the Google account. What Google answered about the one before says
+ * nothing about this one, and is forgotten; the history is known to be the old one's (`was`), so the next sync pulls it anew.
+ */
+export async function sourceChanged(workspaceId: string, was: HistoryOf, which: Source[] = ["gsc", "ga4"]): Promise<void> {
+  const [status, of] = [await readSyncStatus(workspaceId), await readHistoryOf(workspaceId)];
+  for (const k of which) delete status[k];
+  await setWorkspaceSetting(workspaceId, STATUS_KEY, Object.keys(status).length ? JSON.stringify(status) : "");
+  await keepHistoryOf(workspaceId, Object.fromEntries(which.filter((k) => was[k] && !of[k]).map((k) => [k, was[k]])));
+}
+
 export type SyncOutcome = {
   ok: boolean;
   message: string;
@@ -129,6 +189,8 @@ export type SyncOutcome = {
   sources: string[];
   /** Search Console answered. */
   gscOk?: boolean;
+  /** GA4 answered. */
+  ga4Ok?: boolean;
 };
 
 function ymd(d: Date): string {
@@ -473,6 +535,7 @@ export async function syncWorkspaceAnalytics(
     const before = (await readSyncStatus(workspaceId)).gsc?.lastOkAt;
     await recordSyncStatus(workspaceId, outcome);
     if (gscOk) await queueMissingSearchHistory(workspaceId, before).catch((e) => console.error(`[analytics] history not queued for ${workspaceId}:`, e));
+    await queueChangedHistory(workspaceId, { ...(gscOk && gsc ? { gsc: gsc.siteUrl } : {}), ...(ga4Ok && ga4 ? { ga4: ga4.propertyId } : {}) }).catch((e) => console.error(`[analytics] changed history not queued for ${workspaceId}:`, e));
     if (gscOk || ga4Ok) await recordUnmatched(workspaceId, unmatched).catch(() => undefined);
   }
   const failed = (Object.entries(outcome) as Array<[Source, SourceOutcome]>).filter(([, o]) => !o.ok);
@@ -498,6 +561,7 @@ export async function syncWorkspaceAnalytics(
     unmatchedPages: unmatched.size,
     sources,
     gscOk,
+    ga4Ok,
   };
 }
 

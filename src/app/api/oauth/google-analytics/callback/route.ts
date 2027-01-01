@@ -42,5 +42,12 @@ export async function GET(req: NextRequest) {
   }
 
   const result = await exchangeAnalyticsCode(workspaceId, code, publicOrigin);
+  if (result.ok) {
+    // What Google refused the account before says nothing about this one: ask again at once.
+    const { sourceChanged, syncWorkspaceAnalytics } = await import("@/lib/analytics/sync");
+    await sourceChanged(workspaceId, {}).catch(() => undefined);
+    await syncWorkspaceAnalytics(workspaceId).catch(() => null);
+    await import("@/lib/analytics/ga4-site").then((m) => m.refreshGa4SiteCheck(workspaceId, true)).catch(() => null);
+  }
   return back(result.message, result.ok);
 }
