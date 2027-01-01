@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { SweepPreview } from "@/lib/sweep-plan";
 import { formatInZone } from "@/lib/social/slots";
 import { hoursLabel } from "@/lib/publish-hours";
+import { formatDay } from "@/lib/zoned-dates";
 
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const unattended = (mode: string) => mode === "assisted" || mode === "auto";
@@ -19,7 +20,7 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
   nextAt: { at: Date; due: boolean } | null;
   autopilotOff: boolean;
 }) {
-  const { drafting, publishing: pub, queue } = preview;
+  const { drafting, publishing: pub, queue, social } = preview;
   const stopped = autopilotOff ? "the autopilot is off on this server (AUTOPILOT=off)" : preview.paused ? "the global pause is on" : null;
   return (
     <details className="card mt-3" data-next-sweep open>
@@ -34,7 +35,7 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
       ) : (
         <div className="flex flex-col gap-3 mt-2 text-xs">
           <section data-sweep-draft>
-            <div className="font-semibold mb-0.5">Draft</div>
+            <div className="font-semibold mb-0.5">Draft articles</div>
             {!unattended(preview.modes.drafting) ? (
               <p className="m-0 text-[var(--mute)]">Nothing — drafting is {preview.modes.drafting}, so no idea drafts by itself.</p>
             ) : preview.needsKey ? (
@@ -42,9 +43,9 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
             ) : preview.overBudget || !drafting ? (
               <p className="m-0" style={{ color: "var(--amber-on)" }}>Nothing — today&apos;s AI allowance is used up.</p>
             ) : drafting.allowance === 0 ? (
-              <p className="m-0 text-[var(--mute)]">Nothing — {drafting.draftedThisWeek} of {drafting.weekly} article{s(drafting.weekly ?? 0)} this week are drafted already.</p>
+              <p className="m-0 text-[var(--mute)]">Nothing — this week&apos;s {drafting.weekly === 1 ? "one article is" : `${drafting.weekly} articles are`} drafted already.</p>
             ) : drafting.ideas.length === 0 ? (
-              <p className="m-0 text-[var(--mute)]">Nothing — no approved idea is {drafting.resting || drafting.waitingForPerson ? "ready" : "waiting"}.</p>
+              <p className="m-0 text-[var(--mute)]">Nothing — no approved article idea is {drafting.resting || drafting.waitingForPerson ? "ready" : "waiting"}.</p>
             ) : (
               <ul className="m-0 pl-4">
                 {drafting.ideas.map((i) => <li key={i.id} data-sweep-idea={i.id}>{i.title}</li>)}
@@ -52,13 +53,32 @@ export function NextSweepCard({ preview, timeZone, nextAt, autopilotOff }: {
             )}
             {drafting && drafting.resting > 0 && (
               <p className="m-0 mt-0.5 text-[var(--mute)]" data-sweep-resting>
-                {drafting.resting} approved idea{s(drafting.resting)} couldn&apos;t be drafted and rest{drafting.resting === 1 ? "s" : ""} for now. The Stalled chip on Ideas says why.
+                {drafting.resting} approved article idea{s(drafting.resting)} couldn&apos;t be drafted and rest{drafting.resting === 1 ? "s" : ""} for now. The Stalled chip on Ideas says why.
               </p>
             )}
             {drafting && drafting.waitingForPerson > 0 && (
               <p className="m-0 mt-0.5 text-[var(--mute)]">
-                {drafting.waitingForPerson} approved idea{s(drafting.waitingForPerson)} wait{drafting.waitingForPerson === 1 ? "s" : ""} for a person: a change on the live site, or a refresh of an article that is protected, retired or has no link here. Each card on Ideas says which.
+                {drafting.waitingForPerson} approved article idea{s(drafting.waitingForPerson)} wait{drafting.waitingForPerson === 1 ? "s" : ""} for a person: a change on the live site, or a refresh of an article that is protected, retired or has no link here. Each card on Ideas says which.
               </p>
+            )}
+          </section>
+
+          <section data-sweep-social>
+            <div className="font-semibold mb-0.5">Write a social post</div>
+            {social.rotation ? (
+              <p className="m-0 text-[var(--mute)]">Posts come from your Topics in turn here, not from ideas.</p>
+            ) : social.why ? (
+              <p className="m-0 text-[var(--mute)]" data-sweep-social-why>Nothing — {social.why.charAt(0).toLowerCase() + social.why.slice(1)}</p>
+            ) : social.next ? (
+              <ul className="m-0 pl-4"><li data-sweep-social-idea={social.next.id}>{social.next.hook}</li></ul>
+            ) : (
+              <p className="m-0 text-[var(--mute)]">Nothing — no approved social idea is {social.resting ? "ready" : "waiting"}.</p>
+            )}
+            {social.pace && social.next && (
+              <p className="m-0 mt-0.5 text-[var(--mute)]" data-sweep-social-next>Next in line{social.next.at ? `, about ${formatDay(social.next.at, timeZone)}` : ""}: {social.next.hook}</p>
+            )}
+            {!social.rotation && social.resting > 0 && (
+              <p className="m-0 mt-0.5 text-[var(--mute)]">{social.resting} approved social idea{s(social.resting)} gave no usable post and rest{social.resting === 1 ? "s" : ""} for now. The Stalled chip on Ideas says why.</p>
             )}
           </section>
 

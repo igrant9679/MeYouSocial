@@ -7,7 +7,7 @@ const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { draftingBlockers, isHeld } = await import("../src/lib/idea-blockers");
 const { ideaLines, stuckIdeas, turnWords } = await import("../src/lib/idea-turns-run");
-const { ideasToDraft } = await import("../src/lib/sweep-plan");
+const { ideasToDraft, previewNextSweep } = await import("../src/lib/sweep-plan");
 const { recordTry } = await import("../src/lib/idea-tries-run");
 const { getHomeData } = await import("../src/lib/home");
 
@@ -42,10 +42,20 @@ try {
   check("weeks old and only waiting: nothing is stuck", (await stuckIdeas(ws.id)) === null, await stuckIdeas(ws.id));
   check("and the Inbox doesn't warn", !(await inbox()));
 
+  // ── "Next sweep will…" names the post, or why none (2027-01-01: it said nothing of posts, and "no approved idea is waiting" with twelve in line) ──
+  let sweep = (await previewNextSweep(ws.id)).social;
+  check("this week's posts are written: why, and whose turn is next", sweep.pace && /This week's 2 social posts are written/.test(sweep.why ?? "") && sweep.next?.id === posts[0].id && inDays(sweep.next.at) === 1 && sweep.resting === 0, sweep);
+  await set("social:autogen_weekly", "3");
+  sweep = (await previewNextSweep(ws.id)).social;
+  check("room this week: the post it writes", sweep.why === null && sweep.next?.hook === "Bread idea 0", sweep);
+  await set("social:autogen_weekly", "2");
+
   // ── One that can't be written has no place; one the engine gave up on is said ──
   const as = { id: posts[0].id, title: posts[0].hook, why: null };
   await recordTry(ws.id, "social", as, "It states a figure.", null);
   l = await lines();
+  sweep = (await previewNextSweep(ws.id)).social;
+  check("and the sweep's card says one rests", sweep.resting === 1 && sweep.next?.id === posts[1].id, sweep);
   check("a resting idea gives up its place", !l.social.turns.has(posts[0].id) && l.social.turns.get(posts[1].id)?.place === 1);
   check("resting is not stuck either", (await stuckIdeas(ws.id)) === null);
   await recordTry(ws.id, "social", as, "It states a figure.", null); await recordTry(ws.id, "social", as, "It states a figure.", null);
@@ -57,6 +67,8 @@ try {
   l = await lines();
   const s = await stuckIdeas(ws.id);
   check("a manual dial is a hold, with no day promised", isHeld(b.social) && !l.social.running && [...l.social.turns.values()].every((t) => t.at === null));
+  sweep = (await previewNextSweep(ws.id)).social;
+  check("held: the card gives the reason, and it isn't the pace", !sweep.pace && /Social is manual/.test(sweep.why ?? ""), sweep);
   check("and every old one is stuck, with why", s?.n === 5 && /Social is manual/.test(s.why), s);
   await setMode("social", "auto"); invalidateSettingsCache();
 

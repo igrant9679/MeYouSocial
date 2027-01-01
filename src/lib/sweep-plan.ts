@@ -130,6 +130,27 @@ export async function queueableDrafts(workspaceId: string) {
 
 export type SweepPreview = Awaited<ReturnType<typeof previewNextSweep>>;
 
+/** What the next sweep does about social posts: the one it writes, or why it writes none. The same line as on the Ideas board. */
+async function socialNext(workspaceId: string, now: Date) {
+  const [{ draftingBlockers }, { ideaLines }, { SOCIAL_LINE }] = await Promise.all([import("@/lib/idea-blockers"), import("@/lib/idea-turns-run"), import("@/lib/social/idea-order")]);
+  const blockers = await draftingBlockers(workspaceId);
+  const [{ social: line }, approved, source] = await Promise.all([
+    ideaLines(workspaceId, blockers, now), db.socialIdea.count({ where: { workspaceId, ...SOCIAL_LINE } }),
+    import("@/lib/settings").then((s) => s.getSetting("social:source", workspaceId)).catch(() => ""),
+  ]);
+  const first = [...line.turns].find(([, t]) => t.place === 1);
+  const idea = first ? await db.socialIdea.findFirst({ where: { id: first[0], workspaceId }, select: { id: true, hook: true } }) : null;
+  return {
+    /** Posts come from the Topics in turn here, so no idea is next. */
+    rotation: source.trim() === "rotation",
+    why: blockers.social?.text ?? null,
+    /** Only this week's number, or today's AI runs: the engine goes on by itself. */
+    pace: Boolean(blockers.social?.pace),
+    next: idea ? { id: idea.id, hook: idea.hook, at: first![1].at } : null,
+    resting: approved - line.turns.size,
+  };
+}
+
 /** The next sweep: the last check-in plus the interval — "due" once that has passed (the worker runs late, never early). */
 export function nextSweepFrom(lastCheckIn: Date, intervalMin: number, now: number): { at: Date; due: boolean } {
   const at = new Date(lastCheckIn.getTime() + intervalMin * 60_000);
@@ -191,9 +212,12 @@ export async function previewNextSweep(workspaceId: string, now = new Date()) {
   const youtube = await youtubeConfigured(workspaceId);
   const intel = { youtube, picks: youtube ? await intelToRefresh(workspaceId, now) : [] };
 
+  const social = await socialNext(workspaceId, now);
+
   return {
     paused,
     overBudget,
+    social,
     needsKey,
     intel,
     modes: { drafting: modes.blog_drafting, publishing: modes.publishing },
