@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { isFullyAutonomous } from "@/lib/autonomy";
-import { stripCache } from "@/lib/strip-cache";
+import { keptStripCounts } from "@/lib/strip-cache";
 
 /**
  * Count badges for the stage strip. Keyed by the tab's href (or a stage's
@@ -23,11 +23,7 @@ export type StripCounts = Record<string, StripCount>;
 const STRIP_TTL_MS = 10_000;
 
 export async function stripCounts(workspaceId: string): Promise<StripCounts> {
-  const hit = stripCache.get(workspaceId);
-  if (hit && Date.now() - hit.at < STRIP_TTL_MS) return hit.value;
-  const value = await stripCountsUncached(workspaceId);
-  stripCache.set(workspaceId, { at: Date.now(), value });
-  return value;
+  return keptStripCounts(workspaceId, STRIP_TTL_MS, () => stripCountsUncached(workspaceId));
 }
 
 async function stripCountsUncached(workspaceId: string): Promise<StripCounts> {

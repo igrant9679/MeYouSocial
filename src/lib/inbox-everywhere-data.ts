@@ -1,11 +1,10 @@
 import { getInboxLists } from "@/lib/inbox";
 import { behindLists, buildQueue, waitingOnYou } from "@/lib/inbox-queue";
 import { arrange, SPACE_ROWS, type Everywhere, type Shut, type Space } from "@/lib/inbox-everywhere";
-import { canAdmin, canEdit, isPlatformOperator } from "@/lib/acl";
+import { canAdmin, canEdit } from "@/lib/acl";
 import { askedFor } from "@/lib/ask-expert-data";
 import type { Asked } from "@/lib/ask-expert";
-import { workspaceHold } from "@/lib/workspace-hold";
-import { getSetting } from "@/lib/settings";
+import { shutDoor } from "@/lib/workspace-doors";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import type { Role } from "@prisma/client";
 
@@ -20,8 +19,8 @@ export type Person = {
 
 /**
  * Every workspace this person is an active member of, as its own Inbox would
- * show it to them. ⚠ The same doors as `requireMembership` (lib/acl.ts): what a
- * workspace's own pages would refuse them is not read here either.
+ * show it to them. ⚠ What a workspace's own pages would refuse them is not read
+ * here either (`shutDoor`).
  */
 export async function inboxEverywhere(user: Person): Promise<Everywhere<ReadSpace>> {
   const mine = user.memberships.filter((m) => m.status === "active");
@@ -34,8 +33,8 @@ async function readSpace(user: Person, m: Person["memberships"][number]): Promis
   const base = { id: m.workspaceId, name: m.workspace.name, timeZone: "UTC", asked: new Map<string, Asked>() };
   const shut = (why: Shut): ReadSpace => ({ ...base, items: [], waiting: 0, shut: why });
   try {
-    if (!isPlatformOperator(user.email) && (await workspaceHold(m.workspaceId))) return shut("held");
-    if (m.role === "ADMIN" && !user.totpEnabledAt && (await getSetting("security:require_2fa_admins", m.workspaceId)) === "true") return shut("two-factor");
+    const door = await shutDoor(user, m);
+    if (door) return shut(door);
     const who = { admin: canAdmin(m.role), editor: canEdit(m.role) };
     const [lists, timeZone] = await Promise.all([getInboxLists(m.workspaceId, { ...who, userId: user.id }), getPostingTimeZone(m.workspaceId).catch(() => "UTC")]);
     const items = buildQueue(lists, who).filter((i) => i.lane === "you");

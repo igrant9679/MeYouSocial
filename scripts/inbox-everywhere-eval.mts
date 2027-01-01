@@ -45,10 +45,11 @@ check("each reason for a shut one reads after its name", Object.values(SHUT_SAYS
 check("the tab has an address, and an action may come back to it", inboxHref({ view: "all" }) === "/inbox?view=all" && inboxReturn("/inbox?view=all") === "/inbox?view=all");
 
 const src = (f: string) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
-const data = src("src/lib/inbox-everywhere-data.ts"), acl = src("src/lib/acl.ts");
-check("a workspace on hold is closed here as its own pages are", /workspaceHold\(/.test(data) && /isPlatformOperator\(user\.email\)/.test(data) && /workspaceHold\(target\.workspaceId\)/.test(acl));
-check("…and so is one that asks two-factor of an admin without it", data.includes('"security:require_2fa_admins"') && acl.includes('"security:require_2fa_admins"'));
-check("both doors stand before anything is read", data.indexOf("workspaceHold(m.") < data.indexOf("getInboxLists(m.") && data.indexOf("require_2fa_admins") < data.indexOf("getInboxLists(m."));
+const data = src("src/lib/inbox-everywhere-data.ts"), doors = src("src/lib/workspace-doors.ts"), menu = src("src/lib/workspace-badges.ts"), acl = src("src/lib/acl.ts");
+check("a workspace on hold is closed here as its own pages are", /workspaceHold\(/.test(doors) && /isPlatformOperator\(user\.email\)/.test(doors) && /workspaceHold\(target\.workspaceId\)/.test(acl));
+check("…and so is one that asks two-factor of an admin without it", doors.includes('"security:require_2fa_admins"') && acl.includes('"security:require_2fa_admins"'));
+check("both doors stand before anything is read", data.includes("shutDoor(user, m)") && data.indexOf("shutDoor(user, m)") < data.indexOf("getInboxLists(m."));
+check("the menu's number stands behind the same doors", /shutDoor\(user, m\)\.then\(\(shut\) => \(shut \? 0 : getInboxLists\(/.test(menu));
 check("only active memberships are read", /memberships\.filter\(\(m\) => m\.status === "active"\)/.test(data));
 check("the number is the Inbox's own", /waitingOnYou\(/.test(data) && !/stripCounts/.test(data));
 check("a reading that fails is said, never shown as empty", /return shut\("unread"\)/.test(data));

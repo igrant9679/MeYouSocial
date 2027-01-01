@@ -1,6 +1,9 @@
 import { getInboxLists } from "@/lib/inbox";
 import { inboxNumber } from "@/lib/inbox-queue";
+import { canAdmin, canEdit } from "@/lib/acl";
 import { unreadCount } from "@/lib/notify";
+import { shutDoor, type DoorUser } from "@/lib/workspace-doors";
+import type { Role } from "@prisma/client";
 
 /**
  * The workspace switcher's badges and landing page (E-SHL-05).
@@ -14,7 +17,9 @@ import { unreadCount } from "@/lib/notify";
  * The Inbox's lists read each held article's checks, and the shell is drawn on
  * every page, so a count is kept for 30 s per person and workspace. Switching
  * forgets that person's counts (`forgetBadges`): the workspace they just worked
- * in is counted again, not remembered from before. Only the first few
+ * in is counted again, not remembered from before. One that is shut to this
+ * person (on hold, or asking for two-factor they lack) counts 0: nothing there
+ * can be decided, and the Inbox's list of all workspaces says why. Only the first few
  * workspaces are counted, so an operator in dozens isn't charged for all of
  * them on every page.
  */
@@ -23,8 +28,8 @@ const MAX_COUNTED = 8;
 const TTL_MS = 30_000;
 const MAX_KEPT = 500;
 export type WorkspaceBadge = { needsYou: number; unread: number };
-/** A workspace, and what this person may decide there. */
-export type BadgeFor = { id: string; admin: boolean; editor: boolean };
+/** One of this person's memberships. */
+export type BadgeFor = { workspaceId: string; role: Role };
 
 type Kept = Map<string, { at: number; value: Promise<number> }>;
 // On globalThis: a page and the action that switches workspace are separate bundles, and both must see the one map.
@@ -32,14 +37,15 @@ const shared = globalThis as unknown as { __workspaceBadges?: Kept };
 const kept: Kept = (shared.__workspaceBadges ??= new Map());
 
 /** What waits on this person in one workspace, as its Inbox counts it. */
-function needsYouIn(userId: string, { id, admin, editor }: BadgeFor): Promise<number> {
-  const key = `${userId}:${id}:${admin ? "admin" : editor ? "editor" : "viewer"}`;
+function needsYouIn(user: DoorUser, m: BadgeFor): Promise<number> {
+  const id = m.workspaceId, userId = user.id;
+  const key = `${userId}:${id}:${m.role}`;
   const now = Date.now();
   const hit = kept.get(key);
   if (hit && now - hit.at < TTL_MS) return hit.value;
   if (kept.size >= MAX_KEPT) for (const [k, v] of kept) if (now - v.at >= TTL_MS) kept.delete(k);
-  const who = { admin, editor };
-  const value = getInboxLists(id, { ...who, userId }).then((lists) => inboxNumber(lists, who));
+  const who = { admin: canAdmin(m.role), editor: canEdit(m.role) };
+  const value = shutDoor(user, m).then((shut) => (shut ? 0 : getInboxLists(id, { ...who, userId }).then((lists) => inboxNumber(lists, who))));
   kept.set(key, { at: now, value });
   // A count that failed is not kept: the next page asks again.
   value.catch(() => { if (kept.get(key)?.value === value) kept.delete(key); });
@@ -51,11 +57,11 @@ export function forgetBadges(userId: string): void {
   for (const key of kept.keys()) if (key.startsWith(`${userId}:`)) kept.delete(key);
 }
 
-export async function workspaceBadges(userId: string, workspaces: ReadonlyArray<BadgeFor>): Promise<Map<string, WorkspaceBadge>> {
+export async function workspaceBadges(user: DoorUser, workspaces: ReadonlyArray<BadgeFor>): Promise<Map<string, WorkspaceBadge>> {
   const rows = await Promise.all(workspaces.slice(0, MAX_COUNTED).map(async (w) => {
     // A count that can't be read says nothing, and doesn't take the others with it.
-    const [needsYou, unread] = await Promise.all([needsYouIn(userId, w).catch(() => 0), unreadCount(w.id, userId)]);
-    return [w.id, { needsYou, unread }] as const;
+    const [needsYou, unread] = await Promise.all([needsYouIn(user, w).catch(() => 0), unreadCount(w.workspaceId, user.id)]);
+    return [w.workspaceId, { needsYou, unread }] as const;
   }));
   return new Map(rows);
 }

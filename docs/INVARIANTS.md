@@ -6985,7 +6985,7 @@ The owner's "Look for bugs, rough edges and missing cases". Checks: `npm run eva
 - ⚠ Approving or declining a waiting reply is refused when its words changed after the page was drawn (`changedSince`), and the correction stays aimed at the person it answers.
 - What a person typed as guidance, or in the box, is not something the company wrote down: `toCheck` still names it.
 - A conversation whose list is older than its newest arrival shows that arrival's words and time (`wroteIn`), as a post does. It showed what the person wrote before.
-- The strip's numbers are kept 10 s (`lib/strip-cache.ts`), and every audited action forgets its workspace's (`writeAudit`): the Engage tab said 2 beside a reply that left 1.
+- The strip's numbers are kept 10 s (`lib/strip-cache.ts`), and every audited action forgets its workspace's (`writeAudit`): the Engage tab said 2 beside a reply that left 1. ⚠ The store is on `globalThis`, since pages and actions are separate bundles, and a count that began before an action is not kept.
 - Deleting a comment, or answering it, settles its arrival. A second reply under the same post waiting for approval is its own notice (`again` in `notify`).
 
 ## The fonts are the app's own files — 2026-12-31
@@ -7200,7 +7200,7 @@ switch into each one to find out what it was. The Inbox's third tab, **All works
 lists it: `lib/inbox-everywhere.ts` (pure, `npm run eval:inbox-everywhere`), `lib/inbox-everywhere-data.ts`, `components/InboxEverywhere.tsx`.
 
 - ⚠ It counts nothing of its own: the rows are each workspace's `buildQueue`, lane `you`, and its number is `waitingOnYou`, with the person's role there and what they set aside there.
-- ⚠ It stands behind the same doors as `requireMembership`: a workspace on hold, or one that asks two-factor of an admin who hasn't set it up, is named with the reason and **not read**. A new door there is a door in `readSpace` too.
+- ⚠ It stands behind the same doors as `requireMembership`: a workspace on hold, or one that asks two-factor of an admin who hasn't set it up, is named with the reason and **not read**. A new door there is a door in `shutDoor` (`lib/workspace-doors.ts`) too, which the menu's numbers ask as well.
 - A workspace that couldn't be read is said (`unread`), and the sentence on top then never claims "any of your workspaces".
 - ⚠ An article is dated by its last change, so its row says "changed today", never "since today": five finished articles edited that day looked as if they had just arrived.
 - It decides nothing. A row switches (`openInboxInWorkspaceAction`, membership checked) and opens the item in that workspace's own Inbox.

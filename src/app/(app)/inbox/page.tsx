@@ -99,7 +99,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     firstDayFor(workspace, { userId: user.id, admin }).catch(() => null),
     // What waits in their other workspaces: the menu's own counts (kept 30 s, so the shell and this page read them once).
     several
-      ? workspaceBadges(user.id, spaces.filter((m) => m.workspaceId !== workspace.id).map((m) => ({ id: m.workspaceId, admin: canAdmin(m.role), editor: canEdit(m.role) })))
+      ? workspaceBadges(user, spaces.filter((m) => m.workspaceId !== workspace.id))
           .then((b) => [...b.values()].reduce((n, x) => n + x.needsYou, 0), () => 0)
       : 0,
   ]);

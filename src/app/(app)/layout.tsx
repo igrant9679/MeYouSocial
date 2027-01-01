@@ -12,7 +12,7 @@ import { isFullyAutonomous } from "@/lib/autonomy";
 import { readHeartbeat } from "@/lib/engine-heartbeat";
 import { signOut } from "@/auth";
 import { getActiveChannel } from "@/lib/channel";
-import { isPlatformOperator, canAdmin, canEdit } from "@/lib/acl";
+import { isPlatformOperator, canEdit } from "@/lib/acl";
 import { LeftRailNav } from "@/components/LeftRailNav";
 import { railFor } from "@/lib/nav";
 import { MobileNav } from "@/components/MobileNav";
@@ -72,11 +72,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const editorUp = canEdit(membership.role);
   const activeChoices = user.memberships
     .filter((m) => m.status === "active")
-    .map((m) => ({ id: m.workspaceId, name: m.workspace.name, admin: canAdmin(m.role), editor: canEdit(m.role) }));
+    .map((m) => ({ id: m.workspaceId, name: m.workspace.name, workspaceId: m.workspaceId, role: m.role }));
   // E-SHL-05: what each OTHER workspace's Inbox says needs this person, for the
   // switcher. Started here and awaited with the shell's other reads below.
   const others = activeChoices.length > 1 ? activeChoices.filter((w) => w.id !== workspace.id) : [];
-  const badgesRead = workspaceBadges(user.id, others).catch(() => new Map<string, WorkspaceBadge>());
+  const badgesRead = workspaceBadges(user, others).catch(() => new Map<string, WorkspaceBadge>());
   // Creating a workspace stands up a whole tenant, so it's the platform
   // operator's job, not a workspace admin's. Cosmetic only — the action
   // enforces the same check.
