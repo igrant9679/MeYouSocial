@@ -4,7 +4,7 @@ import { canEdit, requireMembership } from "@/lib/acl";
 import { getPublicUrl } from "@/lib/public-url";
 import { shareToken } from "@/lib/share-links";
 import { formatInZone, getPostingTimeZone } from "@/lib/social/slots";
-import { openedLine, TEAM_WINDOW_DAYS, teamMessage } from "@/lib/social/team-page";
+import { openedLine, TEAM_MAX, TEAM_WINDOW_DAYS, teamMessage } from "@/lib/social/team-page";
 import { teamCards, teamLink, type TeamCard } from "@/lib/social/team-page-data";
 import { leaveOffTeamPageAction, makeTeamLinkAction, stopTeamLinkAction } from "@/app/actions/team-page";
 import { CopyButton } from "@/components/CopyButton";
@@ -78,7 +78,7 @@ export default async function TeamSharingPage() {
         )}
       </section>
 
-      <h2 className="font-mono text-sm font-bold m-0 mb-2">{`Posts of the last ${TEAM_WINDOW_DAYS} days`}</h2>
+      <h2 className="font-mono text-sm font-bold m-0 mb-2">{on.length >= TEAM_MAX ? `Your ${TEAM_MAX} newest posts` : `Posts of the last ${TEAM_WINDOW_DAYS} days`}</h2>
       {on.length ? (
         <ul className="m-0 p-0 list-none flex flex-col gap-2.5" data-team-list={on.length}>{on.map((p) => row(p, false))}</ul>
       ) : (
@@ -95,7 +95,7 @@ export default async function TeamSharingPage() {
           <ul className="m-0 mt-2 p-0 list-none flex flex-col gap-2.5">{off.map((p) => row(p, true))}</ul>
         </details>
       )}
-      <p className="text-xs text-[var(--mute)] mt-4">A story, a Trial reel or a TikTok that isn&apos;t for everyone is never listed. Visits from pages your team shared count as <b>team</b> on an article&apos;s Results. What the posts earned is on <Link href="/social/performance" className="underline">Social performance</Link>.</p>
+      <p className="text-xs text-[var(--mute)] mt-4">Never listed: a story, a Trial reel, a TikTok that isn&apos;t for everyone, and a Discord, Telegram or WhatsApp message. Visits from pages your team shared show as <b>Your team</b> on an article&apos;s Results. What the posts earned is on <Link href="/social/performance" className="underline">Social performance</Link>.</p>
     </div>
   );
 }

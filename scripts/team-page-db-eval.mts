@@ -35,6 +35,21 @@ try {
   check("what went out lately, newest first", first.on.map((p) => p.id).join() === [pic.id, plain.id, poll.id].join(), first.on.map((p) => p.words));
   check("the first picture, not the video, with its words", first.on[0].picture === `pic-${tag}.png` && first.on[0].pictureWords === "Two people at a desk", first.on[0]);
 
+  const mixed = await db.socialPost.create({ data: { workspaceId: ws.id, text: "Mixed.", status: "partial", publishedAt: new Date(Date.now() - 3600_000), mediaKeys: JSON.stringify(["failed-base.png"]), targets: { create: [
+    { provider: "facebook", accountId: "b", status: "failed" },
+    { provider: "instagram", accountId: "c", status: "posted", subFormat: "story", platformPostUrl: "https://www.instagram.com/s/1", mediaKeys: JSON.stringify(["story.png"]) },
+    { provider: "linkedin", accountId: "a", status: "posted", platformPostUrl: "https://www.linkedin.com/feed/update/2", mediaKeys: JSON.stringify(["own.png"]) },
+  ] } } });
+  check("⚠ only a picture a listed part carried", (await teamCards(ws.id)).on.find((p) => p.id === mixed.id)?.picture === "own.png");
+  const old = await send(ws.id, "Once a month.", { days: 45 });
+  await send(ws.id, "Once a month.", { days: 4 });
+  await db.workspaceSetting.create({ data: { workspaceId: ws.id, key: TEAM_LEFT_OFF, value: JSON.stringify([old.id]) } });
+  const monthly = await teamCards(ws.id);
+  check("⚠ the repeat of an old one left off stays off, and the old one can be put back", !monthly.on.some((p) => p.words === "Once a month.") && monthly.off.map((p) => p.id).join() === old.id);
+  await db.socialPost.delete({ where: { id: mixed.id } });
+  await db.socialPost.deleteMany({ where: { workspaceId: ws.id, text: "Once a month." } });
+  await db.workspaceSetting.deleteMany({ where: { workspaceId: ws.id, key: TEAM_LEFT_OFF } });
+
   check("no link yet", (await teamLink(ws.id)) === null);
   const make = () => makeApprovalLink({ workspaceId: ws.id, kind: TEAM_KIND, targetKey: TEAM_TARGET, label: null, days: TEAM_OPEN_DAYS, userId: user.id });
   const one = await make();

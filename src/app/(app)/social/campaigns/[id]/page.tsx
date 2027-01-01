@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { byNetwork, latestPerTarget } from "@/lib/social/performance";
 import { compact, resultsForPosts } from "@/lib/social/post-results";
-import { visitsForCampaign } from "@/lib/social-visits";
+import { visitLabel, visitsForCampaign } from "@/lib/social-visits";
 import { networkFor } from "@/lib/social/networks";
 import { formatDay, formatZonedMoment } from "@/lib/zoned-dates";
 import { requestNow } from "@/lib/request-time";
@@ -183,7 +183,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 {visits.pages.map((v) => (
                   <tr key={v.page} className="border-t border-[var(--line)]" data-campaign-visit={v.page}>
                     <td className="py-1 pr-3">{v.postId ? <Link href={`/blog/${v.postId}?open=results`} className="underline">{v.title ?? v.page}</Link> : <span className="font-mono">{v.page}</span>}</td>
-                    <td className="py-1 pr-3">{v.networks.map((n) => networkFor(n)?.label ?? n).join(", ")}</td>
+                    <td className="py-1 pr-3">{v.networks.map(visitLabel).join(", ")}</td>
                     <td className="py-1 pr-3 text-right font-mono tabular-nums">{v.sessions.toLocaleString()}</td>
                     <td className="py-1 text-right font-mono tabular-nums">{v.sessions ? `${Math.round((v.engaged / v.sessions) * 100)}%` : "—"}</td>
                   </tr>

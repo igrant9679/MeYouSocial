@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { keySessionsOf, metricNum } from "@/lib/key-events";
+import { networkFor } from "@/lib/social/networks";
 
 /**
  * Social → article attribution (E-MEA-07). Links the app sends are tagged per
@@ -33,6 +34,9 @@ const NETWORK_SOURCES: [RegExp, string][] = [
   [/^(reddit|reddit\.com|old\.reddit\.com)/, "reddit"],
   [/^(googlebusiness|google_business)/, "googlebusiness"],
 ];
+
+/** A stored source as people read it: the network, or the two pages Publisher makes itself (lib/social/team-page.ts, lib/link-in-bio.ts). */
+export const visitLabel = (network: string): string => ({ team: "Your team", linkinbio: "Link in bio" })[network] ?? networkFor(network)?.label ?? network;
 
 /** A source as one network name, or null when it isn't a social network. */
 export function networkOfSource(source: string): string | null {

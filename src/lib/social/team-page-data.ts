@@ -1,10 +1,9 @@
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { openShare, type OpenShare } from "@/lib/share-links";
-import { legFiles } from "@/lib/social/post-extras";
 import { wordsOf } from "@/lib/social/picture-words-data";
 import { readTargetOptions } from "@/lib/social/platform-options";
-import { TEAM_KIND, TEAM_LEFT_OFF, TEAM_TARGET, TEAM_WINDOW_DAYS, teamPosts, type TeamPost } from "@/lib/social/team-page";
+import { openParts, TEAM_KIND, TEAM_LEFT_OFF, TEAM_TARGET, TEAM_WINDOW_DAYS, teamPosts, type TeamPost } from "@/lib/social/team-page";
 import { videosAmong } from "@/lib/social/validate";
 
 /** The reads behind lib/social/team-page.ts. */
@@ -20,27 +19,30 @@ const keysIn = (raw: string | null): string[] => readJson<unknown[]>(raw ?? "[]"
 
 /** What the team's page lists, and the posts an admin left off it. */
 export async function teamCards(workspaceId: string, now = new Date()): Promise<{ on: TeamCard[]; off: TeamCard[] }> {
-  const [left, posts] = await Promise.all([
-    leftOffTeamPage(workspaceId),
-    db.socialPost.findMany({
-      where: { workspaceId, status: { in: ["posted", "partial"] }, publishedAt: { gte: new Date(now.getTime() - TEAM_WINDOW_DAYS * 86_400_000), lte: now } },
-      orderBy: { publishedAt: "desc" },
-      take: 200,
-      select: {
-        id: true, text: true, firstComment: true, mediaKeys: true, publishedAt: true, campaign: { select: { utmCampaign: true } },
-        targets: { orderBy: { id: "asc" }, select: { provider: true, accountName: true, text: true, status: true, subFormat: true, options: true, platformPostUrl: true, mediaKeys: true } },
-      },
-    }),
-  ]);
+  const left = await leftOffTeamPage(workspaceId);
+  const posts = await db.socialPost.findMany({
+    // Those left off are read however old they are: their evergreen repeats stay off with them.
+    where: { workspaceId, status: { in: ["posted", "partial"] }, OR: [{ publishedAt: { gte: new Date(now.getTime() - TEAM_WINDOW_DAYS * 86_400_000), lte: now } }, { id: { in: left }, publishedAt: { lte: now } }] },
+    orderBy: { publishedAt: "desc" },
+    take: 400,
+    select: {
+      id: true, text: true, firstComment: true, mediaKeys: true, publishedAt: true, campaign: { select: { utmCampaign: true } },
+      targets: { orderBy: { id: "asc" }, select: { provider: true, accountName: true, text: true, firstComment: true, status: true, subFormat: true, options: true, platformPostUrl: true, mediaKeys: true } },
+    },
+  });
   const rows = posts.map((p) => ({ id: p.id, text: p.text, firstComment: p.firstComment, sentAt: p.publishedAt!, campaign: p.campaign?.utmCampaign ?? null, targets: p.targets }));
   const offIds = new Set(left);
   const on = teamPosts(rows, offIds, now);
-  const off = teamPosts(rows.filter((r) => offIds.has(r.id)), new Set(), now);
+  const off = teamPosts(rows.filter((r) => offIds.has(r.id)), new Set(), now, true);
 
   const byId = new Map(posts.map((p) => [p.id, p]));
   const filesOf = (id: string) => {
     const p = byId.get(id)!;
-    return [...keysIn(p.mediaKeys), ...p.targets.flatMap((t) => { const o = readTargetOptions(t.options); return o.document ? [] : legFiles(o, keysIn(t.mediaKeys)); })];
+    // ⚠ Only what a listed part carried: a failed part's own picture, or a story's, was never public.
+    return openParts(p.targets).flatMap((t) => {
+      const o = readTargetOptions(t.options), own = keysIn(t.mediaKeys);
+      return o.poll || o.document ? [] : own.length ? own : keysIn(p.mediaKeys);
+    });
   };
   const all = [...on, ...off].flatMap((p) => filesOf(p.id));
   const [videos, words] = await Promise.all([videosAmong(workspaceId, all), wordsOf(workspaceId, all)]);

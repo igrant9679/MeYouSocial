@@ -7296,7 +7296,9 @@ had no easy way to find the live posts. The addresses were stored already, so th
 - The link is a `ShareLink` of kind `team-page` (`/t/<token>`, no account, no search engines). An ADMIN makes, replaces and turns it off; it has no last day. Making a new one ends the old.
 - ⚠ Only what the networks already show: a part with status `posted` and an https address (`placesOf`). Never a story, a Trial reel (passing it on spoils the trial) or a TikTok that isn't
   for everyone (`forEveryone`). A new format or privacy choice that isn't for everybody goes in there.
-- ⚠ A post left off takes its evergreen repeats with it, or the same words would come back a place lower.
+- ⚠ The words, the picture and the link come from those same parts (`openParts`): a picture of a part that failed or went out as a story was never public. Discord, Telegram, WhatsApp
+  and Snapchat aren't `OPEN_NETWORKS`: a channel may be for its members only.
+- ⚠ A post left off takes its evergreen repeats with it, so its row is read however old it is: a repeat comes a month later.
 - ⚠ The page prints no storage key: a picture is `/api/team-media/<token>/<post>`, and only a post on the page opens.
 - A page a colleague shares carries `utm_source=team` (`teamTag`, over `bioTag`), so its visits stand apart from the networks' own on an article's Results.
 - ⚠ Publisher likes, comments, shares and sends nothing for anybody; the page asks people to say how they are connected to the company.

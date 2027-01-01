@@ -10,7 +10,7 @@ import { marksFor } from "@/lib/chart-annotations";
 import { bucketsFromMoments } from "@/lib/chart-marks";
 import { ChartMarkList } from "@/components/ChartMarks";
 import { normQuery, queryWindow, topQueriesForPost } from "@/lib/search-queries";
-import { visitsForPost, visitWindow } from "@/lib/social-visits";
+import { visitLabel, visitsForPost, visitWindow } from "@/lib/social-visits";
 import { getGa4Config } from "@/lib/analytics/ga4";
 import { keyEventsReason, marksNone, readKeyEventSetup, shareText } from "@/lib/key-events";
 import { aiForPost, ASSISTANT_LABEL } from "@/lib/ai-search";
@@ -326,7 +326,7 @@ export async function ArticlePerformance({ postId, workspaceId, publishedUrl, ti
                 <tbody>
                   {visits.map((v) => (
                     <tr key={`${v.network}:${v.campaign ?? ""}`} className="border-t border-[var(--line)]" data-visit={`${v.network}:${v.campaign ?? ""}`}>
-                      <td className="py-1 pr-3">{networkFor(v.network)?.label ?? v.network}</td>
+                      <td className="py-1 pr-3">{visitLabel(v.network)}</td>
                       <td className="py-1 pr-3">{v.campaignId ? <Link href={`/social/campaigns/${v.campaignId}`} className="underline">{v.campaignName ?? v.campaign}</Link> : v.campaign ?? <span className="text-[var(--mute)]">—</span>}</td>
                       <td className="py-1 pr-3 text-right font-mono tabular-nums">{v.sessions.toLocaleString()}</td>
                       <td className="py-1 pr-3 text-right font-mono tabular-nums">{v.sessions ? `${Math.round((v.engaged / v.sessions) * 100)}%` : "—"}</td>

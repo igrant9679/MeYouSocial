@@ -212,9 +212,9 @@ The content audit (Articles → Audit) now takes every page's position, clicks a
     title: "Team sharing: one link for the company's own people to like, comment on and repost its posts",
     keywords: ["team", "employees", "colleagues", "staff", "advocacy", "repost", "like", "share", "pass on", "spread", "engagement", "link"],
     body: `Since 2027-01-01.
-Social posts → More → Team sharing (/social/team; also "Share with your team" on Sent). It lists the posts of the last 30 days that can be opened on their networks. Everybody in the workspace can read it and press "Copy a message for your team" on a post: a few lines with the post's addresses, to paste into the team's chat.
-Make the link (admins) = one address for everybody, no account needed: the ten newest live posts with a button to each on its network, kept up to date. They like, comment or repost there from their own accounts; Publisher sends nothing and likes nothing. The page says how often it was opened. "Replace it or turn it off" ends the old address at once; "Leave it off" takes one post off the page (it stays on the networks).
-Never listed: stories, Trial reels, TikToks that aren't for everyone, a post whose network gave no address. When a post links to a page, the team's page offers that page to share in one's own words; those visits count as "team" on the article's Results.
+Social posts → More → Team sharing (/social/team; also "Share with your team" on Sent). It lists the ten newest posts of the last 30 days that can be opened on their networks. Everybody in the workspace can read it and press "Copy a message for your team" on a post: a few lines with the post's addresses, to paste into the team's chat.
+Make the link (admins) = one address for everybody, no account needed: the ten newest live posts with a button to each on its network, kept up to date. They like, comment or repost there from their own accounts; Publisher sends nothing and likes nothing. The page says how often it was opened. "Replace it or turn it off" ends the old address at once; "Leave it off" takes one post and its evergreen repeats off the page (it stays on the networks).
+Never listed: stories, Trial reels, TikToks that aren't for everyone, Discord, Telegram and WhatsApp messages and Snaps, a post whose network gave no address. When a post links to a page, the team's page offers that page to share in one's own words; those visits show as "Your team" on the article's Results.
 I can't make the link or send it: an admin does it on that page.`,
   },
   {
