@@ -52,7 +52,7 @@ try {
   await set("api_key:google", "eval-only-not-a-google-key");
   for (let i = 0; i < 12; i++) await post(20, { likes: i > 9 ? 50 : 1 });
   check("an assistant with a key, and the two best posts", (await facts()).assistants.join() === "Gemini" && (await facts()).best === 2, await facts());
-  check("the whole list, in order", (await ids()) === "facts rules leads alerts sort answers team longer evergreen", await ids());
+  check("the whole list, in order", (await ids()) === "facts stories rules leads alerts sort answers team longer evergreen", await ids());
 
   await db.workspace.update({ where: { id: ws.id }, data: { trialEndsAt: new Date(Date.now() + 9 * day) } });
   check("⚠ on a free trial nobody is sent to a page that refuses", !(await ids()).includes("answers"), await ids());
@@ -69,6 +69,8 @@ try {
   await db.brandFact.create({ data: { workspaceId: ws.id, kind: "differentiator", title: "Open since 1990" } });
   await db.brandKit.create({ data: { workspaceId: ws.id, toneGuardrails: "Never promise a date." } });
   await set("social:lead_to", JSON.stringify({ on: false, x: false, page: null, topics: {} }));
+  // A customer was asked and taken off the list again: decided.
+  await db.auditLog.create({ data: { workspaceId: ws.id, actorId: user.id, action: "entity.deleted", entityType: "customerStory", entityId: "s1", meta: "{}" } });
   // Ticked and unticked again: no row is left, only its history.
   await db.auditLog.create({ data: { workspaceId: ws.id, actorId: user.id, action: "setting.changed", entityType: "Setting", entityId: "social:fuller_on", meta: JSON.stringify({ from: "linkedin", to: null }) } });
   await db.alertDevice.create({ data: { userId: user.id, endpoint: `https://fcm.googleapis.com/${ws.id}`, p256dh: "x", auth: "y", name: "Chrome on Windows" } });

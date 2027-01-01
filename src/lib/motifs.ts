@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { houseRules } from "@/lib/house-rules";
+import { storiesForWriter } from "@/lib/customer-stories-run";
 import { BRAND_DOCS_IN_PROMPT, BRAND_FACTS_IN_PROMPT, renderBrandContext } from "@/lib/brand-context-text";
 
 /**
@@ -552,8 +553,9 @@ export async function getBrandKit(workspaceId: string): Promise<BrandKitView> {
  * the most diluted per token.
  */
 export async function brandContextBlock(workspaceId: string): Promise<string | null> {
-  const [tone, facts, docs] = await Promise.all([
+  const [tone, stories, facts, docs] = await Promise.all([
     houseRules(workspaceId),
+    storiesForWriter(workspaceId),
     db.brandFact.findMany({
       where: { workspaceId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -567,5 +569,5 @@ export async function brandContextBlock(workspaceId: string): Promise<string | n
     }),
   ]);
   // The words themselves are lib/brand-context-text.ts's, so Brand's "What the writer is told" shows this exactly.
-  return renderBrandContext({ tone, facts, docs });
+  return renderBrandContext({ tone, facts, stories, docs });
 }

@@ -79,6 +79,7 @@ export function BrandEditor({
   saved,
   facts,
   tone,
+  stories,
   lookFrom,
   kept,
   admin,
@@ -94,6 +95,8 @@ export function BrandEditor({
   saved: BrandDraft;
   facts: BrandFacts;
   tone: string | null;
+  /** What the writer is told of the customers' stories, word for word. */
+  stories: string | null;
   /** The workspace whose picture style and frame this one uses (lib/settings-shares.ts). */
   lookFrom: string | null;
   kept: Kept[];
@@ -120,7 +123,7 @@ export function BrandEditor({
   const problems = useMemo(() => draftProblems(saved, draft, { maxDocBytes: docMaxBytes }), [saved, draft, docMaxBytes]);
   const cards = useMemo(() => groupCards(draft, saved, facts), [draft, saved, facts]);
   const ready = useMemo(() => readiness(cards), [cards]);
-  const brief = useMemo(() => writerBrief(draft, tone), [draft, tone]);
+  const brief = useMemo(() => writerBrief(draft, tone, stories), [draft, tone, stories]);
   const payload = useMemo(() => JSON.stringify(savePayload(saved, draft)), [saved, draft]);
   const canChange = (g: GroupKey) => (BRAND_GROUPS.find((x) => x.key === g)!.admin ? admin : editor);
 
@@ -227,6 +230,9 @@ export function BrandEditor({
         <span aria-current="page" className="inline-flex items-center min-h-11 px-3.5 border-b-[3px] border-[var(--accent)] font-bold text-sm">Brand</span>
         <Link href="/blog/brand" className="inline-flex items-center min-h-11 px-3.5 border-b-[3px] border-transparent font-semibold text-sm text-[var(--ink)] no-underline hover:border-[var(--line-2)]">
           Tone &amp; motifs
+        </Link>
+        <Link href="/brand/stories" className="inline-flex items-center min-h-11 px-3.5 border-b-[3px] border-transparent font-semibold text-sm text-[var(--ink)] no-underline hover:border-[var(--line-2)]">
+          Customer stories
         </Link>
         <span className="flex-1" />
         <div className="flex flex-wrap items-center gap-2.5 pb-1.5" data-brand-save>

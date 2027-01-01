@@ -16,6 +16,8 @@ export type InUseFacts = {
   site: string | null;
   /** What makes us different: entries on Brand. */
   facts: number;
+  /** A customer was asked for their story, or one was written down. */
+  stories: boolean;
   /** Written rules that count here, its own or shared ones. */
   rules: number;
   /** Posts and articles are read against them. */
@@ -67,6 +69,10 @@ export function unusedHere(f: InUseFacts): Unused[] {
     f.facts === 0 && {
       id: "facts", who: "ADMIN", title: "Give the writing your real figures", href: "/brand#different", cta: "Open Brand", cost: FREE,
       why: `Brand lists nothing that makes you different, so articles and posts have no figure of yours to use.${f.site ? ` Publisher can look for them on ${f.site}; you pick what is true.` : ""}`,
+    },
+    !f.stories && f.sent > 0 && {
+      id: "stories", who: "ADMIN", title: "Let your customers say it", href: "/brand/stories", cta: "Ask a customer", cost: FREE,
+      why: "Publisher never makes up a customer's story, and none is written down here, so your articles and posts have none to tell. Send a customer a link with four questions and read the answer before anything uses it.",
     },
     f.rules === 0 && {
       id: "rules", who: "ADMIN", title: "Write down what must never be said", href: "/blog/brand?show=kit", cta: "Write your rules", cost: f.checked ? AI : FREE,

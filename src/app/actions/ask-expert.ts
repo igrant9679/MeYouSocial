@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { ASK_DAYS, ASK_KIND, NAME_MAX, cleanAnswer } from "@/lib/ask-expert";
 import { openQuestionsOf, takeAnswers } from "@/lib/ask-expert-data";
+import { STORY_KIND } from "@/lib/customer-stories";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { inboxReturn } from "@/lib/inbox-queue";
@@ -60,7 +61,7 @@ export async function revokeAskLinkAction(formData: FormData) {
 export async function openedLinkAction(token: string): Promise<void> {
   const id = verifyShareToken(String(token).slice(0, 200));
   const share = id ? await db.shareLink.findFirst({ where: { id, workspace: { deletedAt: null } }, select: { id: true, kind: true, workspaceId: true, groupId: true } }) : null;
-  if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND || share?.kind === TEAM_KIND) {
+  if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND || share?.kind === TEAM_KIND || share?.kind === STORY_KIND) {
     await db.shareLink.updateMany({ where: { workspaceId: share.workspaceId, revokedAt: null, ...(share.groupId ? { groupId: share.groupId } : { id: share.id }) }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
   }
 }

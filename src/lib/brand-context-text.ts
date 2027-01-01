@@ -29,7 +29,7 @@ export type ContextDoc = { name: string; text: string | null };
  * squeeze drops the least important fact, never a random one. Documents come last because they're the longest
  * and the most diluted per token.
  */
-export function renderBrandContext(input: { tone: string | null | undefined; facts: ContextFact[]; docs: ContextDoc[] }): string | null {
+export function renderBrandContext(input: { tone: string | null | undefined; facts: ContextFact[]; /** `storiesBlock` (lib/customer-stories.ts). */ stories?: string | null; docs: ContextDoc[] }): string | null {
   const parts: string[] = [];
 
   const tone = input.tone?.trim();
@@ -52,6 +52,8 @@ export function renderBrandContext(input: { tone: string | null | undefined; fac
       `Products and services, with what each actually does (describe only these capabilities; never promise one that isn't listed):\n${features.map(line).join("\n")}`,
     );
   }
+
+  if (input.stories) parts.push(input.stories);
 
   const docs = input.docs.filter((d) => (d.text ?? "").trim());
   if (docs.length) {

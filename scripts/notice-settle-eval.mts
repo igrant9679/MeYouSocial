@@ -9,7 +9,7 @@ let seq = 0;
 const note = (o: Partial<Notice>): Notice => ({ id: `n${++seq}`, userId: "u1", kind: "approval_needed", title: "T", url: null, entityType: null, entityId: null, createdAt: day(10), ...o });
 const facts = (o: Partial<Facts> = {}): Facts => ({
   now: day(20), posts: new Map(), articles: new Map(), ideas: new Map(), citations: new Map(), images: new Map(), accounts: [], lastSent: new Map(),
-  wordpress: new Map(), jobs: new Map(), openTasks: new Set(), replyDrafts: new Set(), threadOwner: new Map(), setAside: new Set(), unseen: new Set(), batchWaits: new Set(), ...o,
+  wordpress: new Map(), jobs: new Map(), openTasks: new Set(), replyDrafts: new Set(), threadOwner: new Map(), setAside: new Set(), unseen: new Set(), batchWaits: new Set(), storiesWaiting: new Set(), ...o,
 });
 const post = (status: string, approval: string | null = null) => facts({ posts: new Map([[P, { status, approval }]]) });
 const art = (o: object = {}, more: Partial<Facts> = {}) => facts({ articles: new Map([[A, { status: "draft_review", publishedAt: null, retiredAt: null, reviewerId: "u1", ...o }]]), ...more });
@@ -26,6 +26,10 @@ check("…unless the post is gone", !!settledBy(note({ kind: "comment", entityTy
 check("an id with something added isn't looked up as a post", socialPostOf(note({ entityType: "social_post", entityId: `${P}:reconnect` })) === null && settledBy(note({ kind: "published", entityType: "social_post", entityId: `${P}:reconnect` }), facts()) === null);
 const evergreen = note({ kind: "scheduled", entityType: "social_post", entityId: P });
 check("a new time is news until it has passed", settledBy(evergreen, post("scheduled")) === null && !!settledBy(evergreen, post("posted")));
+
+// ── A customer's story ──
+const story = note({ kind: "assigned", entityType: "customer_story", entityId: "s1", url: "/brand/stories#s1" });
+check("a customer's story waits until somebody decided on it", settledBy(story, facts({ storiesWaiting: new Set(["s1"]) })) === null && !!settledBy(story, facts()));
 
 // ── Articles ──
 const url = `/blog/${A}`;

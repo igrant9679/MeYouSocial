@@ -1,5 +1,7 @@
 import { NOTES_LABEL } from "@/lib/article-notes-text";
 import { notesOf } from "@/lib/article-notes";
+import { usable, whoSaid } from "@/lib/customer-stories";
+import { storiesInUse } from "@/lib/customer-stories-run";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { parseQuestions, readSuggested } from "@/lib/ask-expert";
@@ -96,12 +98,13 @@ export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_
 
 /** What the company already wrote down here: Brand's documents and products, and its experts' earlier answers. */
 export async function writtenDown(workspaceId: string, questions: string): Promise<Source[]> {
-  const [docs, facts, org, experts, { parseAnswers }] = await Promise.all([
+  const [docs, facts, org, experts, { parseAnswers }, stories] = await Promise.all([
     db.brandDocument.findMany({ where: { workspaceId, includeInContext: true, text: { not: null } }, orderBy: { updatedAt: "desc" }, select: { name: true, text: true }, take: 20 }),
     db.brandFact.findMany({ where: { workspaceId }, orderBy: { position: "asc" }, select: { title: true, detail: true, subject: true } }),
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true } }),
     db.smeProfile.findMany({ where: { workspaceId, kind: "expert", status: "active" }, select: { name: true, answers: true }, take: 20 }),
     import("@/lib/sme"),
+    storiesInUse(workspaceId),
   ]);
   const brand = [org?.description ?? "", ...facts.map((f) => `${f.subject ? `${f.subject}: ` : ""}${f.title}${f.detail ? `. ${f.detail}` : ""}`)].filter((t) => t.trim()).join("\n");
   // The closest documents, and the people whose answers fit; what Brand says of the products always.
@@ -110,6 +113,8 @@ export async function writtenDown(workspaceId: string, questions: string): Promi
     ...(brand ? [{ label: "your Brand page", url: null, text: brand }] : []),
     ...closest(docs.map((d) => ({ label: `your document “${d.name}”`, url: null, text: d.text! }))),
     ...closest(expertSources(experts.map((e) => ({ name: e.name, answers: Object.values(parseAnswers(e.answers)) })))),
+    // Under the name they allowed, or none.
+    ...closest(stories.map((s) => ({ label: `what ${whoSaid(s)} told you`, url: null, text: usable(s).map((x) => x.a).join("\n") }))),
   ];
 }
 

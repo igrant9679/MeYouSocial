@@ -212,6 +212,8 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
     label: "Brand",
     tabs: () => [
       { href: "/blog/brand", label: "Tone & motifs" },
+      // What customers say in their own words, for the writers to quote (2027-01-01).
+      { href: "/brand/stories", label: "Customer stories" },
     ],
   },
   "/setup": {

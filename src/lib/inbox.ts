@@ -1,3 +1,4 @@
+import { readSaid } from "@/lib/customer-stories";
 import { readSuggested, type Suggested } from "@/lib/ask-expert";
 import { withPictures } from "@/lib/social/picture-words-data";
 import { breaksToShow, heldFoot, heldHeading, type BrandBreak, type CheckablePost } from "@/lib/social/brand-check";
@@ -127,6 +128,9 @@ export type InboxCitation = {
   createdAt: Date;
 };
 
+/** What a customer wrote through a link, for an admin to read (lib/customer-stories.ts). */
+export type InboxStory = { id: string; name: string; about: string | null; words: string; createdAt: Date };
+
 export type InboxInvitation = { id: string; email: string; role: string; token: string; expiresAt: Date; createdAt: Date };
 
 export type InboxData = {
@@ -137,6 +141,7 @@ export type InboxData = {
   images: InboxImage[];
   citations: InboxCitation[];
   invitations: InboxInvitation[];
+  stories: InboxStory[];
   /** Finished articles for a person to put on the website. */
   website: InboxWebsite[];
   /** Category-level conditions the item cards don't replace (connections, slots, analytics…). */
@@ -146,7 +151,7 @@ export type InboxData = {
    * counts every open question; `questionArticles` the articles that carry them
    * and are neither held nor in `website` — the Inbox's items of that kind (lib/inbox-queue.ts).
    */
-  counts: { socialPosts: number; articles: number; questions: number; questionArticles: number; images: number; citations: number; invitations: number; website: number };
+  counts: { socialPosts: number; articles: number; questions: number; questionArticles: number; images: number; citations: number; invitations: number; stories: number; website: number };
   /** Items a person can act on right now, across every group. */
   total: number;
   /** Full autonomy is on: articles that pass every check move on by themselves. */
@@ -164,6 +169,7 @@ export const inboxKey = {
   image: (id: string) => `image:${id}`,
   citation: (id: string) => `citation:${id}`,
   invite: (id: string) => `invite:${id}`,
+  story: (id: string) => `story:${id}`,
 };
 
 const WEEK = 7 * 24 * 3600_000;
@@ -380,6 +386,12 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
       })).map((i) => ({ id: i.id, email: i.email, role: i.role, token: i.token, expiresAt: i.expiresAt, createdAt: i.createdAt }))
     : [];
 
+  // ── What customers wrote, for an admin to read ──
+  const stories: InboxStory[] = opts.admin
+    ? (await db.customerStory.findMany({ where: { workspaceId, status: "waiting" }, orderBy: { agreedAt: "asc" }, take: 50, select: { id: true, name: true, about: true, answers: true, agreedAt: true, createdAt: true } }))
+        .map((s) => ({ id: s.id, name: s.name, about: s.about, words: readSaid(s.answers).map((x) => x.a).join("\n\n"), createdAt: s.agreedAt ?? s.createdAt }))
+    : [];
+
   // ── What was set aside, by name (the rows were read above) ───────────────
   // An article set aside is left out of the questions that are loaded, so its
   // title is read here for the Set aside list.
@@ -396,6 +408,7 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   for (const x of allImages) labels.set(inboxKey.image(x.id), `Image for ${x.postTitle}`);
   for (const x of allCitations) labels.set(inboxKey.citation(x.id), `Claim: ${x.claim.slice(0, 70)}`);
   for (const x of invitations) labels.set(inboxKey.invite(x.id), `Invitation: ${x.email}`);
+  for (const x of stories) labels.set(inboxKey.story(x.id), `Customer story: ${x.name}`);
   const snoozed = snoozeRows.map((r) => ({ key: r.itemKey, until: r.until, label: labels.get(r.itemKey) ?? "Something further down the list" }));
   const assignUsers = assignRows.length
     ? await db.user.findMany({ where: { id: { in: [...new Set(assignRows.map((a) => a.userId))] } }, select: { id: true, name: true, email: true } })
@@ -409,6 +422,8 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
   const awakeImages = allImages.filter((x) => !asleep.has(inboxKey.image(x.id)));
   const awakeCitations = allCitations.filter((x) => !asleep.has(inboxKey.citation(x.id)));
   const awakeInvitations = invitations.filter((x) => !asleep.has(inboxKey.invite(x.id)));
+
+  const awakeStories = stories.filter((x) => !asleep.has(inboxKey.story(x.id)));
 
   // An article that passes every check needs nobody under full autonomy —
   // the next cycle moves it. Without autonomy it needs a click (SHL-06).
@@ -431,14 +446,15 @@ export async function getInboxLists(workspaceId: string, opts: { admin: boolean;
     images: awakeImages.length,
     citations: awakeCitations.length,
     invitations: inviteCount,
+    stories: awakeStories.length,
     website: awakeWebsite.length,
   };
-  const total = (opts.admin ? counts.socialPosts + counts.invitations + counts.website : 0)
+  const total = (opts.admin ? counts.socialPosts + counts.invitations + counts.stories + counts.website : 0)
     + (editor ? articlesNeedingYou + counts.questions + counts.images + counts.citations : 0);
 
   return {
     socialPosts: awakePosts, articles: awakeArticles, questions: awakeQuestions, images: awakeImages.slice(0, 12),
-    citations: awakeCitations.slice(0, 12), invitations: awakeInvitations, website: awakeWebsite, counts, total, autonomous, snoozed, assignees,
+    citations: awakeCitations.slice(0, 12), invitations: awakeInvitations, stories: awakeStories, website: awakeWebsite, counts, total, autonomous, snoozed, assignees,
   };
 }
 

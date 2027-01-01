@@ -28,7 +28,7 @@ const WINDOW_MS = 30 * 86_400_000;
 const LINK = /https?:\/\//i;
 
 export async function inUseFacts(workspaceId: string, userId: string, now = new Date()): Promise<InUseFacts> {
-  const [devices, site, facts, rules, autogen, sentRows, decided, changed, accounts, team, article, video, social, assistants, asked, top, evergreen, mail, reports, check, trial, keyless, ended] = await Promise.all([
+  const [devices, site, facts, rules, autogen, sentRows, decided, changed, accounts, team, article, video, social, assistants, asked, top, evergreen, mail, reports, check, trial, keyless, ended, stories, storiesGone] = await Promise.all([
     db.alertDevice.count({ where: { userId, stoppedAt: null } }),
     ownSite(workspaceId),
     db.brandFact.count({ where: { workspaceId, kind: "differentiator" } }),
@@ -55,6 +55,8 @@ export async function inUseFacts(workspaceId: string, userId: string, now = new 
     onFreeTrial(workspaceId),
     ownKeyMissing(workspaceId),
     db.auditLog.findMany({ where: { workspaceId, OR: [{ action: "entity.deleted", entityType: "reportSchedule" }, { action: "social.evergreen_off" }] }, distinct: ["action"], select: { action: true } }),
+    db.customerStory.count({ where: { workspaceId } }),
+    db.auditLog.count({ where: { workspaceId, action: "entity.deleted", entityType: "customerStory" } }),
   ]);
   const made = new Set([...decided.map((d) => d.key), ...changed.keys()]);
   const linked = (p: (typeof sentRows)[number]) => [p.text, ...p.targets.flatMap((t) => [t.text, t.firstComment, t.options])].some((t) => LINK.test(t ?? ""));
@@ -62,7 +64,7 @@ export async function inUseFacts(workspaceId: string, userId: string, now = new 
   return {
     devices, facts, sent: sentRows.length, noLink: sentRows.filter((p) => p.source === "engine" && !linked(p)).length,
     site: site ? new URL(site).hostname.replace(/^www\./, "") : null,
-    rules: rulesFrom(rules).length, checked: brandCheckOn(check), ai: !keyless, linkNetworks: [...on].filter((p) => leadPlace(p, false)).length, engineWrites: autogen === "true", leads: made.has(LEAD_TO_KEY),
+    stories: stories + storiesGone > 0, rules: rulesFrom(rules).length, checked: brandCheckOn(check), ai: !keyless, linkNetworks: [...on].filter((p) => leadPlace(p, false)).length, engineWrites: autogen === "true", leads: made.has(LEAD_TO_KEY),
     longNetworks: FULLER_NETWORKS.filter((n) => on.has(n)).map((n) => networkFor(n)?.label ?? n), longer: made.has(FULLER_KEY),
     teamLink: team > 0, ideas: article + video + social, sorted: made.has(SORT_KEY),
     assistants: trial ? [] : assistants.map((a) => ASSISTANT_NAME[a]), asked: asked > 0,

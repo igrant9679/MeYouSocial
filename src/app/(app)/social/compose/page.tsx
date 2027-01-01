@@ -19,6 +19,8 @@ import { saveSnippetAction, deleteSnippetAction } from "@/app/actions/social-sni
 import { Banner, SocialHeader } from "@/components/SocialPostCard";
 import { DeleteButton } from "@/components/DeleteButton";
 import { composerExtras } from "@/lib/social/composer-extras";
+import { storyPost } from "@/lib/customer-stories";
+import { storiesInUse } from "@/lib/customer-stories-run";
 import { PROMO_POSTS, promoSeed } from "@/lib/script-promo";
 import { networkFor } from "@/lib/social/networks";
 import { fromDescription } from "@/lib/social/picture-words";
@@ -27,11 +29,11 @@ import { wordsOf } from "@/lib/social/picture-words-data";
 // Composing, and the bulk path that skips composing. Everything that CREATES a
 // post lives here; everything that manages one lives on the other tabs.
 
-type SP = { ok?: string; err?: string; media?: string | string[]; template?: string; script?: string; promo?: string };
+type SP = { ok?: string; err?: string; media?: string | string[]; template?: string; script?: string; promo?: string; story?: string };
 
 export default async function SocialComposePage({ searchParams }: { searchParams: Promise<SP> }) {
   const { workspace, membership, user } = await requireRole("EDITOR");
-  const { ok, err, media, template: templateId, script: scriptId, promo } = await searchParams;
+  const { ok, err, media, template: templateId, script: scriptId, promo, story: storyId } = await searchParams;
   // ?media=<id>&media=<id> — images and videos picked on Distribute → Media.
   const mediaIds = (Array.isArray(media) ? media : media ? [media] : []).slice(0, 4);
   const picked = mediaIds.length
@@ -100,6 +102,9 @@ export default async function SocialComposePage({ searchParams }: { searchParams
     : null;
   const promoted = script ? promoSeed(promo!, readJson<{ publish?: Record<string, string> }>(script.outline ?? null, {}).publish?.[promo!], composerAccounts) : null;
 
+  // ?story=<id> — a customer's own words, from Brand → Customer stories.
+  const story = storyId ? (await storiesInUse(workspace.id)).find((s) => s.id === storyId) : null;
+
   return (
     <div className="p-6 w-full">
       <SocialHeader
@@ -117,6 +122,9 @@ export default async function SocialComposePage({ searchParams }: { searchParams
 
       {promoted && script && <Banner kind="ok" text={`Started from the ${PROMO_POSTS[promo!].what} of “${script.title}”.${promoted.accountIds.length ? "" : ` No ${networkFor(PROMO_POSTS[promo!].network)?.label ?? "matching"} account is connected, so tick where it goes.`}`} />}
       {scriptId && !promoted && <Banner kind="err" text="That promotion post isn't there any more. Generate it again on the script's Publish & promote page." />}
+
+      {story && <Banner kind="ok" text={`Started from a customer's own words. ${story.naming === "named" ? "They may be named as written." : "They asked not to be named: don't say who they are."} Leave their words as they are.`} />}
+      {storyId && !story && <Banner kind="err" text="That customer story isn't in use any more." />}
 
       {accounts.length === 0 && (
         <div className="card mb-4 text-xs" style={{ borderColor: "var(--amber)" }}>
@@ -137,7 +145,7 @@ export default async function SocialComposePage({ searchParams }: { searchParams
         beside={besideFor(beside, accounts, queue.timeZone)}
         watermarkAvailable={watermarkAvailable}
         preloadMedia={preload.map((m) => ({ key: m.key, url: storage.url(m.key), video: !!m.contentType?.startsWith("video/"), words: words.get(m.key) ?? fromDescription(m.description) }))}
-        seed={template ? { text: template.text, firstComment: template.firstComment, category: template.category } : promoted ? { ...promoted, firstComment: null, category: null } : undefined}
+        seed={template ? { text: template.text, firstComment: template.firstComment, category: template.category } : promoted ? { ...promoted, firstComment: null, category: null } : story ? { text: storyPost(story), firstComment: null, category: null } : undefined}
         canKeepBoard={canAdmin(membership.role)}
         optimal={optimal.ok ? { label: optimal.label, why: optimal.why, at: toZonedInput(optimal.at, queue.timeZone) } : { reason: optimal.reason }}
         snippets={snippets}

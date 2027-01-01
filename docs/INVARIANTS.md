@@ -7604,3 +7604,22 @@ How things are (`#not-in-use`).
 - **Not for us** is an `ElsieDismissal` under `start:unused-<id>`, for that person in that workspace; `start:` keeps it out of Elsie's "Show them again".
 - Not while a new workspace still has its first-day list, and a read that fails shows nothing: it is a hint, never the page.
 - A new helper that is off until somebody switches it on adds its row in the same commit.
+
+## Customers tell it themselves, and are quoted word for word (2027-01-01)
+
+Every writer is told never to make up a customer's story, and nothing collected a real one, so articles and posts had none. `lib/customer-stories.ts`
+(pure, `npm run eval:customer-stories`), `customer-stories-run.ts` (`eval:customer-stories-db` on a throwaway DB), table `CustomerStory`; the team's page is
+`/brand/stories`, the customer's `/s/<token>` (a `ShareLink` of kind `customer-story`, `targetKey` = the story).
+
+- ⚠ **A writer is told a story only while it is `inuse`** (`storiesInUse`), and only an admin puts it there. Never read `CustomerStory` for a prompt any other way.
+- ⚠ **Two yeses from the customer before anything is stored as theirs**: may they be named (no default, and anything but a clear `named` names nobody),
+  and may it be published. The sentence they agreed to is kept with it (`agreed`). The tick is never kept in their browser.
+- ⚠ **Who isn't to be named is "one customer"** in the prompt, the facts, the post and the notes, and for everybody who isn't an admin. Their name or
+  organisation in the words, or in what it is about, is found (`tellsWho`): a warning a person answers, since "Grant" is also a grant.
+- **Sentences are left out whole, never changed** (`keptFrom` over ticks). `answers` stays as sent; `kept` is what is left of it.
+- **One seam in**: `brandContextBlock` (the six newest) for what the writers read, `companyFacts` (fifty) for what counts as given, `writtenDown` for Look for
+  the answers. Brand's "What the writer is told" shows the same text.
+- ⚠ **Nearly right is wrong** (`misquotes`, asked by `open()` in `lib/draft-claims.ts`): quoted words that are mostly a customer's and not verbatim count as
+  not given, so a draft marks them and a post is rewritten. It knows the customers' lines by "told us, word for word:", which both texts carry.
+- **Stop using it changes nothing already written**; the page lists where the words stand (`usedIn`, also an article's notes, which its next draft is written from).
+- Publisher sends the customer nothing. Whoever asked is told when the story comes, while they are an admin, else all admins; the notice closes once it is decided.

@@ -1,6 +1,7 @@
 import { SourceFinder } from "@/components/SourceFinder";
 import { BrandReason } from "@/components/BrandReason";
 import Link from "next/link";
+import { STORIES_AT } from "@/lib/customer-stories";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
@@ -79,8 +80,8 @@ type Props = Who & {
   stayBack: string;
 };
 
-const HUE: Record<QueueItem["kind"], string> = { post: "violet", questions: "amber", claim: "rose", image: "blue", article: "rose", website: "green", invite: "teal" };
-const KIND: Record<QueueItem["kind"], string> = { post: "Post", questions: "Question", claim: "Claim", image: "Image", article: "Article held", website: "Finished article", invite: "Invitation" };
+const HUE: Record<QueueItem["kind"], string> = { post: "violet", questions: "amber", claim: "rose", image: "blue", article: "rose", website: "green", story: "violet", invite: "teal" };
+const KIND: Record<QueueItem["kind"], string> = { post: "Post", questions: "Question", claim: "Claim", image: "Image", article: "Article held", website: "Finished article", story: "Customer story", invite: "Invitation" };
 
 const networks = (providers: string[]) => providers.map((x) => networkFor(x)?.label ?? x);
 const oneLine = (s: string, max: number) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > max ? `${t.slice(0, max)}…` : t; };
@@ -100,6 +101,7 @@ export function itemTitle(item: QueueItem): string {
     case "claim": return `“${oneLine(item.citation.claim, 90)}”`;
     case "image": return item.image.postTitle;
     case "article": case "website": return item.article.title;
+    case "story": return `${item.story.name} told you how it went`;
     case "invite": return item.invitation.email;
   }
 }
@@ -128,6 +130,7 @@ export function itemStatus(item: QueueItem, timeZone: string, asked: Asked | nul
         ? `${plural(item.article.failing.length, "check", "checks")} failing${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`
         : item.findings.length ? `${plural(asks(item.findings), "question", "questions")}${others(item.findings)}` : "passes every check";
     case "website": return `${item.article.scheduledAt && !item.article.handoff?.live && !item.article.seen ? `${handDayShort(handDay(item.article.scheduledAt, (d) => formatShortDay(d, timeZone))!)} · ` : ""}${handoffStatus(item.article.handoff, !!item.article.seen)}${item.findings.length ? ` · ${plural(asks(item.findings), "question", "questions")}` : ""}${others(item.findings)}`;
+    case "story": return `${item.story.about ? `${oneLine(item.story.about, 60)} · ` : ""}sent ${formatShortDay(item.story.createdAt, timeZone)}`;
     case "invite": return `expires ${formatShortDay(item.invitation.expiresAt, timeZone)}`;
   }
 }
@@ -472,6 +475,18 @@ function partsFor(p: Props): Parts {
       };
     }
 
+    case "story": {
+      const s = item.story;
+      return {
+        where: s.about ? [s.about] : [],
+        origin: `sent ${formatDay(s.createdAt, timeZone)}`,
+        title: `${s.name} told you how it went`,
+        bar: admin ? <Link href={`${STORIES_AT}#${s.id}`} className="btn primary">Read it and decide</Link> : <p className={READ_ONLY} data-read-only>An admin reads customer stories.</p>,
+        body: <Panel label="In their own words"><p className="text-sm m-0 whitespace-pre-line break-words">{s.words}</p></Panel>,
+        links: <Link href={STORIES_AT} className="underline">Open Customer stories</Link>,
+      };
+    }
+
     case "invite": {
       const i = item.invitation;
       const link = `${p.origin}/invitations/${i.token}`;
@@ -680,6 +695,11 @@ function whyFor(item: QueueItem, autonomous: boolean, timeZone: string, autoqueu
             why: item.article.noSite ? "It is finished, and only a person can put it on the website while none is connected to Publisher." : "It is finished, and it replaces a page that was put on the website by hand.",
             left: "It waits here until it is on your site and marked as published. Until then no social post is made from it.",
           };
+    case "story":
+      return {
+        why: "A customer wrote this for you through a link and agreed to it being published. You decide whether your articles and posts may quote it, and can take sentences out first.",
+        left: "Nothing uses it until an admin has read it.",
+      };
     case "invite":
       return {
         why: "An invitation stays here until it is accepted or expires.",

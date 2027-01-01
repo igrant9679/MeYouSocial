@@ -1,4 +1,4 @@
-import type { InboxArticle, InboxCitation, InboxData, InboxImage, InboxInvitation, InboxQuestion, InboxSocialPost, InboxWebsite } from "@/lib/inbox";
+import type { InboxArticle, InboxCitation, InboxData, InboxImage, InboxInvitation, InboxStory, InboxQuestion, InboxSocialPost, InboxWebsite } from "@/lib/inbox";
 
 /**
  * The Inbox's queue (2026-12-06, the owner's "Build Inbox" after the mock-up):
@@ -15,15 +15,15 @@ import type { InboxArticle, InboxCitation, InboxData, InboxImage, InboxInvitatio
 export const INBOX_PATH = "/inbox";
 
 /** An item's key — lib/inbox.ts `inboxKey`; the article's card and its questions share one. */
-const KEY = /^(post|article|image|citation|invite):[A-Za-z0-9_-]{6,64}$/;
+const KEY = /^(post|article|image|citation|invite|story):[A-Za-z0-9_-]{6,64}$/;
 export const isInboxKey = (v: unknown): v is string => typeof v === "string" && KEY.test(v);
 
 /** The kinds the chips narrow to, in the order they are listed. */
-export const INBOX_GROUPS = ["posts", "questions", "claims", "images", "articles", "website", "invitations"] as const;
+export const INBOX_GROUPS = ["posts", "questions", "claims", "images", "articles", "website", "stories", "invitations"] as const;
 export type InboxGroup = (typeof INBOX_GROUPS)[number];
 export const isInboxGroup = (v: unknown): v is InboxGroup => typeof v === "string" && (INBOX_GROUPS as readonly string[]).includes(v);
 export const GROUP_LABEL: Record<InboxGroup, string> = {
-  posts: "Posts", questions: "Questions", claims: "Claims", images: "Images", articles: "Articles held", website: "For your website", invitations: "Invitations",
+  posts: "Posts", questions: "Questions", claims: "Claims", images: "Images", articles: "Articles held", website: "For your website", stories: "Customer stories", invitations: "Invitations",
 };
 
 /**
@@ -44,13 +44,14 @@ export type QueueItem = Base & (
   | { kind: "article"; article: InboxArticle; findings: InboxQuestion[] }
   /** Finished, for a person to put on the site; its open questions, if any, ride with it. */
   | { kind: "website"; article: InboxWebsite; findings: InboxQuestion[] }
+  | { kind: "story"; story: InboxStory }
   | { kind: "invite"; invitation: InboxInvitation }
 );
 
 /** Does a chip show this item? Questions ride on a held or finished article's own item, and are found under Questions all the same. */
 export const inKind = (i: QueueItem, g: InboxGroup): boolean => i.group === g || (g === "questions" && "findings" in i && i.findings.length > 0);
 
-type Lists = Pick<InboxData, "socialPosts" | "articles" | "questions" | "images" | "citations" | "invitations" | "website" | "autonomous">;
+type Lists = Pick<InboxData, "socialPosts" | "articles" | "questions" | "images" | "citations" | "invitations" | "stories" | "website" | "autonomous">;
 
 /**
  * The lists as one queue: what this person can decide first, oldest first;
@@ -100,6 +101,9 @@ export function buildQueue(inbox: Lists, who: { admin: boolean; editor: boolean 
   }
   for (const image of inbox.images) {
     out.push({ kind: "image", key: `image:${image.id}`, group: "images", since: image.createdAt.getTime(), lane: mine(who.editor), image });
+  }
+  for (const story of inbox.stories) {
+    out.push({ kind: "story", key: `story:${story.id}`, group: "stories", since: story.createdAt.getTime(), lane: mine(who.admin), story });
   }
   for (const invitation of inbox.invitations) {
     out.push({ kind: "invite", key: `invite:${invitation.id}`, group: "invitations", since: invitation.createdAt.getTime(), lane: mine(who.admin), invitation });
@@ -151,7 +155,7 @@ export function behindLists(inbox: Pick<InboxData, "counts" | "socialPosts" | "a
 /** One more of a kind, as the list's foot says it. An item of the questions kind is an article. */
 const BEHIND_NOUN: Record<InboxGroup, [string, string]> = {
   posts: ["post", "posts"], questions: ["article with questions", "articles with questions"], claims: ["claim", "claims"],
-  images: ["image", "images"], articles: ["article", "articles"], website: ["article for your website", "articles for your website"], invitations: ["invitation", "invitations"],
+  images: ["image", "images"], articles: ["article", "articles"], website: ["article for your website", "articles for your website"], stories: ["customer story", "customer stories"], invitations: ["invitation", "invitations"],
 };
 export const behindWords = (g: InboxGroup, n: number): string => `${n} more ${BEHIND_NOUN[g][n === 1 ? 0 : 1]}`;
 
@@ -163,7 +167,7 @@ export const behindWords = (g: InboxGroup, n: number): string => `${n} more ${BE
  * every question).
  */
 export function waitingOnYou(queue: QueueItem[], behind: [InboxGroup, number][], who: { admin: boolean; editor: boolean }): number {
-  const mine = (g: InboxGroup) => (g === "posts" || g === "invitations" ? who.admin : who.editor);
+  const mine = (g: InboxGroup) => (g === "posts" || g === "invitations" || g === "stories" ? who.admin : who.editor);
   return queue.filter((i) => i.lane === "you").length + behind.reduce((sum, [g, n]) => sum + (mine(g) ? n : 0), 0);
 }
 

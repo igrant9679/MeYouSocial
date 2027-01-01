@@ -1,5 +1,6 @@
 import { plain } from "@/lib/find-source";
 import { decodeEntities } from "@/lib/html-safety";
+import { misquotes } from "@/lib/customer-stories";
 import { jsonList } from "@/lib/find-answers";
 import { sentencesOf } from "@/lib/sentences";
 import { claimKey, endsWithClaim, hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
@@ -160,7 +161,10 @@ export const claimIn = (t: string) => hardIn(t) || SOFT.some((re) => re.test(t))
 /** A sentence that states something, with no marker, no link the writer was given, and nobody having told it. */
 const open = (html: string, given: Given) => {
   const t = text(html);
-  if (!claimIn(t) || hasMarker(html)) return false;
+  if (hasMarker(html)) return false;
+  // A customer quoted in words they didn't use: nearly right is wrong.
+  if (misquotes(t, given.facts)) return true;
+  if (!claimIn(t)) return false;
   // ⚠ The writer has no web: an address nobody gave it is from memory, and proves nothing.
   const links = linksIn(html);
   if (links.length) { const sources = sourcesIn(given.facts); if (links.some((u) => sources.has(address(u)))) return false; }
@@ -171,7 +175,7 @@ export function claimsIn(parts: Part[], given: Given): Claim[] {
   const brief = amountsIn(given.brief);
   return parts.flatMap((p, part) => sentencesOf(p.inner).filter((s) => open(s, given)).map((s) => {
     const sentence = text(s), figures = amountsIn(sentence);
-    return { part, sentence, hard: hardIn(sentence), mentioned: figures.length ? figures.some((f) => brief.includes(f)) : says(given.brief, sentence) };
+    return { part, sentence, hard: hardIn(sentence) || misquotes(sentence, given.facts), mentioned: figures.length ? figures.some((f) => brief.includes(f)) : says(given.brief, sentence) };
   })).map((c, i) => ({ n: i + 1, ...c }));
 }
 

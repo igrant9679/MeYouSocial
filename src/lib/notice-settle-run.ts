@@ -46,7 +46,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
   const [posts, articles, inArticles, ideas, tasks, threads] = [ids(socialPostOf), ids(articleOf), own("blog_post"), own("blog_idea"), has((n) => n.entityType === "task"), has((n) => !!n.entityType?.startsWith("inbox_"))];
   const jobNames = own("job_name");
   const nets = [...new Set(own("social_account").flatMap((id) => id.slice(id.indexOf(":") + 1).split(",")))].filter(Boolean);
-  const [p, a, i, c, img, acc, sent, wp, jobs, open, drafts, owners, aside, batches, unseen] = await Promise.all([
+  const [p, a, i, c, img, acc, sent, wp, jobs, open, drafts, owners, aside, batches, unseen, stories] = await Promise.all([
     posts.length ? db.socialPost.findMany({ where: { workspaceId, id: { in: posts } }, select: { id: true, status: true, approval: true } }) : [],
     articles.length ? db.blogPost.findMany({ where: { workspaceId, id: { in: articles } }, select: { id: true, status: true, publishedAt: true, retiredAt: true, reviewerId: true, scheduledAt: true } }) : [],
     ideas.length ? db.blogIdea.findMany({ where: { workspaceId, id: { in: ideas } }, select: { id: true, status: true } }) : [],
@@ -71,6 +71,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
     threads ? asideStill(workspaceId) : [],
     Promise.all(list.filter(isBatch).map(async (n) => ((await batchWaits(workspaceId, n)) ? [n.id] : []))),
     has((n) => !!arrivalOf(n.kind)) ? unseenThreads(workspaceId) : new Set<string>(),
+    own("customer_story").length ? db.customerStory.findMany({ where: { workspaceId, status: "waiting" }, select: { id: true } }) : [],
   ]);
   const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
   return {
@@ -84,6 +85,7 @@ async function factsFor(workspaceId: string, list: Notice[], now: Date): Promise
     setAside: new Set(aside.map((s) => `${s.kind}:${s.targetId}`)),
     unseen,
     batchWaits: new Set(batches.flat()),
+    storiesWaiting: new Set(stories.map((s) => s.id)),
   };
 }
 

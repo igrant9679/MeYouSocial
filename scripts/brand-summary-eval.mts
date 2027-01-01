@@ -347,8 +347,8 @@ check("all in place", readiness(groupCards(saved, saved, facts)).line === "7 of 
   check("no description, no company line", articleCompanyLine({ description: " ", industry: "Media", audience: "Founders" }) === null && articleCompanyLine(null) === null);
 }
 {
-  const b = writerBrief(saved, "Plain words only.");
-  check("the brief is the company line then the brand block", b.text === [articleCompanyLine(saved), renderBrandContext({ tone: "Plain words only.", facts: promptFacts(saved), docs: promptDocs(saved) })].join("\n\n"));
+  const b = writerBrief(saved, "Plain words only.", "Customers' own words: …");
+  check("the brief is the company line then the brand block", b.text === [articleCompanyLine(saved), renderBrandContext({ tone: "Plain words only.", facts: promptFacts(saved), stories: "Customers' own words: …", docs: promptDocs(saved) })].join("\n\n"));
   check("one long document is an excerpt", b.text.includes("--- Guidelines.pdf (excerpt) ---") && !b.text.includes("G".repeat(BRAND_DOC_CONTEXT_BUDGET + 1)));
   check("documents not in use, unreadable or being read aren't sent", !b.text.includes("Old deck") && !b.text.includes("Broken") && !b.text.includes("--- Notes"));
   check("words counted", b.words === b.text.split(/\s+/).filter(Boolean).length && b.sizeLine === `About ${b.words} words.`);
@@ -377,7 +377,7 @@ check("all in place", readiness(groupCards(saved, saved, facts)).line === "7 of 
   check("what isn't told", eq(b.notTold, [
     "What the company does. Without it, the industry and audience aren't sent either.",
     "What makes the company different.", "Its products and services.", "Anything from its documents.",
-    "Tone guardrails (they are written in Tone & motifs).",
+    "What your customers say (Customer stories).", "Tone guardrails (they are written in Tone & motifs).",
   ]), b.notTold);
   d.industry = ""; d.audience = "";
   check("no description and nothing beside it", writerBrief(d, null).notTold[0] === "What the company does.");
@@ -421,16 +421,17 @@ check("a name that ends in one gets no second", endWithName("Draw on in ", "Comm
 
 // ── Kept elsewhere ────────────────────────────────────────────────────────────
 {
-  const k = keptRows({ toneSet: true, topicsActive: 6, topicsArchived: 2, experts: 1, personas: 2, keywords: 148, clusters: 12, socialsConnected: 5, socialsTotal: 6, appAccent: "#0d5a84", appLogo: true });
+  const k = keptRows({ toneSet: true, topicsActive: 6, topicsArchived: 2, experts: 1, personas: 2, stories: 2, storiesWaiting: 1, keywords: 148, clusters: 12, socialsConnected: 5, socialsTotal: 6, appAccent: "#0d5a84", appLogo: true });
   const by = Object.fromEntries(k.map((r) => [r.id, r]));
   check("tone row", by.tone.value.startsWith("Tone guardrails written") && by.tone.href === "/blog/brand");
   check("topics row", by.topics.value === "6 in use, 2 archived" && by.topics.href === "/ideas/topics");
   check("people row", by.people.value === "1 expert, 2 audience personas");
+  check("stories row", by.stories.value === "2 in use, 1 to read" && by.stories.href === "/brand/stories");
   check("keywords row", by.keywords.value === "148 phrases in 12 groups");
   check("accounts row", by.accounts.value === "5 of 6 connected" && by.accounts.href === "/admin/connections");
   check("app row", by.app.value === "#0D5A84 · logo uploaded, the first one pictures use");
-  const none = Object.fromEntries(keptRows({ toneSet: false, topicsActive: 0, topicsArchived: 3, experts: 0, personas: 0, keywords: 1, clusters: 0, socialsConnected: 0, socialsTotal: 0, appAccent: null, appLogo: false }).map((r) => [r.id, r]));
-  check("empty rows say so", none.topics.value === "None yet" && none.people.value === "None yet" && none.accounts.value === "None connected yet" && none.tone.value.startsWith("No tone guardrails yet"));
+  const none = Object.fromEntries(keptRows({ toneSet: false, topicsActive: 0, topicsArchived: 3, experts: 0, personas: 0, stories: 0, storiesWaiting: 0, keywords: 1, clusters: 0, socialsConnected: 0, socialsTotal: 0, appAccent: null, appLogo: false }).map((r) => [r.id, r]));
+  check("empty rows say so", none.topics.value === "None yet" && none.people.value === "None yet" && none.stories.value === "None yet" && none.accounts.value === "None connected yet" && none.tone.value.startsWith("No tone guardrails yet"));
   check("one keyword, no groups", none.keywords.value === "1 phrase");
   check("no app colour or logo", none.app.value === "The default colour · no logo uploaded");
 }

@@ -85,6 +85,8 @@
     "eval:idea-turns": "tsx scripts/idea-turns-eval.mts",
     "eval:fuller": "tsx scripts/fuller-eval.mts",
     "eval:fuller-db": "tsx scripts/fuller-db-eval.mts",
+    "eval:customer-stories": "tsx scripts/customer-stories-eval.mts",
+    "eval:customer-stories-db": "tsx scripts/customer-stories-db-eval.mts",
     "eval:not-in-use": "tsx scripts/not-in-use-eval.mts",
     "eval:not-in-use-db": "tsx scripts/not-in-use-db-eval.mts",
     "eval:ai-answers": "tsx scripts/ai-answers-eval.mts",

@@ -46,6 +46,8 @@ export type Facts = {
   unseen: Set<string>;
   /** Notices about several posts (`isBatch`), by their own id, of which at least one post still waits for a yes. */
   batchWaits: Set<string>;
+  /** Customer stories nobody has decided on. */
+  storiesWaiting: Set<string>;
 };
 
 const DAY = 86_400_000;
@@ -183,6 +185,7 @@ function aboutTheRest(n: Notice, f: Facts): string | null {
       return after(j.lastDone, n) && f.now.getTime() - n.createdAt.getTime() > 3 * DAY ? "The same kind of job has worked since." : null;
     }
     case "assigned":
+      if (n.entityType === "customer_story" && id) return f.storiesWaiting.has(id) ? null : "The story has been read and decided on.";
       if (n.entityType === "task") return f.openTasks.has(`${n.userId}|${id ?? n.title}`) ? null : "The task is done, or no longer yours.";
       if (n.entityType?.startsWith("inbox_") && id) {
         const key = `${n.entityType.slice(6)}:${id}`;

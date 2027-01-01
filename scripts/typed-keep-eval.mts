@@ -59,6 +59,7 @@ const EXCUSED: Record<string, string> = {
   "src/app/(app)/social/compose/page.tsx": "a hashtag set beside the post, which Compose keeps itself",
   "src/app/submit/[channelId]/page.tsx": "a public form, sent once",
   "src/components/AnswerByLink.tsx": "keeps its own, for a week",
+  "src/components/StoryForm.tsx": "a customer's page keeps its own, until it is sent",
   "src/components/IdeaClaims.tsx": "one title, written over what stands there",
   "src/components/InboxReply.tsx": "keeps its own (reply-keep.ts)",
   "src/components/SocialComposer.tsx": "keeps its own (composer-keep.ts)",

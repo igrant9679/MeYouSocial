@@ -90,6 +90,7 @@ model Workspace {
   campaigns       Campaign[]
   intelChannels   IntelChannel[]
   brandFacts      BrandFact[]
+  customerStories CustomerStory[]
   brandDocuments  BrandDocument[]
   findings        BlogFinding[]
   orgProfile      OrgProfile?
@@ -224,6 +225,32 @@ model BrandFact {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, kind, position])
+}
+
+// What a customer said in their own words, and how they may be named (2027-01-01, lib/customer-stories.ts).
+model CustomerStory {
+  id          String    @id @default(cuid())
+  workspaceId String
+  status      String    @default("asked") // asked | waiting | inuse | off
+  about       String?
+  name        String
+  role        String?
+  company     String?
+  naming      String    @default("unnamed") // named | unnamed: what the customer allowed
+  answers     String    @default("[]") // [{q, a}] as they sent it, never changed
+  kept        String? // [{q, a}]: what an admin left of it, when sentences were taken out
+  typed       Boolean   @default(false) // written down by the team from what the customer said elsewhere
+  agreed      String? // the sentence they agreed to
+  agreedAt    DateTime?
+  decidedById String?
+  decidedAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
 }
 
 // A brand document (positioning deck, style guide, product one-pager) whose
@@ -1057,7 +1084,7 @@ model ReportSchedule {
 model ShareLink {
   id           String    @id @default(cuid())
   workspaceId  String
-  kind         String    // report | post-approval | article-approval | article-questions | article-handoff | team-page
+  kind         String    // report | post-approval | article-approval | article-questions | article-handoff | team-page | customer-story
   targetKey    String    // the report's key, or the post's or article's id
   label        String?   // who it's for, in the admin's words
   expiresAt    DateTime

@@ -24,10 +24,10 @@ const day = (n: number) => new Date(Date.UTC(2026, 11, n, 9, 0, 0));
 const id = (s: string) => `c${s.padEnd(23, s)}`;
 
 // ── Keys and kinds ───────────────────────────────────────────────────────────
-check("the five prefixes are keys", ["post", "article", "image", "citation", "invite"].every((p) => isInboxKey(`${p}:${id("a")}`)));
+check("the six prefixes are keys", ["post", "article", "image", "citation", "invite", "story"].every((p) => isInboxKey(`${p}:${id("a")}`)));
 check("a seeded id with a dash is a key", isInboxKey("post:demo-post-1"));
 check("other prefixes, short ids and junk are not", !isInboxKey("idea:cabcdefgh") && !isInboxKey("post:abc") && !isInboxKey("post:") && !isInboxKey("post:a b c d e f") && !isInboxKey(`post:${id("a")},post:${id("b")}`) && !isInboxKey(null) && !isInboxKey(7));
-check("seven kinds, each with a name", INBOX_GROUPS.length === 7 && INBOX_GROUPS.every((g) => isInboxGroup(g) && GROUP_LABEL[g].length > 0));
+check("eight kinds, each with a name", INBOX_GROUPS.length === 8 && INBOX_GROUPS.every((g) => isInboxGroup(g) && GROUP_LABEL[g].length > 0));
 check("an unknown kind is not one", !isInboxGroup("drafts") && !isInboxGroup("") && !isInboxGroup(undefined));
 
 // ── The queue ────────────────────────────────────────────────────────────────
@@ -46,6 +46,7 @@ const lists = {
   images: [image("j", day(8))],
   citations: [claim("k", day(4))],
   invitations: [invite("n", day(9))],
+  stories: [] as Parameters<typeof buildQueue>[0]["stories"],
   website: [] as Parameters<typeof buildQueue>[0]["website"],
   autonomous: false,
 };
@@ -88,7 +89,9 @@ check("the engine's lane holds for a viewer too", buildQueue({ ...lists, autonom
 
 const same = buildQueue({ ...lists, socialPosts: [post("y", day(1)), post("x", day(1))], articles: [], questions: [], images: [], citations: [], invitations: [] }, admin);
 check("the same moment falls back to the key, so the order never flips between two reads", order(same) === "post:x post:y");
-check("an empty Inbox is an empty queue", buildQueue({ socialPosts: [], articles: [], questions: [], images: [], citations: [], invitations: [], website: [], autonomous: false }, admin).length === 0);
+check("an empty Inbox is an empty queue", buildQueue({ socialPosts: [], articles: [], questions: [], images: [], citations: [], invitations: [], stories: [], website: [], autonomous: false }, admin).length === 0);
+const withStory = { ...lists, stories: [{ id: id("s"), name: "Dana", about: null, words: "It went well.", createdAt: day(4) }] };
+check("a customer's story is an admin's to read, in its place by date", buildQueue(withStory, admin).find((i) => i.key === `story:${id("s")}`)?.lane === "you" && buildQueue(withStory, editor).find((i) => i.kind === "story")?.lane === "others" && buildQueue(withStory, admin).length === 9);
 
 // ── Finished articles for a person to put on the website (2026-12-31) ─────────
 const site = (n: string, at: Date) => ({ id: id(n), title: `Finished ${n}`, noSite: true, replaces: null, handoff: null, seen: null, scheduledAt: null, updatedAt: at });
@@ -101,7 +104,7 @@ check("…and never a viewer's", buildQueue(withSite, viewer).every((i) => i.lan
 
 // ── The page's one number ────────────────────────────────────────────────────
 // `questions` is every open question; `questionArticles` the articles that carry them and are not held (m, here).
-const counted = (c: Record<string, number> = {}) => ({ ...lists, counts: { socialPosts: 2, articles: 2, questions: 4, questionArticles: 1, images: 1, citations: 1, invitations: 1, website: 0, ...c } });
+const counted = (c: Record<string, number> = {}) => ({ ...lists, counts: { socialPosts: 2, articles: 2, questions: 4, questionArticles: 1, images: 1, citations: 1, invitations: 1, stories: 0, website: 0, ...c } });
 check("lists that hold everything leave nothing behind", behindLists(counted()).length === 0);
 const more = behindLists(counted({ socialPosts: 9, questionArticles: 3, invitations: 3 }));
 check("what the lists left out, by kind", JSON.stringify(more) === '[["posts",7],["questions",2],["invitations",2]]', more);

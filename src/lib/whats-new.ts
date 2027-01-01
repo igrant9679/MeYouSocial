@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-customer-stories",
+    date: "2027-01-01",
+    title: "Let your customers tell it",
+    body: "Brand has a new page, Customer stories. Send a customer a link: they answer four short questions without an account and choose whether they may be named. You read it, leave out what you like, and press Use it. From then on articles, posts and scripts may quote it, word for word. You can also add words a customer already gave you.",
+    href: "/brand/stories",
+    cta: "Open Customer stories",
+  },
+  {
     id: "2027-01-01-not-in-use",
     date: "2027-01-01",
     title: "See what you aren't using yet",

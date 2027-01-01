@@ -32,7 +32,7 @@ export type DeletableKind =
   | "task" | "asset" | "wikiDoc" | "audienceSubmission" | "audienceAvatar"
   | "invitation" | "membership" | "zernioAccount" | "workspace" | "campaign"
   | "zernioComment" | "brandFact" | "brandDocument" | "socialIdea"
-  | "specialDay" | "captionBatch" | "rssFeed" | "mediaItem" | "socialPost" | "topic" | "socialTemplate" | "chartNote" | "reportSchedule" | "clientPage" | "chatContext";
+  | "specialDay" | "captionBatch" | "rssFeed" | "mediaItem" | "socialPost" | "topic" | "socialTemplate" | "chartNote" | "reportSchedule" | "clientPage" | "customerStory" | "chatContext";
 
 export type DeletableTarget = { id: string; name: string };
 
@@ -209,6 +209,19 @@ export const DELETABLE: Record<DeletableKind, Deletable> = {
       ]);
     },
     revalidate: ["/setup/clients", "/social/approvals", "/publish", "/reports"],
+  },
+  customerStory: {
+    label: "customer story",
+    role: "ADMIN",
+    find: (id, workspaceId) => db.customerStory.findFirst({ where: { id, workspaceId }, select: { id: true, name: true } }),
+    // Its link stops opening with it. What an article or a post already quotes stays there: the page lists those.
+    async remove(id, workspaceId) {
+      await db.$transaction([
+        db.shareLink.updateMany({ where: { workspaceId, kind: "customer-story", targetKey: id, revokedAt: null }, data: { revokedAt: new Date() } }),
+        db.customerStory.deleteMany({ where: { id, workspaceId } }),
+      ]);
+    },
+    revalidate: ["/brand/stories", "/brand", "/inbox"],
   },
   reportSchedule: {
     label: "report schedule",

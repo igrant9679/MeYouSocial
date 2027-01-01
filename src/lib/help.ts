@@ -205,6 +205,18 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["brand", "identity", "tone", "what is", "save", "groups", "company", "colours", "logo", "documents", "differentiators", "products"],
       },
       {
+        q: "How do I get real customer stories into my articles and posts?",
+        a: "With **Brand → Customer stories**. Publisher never makes up what a customer said, so it can only quote what you collect there.\n\n· **Ask a customer.** An admin types their name and presses **Make the link**. Copy the message and send it yourself: Publisher sends nothing. The customer sees four short questions, needs no account, chooses whether they may be named, and ticks that their words may be published. Without that tick nothing is sent.\n· **Or add words you already have**, from an email, a review or a call, with the customer's yes.\n· **Read it first.** A new story waits in the admins' **Inbox**. Untick a sentence to leave it out; the words themselves can't be changed. Nothing uses the story until an admin presses **Use it in the writing**.\n· **After that** the writers may quote it in articles, posts, captions and scripts, and are told the six newest stories each time. **Write a post** starts one with the customer's words, **Start an article with it** makes an article with the story as its notes.\n\nA quotation that isn't word for word is marked in an article as having no source, and a post is rewritten.",
+        links: [{ label: "Customer stories →", href: "/brand/stories" }],
+        tags: ["customer", "stories", "testimonial", "quote", "case study", "reference", "client", "review", "success story", "ask"],
+      },
+      {
+        q: "A customer doesn't want to be named, or changed their mind. What now?",
+        a: "**Not to be named:** the writers only get \"one customer\". The name and organisation are shown to admins alone, and a story whose sentences contain them isn't used until an admin leaves those sentences out or ticks that they don't give away who it is.\n\n**Changed their mind:** open the story under **Brand → Customer stories** and press **Stop using it** (under *Leave sentences out, or stop using it*). Nothing new will quote it, and the page lists the articles, posts and scripts that have its words in them. Those stay as they are until you change them, also on your website and the networks. Once stopped, an admin can also **Delete** the story.",
+        links: [{ label: "Customer stories →", href: "/brand/stories" }],
+        tags: ["customer", "anonymous", "name", "permission", "consent", "withdraw", "take back", "remove", "privacy"],
+      },
+      {
         q: "What do the two previews on Brand show?",
         a: "Beside the groups, Brand shows what your choices make, before you save.\n\n**The post picture** is the branded frame drawn by the same code that frames real posts, on a stand-in picture: your logo, colours, handle, website and network icons in the layout you picked, with a sample headline. It follows what you type (a colour still being typed keeps the saved one until it is a colour). Nothing is generated or spent. The heading font isn't on it: the frame always sets its own type.\n\n**What the writer is told** is the text an article's writer is given about the company, word for word: the company line, the differences and products, the tone guardrails and your documents in use (a long one cut to its share, marked as an excerpt). **Not told yet** lists what is missing from it. A document you upload counts once it is saved and read.",
         links: [{ label: "Open Brand →", href: "/brand" }],

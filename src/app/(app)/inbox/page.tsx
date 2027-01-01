@@ -233,7 +233,7 @@ async function NeedsYou({
 
   const count = (g: InboxGroup) => all.filter((i) => inKind(i, g)).length;
   // The count is the true total; the list is the first few (SHL-05) — say what is behind them.
-  const MORE: Partial<Record<InboxGroup, string>> = { posts: "/social/approvals", invitations: "/setup/people" };
+  const MORE: Partial<Record<InboxGroup, string>> = { posts: "/social/approvals", invitations: "/setup/people", stories: "/brand/stories" };
   const behind = left.filter(([g]) => !only || only === g).map(([g, n]) => [g, n, MORE[g] ?? null] as const);
 
   const chip = "font-mono text-2xs font-semibold px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5";

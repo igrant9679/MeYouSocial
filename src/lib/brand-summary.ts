@@ -572,9 +572,9 @@ export function promptDocs(draft: BrandDraft): ContextDoc[] {
   return docs.slice(0, BRAND_DOCS_IN_PROMPT);
 }
 
-export function writerBrief(draft: BrandDraft, tone: string | null): { text: string; words: number; sizeLine: string; notTold: string[] } {
+export function writerBrief(draft: BrandDraft, tone: string | null, stories: string | null = null): { text: string; words: number; sizeLine: string; notTold: string[] } {
   const company = articleCompanyLine({ description: draft.description, industry: draft.industry, audience: draft.audience });
-  const context = renderBrandContext({ tone, facts: promptFacts(draft), docs: promptDocs(draft) });
+  const context = renderBrandContext({ tone, facts: promptFacts(draft), stories, docs: promptDocs(draft) });
   const text = [company, context].filter(Boolean).join("\n\n");
   const n = words(text);
   const notTold: string[] = [];
@@ -585,6 +585,7 @@ export function writerBrief(draft: BrandDraft, tone: string | null): { text: str
   if (!draft.products.some((f) => t(f.title))) notTold.push("Its products and services.");
   if (!promptDocs(draft).length) notTold.push("Anything from its documents.");
   if (hasNewDoc(draft.newDoc) && draft.newDoc.fileName) notTold.push(`${quoted(newDocName(draft.newDoc))} until it is saved and read.`);
+  if (!stories) notTold.push("What your customers say (Customer stories).");
   if (!t(tone)) notTold.push("Tone guardrails (they are written in Tone & motifs).");
   return { text, words: n, sizeLine: n ? `About ${plural(n, "word")}.` : "Nothing yet: the writer is told nothing about the company.", notTold };
 }
@@ -635,6 +636,9 @@ export type KeptCounts = {
   topicsArchived: number;
   experts: number;
   personas: number;
+  /** Customer stories in use, and those waiting to be read. */
+  stories: number;
+  storiesWaiting: number;
   keywords: number;
   clusters: number;
   socialsConnected: number;
@@ -658,6 +662,10 @@ export function keptRows(c: KeptCounts): KeptRow[] {
     {
       id: "people", name: "Experts and personas", href: "/blog/experts", cta: "Open Experts",
       value: c.experts || c.personas ? `${plural(c.experts, "expert")}, ${plural(c.personas, "audience persona")}` : "None yet",
+    },
+    {
+      id: "stories", name: "Customer stories", href: "/brand/stories", cta: "Open Customer stories",
+      value: c.stories || c.storiesWaiting ? [c.stories ? `${c.stories} in use` : "", c.storiesWaiting ? `${c.storiesWaiting} to read` : ""].filter(Boolean).join(", ") : "None yet",
     },
     {
       id: "keywords", name: "Keywords", href: "/blog/keywords", cta: "Open Keywords",

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { hasRow } from "@/lib/citations-extract";
+import { storiesAsFacts } from "@/lib/customer-stories-run";
 import { articleCompanyLine } from "@/lib/brand-context-text";
 import { readSuggested } from "@/lib/ask-expert";
 import { fromWeb } from "@/lib/web-answers";
@@ -26,19 +27,21 @@ const DROPPED = "blog.citation_dropped";
 
 export type Unsourced = { id: string; title: string; status: string; claims: string[]; /** Those that stand in the title, or a search or share text, and not in the article. */ fields: { where: Field; claim: string }[] };
 
-/** What the company says about itself: Brand, its documents, and its experts' answers. */
+/** What the company says about itself: Brand, its documents, its experts' answers, and what its customers said (lib/customer-stories.ts). */
 export async function companyFacts(workspaceId: string): Promise<string> {
-  const [org, facts, docs, experts] = await Promise.all([
+  const [org, facts, docs, experts, stories] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     db.brandFact.findMany({ where: { workspaceId }, select: { title: true, detail: true } }),
     db.brandDocument.findMany({ where: { workspaceId, includeInContext: true, text: { not: null } }, select: { text: true }, take: 20 }),
     db.smeProfile.findMany({ where: { workspaceId, kind: "expert" }, select: { answers: true, bio: true, credentials: true }, take: 20 }),
+    storiesAsFacts(workspaceId),
   ]);
   return [
     articleCompanyLine(org) ?? "",
     ...facts.map((f) => `${f.title}. ${f.detail ?? ""}`),
     ...docs.map((d) => d.text!),
     ...experts.flatMap((e) => [e.bio ?? "", e.credentials ?? "", ...Object.values(parseAnswers(e.answers))]),
+    stories,
   ].join("\n");
 }
 
