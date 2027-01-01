@@ -211,8 +211,14 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["customer", "stories", "testimonial", "quote", "case study", "reference", "client", "review", "success story", "ask"],
       },
       {
+        q: "Can I post a customer's words as a picture?",
+        a: "Yes, for a story that is in use. Under **Brand → Customer stories** an editor unfolds **Make a picture of it** and sees each line that fits, drawn in your colours with your logo, and who said it. Press one: it is kept in **Media** and opens in a new post, which you write and send as usual. Instagram takes no post without a picture, so this is how a customer's words get there.\n\nThe words are set by Publisher, not by an image AI, so they are exactly the customer's, and it costs nothing. Somebody who isn't to be named stands there as *One of our customers*. A line longer than 240 characters is left out, and so is one in an alphabet other than Latin, Greek or Cyrillic. Emoji are left off the picture.",
+        links: [{ label: "Customer stories →", href: "/brand/stories" }, { label: "Colours and logo on Brand →", href: "/brand" }],
+        tags: ["customer", "quote", "picture", "image", "graphic", "testimonial", "instagram", "post", "card"],
+      },
+      {
         q: "A customer doesn't want to be named, or changed their mind. What now?",
-        a: "**Not to be named:** the writers only get \"one customer\". The name and organisation are shown to admins alone, and a story whose sentences contain them isn't used until an admin leaves those sentences out or ticks that they don't give away who it is.\n\n**Changed their mind:** open the story under **Brand → Customer stories** and press **Stop using it** (under *Leave sentences out, or stop using it*). Nothing new will quote it, and the page lists the articles, posts and scripts that have its words in them. Those stay as they are until you change them, also on your website and the networks. Once stopped, an admin can also **Delete** the story.",
+        a: "**Not to be named:** the writers only get \"one customer\". The name and organisation are shown to admins alone, and a story whose sentences contain them isn't used until an admin leaves those sentences out or ticks that they don't give away who it is.\n\n**Changed their mind:** open the story under **Brand → Customer stories** and press **Stop using it** (under *Leave sentences out, or stop using it*). Nothing new will quote it, and the page lists the articles, posts, scripts and pictures in Media that have its words in them. Those stay as they are until you change them, also on your website and the networks. Once stopped, an admin can also **Delete** the story.",
         links: [{ label: "Customer stories →", href: "/brand/stories" }],
         tags: ["customer", "anonymous", "name", "permission", "consent", "withdraw", "take back", "remove", "privacy"],
       },

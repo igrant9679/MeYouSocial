@@ -108,7 +108,7 @@ export async function restoreSlides(workspaceId: string, postId: string, at: str
   return keep(post, { ...old.before, at: randomUUID(), before: without(old) });
 }
 
-async function brandOf(workspaceId: string): Promise<SlideBrand> {
+export async function brandOf(workspaceId: string): Promise<SlideBrand> {
   const d = await frameDetails(workspaceId);
   return { brandName: d.brandName, logo: d.logo, handle: d.handle, website: d.website, colors: d.colors };
 }

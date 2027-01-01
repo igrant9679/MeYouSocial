@@ -1,9 +1,15 @@
 import { cleanAnswer } from "@/lib/ask-expert";
-import { agreement, readSaid, STORIES_AT, STORY_KIND, STORY_MAX, storiesBlock, storyFacts, storyQuestions, traces, type StoryRow } from "@/lib/customer-stories";
+import { agreement, onPicture, pictureWords, quoteLines, readSaid, STORIES_AT, STORY_KIND, STORY_MAX, storiesBlock, storyFacts, storyQuestions, traces, type QuoteLine, type StoryRow } from "@/lib/customer-stories";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
+import { drawQuote } from "@/lib/images/quote";
+import { SLIDE_H, SLIDE_W } from "@/lib/images/slides";
+import { drawable } from "@/lib/images/social-frame";
 import { openShare, verifyShareToken } from "@/lib/share-links";
+import { brandOf } from "@/lib/slides";
+import { keepWords } from "@/lib/social/picture-words-data";
+import { storage } from "@/lib/storage";
 
 /** The database half of customers' stories (lib/customer-stories.ts). `npm run eval:customer-stories-db` (throwaway database only). */
 
@@ -74,32 +80,62 @@ export async function takeStory(token: string, read: (name: string) => unknown):
   return { ok: true };
 }
 
-export type UsedIn = { articles: { id: string; title: string; live: boolean; notes: boolean }[]; posts: { id: string; sent: boolean; words: string }[]; scripts: { id: string; title: string }[] };
+export type UsedIn = { articles: { id: string; title: string; live: boolean; notes: boolean }[]; posts: { id: string; sent: boolean; words: string }[]; scripts: { id: string; title: string }[]; pictures: { id: string; name: string }[] };
 /**
  * Where a story's words stand now: what to look at when somebody takes their permission back. ⚠ An article's notes too: its next draft is
  * written from them, whatever became of the story.
  */
 export async function usedIn(workspaceId: string, story: StoryRow): Promise<UsedIn> {
   const runs = traces(story);
-  if (!runs.length) return { articles: [], posts: [], scripts: [] };
+  if (!runs.length) return { articles: [], posts: [], scripts: [], pictures: [] };
   const has = (t: string) => ({ contains: t, mode: "insensitive" as const });
   const inText = runs.flatMap((t) => [{ body: has(t) }, { newsletter: has(t) }, { slides: has(t) }]);
   const pick = { id: true, title: true, publishedUrl: true } as const;
   const newest = { orderBy: { updatedAt: "desc" as const }, take: 10 };
-  const [articles, noted, posts, scripts] = await Promise.all([
+  // Pictures with their words on them (makeStoryPicture), by what each says for people who can't see it.
+  const files = (await db.storedObject.findMany({ where: { workspaceId, OR: runs.map((t) => ({ altText: has(t) })) }, take: 50, select: { key: true } })).map((x) => x.key);
+  const [articles, noted, posts, scripts, pictures] = await Promise.all([
     db.blogPost.findMany({ where: { workspaceId, OR: inText }, ...newest, select: pick }),
     db.blogPost.findMany({ where: { workspaceId, notes: { OR: runs.map((t) => ({ text: has(t) })) } }, ...newest, select: pick }),
-    db.socialPost.findMany({ where: { workspaceId, OR: runs.flatMap((t) => [{ text: has(t) }, { targets: { some: { text: has(t) } } }]) }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, publishedAt: true, text: true } }),
+    db.socialPost.findMany({ where: { workspaceId, OR: [...runs.flatMap((t) => [{ text: has(t) }, { targets: { some: { text: has(t) } } }]), ...files.map((k) => ({ mediaKeys: { contains: k } }))] }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, publishedAt: true, text: true } }),
     db.script.findMany({ where: { channel: { workspaceId }, OR: runs.map((t) => ({ body: has(t) })) }, ...newest, select: { id: true, title: true } }),
+    files.length ? db.mediaItem.findMany({ where: { workspaceId, key: { in: files } }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, name: true } }) : [],
   ]);
   const quoting = new Set(articles.map((x) => x.id));
   return {
     articles: [...articles.map((x) => ({ id: x.id, title: x.title, live: !!x.publishedUrl, notes: false })), ...noted.filter((x) => !quoting.has(x.id)).map((x) => ({ id: x.id, title: x.title, live: false, notes: true }))],
     posts: posts.map((x) => ({ id: x.id, sent: !!x.publishedAt, words: oneLine(x.text, 60) })),
-    scripts,
+    scripts, pictures,
   };
 }
-export const usedCount = (u: UsedIn): number => u.articles.length + u.posts.length + u.scripts.length;
+export const usedCount = (u: UsedIn): number => u.articles.length + u.posts.length + u.scripts.length + u.pictures.length;
+
+const drawn = (s: StoryRow, line: QuoteLine) => { const p = onPicture(s, line); return p.text && drawable(`${p.text} ${p.name} ${p.under}`) ? p : null; };
+/** The lines of a story that can be drawn here: not in an alphabet the server has no letters for. */
+export const drawableLines = (s: StoryRow): QuoteLine[] => quoteLines(s).filter((l) => drawn(s, l));
+
+/** One line of a story in use, as its picture. Null when the story is no longer in use, or says something else by now. */
+export async function storyPicture(workspaceId: string, storyId: string, key: string): Promise<{ picture: Buffer; words: string; name: string } | null> {
+  const story = (await storiesInUse(workspaceId)).find((s) => s.id === storyId);
+  const line = story && quoteLines(story).find((l) => l.key === key);
+  const p = line && drawn(story, line);
+  if (!p) return null;
+  return { picture: await drawQuote(p, await brandOf(workspaceId)), words: pictureWords(p), name: `${p.name}: ${p.text}`.slice(0, 120) };
+}
+
+/** The same kept in Media with its words, for a post. Once: the same picture again is the one that is there. */
+export async function makeStoryPicture(workspaceId: string, storyId: string, key: string, userId: string): Promise<{ mediaId: string } | null> {
+  const made = await storyPicture(workspaceId, storyId, key);
+  if (!made) return null;
+  for (const m of await db.mediaItem.findMany({ where: { workspaceId, name: made.name, contentType: "image/jpeg" }, orderBy: { createdAt: "desc" }, take: 3, select: { id: true, key: true } })) {
+    if ((await storage.get(m.key).catch(() => null))?.equals(made.picture)) return { mediaId: m.id };
+  }
+  const file = await storage.put(`customer-${Date.now()}.jpg`, made.picture, "image/jpeg", workspaceId);
+  await keepWords(workspaceId, [{ key: file.key, words: made.words }]);
+  const item = await db.mediaItem.create({ data: { workspaceId, key: file.key, name: made.name, description: "A customer's words, from Brand → Customer stories.", contentType: "image/jpeg", width: SLIDE_W, height: SLIDE_H, createdById: userId }, select: { id: true } });
+  await writeAudit({ workspaceId, actorId: userId, action: "brand.story_picture", entityType: "customer_story", entityId: storyId, meta: { mediaId: item.id } });
+  return { mediaId: item.id };
+}
 
 /** Everything the page lists. */
 export async function storiesPage(workspaceId: string) {

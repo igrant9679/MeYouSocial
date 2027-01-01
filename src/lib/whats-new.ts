@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-story-picture",
+    date: "2027-01-01",
+    title: "A customer's words as a picture",
+    body: "Under a customer story in use, unfold Make a picture of it and press the line you like. It is set in your colours with your logo, says who said it, and opens in a new post. Every word is theirs, and it costs nothing.",
+    href: "/brand/stories",
+    cta: "Open Customer stories",
+  },
+  {
     id: "2027-01-01-customer-stories",
     date: "2027-01-01",
     title: "Let your customers tell it",

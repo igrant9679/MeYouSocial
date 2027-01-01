@@ -1,12 +1,18 @@
 /** Customers' stories, against a THROWAWAY database: `DATABASE_URL=… npm run eval:customer-stories-db`. Nothing leaves this machine. */
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { console.error("Refusing: point DATABASE_URL at a local throwaway database."); process.exit(1); }
 process.env.AUTH_SECRET ||= "eval-only-secret";
+const { mkdtempSync, rmSync } = await import("node:fs");
+const dir = mkdtempSync(`${(await import("node:os")).tmpdir()}/stories-`);
+process.env.STORAGE_LOCAL_DIR = dir;
+process.env.STORAGE_BACKEND = "local";
 globalThis.fetch = (async () => new Response("nobody is asked here", { status: 503 })) as typeof fetch;
 
 const { db } = await import("../src/lib/db");
 const { makeApprovalLink, shareToken } = await import("../src/lib/share-links");
 const { STORY_KIND, readSaid } = await import("../src/lib/customer-stories");
 const R = await import("../src/lib/customer-stories-run");
+const { storage } = await import("../src/lib/storage");
+const { default: sharp } = await import("sharp");
 const { brandContextBlock } = await import("../src/lib/motifs");
 const { companyFacts } = await import("../src/lib/unsourced");
 const { writtenDown } = await import("../src/lib/find-answers-run");
@@ -70,7 +76,20 @@ try {
   await db.script.create({ data: { channelId: ch.id, title: "Said aloud", body: "She says: ask them for the pilot first, it settled our board at once." } });
   const used = await R.usedIn(ws.id, (await R.storiesInUse(ws.id))[0]);
   check("where it is quoted: this workspace's articles and posts, a network's own text, an article's notes and a script too", used.articles.map((a) => `${a.title}:${a.live}:${a.notes}`).join() === "Quoting:true:false,Noted:false:true" && used.posts.length === 1 && used.scripts.length === 1 && R.usedCount(used) === 4, used);
+
+  // ── A line of it as a picture ──
+  const [now] = await R.storiesInUse(ws.id), [line] = R.drawableLines(now);
+  const pic = await R.makeStoryPicture(ws.id, s1.id, line.key, ed.id);
+  const item = await db.mediaItem.findUniqueOrThrow({ where: { id: pic!.mediaId } }), file = (await storage.get(item.key))!;
+  const size = await sharp(file).metadata();
+  check("the picture is in Media, upright, and says what stands on it", item.workspaceId === ws.id && size.width === 1080 && size.height === 1350 && item.width === 1080 && (await db.storedObject.findUniqueOrThrow({ where: { key: item.key } })).altText?.includes("Ask them for the pilot first, it settled our board at once.") === true, item);
+  check("the same again is the one that is there", (await R.makeStoryPicture(ws.id, s1.id, line.key, ed.id))?.mediaId === item.id);
+  check("⚠ another workspace, or a line left out, draws nothing", (await R.storyPicture(other.id, s1.id, line.key)) === null && (await R.storyPicture(ws.id, s1.id, "gone")) === null);
+  await db.socialPost.create({ data: { workspaceId: ws.id, text: "Worth a look", mediaKeys: JSON.stringify([item.key]) } });
+  const withIt = await R.usedIn(ws.id, now);
+  check("…and it is listed with the post that carries it", withIt.pictures.map((m) => m.id).join() === item.id && withIt.posts.length === 2 && R.usedCount(withIt) === 6, withIt);
   await db.customerStory.update({ where: { id: s1.id }, data: { status: "off" } });
+  check("⚠ stopped: nothing is drawn of it", (await R.storyPicture(ws.id, s1.id, line.key)) === null && (await R.makeStoryPicture(ws.id, s1.id, line.key, ed.id)) === null);
   check("⚠ stopped: no writer has it any more", !`${await brandContextBlock(ws.id)}${await companyFacts(ws.id)}`.includes("pilot first"));
 
   // ── Somebody who asked and is no admin any more ──
@@ -98,6 +117,7 @@ try {
   await db.workspace.deleteMany({ where: { id: { in: [ws.id, other.id] } } });
   await db.user.deleteMany({ where: { id: { in: [ana.id, bo.id, ed.id] } } });
   await db.$disconnect();
+  rmSync(dir, { recursive: true, force: true });
 }
 if (bad) { console.error(`customer-stories-db: ${bad} of ${n} FAILED`); process.exit(1); }
 console.log(`customer-stories-db: all ${n} passed`);

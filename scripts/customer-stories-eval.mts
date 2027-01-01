@@ -50,6 +50,18 @@ check("without a story nothing is a misquote", wrong.every((s) => !S.misquotes(s
 const claims = (html: string) => claimsIn(partsOf({ title: "T", body: html, metaTitle: "", metaDescription: "", excerpt: "" } as never), { facts, brief: "" }).map((c) => c.sentence);
 check("⚠ the draft's check: a true quotation has its source, a changed one is listed", claims(`<p>${exact[0]}</p>`).length === 0 && claims(`<p>${wrong[0]}</p>`).length === 1, [claims(`<p>${exact[0]}</p>`), claims(`<p>${wrong[0]}</p>`)]);
 
+// ── On a picture ──
+const long = "Ten words stand in this sentence and that is enough. ".repeat(6).trim();
+const lines = S.quoteLines(row({ said: ["Reviews used to take us six weeks. We lost files.", long, "Yes! 🎉", "Start with the pilot, it settled our board. 🎉"] }));
+check("a short answer whole, and each sentence of four words or more", lines.map((l) => l.text).join("|") === "Reviews used to take us six weeks. We lost files.|Reviews used to take us six weeks.|Ten words stand in this sentence and that is enough.|Start with the pilot, it settled our board.", lines);
+check("each has an address of its own, the same every time", new Set(lines.map((l) => l.key)).size === lines.length && S.quoteLines(row({ said: ["We lost files. Reviews used to take us six weeks."] })).some((l) => l.key === lines[1].key));
+check("⚠ a sentence left out is on no picture", !S.quoteLines(row({ said: ["Reviews used to take us six weeks. We lost files again."], kept: JSON.stringify([{ q: "q", a: "We lost files again." }]) })).some((l) => /six weeks/.test(l.text)));
+check("who said it, on two lines", JSON.stringify(S.onPicture(named, lines[1])) === JSON.stringify({ text: "Reviews used to take us six weeks.", name: "Dana Whitfield", under: "Programme lead, Oak Trust" }));
+const hidden = S.onPicture(unnamed, lines[1]);
+check("⚠ who isn't to be named isn't on it, nor in its words", hidden.name === "One of our customers" && hidden.under === "" && !/Dana|Oak/.test(S.pictureWords(hidden)));
+check("an emoji the server can't draw is left off, the words stay", S.onPicture(named, { key: "x", text: "It settled our board 🎉👩🏽‍💻 at once 🇺🇸" }).text === "It settled our board at once" && S.onPicture(named, { key: "x", text: "We saved 40 hours in 2026 #1" }).text === "We saved 40 hours in 2026 #1");
+check("its words are found again when the story is stopped", S.traces(named).some((t) => S.pictureWords(S.onPicture(named, S.quoteLines(named)[0])).toLowerCase().includes(t.toLowerCase())));
+
 // ── Whose words, and whose result ──
 const three = S.storyFacts([named, row({ id: "s2", name: "Lee Moss", role: null, company: "Elm Fund", said: ["We moved our spring round online in two weeks."] }), row({ id: "s3", naming: "unnamed", name: "Kim Park", company: "Ash Bank", said: ["The pilot settled our board at once and saved us 40 hours."] })]);
 const flagged = (t: string, facts = three) => claimsIn(partsOf({ title: "T", body: `<p>${t}</p>`, metaTitle: "", metaDescription: "", excerpt: "" } as never), { facts, brief: "" }).length > 0;

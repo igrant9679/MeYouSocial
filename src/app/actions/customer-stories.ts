@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/acl";
 import { cleanAnswer } from "@/lib/ask-expert";
 import { keptFrom, readSaid, sentences, STORIES_AT, STORY_DAYS, STORY_KIND, STORY_MAX, tellsWho, tick, type Said } from "@/lib/customer-stories";
-import { oneLine, takeStory, usedCount, usedIn } from "@/lib/customer-stories-run";
+import { makeStoryPicture, oneLine, takeStory, usedCount, usedIn } from "@/lib/customer-stories-run";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { makeApprovalLink } from "@/lib/share-links";
@@ -104,7 +104,18 @@ export async function stopStoryAction(formData: FormData) {
   await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "brand.story_stopped", entityType: "customer_story", entityId: story.id, meta: { was: story.status } });
   if (story.status === "waiting") back(true, `${story.name}'s story is set aside. Nothing uses it, and you can change your mind below.`, here(story.id));
   const n = usedCount(await usedIn(workspace.id, story));
-  back(true, n ? "Nothing new will quote it. What already does is listed under the story: it stays as it is until you change it." : "Nothing will quote it any more. No article, post or script here has its words in it.", here(story.id));
+  back(true, n ? "Nothing new will quote it. What already does is listed under the story: it stays as it is until you change it." : "Nothing will quote it any more. No article, post, script or picture here has its words in it.", here(story.id));
+}
+
+/** One of their lines as a picture, attached to a new post. Nothing is sent: the post is written and sent in Compose. */
+export async function storyPictureAction(formData: FormData) {
+  const { workspace, user } = await requireRole("EDITOR");
+  const id = String(formData.get("id") ?? "");
+  const made = await makeStoryPicture(workspace.id, id, String(formData.get("line") ?? ""), user.id).catch((e) => { console.error("[stories] the picture wasn't made:", e); return "failed" as const; });
+  if (made === "failed") back(false, "The picture couldn't be made or kept just now. Try again in a minute.", here(id));
+  if (!made) back(false, "That line isn't in use any more, so no picture was made.", here(id));
+  revalidatePath("/social/media");
+  redirect(`/social/compose?story=${encodeURIComponent(id)}&media=${encodeURIComponent(made.mediaId)}`);
 }
 
 /** The customer's Send, without a session: the TOKEN is the permission, checked again here. A refusal comes back as a sentence. */

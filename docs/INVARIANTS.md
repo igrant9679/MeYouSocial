@@ -7624,6 +7624,8 @@ Every writer is told never to make up a customer's story, and nothing collected 
   so a draft marks them and a post is rewritten. It knows the customers' lines by "told us, word for word:", which both texts carry, and where one customer
   ends by the empty line in `storyFacts`.
 - ⚠ **One customer's result is theirs** (`creditsOne`): a figure that only a story gives, told as everybody's ("our customers save 40 hours"), counts as not given.
+- **Their words on a picture** (`lib/images/quote.ts`, `quoteLines` / `onPicture`): typeset by us, never by an image model, never cut; a line too long for one
+  isn't offered. Drawn only while the story is in use. What it says is kept as its alt text, which is how `usedIn` finds the picture and the posts with it.
 - **Deleting a story deletes its links and its notice too**: both carry the customer's name.
 - **Stop using it changes nothing already written**; the page lists where the words stand (`usedIn`, also an article's notes, which its next draft is written from).
 - Publisher sends the customer nothing. Whoever asked is told when the story comes, while they are an admin, else all admins; the notice closes once it is decided.

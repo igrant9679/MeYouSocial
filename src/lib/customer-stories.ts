@@ -175,6 +175,24 @@ export function creditsOne(sentence: string, facts: string): boolean {
 
 // ── For a person ──
 
+/** Most characters of theirs that one picture holds. */
+const ON_PICTURE = 240;
+export type QuoteLine = { key: string; text: string };
+/** What of a story can stand on a picture: an answer that is short enough, whole, and each of its sentences. Theirs, unchanged. */
+export function quoteLines(s: Pick<StoryRow, "answers" | "kept">): QuoteLine[] {
+  const all = usable(s).flatMap((x) => { const own = sentences(x.a); return own.length > 1 ? [own.join(" "), ...own] : own; });
+  // The address names a line by its words, so a line changed since is never drawn as another one.
+  return [...new Set(all)].filter((t) => t.length <= ON_PICTURE && bare(t).split(" ").length > 3).slice(0, 12).map((text) => ({ key: [...text].reduce((h, c) => (Math.imul(h, 33) ^ c.codePointAt(0)!) >>> 0, 5381).toString(36), text }));
+}
+/** What stands on the picture. The server has no emoji to draw; the words are all there. */
+export function onPicture(s: StoryRow, line: QuoteLine): { text: string; name: string; under: string } {
+  const plain = (t: string) => tidy(t.replace(/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3\u200D]/gu, ""));
+  if (s.naming !== "named") return { text: plain(line.text), name: "One of our customers", under: "" };
+  return { text: plain(line.text), name: plain(s.name), under: [s.role, s.company].map((x) => plain(x ?? "")).filter(Boolean).join(", ") };
+}
+/** The same for people who can't see it. */
+export const pictureWords = (p: { text: string; name: string; under: string }): string => `A customer's words: “${p.text}” ${[p.name, p.under].filter(Boolean).join(", ")}`;
+
 /** A post to start from: the beginning of their last answer, what they would tell somebody else. */
 export function storyPost(s: StoryRow): string {
   const last = usable(s).at(-1)?.a ?? "";

@@ -2,13 +2,13 @@ import Link from "next/link";
 import { MessageSquareQuote } from "lucide-react";
 import { canAdmin, canEdit, requireMembership } from "@/lib/acl";
 import { aboutFor, sentences, storyMessage, storyNotes, STORIES_AT, STORY_DAYS, STORY_MAX, tellsWho, tick, usable, whoSaid } from "@/lib/customer-stories";
-import { storiesPage, usedCount, usedIn } from "@/lib/customer-stories-run";
+import { drawableLines, storiesPage, usedCount, usedIn } from "@/lib/customer-stories-run";
 import { getPublicUrl } from "@/lib/public-url";
 import { shareToken } from "@/lib/share-links";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { formatDay } from "@/lib/zoned-dates";
 import { createBlogPostAction } from "@/app/actions/blog";
-import { addStoryAction, askCustomerAction, newStoryLinkAction, stopStoryAction, decideStoryAction } from "@/app/actions/customer-stories";
+import { addStoryAction, askCustomerAction, newStoryLinkAction, stopStoryAction, storyPictureAction, decideStoryAction } from "@/app/actions/customer-stories";
 import { CopyButton } from "@/components/CopyButton";
 import { DeleteButton } from "@/components/DeleteButton";
 import { EmptyState } from "@/components/EmptyState";
@@ -71,7 +71,7 @@ export default async function CustomerStoriesPage({ searchParams }: { searchPara
   };
 
   const remove = (r: Row, label: string) => (
-    <DeleteButton kind="customerStory" id={r.id} name={admin ? r.name : "this story"} returnTo={STORIES_AT} label={label} warning={r.status === "asked" ? "Their link stops opening. You can ask again later." : "Their words and their permission are deleted here and can't be brought back. Articles and posts that quote them stay as they are."} />
+    <DeleteButton kind="customerStory" id={r.id} name={admin ? r.name : "this story"} returnTo={STORIES_AT} label={label} warning={r.status === "asked" ? "Their link stops opening. You can ask again later." : "Their words and their permission are deleted here and can't be brought back. Articles, posts and pictures that quote them stay as they are."} />
   );
 
   /** Who it is, for an admin; for everybody else only what may be said outside. */
@@ -98,10 +98,11 @@ export default async function CustomerStoriesPage({ searchParams }: { searchPara
   );
   const stands = (r: Row) => shown?.id === r.id && used && (
     <div className="text-xs mt-2.5" data-story-used={usedCount(used)}>
-      <p className="font-semibold m-0">{usedCount(used) ? "Its words stand in" : "No article, post or script here has its words in it."}</p>
+      <p className="font-semibold m-0">{usedCount(used) ? "Its words stand in" : "Nothing here has its words in it: no article, post, script or picture."}</p>
       <ul className="m-0 mt-1 p-0 list-none flex flex-col gap-1">
         {used.articles.map((a) => <li key={a.id}><Link href={`/blog/${a.id}`} className="underline break-words">{a.title}</Link>{a.notes ? " (in its notes, which its next draft is written from)" : a.live ? " (on your website)" : ""}</li>)}
         {used.posts.map((p) => <li key={p.id}><Link href={p.sent ? `/social/sent?q=${encodeURIComponent(p.words)}` : `/social/${p.id}/edit`} className="underline break-words">{`A post: ${p.words}`}</Link>{p.sent ? " (sent)" : ""}</li>)}
+        {used.pictures.map((m) => <li key={m.id}><Link href={`/social/media?open=${m.id}`} className="underline break-words">{`A picture in Media: ${m.name}`}</Link></li>)}
         {used.scripts.map((s) => <li key={s.id}><Link href={`/scripts/${s.id}`} className="underline break-words">{`The script: ${s.title}`}</Link></li>)}
       </ul>
     </div>
@@ -175,6 +176,25 @@ export default async function CustomerStoriesPage({ searchParams }: { searchPara
             </div>
           )}
           {stands(r)}
+          {editor && drawableLines(r).length > 0 && (
+            <details className="mt-2 text-xs" data-story-pictures={drawableLines(r).length}>
+              <summary className="cursor-pointer select-none py-1">Make a picture of it</summary>
+              <p className={`${LINE} mt-1`}>Press the one you want: it opens in a new post and is kept in Media. In the colours and with the logo from Brand. Costs nothing.</p>
+              <ul className="m-0 mt-2 p-0 list-none grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                {drawableLines(r).map((l) => (
+                  <li key={l.key} className="min-w-0">
+                    <form action={storyPictureAction}>
+                      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="line" value={l.key} />
+                      <SubmitButton className="block w-full p-0 border-0 bg-transparent cursor-pointer rounded-lg overflow-hidden" pendingText="Making the post…">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- drawn for this page, from our own route */}
+                        <img src={`/api/brand/story-picture?id=${r.id}&line=${l.key}`} alt={`Use in a post: “${l.text}”`} loading="lazy" width={1080} height={1350} className="block w-full h-auto rounded-lg bg-[var(--line)]" />
+                      </SubmitButton>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {editor && (
             <details className="mt-2 text-xs">
               <summary className="cursor-pointer select-none py-1">Start an article with it</summary>
