@@ -24,7 +24,7 @@ const users = new Map<string, { profile: string; accounts: Acc[] }>();
 const posts = new Map<string, { key: string; platforms: Record<string, unknown>[]; content: string }>();
 const sends: { key: string; profileId: unknown; accounts: string[] }[] = [];
 const asked: { key: string; path: string }[] = [];
-let n = 0;
+let n = 0, deaf = false;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = new URL(String(input instanceof Request ? input.url : input));
   if (u.hostname !== "zernio.test") throw new Error(`unexpected request to ${u}`);
@@ -38,6 +38,15 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const ids = (u.searchParams.get("accountIds") ?? "").split(",").filter((id) => user.accounts.some((a) => a._id === id));
     return Response.json({ accounts: [], stats: Object.fromEntries(ids.map((id) => [id, [{ date: new Date().toISOString().slice(0, 10), followers: 120 }]])) });
   }
+  // One key's inbox, as the real one answers: every account the key reaches, unless a profile is named (and some
+  // deployments ignored the name, `deaf`).
+  const named = u.searchParams.get("profileId");
+  const reach = user.accounts.filter((a) => deaf || !named || a.profileId === named);
+  const talk = (a: Acc) => ({ accountId: a._id, platform: a.platform, accountUsername: a.username });
+  if (path === "/inbox/conversations") return Response.json({ data: reach.map((a) => ({ id: `dm-${a._id}`, ...talk(a), participantName: "Kim Lane", lastMessage: "Hi" })) });
+  if (path === "/inbox/comments") return Response.json({ data: reach.map((a) => ({ id: `post-${a._id}`, ...talk(a), content: "A post", commentCount: 1 })) });
+  if (path === "/inbox/reviews") return Response.json({ data: reach.map((a) => ({ id: `rev-${a._id}`, ...talk(a), reviewer: { name: "Lee Park" }, rating: 4, text: "Good" })) });
+  if (/^\/inbox\/(conversations|comments)\/./.test(path)) return Response.json({ messages: [{ id: "m1", message: "Hi" }], comments: [{ id: "c1", message: "Hi" }] });
   if (path === "/analytics") {
     const mine = [...posts].filter(([, p]) => p.key === key);
     return Response.json({ posts: mine.map(([id, p]) => ({ _id: id, platformAnalytics: p.platforms.map((l) => ({ ...l, analytics: { likes: 7, comments: 1, impressions: 90 } })) })), pagination: { page: 1, pages: 1 } });
@@ -216,6 +225,32 @@ try {
   await db.socialPostTarget.updateMany({ where: { id: leg.id }, data: { status: "pending", platformPostUrl: null } });
   await deliver(parent.secret, { id: `ev4-${tag}`, type: "post.published", data: { postId: leg.providerPostId, accountId: leg.accountId } });
   check("what was sent before is still settled after", (await read(p1)).targets.find((t) => t.provider === "linkedin")!.status === "posted");
+
+  // ── Two workspaces on one Zernio key: each reads only its own inbox ──
+  const inbox = await import("../src/lib/zernio/inbox");
+  const twin = await db.workspace.create({ data: { name: `Twin ${tag}`, zernioProfileId: `prof-Twin-${tag}` } });
+  wsIds.push(twin.id);
+  await setWorkspaceSetting(twin.id, "zernio:api_key", parent.key);
+  users.get(parent.key)!.accounts.push({ _id: `tfb-${tag}`, platform: "facebook", username: "tfb", displayName: "Twin facebook", isActive: true, profileId: `prof-Twin-${tag}` });
+  await syncZernioAccounts(twin.id);
+  for (deaf of [false, true]) {
+    const reads = async (workspaceId: string) => [
+      await inbox.listInboxConversations({ workspaceId }), (await inbox.listCommentablePosts({ workspaceId })).rows, await inbox.listInboxReviews({ workspaceId }),
+    ].map((l) => l.map((x) => x.accountId).sort().join());
+    const twins = await reads(twin.id), parents = await reads(parent.id);
+    check(`one key, two workspaces: each list has its own accounts only${deaf ? ", even when the profile is ignored" : ""}`, twins.every((l) => l === `tfb-${tag}`) && parents.every((l) => l === [`pfb-${tag}`, `pli-${tag}`].join()), { twins, parents });
+    check("…and a borrower reads none of the lender's", (await reads(product.id)).every((l) => l === `xtw-${tag}` ), await reads(product.id));
+  }
+  deaf = false;
+  check("a workspace with no account of its own asks for nothing", (await inbox.listInboxConversations({ workspaceId: third.id })).length === 0);
+  const before = asked.length;
+  const peek = await Promise.allSettled([
+    inbox.listInboxMessages({ workspaceId: twin.id, conversationId: `dm-pfb-${tag}`, accountId: `pfb-${tag}` }),
+    inbox.listInboxComments({ workspaceId: twin.id, postId: `post-pfb-${tag}`, accountId: `pfb-${tag}` }),
+    inbox.listInboxMessages({ workspaceId: product.id, conversationId: `dm-pli-${tag}`, accountId: `pli-${tag}` }),
+  ]);
+  check("another workspace's thread can't be opened by its address", peek.every((p) => p.status === "rejected") && asked.length === before, peek);
+  check("its own can", (await inbox.listInboxMessages({ workspaceId: parent.id, conversationId: `dm-pfb-${tag}`, accountId: `pfb-${tag}` })).length === 1);
 
   // ── Again, and removed ──
   r = await share([li.id, fb.id], boss, true);

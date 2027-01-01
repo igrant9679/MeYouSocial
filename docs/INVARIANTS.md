@@ -7157,3 +7157,13 @@ products/or subsidiaries of the same company." This changes the 22 November deci
 - The borrowed row mirrors the lender's (`refreshLent`, after anything that changes the lender's). The borrower's own refresh
   never touches it, and reconnecting happens at the lender, which then sends the borrower's waiting legs (`accountsAreBack`).
 - An ended share keeps its row, disconnected, so what was sent still reads. Connected by the workspace itself, it becomes its own.
+
+## Engage reads only this workspace's own accounts, also on a key several workspaces use — 2026-12-31
+
+Found while trying the shares: Zernio's inbox lists answer for every account the KEY reaches, and Engage asked without saying for
+whom. Two workspaces on one Zernio key (the platform's, or one company's key pasted into both) saw each other's messages and
+comments, and could open a thread by its address. Reviews named the profile already, and replying was refused already.
+
+- ⚠ `lib/zernio/inbox-scope.ts` is the one gate: every list names the workspace's own profile AND drops rows of accounts it didn't
+  connect itself; `mustBeOwn` runs before a thread's messages or comments are read. A new inbox read goes through it.
+- A workspace with no account of its own asks Zernio for nothing.

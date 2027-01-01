@@ -37,19 +37,17 @@ const REVIEWED = ["facebook", "googlebusiness"];
 export async function watchReviews(now = new Date(), read: typeof listInboxReviews = listInboxReviews): Promise<number> {
   const accounts = await db.zernioAccount.findMany({
     where: { ...OWN, status: "connected", platform: { in: REVIEWED, mode: "insensitive" }, workspace: { deletedAt: null, zernioProfileId: { not: null } } },
-    select: { workspaceId: true, accountId: true, workspace: { select: { zernioProfileId: true } } },
+    select: { workspaceId: true, accountId: true },
   });
-  const byWorkspace = new Map<string, { profileId: string; ids: Set<string> }>();
+  const byWorkspace = new Map<string, Set<string>>();
   for (const a of accounts) {
-    const w = byWorkspace.get(a.workspaceId) ?? { profileId: a.workspace.zernioProfileId!, ids: new Set<string>() };
-    w.ids.add(a.accountId);
-    byWorkspace.set(a.workspaceId, w);
+    byWorkspace.set(a.workspaceId, (byWorkspace.get(a.workspaceId) ?? new Set<string>()).add(a.accountId));
   }
   let told = 0;
-  for (const [workspaceId, w] of byWorkspace) {
+  for (const [workspaceId, ids] of byWorkspace) {
     try {
       // ⚠ Only this workspace's own accounts: one Zernio key can see several companies'.
-      const reviews = (await read({ workspaceId, profileId: w.profileId, limit: 50 })).filter((r) => w.ids.has(r.accountId));
+      const reviews = (await read({ workspaceId, limit: 50 })).filter((r) => ids.has(r.accountId));
       if (!reviews.length) continue;
       const listed = reviews.map((r) => r.id);
       const known = new Set((await db.socialInboxEvent.findMany({ where: { workspaceId, kind: "review", threadId: { in: listed } }, select: { threadId: true } })).map((r) => r.threadId!));

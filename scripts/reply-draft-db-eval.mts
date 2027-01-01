@@ -37,7 +37,7 @@ const { draftReply } = await import("../src/lib/social/reply-draft-run");
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
 const tag = Date.now();
-const ws = await db.workspace.create({ data: { name: `Example Shop ${tag}` } });
+const ws = await db.workspace.create({ data: { name: `Example Shop ${tag}`, zernioProfileId: `p-${tag}` } });
 const other = await db.workspace.create({ data: { name: `Other ${tag}` } });
 const dm = { kind: "dm" as const, id: "t1", accountId: "acc" };
 try {

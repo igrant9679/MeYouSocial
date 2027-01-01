@@ -58,6 +58,8 @@ const check = (name: string, ok: boolean, got?: unknown) => {
 };
 const ws = await db.workspace.create({ data: { name: "Step 4 eval" } });
 const other = await db.workspace.create({ data: { name: "Step 4 other" } });
+// The YouTube channels are this workspace's: Engage reads no other account (lib/zernio/inbox-scope.ts).
+await db.workspace.update({ where: { id: ws.id }, data: { zernioProfileId: `step4-${Date.now()}`, zernioAccounts: { create: ["yt", "yt2"].map((accountId) => ({ accountId, platform: "youtube", status: "connected" })) } } });
 let key = "";
 const extra: string[] = [];
 try {

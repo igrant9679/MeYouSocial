@@ -1,6 +1,7 @@
 import { zernioJson, zernioSend, zernioDelete } from "@/lib/zernio";
 import { v2DeleteComment, v2EngageList, v2EngageSend } from "@/lib/zernio/v2";
 import { commentIdForV1, commentIdForV2, commentOfV2, commentablePostOfV2, conversationOfV2, failedAccountOf, messageOfV2, reviewOfV2 } from "@/lib/zernio/v2-shapes";
+import { inboxScope, mustBeOwn } from "@/lib/zernio/inbox-scope";
 import { zernioV2 } from "@/lib/zernio/version";
 
 /**
@@ -140,11 +141,13 @@ export async function listInboxConversations(opts: {
   platform?: string;
   limit?: number;
 }): Promise<InboxConversation[]> {
+  const scope = await inboxScope(opts.workspaceId);
+  if (!scope) return [];
   if (await zernioV2("engage", opts.workspaceId)) {
-    const { rows } = await v2EngageList("/conversations", { platform: opts.platform, include: "unreadCount" }, Math.min(100, opts.limit ?? 50), opts.workspaceId);
-    return rows.map(conversationOfV2);
+    const { rows } = await v2EngageList("/conversations", { profileId: scope.profileId, platform: opts.platform, include: "unreadCount" }, Math.min(100, opts.limit ?? 50), opts.workspaceId);
+    return rows.map(conversationOfV2).filter((c) => scope.mine(c.accountId));
   }
-  const qs = new URLSearchParams({ page: "1", limit: String(Math.min(100, opts.limit ?? 50)) });
+  const qs = new URLSearchParams({ page: "1", limit: String(Math.min(100, opts.limit ?? 50)), profileId: scope.profileId });
   if (opts.platform) qs.set("platform", opts.platform);
   const body = await zernioJson(`/inbox/conversations?${qs}`, opts.workspaceId);
   const rows = (body?.data ?? []) as Record<string, unknown>[];
@@ -160,7 +163,7 @@ export async function listInboxConversations(opts: {
     updatedTime: str(r.updatedTime),
     unreadCount: num(r.unreadCount),
     url: str(r.url),
-  }));
+  })).filter((c) => scope.mine(c.accountId));
 }
 
 /** ⚠ `accountId` is REQUIRED — without it Zernio 400s, it does not guess. */
@@ -170,6 +173,7 @@ export async function listInboxMessages(opts: {
   accountId: string;
   limit?: number;
 }): Promise<InboxMessage[]> {
+  await mustBeOwn(opts.workspaceId, opts.accountId);
   if (await zernioV2("engage", opts.workspaceId)) {
     // Newest first from Zernio, so a long thread gives its last messages; turned round here, to read as a chat does.
     const { rows } = await v2EngageList(`/conversations/${encodeURIComponent(opts.conversationId)}/messages`, { accountId: opts.accountId, sort: "sent-desc" }, Math.min(100, opts.limit ?? 30), opts.workspaceId);
@@ -205,18 +209,22 @@ export async function listCommentablePosts(opts: {
   platform?: string;
   limit?: number;
 }): Promise<{ rows: InboxCommentablePost[]; failed: FailedAccount[] }> {
+  const scope = await inboxScope(opts.workspaceId);
+  if (!scope) return { rows: [], failed: [] };
+  /** An account that couldn't be read is named here only when it is this workspace's, as far as the answer says whose it is. */
+  const ours = (f: Record<string, unknown>) => typeof f.accountId !== "string" || scope.mine(f.accountId);
   if (await zernioV2("engage", opts.workspaceId)) {
-    const { rows, meta } = await v2EngageList("/comments/posts", { platform: opts.platform }, Math.min(100, opts.limit ?? 100), opts.workspaceId);
+    const { rows, meta } = await v2EngageList("/comments/posts", { profileId: scope.profileId, platform: opts.platform }, Math.min(100, opts.limit ?? 100), opts.workspaceId);
     const missed = Array.isArray(meta.failedAccounts) ? (meta.failedAccounts as Record<string, unknown>[]) : [];
-    return { rows: rows.map(commentablePostOfV2), failed: missed.map(failedAccountOf).filter((f) => inboxSupportFor(f.platform).comments) };
+    return { rows: rows.map(commentablePostOfV2).filter((p) => scope.mine(p.accountId)), failed: missed.filter(ours).map(failedAccountOf).filter((f) => inboxSupportFor(f.platform).comments) };
   }
-  const qs = new URLSearchParams({ page: "1", limit: String(Math.min(100, opts.limit ?? 100)) });
+  const qs = new URLSearchParams({ page: "1", limit: String(Math.min(100, opts.limit ?? 100)), profileId: scope.profileId });
   if (opts.platform) qs.set("platform", opts.platform);
   const body = await zernioJson(`/inbox/comments?${qs}`, opts.workspaceId);
   // ⚠ Zernio answers 200 with the accounts it couldn't read named beside the rest (YouTube past its daily quota, a
   // sign-in that ran out). Without them an empty list would say "no comments" about a channel nobody read.
   const missed = (body?.meta as { failedAccounts?: unknown } | undefined)?.failedAccounts;
-  const failed = (Array.isArray(missed) ? (missed as Record<string, unknown>[]) : [])
+  const failed = (Array.isArray(missed) ? (missed as Record<string, unknown>[]) : []).filter(ours)
     .map((f) => ({ platform: String(f.platform ?? "").toLowerCase(), name: str(f.accountUsername), error: (str(f.error) ?? "no reason given").slice(0, 200) }))
     .filter((f) => inboxSupportFor(f.platform).comments);
   const rows = (body?.data ?? []) as Record<string, unknown>[];
@@ -231,7 +239,7 @@ export async function listCommentablePosts(opts: {
     picture: str(r.picture),
     commentCount: num(r.commentCount),
     likeCount: num(r.likeCount),
-  })) };
+  })).filter((p) => scope.mine(p.accountId)) };
 }
 
 /**
@@ -386,12 +394,12 @@ export type InboxReview = {
 
 export async function listInboxReviews(opts: {
   workspaceId: string;
-  profileId?: string | null;
   limit?: number;
 }): Promise<InboxReview[]> {
-  if (await zernioV2("engage", opts.workspaceId)) return reviewsV2(opts.workspaceId, opts.profileId, Math.min(50, opts.limit ?? 25));
-  const qs = new URLSearchParams({ limit: String(Math.min(50, opts.limit ?? 25)) });
-  if (opts.profileId) qs.set("profileId", opts.profileId);
+  const scope = await inboxScope(opts.workspaceId);
+  if (!scope) return [];
+  if (await zernioV2("engage", opts.workspaceId)) return (await reviewsV2(opts.workspaceId, scope.profileId, Math.min(50, opts.limit ?? 25))).filter((r) => scope.mine(r.accountId));
+  const qs = new URLSearchParams({ limit: String(Math.min(50, opts.limit ?? 25)), profileId: scope.profileId });
   const body = await zernioJson(`/inbox/reviews?${qs}`, opts.workspaceId);
   const rows = (body?.data ?? []) as Record<string, unknown>[];
   return (Array.isArray(rows) ? rows : []).map((r) => {
@@ -412,7 +420,7 @@ export async function listInboxReviews(opts: {
       reviewUrl: str(r.reviewUrl),
       locationName: str(r.locationName),
     };
-  });
+  }).filter((r) => scope.mine(r.accountId));
 }
 
 async function reviewsV2(workspaceId: string, profileId: string | null | undefined, max: number, accountId?: string) {
@@ -454,6 +462,7 @@ export async function listInboxComments(opts: {
   postId: string;
   accountId: string;
 }): Promise<InboxComment[]> {
+  await mustBeOwn(opts.workspaceId, opts.accountId);
   if (await zernioV2("engage", opts.workspaceId)) {
     const { rows } = await v2EngageList("/comments", { accountId: opts.accountId, postId: opts.postId }, 100, opts.workspaceId);
     return rows.map(commentOfV2);

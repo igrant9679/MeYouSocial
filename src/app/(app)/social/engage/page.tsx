@@ -152,10 +152,7 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     }),
     reviews: (fresh: boolean) => cachedInboxList<InboxReview>({
       workspaceId: workspace.id, list: "reviews", fresh,
-      load: async () => {
-        const w = await db.workspace.findUnique({ where: { id: workspace.id }, select: { zernioProfileId: true } });
-        return listInboxReviews({ workspaceId: workspace.id, profileId: w?.zernioProfileId, limit: 25 });
-      },
+      load: () => listInboxReviews({ workspaceId: workspace.id, limit: 25 }),
     }),
   };
 

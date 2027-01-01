@@ -30,7 +30,7 @@ async function threadOf(workspaceId: string, i: ReplyInput): Promise<Pick<ReplyA
   }
   const reviews = await cachedInboxList<InboxReview>({
     workspaceId, list: "reviews",
-    load: async () => listInboxReviews({ workspaceId, profileId: (await db.workspace.findUnique({ where: { id: workspaceId }, select: { zernioProfileId: true } }))?.zernioProfileId, limit: 25 }),
+    load: () => listInboxReviews({ workspaceId, limit: 25 }),
   });
   const r = reviews.rows.find((x) => x.id === i.id);
   return r ? { thread: [{ us: false, who: r.reviewerName, text: r.text }], rating: r.rating } : null;
