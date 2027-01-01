@@ -84,6 +84,8 @@
     "eval:site-facts": "tsx scripts/site-facts-eval.mts",
     "eval:site-facts-db": "tsx scripts/site-facts-db-eval.mts",
     "eval:take-out-db": "tsx scripts/take-out-db-eval.mts",
+    "eval:take-out-all": "tsx scripts/take-out-all-eval.mts",
+    "eval:take-out-all-db": "tsx scripts/take-out-all-db-eval.mts",
     "eval:ask-expert-db": "tsx scripts/ask-expert-db-eval.mts",
     "eval:email-visits": "tsx scripts/email-visits-eval.mts",
     "eval:newsletter-db": "tsx scripts/newsletter-db-eval.mts",

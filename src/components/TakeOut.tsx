@@ -1,15 +1,34 @@
 import { Eraser } from "lucide-react";
 import { findTakeOutAction, takeOutAction } from "@/app/actions/take-out";
 import { SubmitButton } from "@/components/SubmitButton";
-import { readTakeOut, shown, WORDS_MAX } from "@/lib/take-out";
+import { readTakeOut, shown, WORDS_MAX, type Edit } from "@/lib/take-out";
 import { diffWords } from "@/lib/text-diff";
+
+/** One place as it reads now, with what would go struck out. */
+export function Struck({ edit }: { edit: Edit }) {
+  const s = shown(edit);
+  const words = s.then ? diffWords(s.now, s.then) : null;
+  return (
+    <>
+      <span className="text-2xs text-[var(--mute)]">{s.where}</span>
+      <span className="leading-relaxed break-words">
+        {words
+          ? words.left.map((x, j) => <span key={j}>{j > 0 && " "}{x.kind === "del" ? <del style={{ color: "var(--rose-on)" }}>{x.text}</del> : x.text}</span>)
+          : <del style={{ color: "var(--rose-on)" }}>{s.now}</del>}
+      </span>
+      {words?.right.some((x) => x.kind === "add") && <span className="leading-relaxed break-words"><strong>It would read:</strong> {s.then}</span>}
+    </>
+  );
+}
 
 /**
  * For a question or a claim nobody can back (lib/take-out.ts): find what the article says that rests on it, show it struck
  * out, and take it out when a person says so. ⚠ Never inside another form.
  */
 export function TakeOut({ kind, id, takeOut: json, stayBack, doneBack }: { kind: "finding" | "claim"; id: string; takeOut: string | null; stayBack?: string; doneBack?: string }) {
-  const t = readTakeOut(json);
+  const kept = readTakeOut(json);
+  // What one look for all the questions found is shown above them (TakeOutAll), not a second time here.
+  const t = kept?.all ? null : kept;
   const left = t?.left ?? [];
   // A heading, a title or a cell gets a box for its new words; a paragraph is changed in the editor.
   const boxes = left.some((l) => l.put);
@@ -42,21 +61,7 @@ export function TakeOut({ kind, id, takeOut: json, stayBack, doneBack }: { kind:
             <>
               <p className="m-0 font-semibold" role="status" data-take-out-line>{t.edits.length === 1 ? "One place rests on this." : `${t.edits.length} places rest on this.`} What is struck out would go:</p>
               <ul className="m-0 p-0 list-none flex flex-col gap-2">
-                {t.edits.map((e, i) => {
-                  const s = shown(e);
-                  const added = s.then ? diffWords(s.now, s.then).right.some((x) => x.kind === "add") : false;
-                  return (
-                    <li key={i} className="min-w-0 flex flex-col gap-0.5" data-take-out-edit>
-                      <span className="text-2xs text-[var(--mute)]">{s.where}</span>
-                      <span className="leading-relaxed break-words">
-                        {s.then
-                          ? diffWords(s.now, s.then).left.map((x, j) => <span key={j}>{j > 0 && " "}{x.kind === "del" ? <del style={{ color: "var(--rose-on)" }}>{x.text}</del> : x.text}</span>)
-                          : <del style={{ color: "var(--rose-on)" }}>{s.now}</del>}
-                      </span>
-                      {added && <span className="leading-relaxed break-words"><strong>It would read:</strong> {s.then}</span>}
-                    </li>
-                  );
-                })}
+                {t.edits.map((e, i) => <li key={i} className="min-w-0 flex flex-col gap-0.5" data-take-out-edit><Struck edit={e} /></li>)}
               </ul>
             </>
           )}

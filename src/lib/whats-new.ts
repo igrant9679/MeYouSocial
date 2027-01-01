@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-take-out-all",
+    date: "2027-01-01",
+    title: "Finish an article when nobody has the answers",
+    body: "An article can wait on questions nobody at your company can answer. Press Show the article without them, above the questions. You see everything that rests on them struck out, all in one list. Untick what should stay, press once more, and the questions close. The text as it was stays under Versions.",
+    href: "/inbox?only=questions",
+    cta: "Open the questions",
+  },
+  {
     id: "2027-01-01-article-to-video",
     date: "2027-01-01",
     title: "Turn an article into a video script",

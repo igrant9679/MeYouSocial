@@ -10,10 +10,11 @@ import {
 } from "@/app/actions/blog-findings";
 import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
+import { TakeOutAll } from "@/components/TakeOutAll";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { leftOutOf } from "@/lib/find-answers";
-import { lastSent, notSaved, parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
+import { answeredBy, lastSent, notSaved, parseQuestions, readSuggested, wasAsked, type Asked } from "@/lib/ask-expert";
 
 /**
  * The recommendation card — Optimize → "Address these". One shape for every
@@ -153,6 +154,8 @@ export function FindingCards({
               waiting={waiting.some((f) => readSuggested(f.suggested, parseQuestions(f.questions).length).some((s) => s?.found))}
               left={waiting.reduce((n, f) => { const qs = parseQuestions(f.questions).length; return n + qs - readSuggested(f.suggested, qs).filter(Boolean).length; }, 0)} />
           )}
+          <TakeOutAll postId={postId} questions={waiting.map((f) => ({ id: f.id, title: f.title, takeOut: f.takeOut, waiting: readSuggested(f.suggested, parseQuestions(f.questions).length).some(Boolean) }))}
+            askedName={ask.asked && waiting.some((f) => wasAsked(ask.asked!.since, f) && !answeredBy(readSuggested(f.suggested, parseQuestions(f.questions).length))) ? ask.asked.name : null} />
           <AskSomeone postId={postId} questions={waiting.map((f) => ({ createdAt: f.createdAt, n: parseQuestions(f.questions).length }))} {...ask} />
         </div>
       )}

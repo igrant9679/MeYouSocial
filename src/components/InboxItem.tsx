@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
+import { TakeOutAll } from "@/components/TakeOutAll";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { UnsourcedNote } from "@/components/Unsourced";
@@ -528,6 +529,10 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
 }) {
   return (
     <div className="flex flex-col gap-3" data-inbox-questions={findings.length}>
+      {editor && (
+        <TakeOutAll postId={findings[0].postId} questions={findings.map((f) => ({ id: f.findingId, title: f.title, takeOut: f.takeOut, waiting: f.suggested.some(Boolean) }))}
+          askedName={asked && findings.some((f) => wasAsked(asked.since, f) && !answeredBy(f.suggested)) ? asked.name : null} stayBack={stayBack} doneBack={back} />
+      )}
       {findings.map((f) => (
         <div key={f.findingId} className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2 min-w-0">
           <div>

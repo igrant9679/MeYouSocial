@@ -7326,3 +7326,21 @@ slides and an email, and a video only by typing it again. `lib/article-script-te
   that comes back to an anchor looked like a dead button, here and everywhere else.
 - The press ends on the article, never on the script: words typed in the article and not saved stay there.
 - The card shows only while the workspace uses Video (`studioState`), and to a viewer only once a script exists.
+
+## ⚠ An article's open questions are settled in one look — 2027-01-01, the owner's "choose the improvement that is worth most and make it"
+
+Five finished articles carried 42 questions nobody could answer; each needed its own look and its own press. Above two or more of them stands
+**Nobody has the answers?** (`TakeOutAll.tsx`, in the Inbox and under Improve it). Everything in "What nobody can back comes out of the article" holds here too.
+
+- One AI call reads the article for all the open questions (`TAKE_OUT_ALL_SYSTEM`, `askAll`); each change names the questions it is `for`. `changesFrom`
+  decides what may change, for one question and for all: never write a second rule.
+- What was found is kept on EACH question (`BlogFinding.takeOut`, `all: true`, the same `at`; each place with its part `i` and the questions `by`), so
+  there is no row to go stale. `TakeOut.tsx` ignores an `all` look: it is shown once, above.
+- ⚠ **A question closes only when every place that rests on it went** (`settle`): an unticked place, a heading left as it was, a paragraph a person must
+  reword, or a place that couldn't be shown (`stays`) keeps it open. Closing it would say it is settled.
+- ⚠ "Asks for more" (`more`) means the model named no place for it. It is never said when no model answered, or when its answer couldn't be read,
+  nor of a question about a figure the article states: code checks that, and the question is listed as one that stays open (`unsettled`).
+- ⚠ A place shared with a question that was answered or dismissed since is left out (`together`): its words may be backed now.
+- ⚠ A question with words waiting to be checked is never in the look (`unanswered`).
+- The change and the closing are one transaction over the text that was read (`change`, shared with the single press). What was found for the
+  questions that stay is forgotten: it was read in another text.
