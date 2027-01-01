@@ -41,6 +41,7 @@ export async function connectedSiteHost(workspaceId: string): Promise<string | n
 
 /** The tags are read again after this long; the sync runs every few hours. */
 const TAGS_FOR_MS = 20 * 3_600_000;
+const TAGS_STAND_MS = 7 * 86_400_000;
 
 /**
  * The measurement ids a website's home page sends to, those its Google tags load included. Null when a page that may name one
@@ -94,7 +95,13 @@ export async function refreshGa4SiteCheck(workspaceId: string, now = false): Pro
   const check: Ga4SiteCheck = { at: new Date().toISOString(), streams, streamsError, sessions28, searchClicks28, propertyId: cfg.propertyId };
   const [was, host] = await Promise.all([readGa4SiteCheck(workspaceId), connectedSiteHost(workspaceId).catch(() => null)]);
   const keep = !now && !!was?.siteTags && was.tagsOf === host && Date.now() - (Date.parse(was.tagsAt ?? "") || 0) < TAGS_FOR_MS;
-  if (host) Object.assign(check, keep ? { siteTags: was!.siteTags, tagsAt: was!.tagsAt, tagsOf: host } : { siteTags: await readSiteTags(host).catch(() => null), tagsAt: check.at, tagsOf: host });
+  if (host) {
+    const old = { siteTags: was?.siteTags, tagsAt: was?.tagsAt, tagsOf: host };
+    const read = keep ? null : await readSiteTags(host).catch(() => null);
+    // ⚠ A website that is down for a moment hasn't changed its tag: what was found stands for a week, and is asked again.
+    const stands = !!was?.siteTags && was.tagsOf === host && Date.now() - (Date.parse(was.tagsAt ?? "") || 0) < TAGS_STAND_MS;
+    Object.assign(check, keep || (!read && stands) ? old : { siteTags: read, tagsAt: check.at, tagsOf: host });
+  }
   if (matchTags(check.siteTags, streams?.map((s) => s.tag) ?? null) === "other") {
     // "Not there" is asked again at every sync: the address may have been added since, and the message promises six hours.
     check.offer = keep && was!.propertyId === cfg.propertyId && was!.offer ? was!.offer : await ga4PropertyOf(workspaceId, check.siteTags!).catch(() => undefined);

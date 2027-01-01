@@ -56,6 +56,12 @@ try {
   await refreshGa4SiteCheck(ws.id);
   check("the next sync asks neither the website nor for the list again", [siteReads, lists].join() === before);
 
+  await kept({});
+  await refreshGa4SiteCheck(ws.id, true);
+  check("⚠ a website that is down for a moment doesn't clear the warning", (await verdict()).kind === "other-tag");
+  await kept({ tagsAt: new Date(Date.now() - 8 * 86_400_000).toISOString() });
+  check("⚠ but after a week unread it is not known any more", (await verdict()).kind === "quiet", await verdict());
+
   canSee = false;
   const none = await kept({ offer: undefined });
   refuses = true;
