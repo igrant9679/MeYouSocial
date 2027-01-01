@@ -85,10 +85,11 @@ function weigh(s: string, names: string[]): number {
 
 /**
  * The figures to offer, the clearest first. `onBrand` = what Brand says already; `published` = the articles Publisher
- * published, whose words on the site are the writer's own and prove nothing.
+ * published, whose words on the site are the writer's own and prove nothing. A line that opens with a time ("0:35") is a video's
+ * chapter, run together with the words beside it.
  */
 export function factsFrom(pages: SitePage[], names: string[], onBrand: string, published = ""): SiteFact[] {
-  const all = pages.flatMap((p) => piecesOf(p.text).map((text) => ({ text, url: p.url, weight: weigh(text, names) }))).filter((c) => c.weight > 0);
+  const all = pages.flatMap((p) => piecesOf(p.text).filter((text) => !/^\d{1,2}:\d{2}/.test(text)).map((text) => ({ text, url: p.url, weight: weigh(text, names) }))).filter((c) => c.weight > 0);
   const kept: typeof all = [];
   for (const c of all.map((c, i) => ({ c, i })).sort((a, b) => b.c.weight - a.c.weight || a.i - b.i).map((x) => x.c)) {
     if (kept.length >= MAX_FACTS) break;

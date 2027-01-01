@@ -40,6 +40,7 @@ check("nor the same figure in other words, though another figure beside it is", 
 const pasted = "Founded in 2010, Acme has\nprocessed over 165 million applications and paid more than $569 million\nin awards across 200+ organizations.";
 check("⚠ nor what a description pasted with broken lines says", from("Founded in 2010, it has processed over 165,000,000 applications and facilitated more than $569 million in awards.", pasted).length === 0);
 check("⚠ nor the words of an article Publisher published", from("We have paid out $569 million in awards.", "", "text we have paid out $569 million in awards. more").length === 0);
+check("a video's chapter isn't a sentence", from("0:35Who we areWe have served 4,000 families.").length === 0 && from("We have served 4,000 families.").length === 1);
 check("no more than a person will read", from(Array.from({ length: 40 }, (_, i) => `We have served ${i + 2},000 ${"abcdefghijklmnopqrstuvwxyzabcdefghijklmnop"[i].repeat(5)} people.`).join("\n\n")).length === MAX_FACTS);
 
 // The point of it: a figure added this way is known to the check on a new draft.

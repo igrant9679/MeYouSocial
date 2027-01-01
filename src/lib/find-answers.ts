@@ -15,7 +15,19 @@ import { normalizeUrl } from "@/lib/link-inventory";
 
 export type Source = { label: string; url: string | null; text: string; /** Whose words these are, when a person said them. */ who?: string };
 export type Looked = { at: string; pages: number; docs: number; /** Pages that couldn't be read. */ unread: number; asked: number; found: number; problem: string | null };
-export type PageRow = { url: string; title: string | null; topic?: string | null };
+/** `kind`: what the site's own sitemap files it under ("post-sitemap.xml"). Many sites keep their posts at the top level, where the address says nothing. */
+export type PageRow = { url: string; title: string | null; topic?: string | null; kind?: "post" | "page" };
+
+/** What a sitemap lists, by its name: WordPress and its SEO plugins keep posts, pages and archives in files of their own. */
+export function sitemapKind(url: string): PageRow["kind"] {
+  let name = "";
+  try { name = new URL(url).pathname.split("/").pop() ?? ""; } catch { return undefined; }
+  if (/(^|[-_])pages?([-_.\d]|$)/i.test(name)) return "page";
+  return /(^|[-_])(posts?|blog|news|articles?|events?|category|categories|tags?|authors?)([-_.\d]|$)/i.test(name) ? "post" : undefined;
+}
+
+/** A page that says what the company does has a short name; "secrets-to-success-with-a-digital-agency" only sounds like one. */
+const named = (path: string): number => 3 - Math.max(0, (path.split("/").filter(Boolean).pop() ?? "").split("-").filter(Boolean).length - 4) * 0.75;
 /** One question: its card and its place there. */
 export type Ask = { findingId: string; n: number; q: string };
 export type FoundAnswer = { a: string; by: string; url: string | null; who?: string };
@@ -50,21 +62,23 @@ export const listsPosts = (url: string): boolean => { try { const p = new URL(ur
  */
 export function pagesFor(questions: string[], rows: PageRow[], own: Set<string>, max = MAX_PAGES): PageRow[] {
   const seen = new Set<string>();
+  // The sitemap may come after the same address from another list, so what it says of an address is looked up first.
+  const filed = new Set(rows.flatMap((r) => (r.kind === "post" ? normalizeUrl(r.url) ?? [] : [])));
   const pages = rows.flatMap((r) => {
     const key = normalizeUrl(r.url);
     if (!key || seen.has(key) || own.has(key)) return [];
     seen.add(key);
     let path = "";
     try { path = decodeURIComponent(new URL(r.url).pathname); } catch { return []; }
-    return [{ r, path, words: wordSet(`${r.title ?? ""} ${r.topic ?? ""} ${path}`) }];
+    return [{ r, path, post: path !== "/" && filed.has(key), words: wordSet(`${r.title ?? ""} ${r.topic ?? ""} ${path}`) }];
   });
   const asked = questions.map(wordsOf);
   const weight = new Map([...new Set(asked.flat())].map((w) => [w, Math.max(0.1, Math.log((pages.length + 1) / (pages.filter((p) => p.words.has(w)).length + 0.5)))]));
   const scored = pages.map((p, i) => {
     const hits = asked.map((q) => q.filter((w) => p.words.has(w)));
     const best = Math.max(0, ...hits.map((h) => h.reduce((n, w) => n + weight.get(w)!, 0)));
-    const core = !POSTS.test(p.path) && !ASIDE.test(p.path);
-    return { r: p.r, i, core, score: best + (core && (p.path === "/" || LIKELY.test(p.path)) ? 3 : 0) - p.path.split("/").filter(Boolean).length * 0.1, fits: Math.max(0, ...hits.map((h) => h.length)) };
+    const core = !p.post && !POSTS.test(p.path) && !ASIDE.test(p.path);
+    return { r: p.r, i, core, score: best + (core && (p.path === "/" || LIKELY.test(p.path)) ? Math.max(0, named(p.path)) : 0) - p.path.split("/").filter(Boolean).length * 0.1, fits: Math.max(0, ...hits.map((h) => h.length)) };
   }).sort((a, b) => b.score - a.score || a.i - b.i);
   const core = scored.filter((p) => p.core), posts = scored.filter((p) => !p.core && p.fits >= 2);
   const n = Math.max(Math.ceil(max * 0.6), max - posts.length);

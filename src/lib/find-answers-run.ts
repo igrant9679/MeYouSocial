@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { parseQuestions, readSuggested } from "@/lib/ask-expert";
-import { ANSWER_SYSTEM, answersFrom, BEST_PAGES, expertSources, fillEmpty, listsPosts, lookedLine, MAX_DOCS, pageLabel, pagesFor, wordsShared, type Ask, type FoundAnswer, type Looked, type PageRow, type Source } from "@/lib/find-answers";
+import { ANSWER_SYSTEM, answersFrom, BEST_PAGES, expertSources, fillEmpty, listsPosts, lookedLine, MAX_DOCS, pageLabel, pagesFor, sitemapKind, wordsShared, type Ask, type FoundAnswer, type Looked, type PageRow, type Source } from "@/lib/find-answers";
 import { excerptFor, plain } from "@/lib/find-source";
 import { FRAME_WEBSITE_KEY } from "@/lib/social/frame";
 import { normalizeUrl } from "@/lib/link-inventory";
@@ -39,16 +39,15 @@ export async function knownPages(workspaceId: string, home: string): Promise<Pag
   const audit = audits.find((a) => siteOf(a.siteUrl) === site);
   const audited = audit ? await db.siteAuditPage.findMany({ where: { auditId: audit.id, indexable: true }, select: { url: true, title: true }, take: 500 }) : [];
   const rows: PageRow[] = [{ url: home, title: null }, ...recorded, ...audited].filter((r) => crawlable(r.url, site));
-  // ⚠ Recorded pages are mostly posts (WordPress's list, or our own articles), so the sitemap is read too: it has the rest.
-  if (audited.length > 3) return rows;
+  // ⚠ Recorded pages are mostly posts (WordPress's list, or our own articles), so the sitemap is read too: it has the rest, and it alone says which are posts.
   return [...rows, ...(await sitemapPages(home, undefined, SITEMAP_MS, 1000)).map((r) => ({ ...r, title: null }))];
 }
 
 /** The addresses in a site's sitemap. What was read of a slow one within `ms` is used; `each` cuts every file of it. */
-export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_MS, each = 50_000): Promise<{ url: string }[]> {
+export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_MS, each = 50_000): Promise<{ url: string; kind?: PageRow["kind"] }[]> {
   const { crawlable, fetchFollow, liveDeps, siteOf } = await import("@/lib/site-audit/crawl");
   const site = siteOf(home);
-  const rows: { url: string }[] = [];
+  const rows: { url: string; kind?: PageRow["kind"] }[] = [];
   const until = Date.now() + ms;
   const { parseSitemap } = await import("@/lib/site-audit/parse");
   const origin = new URL(home).origin;
@@ -56,11 +55,12 @@ export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_
   for (const path of ["/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml"]) {
     const queue = [`${origin}${path}`];
     for (let read = 0; queue.length && read < 6 && Date.now() < until; read++) {
-      const r = await fetchFollow(deps ?? liveDeps(), queue.shift()!, { body: "text", maxBytes: 5_000_000, timeoutMs: 8_000 });
+      const from = queue.shift()!, kind = sitemapKind(from);
+      const r = await fetchFollow(deps ?? liveDeps(), from, { body: "text", maxBytes: 5_000_000, timeoutMs: 8_000 });
       const map = r.status === 200 && r.body ? parseSitemap(r.body) : { urls: [], sitemaps: [] };
       queue.push(...map.sitemaps.filter((s) => siteOf(s) === site));
       listed += map.urls.length;
-      rows.push(...map.urls.filter((u) => crawlable(u, site)).slice(0, each).map((url) => ({ url })));
+      rows.push(...map.urls.filter((u) => crawlable(u, site)).slice(0, each).map((url) => ({ url, kind })));
     }
     if (listed || Date.now() >= until) break;
   }
