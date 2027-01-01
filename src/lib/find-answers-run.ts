@@ -3,7 +3,7 @@ import { writeAudit } from "@/lib/governance";
 import { parseQuestions, readSuggested } from "@/lib/ask-expert";
 import { ANSWER_SYSTEM, answersFrom, BEST_PAGES, expertSources, fillEmpty, listsPosts, lookedLine, MAX_DOCS, pageLabel, pagesFor, sitemapKind, wordsShared, type Ask, type FoundAnswer, type Looked, type PageRow, type Source } from "@/lib/find-answers";
 import { excerptFor, plain } from "@/lib/find-source";
-import { FRAME_WEBSITE_KEY } from "@/lib/social/frame";
+import { FRAME_WEBSITE_KEY, websiteLabel } from "@/lib/social/frame";
 import { normalizeUrl } from "@/lib/link-inventory";
 import type { CrawlDeps } from "@/lib/site-audit/crawl";
 
@@ -18,15 +18,36 @@ export const within = <T,>(p: Promise<T>, ms: number): Promise<T> => {
   return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error("it took too long")), ms); })]).finally(() => clearTimeout(t));
 };
 
-/** The company's own website: the address an admin typed on Brand ("Your website"), else the one it publishes to, else its Search Console property. Never the last site audited, which can be anyone's. */
-export async function ownSite(workspaceId: string): Promise<string | null> {
-  const wp = await db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } });
+/** A page of links or a profile, which a picture's footer may well show, isn't the company's website while another address is known. */
+const PROFILE = /(^|\.)(linktr\.ee|linkin\.bio|lnk\.bio|bio\.link|beacons\.ai|campsite\.bio|instagram\.com|facebook\.com|linkedin\.com|x\.com|twitter\.com|tiktok\.com|youtube\.com)$/i;
+
+/** Every address that is the company's own: the one typed on Brand ("Your website"; `typed` when it isn't saved yet), the one it publishes to, and its Search Console property. */
+export async function ownSites(workspaceId: string, typed?: string): Promise<string[]> {
   const { getSetting } = await import("@/lib/settings");
-  const typed = (await getSetting(FRAME_WEBSITE_KEY, workspaceId).catch(() => "")).trim();
-  const gsc = typed || wp?.baseUrl ? "" : (await getSetting("gsc:site_url", workspaceId).catch(() => "")).trim();
-  const raw = (typed && `https://${typed.replace(/^https?:\/\//i, "")}/`) || wp?.baseUrl || (gsc.startsWith("sc-domain:") ? `https://${gsc.slice("sc-domain:".length)}/` : gsc);
-  try { return new URL(raw).toString(); } catch { return null; }
+  const [wp, saved, gsc] = await Promise.all([
+    db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } }),
+    typed ?? getSetting(FRAME_WEBSITE_KEY, workspaceId).catch(() => ""),
+    getSetting("gsc:site_url", workspaceId).catch(() => ""),
+  ]);
+  const label = websiteLabel(saved), g = gsc.trim();
+  const all = [label ? `https://${label}/` : "", wp?.baseUrl ?? "", g.startsWith("sc-domain:") ? `https://${g.slice("sc-domain:".length)}/` : g]
+    .flatMap((raw) => { try { return [new URL(raw)]; } catch { return []; } });
+  return [...all.filter((u) => !PROFILE.test(u.hostname)), ...all.filter((u) => PROFILE.test(u.hostname))].map(String);
 }
+
+/** The one to read: what an admin typed comes first. Never the last site audited, which can be anyone's. */
+export const ownSite = async (workspaceId: string, typed?: string): Promise<string | null> => (await ownSites(workspaceId, typed))[0] ?? null;
+
+/** Where that address really ends up: acme.com may send everybody to acme.org, and every page in its sitemap then stands there. */
+export async function settledSite(home: string, deps?: CrawlDeps): Promise<string> {
+  const { fetchFollow, liveDeps, siteOf } = await import("@/lib/site-audit/crawl");
+  const r = await fetchFollow(deps ?? liveDeps(), home, { body: "none", timeoutMs: 5_000 }).catch(() => null);
+  return r && r.status > 0 && !r.loop && siteOf(r.finalUrl) && siteOf(r.finalUrl) !== siteOf(home) ? `${new URL(r.finalUrl).origin}/` : home;
+}
+
+/** What the company itself published from here: never read as what its site says. An address that is only a query (https://site/?p=12) would stand for the home page. */
+export const ownArticles = (published: { publishedUrl: string | null }[]): Set<string> =>
+  new Set(published.flatMap((p) => (!p.publishedUrl || /^https?:\/\/[^/]+\/?(\?|$)/i.test(p.publishedUrl) ? [] : normalizeUrl(p.publishedUrl) ?? [])));
 
 /** The addresses that site is known to have: recorded or read from WordPress, the last audit's, else its sitemap's. */
 export async function knownPages(workspaceId: string, home: string, sitemapMs = SITEMAP_MS): Promise<PageRow[]> {
@@ -40,11 +61,11 @@ export async function knownPages(workspaceId: string, home: string, sitemapMs = 
   const audited = audit ? await db.siteAuditPage.findMany({ where: { auditId: audit.id, indexable: true }, select: { url: true, title: true }, take: 500 }) : [];
   const rows: PageRow[] = [{ url: home, title: null }, ...recorded, ...audited].filter((r) => crawlable(r.url, site));
   // ⚠ Recorded pages are mostly posts (WordPress's list, or our own articles), so the sitemap is read too: it has the rest, and it alone says which are posts.
-  return [...rows, ...(await sitemapPages(home, undefined, sitemapMs, 1000)).map((r) => ({ ...r, title: null }))];
+  return [...rows, ...(await sitemapPages(home, undefined, sitemapMs, 1000, true)).map((r) => ({ ...r, title: null }))];
 }
 
-/** The addresses in a site's sitemap. What was read of a slow one within `ms` is used; `each` cuts every file of it. */
-export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_MS, each = 50_000): Promise<{ url: string; kind?: PageRow["kind"] }[]> {
+/** The addresses in a site's sitemap. What was read of a slow one within `ms` is used; `each` cuts every file of it, and `pagesFirst` reads the files that list pages before the posts'. */
+export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_MS, each = 50_000, pagesFirst = false): Promise<{ url: string; kind?: PageRow["kind"] }[]> {
   const { crawlable, fetchFollow, liveDeps, siteOf } = await import("@/lib/site-audit/crawl");
   const site = siteOf(home);
   const rows: { url: string; kind?: PageRow["kind"] }[] = [];
@@ -52,6 +73,7 @@ export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_
   const { parseSitemap } = await import("@/lib/site-audit/parse");
   const origin = new URL(home).origin;
   let listed = 0;
+  const turn = (x: string) => ({ page: 0, other: 1, post: 2 })[sitemapKind(x) ?? "other"];
   for (const path of ["/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml"]) {
     const queue = [`${origin}${path}`];
     for (let read = 0; queue.length && read < 6 && Date.now() < until; read++) {
@@ -59,6 +81,8 @@ export async function sitemapPages(home: string, deps?: CrawlDeps, ms = SITEMAP_
       const r = await fetchFollow(deps ?? liveDeps(), from, { body: "text", maxBytes: 5_000_000, timeoutMs: 8_000 });
       const map = r.status === 200 && r.body ? parseSitemap(r.body) : { urls: [], sitemaps: [] };
       queue.push(...map.sitemaps.filter((s) => siteOf(s) === site));
+      // ⚠ Six files at most are read: a site with many posts lists those first, and its pages were never reached.
+      if (pagesFirst) queue.sort((a, b) => turn(a) - turn(b));
       listed += map.urls.length;
       rows.push(...map.urls.filter((u) => crawlable(u, site)).slice(0, each).map((url) => ({ url, kind })));
     }
@@ -104,10 +128,8 @@ async function look(workspaceId: string, asks: Ask[]): Promise<{ looked: Looked;
   let unread = 0;
   if (home) {
     const published = await db.blogPost.findMany({ where: { workspaceId, publishedUrl: { not: null } }, select: { publishedUrl: true, body: true } });
-    // An address that is only a query (https://site/?p=12) would stand for the home page.
-    const own = new Set(published.flatMap((p) => (/^https?:\/\/[^/]+\/?\?/i.test(p.publishedUrl!) ? [] : normalizeUrl(p.publishedUrl!) ?? [])));
     ours = plain(published.map((p) => (p.body ?? "").replace(/<[^>]+>/g, " ")).join("\n"));
-    const picked = pagesFor(questions, await knownPages(workspaceId, home), own);
+    const picked = pagesFor(questions, await knownPages(workspaceId, await settledSite(home)), ownArticles(published));
     const [{ webRead }, { tidyPost }] = await Promise.all([import("@/lib/reach/web"), import("@/lib/reach")]);
     const read: Source[] = [];
     const reads = await Promise.allSettled(picked.map((p) => within(webRead(workspaceId, p.url, { maxChars: 60_000 }), PAGE_MS)));

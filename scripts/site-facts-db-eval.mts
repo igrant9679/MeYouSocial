@@ -3,12 +3,16 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { con
 process.env.AUTH_SECRET ||= "eval-only-secret";
 
 const read: string[] = [];
-let ai = 0, down = false;
+let ai = 0, down = false, many = false;
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const u = String(input instanceof Request ? input.url : input);
   if (/anthropic|googleapis/.test(u)) ai++;
   if (down) return new Response("down", { status: 503 });
+  if (u === "https://example.org/") return new Response(null, { status: 301, headers: { location: "https://www.example.com/" } });
+  if (many && u.endsWith("/sitemap.xml")) return new Response(`<sitemapindex>${[...Array.from({ length: 8 }, (_, i) => `post-sitemap${i + 1}`), "page-sitemap"].map((f) => `<sitemap><loc>https://www.example.com/${f}.xml</loc></sitemap>`).join("")}</sitemapindex>`, { headers: { "content-type": "application/xml" } });
+  if (many && /(post|page)-sitemap\d*\.xml$/.test(u)) return new Response(`<urlset>${(u.includes("page-") ? ["about", "features"] : ["a-post", "our-services-helped"]).map((p) => `<url><loc>https://www.example.com/${p}/</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml" } });
   if (u.endsWith("/sitemap.xml")) return new Response(`<urlset>${["", "about", "features", "blog/ours", "blog/one"].map((p) => `<url><loc>https://www.example.com/${p}</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml" } });
+  if (u.includes("blocked.example.net")) return new Response("no robots", { status: 403 });
   if (u.includes("r.jina.ai")) {
     read.push(u);
     const says = u.includes("about") ? "165M+Applications processed\n\nMore than 200 organizations run on Example." : u.includes("features") ? "$2.48M awarded of $12.1M allocated.\n\nWe have paid out more than $569 million in awards." : "Welcome.\n\nWe answered over 9,000 letters last year.";
@@ -20,6 +24,8 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { findSiteFacts } = await import("../src/lib/site-facts-run");
+const { siteSays } = await import("../src/lib/site-says");
+const { ownSite, ownSites } = await import("../src/lib/find-answers-run");
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
 const ws = await db.workspace.create({ data: { name: "Example Inc." } });
@@ -44,6 +50,24 @@ try {
   check("the line and the audit row", /^Read 3 pages of example\.com: 2 figures/.test(r.line) && (await db.auditLog.count({ where: { workspaceId: ws.id, action: "brand.site_read" } })) === 1, r.line);
   await db.brandFact.create({ data: { workspaceId: ws.id, kind: "differentiator", title: r.facts[0].text } });
   check("one that was added isn't offered again", (await findSiteFacts(ws.id, ws.name, null)).facts.length === 1);
+
+  // Brand's description, drafted from the same pages.
+  const says = async (typed?: string) => { const s = await siteSays(ws.id, typed); return s && { site: s.site, at: s.pages.map((p) => new URL(p.url).pathname) }; };
+  check("the description is drafted from the site's pages, never from a post", JSON.stringify((await says())?.at) === JSON.stringify(["/", "/about", "/features"]), await says());
+  many = true;
+  const deep = await says();
+  check("⚠ a site with many lists of posts: its own pages are still reached", ["/about/", "/features/"].every((p) => deep?.at.includes(p)) && !deep?.at.some((p) => /post|services/.test(p)), deep);
+  many = false;
+  const moved = await says("example.org");
+  check("⚠ an address that sends everybody to another one: read there", moved?.site === "example.com" && moved.at.length === 3, moved);
+  const ours = await db.blogPost.create({ data: { workspaceId: ws.id, title: "About", status: "published", publishedUrl: "https://example.com/about/", body: "<p>x</p>" } });
+  check("⚠ an article published from here says nothing about the company", !(await says())?.at.includes("/about"));
+  await db.blogPost.delete({ where: { id: ours.id } });
+  await setWorkspaceSetting(ws.id, "social:frame_website", "old.example.net");
+  invalidateSettingsCache();
+  check("the typed address comes first, and the connected one is the company's too", (await ownSites(ws.id)).join() === "https://old.example.net/,https://www.example.com/", await ownSites(ws.id));
+  check("⚠ an address emptied in the box no longer counts", (await ownSite(ws.id, "")) === "https://www.example.com/");
+  check("a page of links isn't the website while another is known", (await ownSite(ws.id, "linktr.ee/example")) === "https://www.example.com/");
   down = true;
   const off = await findSiteFacts(ws.id, ws.name, null);
   check("a site that can't be read: said", !off.ok && /could be read/.test(off.line) && !off.facts.length, off);

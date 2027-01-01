@@ -21,7 +21,8 @@ export type PageRow = { url: string; title: string | null; topic?: string | null
 /** What a sitemap lists, by its name: WordPress and its SEO plugins keep posts, pages and archives in files of their own. */
 export function sitemapKind(url: string): PageRow["kind"] {
   let name = "";
-  try { name = new URL(url).pathname.split("/").pop() ?? ""; } catch { return undefined; }
+  // ⚠ WordPress calls every type's file "wp-sitemap-posts-<type>": services and products stood there as posts, and were never read.
+  try { name = (new URL(url).pathname.split("/").pop() ?? "").replace(/^wp-sitemap-posts-/i, ""); } catch { return undefined; }
   if (/(^|[-_])pages?([-_.\d]|$)/i.test(name)) return "page";
   return /(^|[-_])(posts?|blog|news|articles?|events?|category|categories|tags?|authors?)([-_.\d]|$)/i.test(name) ? "post" : undefined;
 }
@@ -48,9 +49,10 @@ const wordsOf = (s: string) => {
 const wordSet = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).map(stem));
 
 // Where a company says what it does; where anyone's news goes; and where no question is answered.
-const LIKELY = /(^|[/-])(faqs?|features?|products?|platform|software|solutions?|services?|capabilit(y|ies)|integrations?|support|docs|help|how-it-works|why|security|reporting|pricing|prices?|plans?|industries|about|use-cases?|case-stud(y|ies)|customers?|clients?|success|stor(y|ies)|testimonials?|results)([/-]|$)/i;
-const POSTS = /(^|\/)(blog|news|articles?|posts?|insights|press(-releases?)?|events?|resources|updates|tag|category|author|\d{4}\/\d{2})(\/|$)/i;
-const ASIDE = /(^|[/-])(privacy|cookies?|terms|legal|login|log-in|sign-?in|sign-?up|register|contact|careers?|jobs|cart|checkout|account|thank-you|unsubscribe|sitemap|search)([/-]|$)/i;
+/** In the languages most of the sites we meet are written in. An English list read a German site's terms and left out its services. */
+const LIKELY = /(^|[/-])(faqs?|features?|products?|platform|software|solutions?|services?|capabilit(y|ies)|integrations?|support|docs|help|how-it-works|why|security|reporting|pricing|prices?|plans?|industries|about|use-cases?|case-stud(y|ies)|customers?|clients?|success|stor(y|ies)|testimonials?|results|leistungen|produkte?|l(ö|oe)sungen|(ü|ue)ber-uns|preise|branchen|referenzen|kunden|produits?|tarifs?|(à|a)-propos|qui-sommes-nous|secteurs|r(é|e)f(é|e)rences|servicios|productos?|soluciones|sobre|nosotros|qui(é|e)nes-somos|precios|clientes|servi(ç|c)os|produtos?|solu(ç|c)(õ|o)es|pre(ç|c)os|servizi|prodotti|soluzioni|chi-siamo|prezzi|clienti|diensten|producten|oplossingen|over-ons|prijzen|klanten)([/-]|$)/i;
+const POSTS = /(^|\/)(blog|news|articles?|posts?|insights|press(-releases?)?|events?|resources|updates|aktuelles|nachrichten|neuigkeiten|actualit(é|e)s|not(í|i)cias|notizie|nieuws|tag|category|author|\d{4}\/\d{2})(\/|$)/i;
+const ASIDE = /(^|[/-])(privacy|cookies?|terms|legal|login|log-in|sign-?in|sign-?up|register|contact|careers?|jobs|cart|checkout|account|thank-you|unsubscribe|sitemap|search|impressum|datenschutz(erkl(ä|ae)rung)?|agb|widerruf(sbelehrung)?|kontakt|karriere|stellenangebote|warenkorb|kasse|anmelden|suche|mentions-l(é|e)gales|confidentialit(é|e)|cgv|cgu|contactez-nous|carri(è|e)res?|recrutement|panier|connexion|aviso-legal|privacidade?|contacto|contato|empleo|carrito|condiciones|termos|carreiras|carrinho|contatti|note-legali|lavora-con-noi|carrello|condizioni|privacybeleid|privacyverklaring|voorwaarden|vacatures|winkelwagen|inloggen)([/-]|$)/i;
 
 /** The home page, or a page that lists posts: it can carry a piece of an article Publisher wrote. */
 export const listsPosts = (url: string): boolean => { try { const p = new URL(url).pathname; return p === "/" || POSTS.test(p); } catch { return false; } };

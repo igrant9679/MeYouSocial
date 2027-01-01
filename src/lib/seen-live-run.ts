@@ -1,6 +1,6 @@
 import { stripLeadingH1 } from "@/lib/blog-render";
 import { db } from "@/lib/db";
-import { ownSite, sitemapPages } from "@/lib/find-answers-run";
+import { ownSite, settledSite, sitemapPages } from "@/lib/find-answers-run";
 import { sameLivePage } from "@/lib/live-link";
 import { ON_YOUR_SITE } from "@/lib/notice-settle";
 import { notify } from "@/lib/notify";
@@ -51,7 +51,8 @@ export async function lookOnWebsite(workspaceId: string, only: string | null, de
     return out;
   }
 
-  const home = await ownSite(workspaceId);
+  const address = await ownSite(workspaceId);
+  const home = address && await settledSite(address, deps);
   const fresh = posts.filter((p) => !(p.refreshStartedAt && p.publishedUrl));
   let refused: string | null = null, listed: Listed[] = [];
   const others = (await db.blogPost.findMany({ where: { workspaceId, publishedUrl: { not: null } }, select: { id: true, publishedUrl: true } })).map((o) => ({ id: o.id, url: o.publishedUrl! }));
