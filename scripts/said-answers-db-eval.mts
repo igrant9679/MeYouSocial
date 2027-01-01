@@ -42,12 +42,12 @@ const make = (name: string, filter: string, seconds: number) => {
 };
 const talk = make("talk.mp3", "aevalsrc=exprs='0.4*sin(2*PI*300*t)*lt(mod(t\\,5)\\,4)':s=8000", 20);
 
-type Done = { type: string; problem?: string; answers?: Record<string, string>; rest?: string; unclear?: number; got?: number };
+type Done = { type: string; problem?: string; answers?: Record<string, string>; rest?: string; unclear?: number; got?: number; unsorted?: boolean; again?: boolean };
 let id = 0;
-const sendAll = async (token: string, bytes: Buffer, step = 30_000, name = "memo.mp3", size = bytes.length): Promise<{ done: Done; lines: string[] }> => {
+const sendAll = async (token: string, bytes: Buffer, step = 30_000, name = "memo.mp3", size = bytes.length, type = "audio/mpeg"): Promise<{ done: Done; lines: string[] }> => {
   const num = `eval-${Date.now()}-${++id}`, lines: string[] = [];
   for (let at = 0; at < bytes.length; at += step) {
-    const r = await POST(new Request(`http://localhost/api/blog/answers-said?${new URLSearchParams({ id: num, name, type: "audio/mpeg", size: String(size), at: String(at) })}`, { method: "POST", headers: { "x-answer-link": token }, body: new Uint8Array(bytes.subarray(at, at + step)) }));
+    const r = await POST(new Request(`http://localhost/api/blog/answers-said?${new URLSearchParams({ id: num, name, type, size: String(size), at: String(at) })}`, { method: "POST", headers: { "x-answer-link": token }, body: new Uint8Array(bytes.subarray(at, at + step)) }));
     const got = (await r.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l) as Done & { line?: string });
     lines.push(...got.flatMap((g) => g.line ?? []));
     if (got.at(-1)!.type === "done") return { done: got.at(-1)!, lines };
@@ -85,13 +85,17 @@ try {
 
   sort = 400;
   r = await sendAll(token, talk);
-  check("⚠ nobody sorted it: every word comes back, in no box", !!r.done.answers && !Object.keys(r.done.answers).length && r.done.rest === heard, r.done);
+  check("⚠ nobody sorted it: every word comes back, in no box", !!r.done.answers && !Object.keys(r.done.answers).length && r.done.rest === heard && r.done.unsorted === true, r.done);
+  const before = listened;
+  r = await sendAll(token, make("far.mp3", "aevalsrc=exprs='0.006*sin(2*PI*300*t)*lt(mod(t\\,5)\\,4)':s=8000", 20));
+  check("⚠ someone far from the microphone is heard, not called silent", listened === before + 1 && r.done.rest === heard, r.done);
   heard = "";
   r = await sendAll(token, talk);
+  check("…and the same recording may be tried again", r.done.again === true, r.done);
   check("⚠ a refused key isn't told to somebody outside", r.done.problem === "Recordings can't be listened to just now. Please type your answers.", r.done);
   r = await sendAll(token, make("quiet.mp3", "anullsrc=r=8000:cl=mono", 5));
-  check("a silent recording is named as that", /it is silent/.test(r.done.problem ?? ""), r.done);
-  r = await sendAll(token, Buffer.from("nothing"), 100, "notes.pdf");
+  check("a silent recording is named as that", /it is silent/.test(r.done.problem ?? "") && !r.done.again, r.done);
+  r = await sendAll(token, Buffer.from("nothing"), 100, "notes.pdf", 7, "application/pdf");
   check("a document isn't listened to", /isn't a recording/.test(r.done.problem ?? ""));
   r = await sendAll(token, talk, 30_000, "memo.mp3", 101 * 1024 * 1024);
   check("over 100 MB is refused at its first piece", /is over 100 MB/.test(r.done.problem ?? ""), r.done);

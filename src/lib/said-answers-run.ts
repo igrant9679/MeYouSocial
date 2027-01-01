@@ -5,17 +5,18 @@ import { allInOne, NOT_NOW, numbered, placed, SAID_MAX_MIN, SORT_SYSTEM, sortQue
  * Listens to someone answering an article's questions, and puts each sentence with its question (lib/said-answers.ts). Keeps nothing: the
  * words go back to the page that sent them. ⚠ No word of it is logged.
  */
-export type Said = (SaidResult & { unclear: number; gaps: string }) | { problem: string };
+export type Said = (SaidResult & { unclear: number; gaps: string; /** No AI answered to sort it. */ unsorted?: true }) | { problem: string; again?: true };
 
 /** `outsider`: they have no account, so the reason the AI gave no answer isn't told. */
 export async function sayAnswers(i: { workspaceId: string; sound: Sound; name: string; asks: SaidAsk[]; outsider: boolean; tell: (line: string) => void; gone: () => boolean }): Promise<Said> {
   const heard = await writeDown(i.workspaceId, i.sound, i.name, i.tell, i.gone, SAID_MAX_MIN);
-  if ("problem" in heard) return { problem: i.outsider && heard.ours ? NOT_NOW : heard.problem };
+  if ("problem" in heard) return { problem: i.outsider && heard.ours ? NOT_NOW : heard.problem, ...(heard.ours ? { again: true } : {}) };
   const more = { unclear: heard.unclear, gaps: heard.gaps };
   const sentences = spokenSentences(heard.text);
   if (i.asks.length === 1) return { ...allInOne(i.asks[0], sentences), ...more };
   i.tell("Putting each answer in its box…");
-  return { ...((await sort(i.workspaceId, i.asks, sentences)) ?? { answers: {}, rest: heard.text }), ...more };
+  const sorted = await sort(i.workspaceId, i.asks, sentences);
+  return sorted ? { ...sorted, ...more } : { answers: {}, rest: heard.text, unsorted: true, ...more };
 }
 
 async function sort(workspaceId: string, asks: SaidAsk[], sentences: string[]): Promise<SaidResult | null> {

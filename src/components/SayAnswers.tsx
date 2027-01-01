@@ -5,16 +5,17 @@ import { createPortal } from "react-dom";
 import { Loader2, Mic, Paperclip, Square } from "lucide-react";
 import { MIC_ON_PAGES } from "@/lib/mic";
 import { isRecording, RECORDING_ACCEPT } from "@/lib/recording-text";
-import { addedTo, SAID_MAX, SAID_MAX_MIN, saidLine, type SaidResult } from "@/lib/said-answers";
+import { addedTo, onlyWaiting, SAID_MAX, SAID_MAX_MIN, saidLine, type SaidResult } from "@/lib/said-answers";
 import { sendRecording } from "@/lib/send-recording";
+import { CAME_BACK } from "@/lib/typed-keep";
 
-type Reply = Partial<SaidResult> & { unclear?: number; gaps?: string; problem?: string };
+type Reply = Partial<SaidResult> & { unclear?: number; gaps?: string; unsorted?: boolean; problem?: string; again?: boolean };
 
 const boxOf = (key: string) => document.querySelector<HTMLTextAreaElement>(`[data-answer-for="${CSS.escape(key)}"] textarea`);
 /** As if it were typed: what this tab keeps, and React, both listen for that. */
-function write(box: HTMLTextAreaElement, words: string) {
+function write(box: HTMLTextAreaElement, words: string, over: boolean) {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, words);
-  box.dispatchEvent(new Event("input", { bubbles: true }));
+  box.dispatchEvent(over ? new CustomEvent("input", { bubbles: true, detail: CAME_BACK }) : new Event("input", { bubbles: true }));
 }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -24,23 +25,26 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
  * saved: nobody says it twice because a phone lost its line.
  */
 export function SayAnswers({ postId, token, press }: { postId?: string; token?: string; /** The button that keeps or sends the boxes. */ press: string }) {
-  const root = useRef<HTMLDivElement>(null), pick = useRef<HTMLInputElement>(null), rec = useRef<MediaRecorder | null>(null), left = useRef<AbortController | null>(null), hearing = useRef<File | null>(null);
+  const root = useRef<HTMLDivElement>(null), pick = useRef<HTMLInputElement>(null), rec = useRef<MediaRecorder | null>(null), left = useRef<AbortController | null>(null), hearing = useRef<{ file: File; made: boolean } | null>(null);
   const [state, setState] = useState<"idle" | "asking" | "recording" | "listening">("idle");
   const [line, setLine] = useState("");
   const [said, setSaid] = useState<{ bad: boolean; text: string; rest?: string } | null>(null);
-  const [unsent, setUnsent] = useState<File | null>(null);
+  /** One that can be tried again. `made` here, so it is nowhere else. */
+  const [unsent, setUnsent] = useState<{ file: File; made: boolean } | null>(null);
+  /** Words nobody has read stand in the boxes: the Inbox's key A asks first (InboxKeys). */
+  const [unread, setUnread] = useState(false);
   const [secs, setSecs] = useState(0);
   const [quiet, setQuiet] = useState(false);
   useEffect(() => () => { left.current?.abort(); const r = rec.current; if (r) { r.onstop = null; r.stream.getTracks().forEach((t) => t.stop()); } }, []);
 
-  const busy = state !== "idle", atRisk = busy || !!unsent;
+  const busy = state !== "idle", atRisk = busy || !!unsent?.made;
   useEffect(() => {
     if (!atRisk) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     // ⚠ Nothing leads away meanwhile: no form, and no link (the Inbox's J and K press those). What is being said would be gone.
     const hold = (e: Event) => {
       const link = e.type === "click" ? (e.target as Element | null)?.closest?.("a[href]") : null;
-      if (!busy || e.type === "click" && (!link || link.getAttribute("target") === "_blank" || (e as MouseEvent).ctrlKey || (e as MouseEvent).metaKey)) return;
+      if ((state !== "recording" && state !== "listening") || e.type === "click" && (!link || link.getAttribute("target") === "_blank" || (e as MouseEvent).ctrlKey || (e as MouseEvent).metaKey)) return;
       e.preventDefault();
       e.stopPropagation();
       setSaid({ bad: true, text: state === "recording" ? "You are still recording. Press Stop first." : "What you said isn't in the boxes yet. Wait a moment, or press Cancel." });
@@ -50,32 +54,34 @@ export function SayAnswers({ postId, token, press }: { postId?: string; token?: 
     window.addEventListener("submit", hold, true);
     window.addEventListener("click", hold, true);
     return () => { window.removeEventListener("beforeunload", ask); window.removeEventListener("submit", hold, true); window.removeEventListener("click", hold, true); };
-  }, [atRisk, busy, state]);
+  }, [atRisk, state]);
 
-  async function send(f: File) {
+  async function send(f: File, made = false) {
     setSaid(null);
     if (!isRecording(f.name, f.type)) return setSaid({ bad: true, text: `${f.name} isn't a recording. Choose a voice memo or a video.` });
     if (f.size > SAID_MAX) return setSaid({ bad: true, text: `${f.name} is over 100 MB. Save only its sound (MP3 or M4A), or record your answers in two parts.` });
     setState("listening");
     setUnsent(null);
-    hearing.current = f;
+    hearing.current = { file: f, made };
     left.current = new AbortController();
-    const r = await sendRecording<Reply>(token ? "/api/blog/answers-said" : `/api/blog/answers-said?postId=${encodeURIComponent(postId ?? "")}`, f, setLine, left.current.signal, token ? { "x-answer-link": token } : {}).catch((): Reply => ({ problem: `${f.name} couldn't be listened to just now. Try again.` }));
+    const r = await sendRecording<Reply>(token ? "/api/blog/answers-said" : `/api/blog/answers-said?postId=${encodeURIComponent(postId ?? "")}`, f, setLine, left.current.signal, token ? { "x-answer-link": token } : {}).catch((): Reply => ({ problem: `${f.name} couldn't be listened to just now. Try again.`, again: true }));
     if (left.current.signal.aborted) return;
     setState("idle");
     root.current?.scrollIntoView({ block: "center" });
-    if (!("answers" in r) || !r.answers) { setUnsent(f); return setSaid({ bad: true, text: r.problem ?? "It couldn't be listened to just now. Try again." }); }
+    if (!("answers" in r) || !r.answers) { if (made || r.again) setUnsent({ file: f, made }); return setSaid({ bad: true, text: r.problem ?? "It couldn't be listened to just now. Try again." }); }
     let rest = r.rest ?? "", filled = 0, first: HTMLTextAreaElement | null = null;
     for (const [key, words] of Object.entries(r.answers)) {
-      const box = boxOf(key), next = box && addedTo(box.value, words);
+      const box = boxOf(key), over = !!box && onlyWaiting(box) && !box.value.includes(words), next = box && (over ? words : addedTo(box.value, words));
       // The question was closed meanwhile, or its box is full.
       if (!box || next === null) { rest = `${rest} ${words}`.trim(); continue; }
-      write(box, next!);
+      write(box, next!, over);
       first ??= box;
       filled++;
     }
     const asked = document.querySelectorAll("[data-answer-for]").length;
-    setSaid({ bad: !filled, text: saidLine({ filled, asked, unclear: r.unclear ?? 0, gaps: r.gaps ?? "", press }), rest });
+    setSaid({ bad: !filled, text: saidLine({ filled, asked, unclear: r.unclear ?? 0, gaps: r.gaps ?? "", press, unsorted: r.unsorted }), rest });
+    if (filled) setUnread(true);
+    if (r.unsorted) setUnsent({ file: f, made });
   }
 
   async function record() {
@@ -110,7 +116,7 @@ export function SayAnswers({ postId, token, press }: { postId?: string; token?: 
         rec.current = null;
         if (!got.length) { setState("idle"); return setSaid({ bad: true, text: "Nothing was recorded. Check the microphone, then press Record again." }); }
         const type = (r.mimeType || "audio/webm").split(";")[0];
-        void send(new File(got, `your recording.${type.includes("mp4") ? "m4a" : "webm"}`, { type }));
+        void send(new File(got, `your recording.${type.includes("mp4") ? "m4a" : "webm"}`, { type }), true);
       };
       r.start(1000);
       rec.current = r;
@@ -137,13 +143,13 @@ export function SayAnswers({ postId, token, press }: { postId?: string; token?: 
 
   const save = () => {
     if (!unsent) return;
-    const url = URL.createObjectURL(unsent), a = Object.assign(document.createElement("a"), { href: url, download: unsent.name });
+    const url = URL.createObjectURL(unsent.file), a = Object.assign(document.createElement("a"), { href: url, download: unsent.file.name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
   return (
-    <div ref={root} className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-say-answers={state}>
+    <div ref={root} className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2" data-say-answers={state} data-said-unread={unread || undefined}>
       <p className="text-sm font-semibold m-0">Rather say it than type it?</p>
       <p className="text-xs m-0 text-[var(--mute)]">
         {MIC_ON_PAGES
@@ -162,8 +168,8 @@ export function SayAnswers({ postId, token, press }: { postId?: string; token?: 
       <p role="status" className="text-xs m-0 empty:hidden" style={said?.bad ? { color: "var(--rose-on)" } : undefined} data-said-line>{said?.text ?? ""}</p>
       {unsent && !busy && (
         <div className="flex flex-wrap gap-2" data-unsent>
-          <button type="button" className="btn sm" onClick={() => void send(unsent)}>Try again</button>
-          <button type="button" className="btn sm" onClick={save}>Save the recording</button>
+          <button type="button" className="btn sm" onClick={() => void send(unsent.file, unsent.made)}>Try again</button>
+          {unsent.made && <button type="button" className="btn sm" onClick={save}>Save the recording</button>}
         </div>
       )}
       {said?.rest && (

@@ -7507,7 +7507,12 @@ Inbox, under Improve it and on `/q/<token>`. The pieces and the lines back are `
   that stood in a box stay above; what doesn't fit whole isn't cut, it is shown.
 - ⚠ Without an account the signed link is the permission, for its own questions while it is open; the token goes in a header, never an address.
   Each listening costs the workspace, so a link has 12 a day (`recordingsPerLink`), 30 minutes each, and why no AI answers isn't told outside.
-- A recording that couldn't be sent stays on the page (Try again, Save the recording), and while one is made or
+- ⚠ Words that only wait in an untouched box (a public page's, a colleague's) give way to what was said (`onlyWaiting`) and are offered under it:
+  mixed, a page's words would be saved as the company's own, without their link. Something typed is never touched.
+- The Inbox's key A asks first while unread words stand in the boxes (`data-inbox-said`).
+- ⚠ A faint recording is made louder before it is heard (`liftBy`): someone across the table stood below what counts as a pause and was called
+  silent. Nothing at all stays silent and is never sent.
+- A recording that couldn't be sent stays on the page (Try again; one made here also Save the recording), and while one is made or
   heard no form and no link leads away (`hold`; the Inbox's J and K press links). ⚠ It is keyed by its article: one started here never answers the next.
 - ⚠ The Record button and the microphone's `Permissions-Policy` are one switch, `MIC_ON_PAGES` (`lib/mic.ts`), off until the owner says yes. A page
   reached without a reload keeps the first page's rule, so it is for every page or none.

@@ -1,5 +1,6 @@
 import { ANSWER_MAX } from "@/lib/ask-expert";
 import { sentencesOf } from "@/lib/sentences";
+import { oneEnding } from "@/lib/typed-keep";
 
 /**
  * Answers said aloud (2027-01-01): someone reads an article's open questions, answers them in one recording, in any order, and each answer is
@@ -52,11 +53,11 @@ export function placed(raw: string, asks: SaidAsk[], sentences: string[]): SaidR
   const used = new Set<number>();
   const answers: Record<string, string> = {};
   for (const [q, set] of by) {
-    let text = "";
+    let text = "", full = false;
     for (const n of [...set].sort((a, b) => a - b)) {
       const next = text ? `${text} ${sentences[n - 1]}` : sentences[n - 1];
-      // ⚠ A box holds so much: whole sentences that don't fit are shown with the rest, never cut.
-      if (next.length > ANSWER_MAX) continue;
+      // ⚠ A box holds so much: from the first sentence that doesn't fit, all are shown with the rest. Never cut, and never with a gap.
+      if (full ||= next.length > ANSWER_MAX) continue;
       text = next;
       used.add(n);
     }
@@ -79,9 +80,14 @@ export function addedTo(had: string, said: string): string | null {
   return next.length > ANSWER_MAX ? null : next;
 }
 
+/** A box nobody touched, holding words that wait to be read: a person's spoken answer takes their place, and AnswerBox offers them under it. ⚠ Mixed, a public page's words would be saved as the company's own, without their link. */
+export const onlyWaiting = (box: { value: string; defaultValue: string; hasAttribute(name: string): boolean }): boolean =>
+  box.hasAttribute("data-keep-offer") && !!box.value.trim() && box.value === oneEnding(box.defaultValue);
+
 /** Under the button once it is done. `press`: the button that keeps or sends them. */
-export function saidLine(i: { filled: number; asked: number; unclear: number; gaps: string; press: string }): string {
+export function saidLine(i: { filled: number; asked: number; unclear: number; gaps: string; press: string; unsorted?: boolean }): string {
   const marks = (i.unclear ? ` ${i.unclear === 1 ? "One place is" : `${i.unclear} places are`} marked [unclear].` : "") + i.gaps;
+  if (i.unsorted) return `It is written down, but no AI answered to put it in the boxes. It stands below: copy each answer into its box, or try again in a few minutes.${marks}`;
   if (!i.filled) return `Nothing that was said could be put in a box. It stands below: copy what you need.${marks}`;
   return `${i.filled} of ${i.asked} ${i.asked === 1 ? "question" : "questions"} filled in with what was said, written down by AI. Read the boxes over, names and figures first, then press ${i.press}.${marks}`;
 }

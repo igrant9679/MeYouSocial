@@ -7,7 +7,8 @@ import { isRecording, PIECE_BYTES } from "@/lib/recording-text";
  */
 
 const HEAD = { "cache-control": "private, no-store, no-transform", "x-accel-buffering": "no", "x-robots-tag": "noindex" };
-export const recordingSays = (problem: string) => Response.json({ type: "done", problem }, { headers: HEAD });
+/** `again`: the same recording may do next time. */
+export const recordingSays = (problem: string, again = false) => Response.json({ type: "done", problem, ...(again ? { again } : {}) }, { headers: HEAD });
 
 export async function takeRecording(req: Request, i: {
   /** Whose it is: two people's pieces never meet. */ whose: string;
@@ -20,16 +21,16 @@ export async function takeRecording(req: Request, i: {
   if (!/^[\w-]{8,64}$/.test(id) || !Number.isSafeInteger(at) || at < 0 || !Number.isSafeInteger(size) || size < 1) return recordingSays("No file arrived. Try again.");
   if (!isRecording(name, q.get("type") ?? "")) return recordingSays(`${name} isn't a recording.`);
   if (size > i.max) return recordingSays(i.tooBig(name));
-  if (Number(req.headers.get("content-length") ?? 0) > PIECE_BYTES) return recordingSays("It didn't arrive whole. Add it again.");
+  if (Number(req.headers.get("content-length") ?? 0) > PIECE_BYTES) return recordingSays("It didn't arrive whole. Add it again.", true);
   if (at === 0) {
     // Before the rest is sent for nothing.
     const stop = await i.stop();
-    if (stop) return recordingSays(stop);
+    if (stop) return recordingSays(stop, true);
   }
   const bytes = Buffer.from(await req.arrayBuffer().catch(() => new ArrayBuffer(0)));
-  if (!bytes.length || bytes.length > PIECE_BYTES) return recordingSays("It didn't arrive whole. Add it again.");
+  if (!bytes.length || bytes.length > PIECE_BYTES) return recordingSays("It didn't arrive whole. Add it again.", true);
   const got = await addPiece(`${i.whose}:${id}`, at, size, bytes);
-  if ("problem" in got) return recordingSays(`${name}: ${got.problem}`);
+  if ("problem" in got) return recordingSays(`${name}: ${got.problem}`, true);
   if (!got.sound) return Response.json({ type: "more", got: got.got }, { headers: HEAD });
   const sound = got.sound;
 
@@ -44,7 +45,7 @@ export async function takeRecording(req: Request, i: {
         send({ ...(await i.listen(sound, name, (line) => send({ type: "step", line }), () => left || req.signal.aborted)), type: "done" });
       } catch (e) {
         console.error("[recording]", e instanceof Error ? e.message : e);
-        send({ type: "done", problem: `${name} couldn't be listened to just now. Try again.` });
+        send({ type: "done", problem: `${name} couldn't be listened to just now. Try again.`, again: true });
       } finally {
         clearInterval(alive);
         await dropSound(sound);

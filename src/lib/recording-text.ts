@@ -15,14 +15,14 @@ export const PART_SECONDS = 600;
 /** How far before a piece's end a pause may be looked for. */
 const BACK_SECONDS = 90;
 
-const SOUND = ["mp3", "m4a", "wav", "aac", "ogg", "oga", "opus", "flac", "wma", "amr", "aif", "aiff", "caf"];
-const PICTURES = ["mp4", "mov", "m4v", "webm", "mkv", "avi", "3gp"];
+const SOUND = ["mp3", "m4a", "wav", "aac", "ogg", "oga", "opus", "flac", "wma", "amr", "aif", "aiff", "caf", "qta", "weba", "mpga"];
+const PICTURES = ["mp4", "mov", "m4v", "webm", "mkv", "avi", "3gp", "wmv", "mpg", "mpeg"];
 export const RECORDING_ACCEPT = [...SOUND, ...PICTURES].map((e) => `.${e}`).join(",");
 
 /** By its name first: a phone often sends no type, or the wrong one. */
 export const isRecording = (name: string, type = ""): boolean => {
   const ext = name.toLowerCase().match(/\.([a-z0-9]{2,4})$/)?.[1];
-  return ext ? SOUND.includes(ext) || PICTURES.includes(ext) : /^(audio|video)\//.test(type);
+  return !!ext && (SOUND.includes(ext) || PICTURES.includes(ext)) || /^(audio|video)\//.test(type);
 };
 
 export type Silence = { start: number; end: number };
@@ -37,8 +37,16 @@ export function silencesIn(log: string, seconds: number): Silence[] {
   if (start !== null) out.push({ start, end: seconds });
   return out;
 }
-/** Nobody says anything in it. */
-export const isSilent = (silences: Silence[], seconds: number): boolean => silences.reduce((n, s) => n + s.end - s.start, 0) >= seconds - 1;
+/** Nobody says anything in it. ⚠ "Yes." takes half a second, and is an answer. */
+export const isSilent = (silences: Silence[], seconds: number): boolean => seconds - silences.reduce((n, s) => n + s.end - s.start, 0) < 0.3;
+/**
+ * How many decibels a faint recording is lifted by, 0 for one that is loud enough. ⚠ A phone on the far side of a table records people below
+ * what counts as a pause: they were called silent and never sent (until 2027-01-01). A bump on the table can be the one loud thing in it.
+ */
+export function liftBy(log: string, silent: boolean): number {
+  const max = Number(log.match(/max_volume:\s*(-?[\d.]+) dB/)?.[1] ?? 0);
+  return max > -60 && (max < -20 || silent) ? Math.round(Math.max(20, -3 - max)) : 0;
+}
 
 /** Where each piece starts and ends. ⚠ Cut in a pause, the last one in reach: cut in the middle of a figure, both halves would be guessed. */
 export function partsOfSound(seconds: number, silences: Silence[]): { start: number; end: number }[] {

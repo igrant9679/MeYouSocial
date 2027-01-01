@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   if (!asks.length) return recordingSays("This article has no open questions any more.");
   return takeRecording(req, {
     whose: `said:${workspace.id}:${user.id}`, max: SAID_MAX, tooBig,
-    stop: async () => await aiStop(workspace.id) ?? await noEars(workspace.id)
+    stop: async () => await aiStop(workspace.id) ?? await noEars(workspace.id, "type the answers")
       ?? ((await hit("recordingsPerUser", user.id)).ok ? null : "That is a lot of recordings in one hour. Try again a little later."),
     listen: (sound, name, tell, gone) => sayAnswers({ workspaceId: workspace.id, sound, name, asks, outsider: false, tell, gone }),
   });

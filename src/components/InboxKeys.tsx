@@ -23,6 +23,9 @@ import { ASK_MS, secondPress, type Asked } from "@/lib/inbox-keys";
  * it (`secondPress`, lib/inbox-keys.ts). Any other key, typing, ASK_MS, or
  * another item ends the question. A click on the button is not asked about.
  *
+ * The button that saves an article's answers asks too while words said aloud stand in the boxes unread (`data-inbox-said`,
+ * components/SayAnswers.tsx).
+ *
  * n opens the Not now menu and puts the focus on its first choice — the menu
  * is a <details>, so Enter then takes it and Tab walks the others.
  *
@@ -55,7 +58,7 @@ export function InboxKeys({ at }: { at: string | null }) {
       a.el?.removeAttribute("data-asking");
       el.setAttribute("data-asking", "");
       asking.current = { asked, el, timer: window.setTimeout(stopAsking, ASK_MS) };
-      setSay(`${el.getAttribute("data-inbox-confirm") || "Press it again"}. Any other key cancels.`);
+      setSay(`${el.getAttribute("data-inbox-confirm") || el.getAttribute("data-inbox-said") || "Press it again"}. Any other key cancels.`);
     };
 
     const onKey = (e: KeyboardEvent) => {
@@ -79,7 +82,7 @@ export function InboxKeys({ at }: { at: string | null }) {
       const el = document.querySelector<HTMLElement>(`[data-inbox-key="${k}"]`);
       if (!el || (el instanceof HTMLButtonElement && el.disabled) || el.getAttribute("aria-disabled") === "true") return;
       e.preventDefault();
-      if (el.hasAttribute("data-inbox-confirm")) {
+      if (el.hasAttribute("data-inbox-confirm") || (el.hasAttribute("data-inbox-said") && document.querySelector("[data-said-unread]"))) {
         const item = el.closest("[data-inbox-item]")?.getAttribute("data-inbox-item") ?? "";
         const step = secondPress(asking.current.asked, item, Date.now());
         if (!step.press) return ask(el, step.asked);

@@ -1,7 +1,7 @@
 // A recording written down into an article's notes: what may be sent, where it is cut, what comes back. src/lib/recording-text.ts.
 //   npx tsx scripts/recording-eval.mts   (npm run eval:recording)
 import { readFileSync } from "node:fs";
-import { heardLine, isRecording, isSilent, lengthLine, LISTEN_PROMPT, PART_SECONDS, partsOfSound, PIECE_BYTES, silencesIn, tooLongLine, wordsHeard } from "../src/lib/recording-text";
+import { heardLine, isRecording, isSilent, lengthLine, liftBy, LISTEN_PROMPT, PART_SECONDS, partsOfSound, PIECE_BYTES, silencesIn, tooLongLine, wordsHeard } from "../src/lib/recording-text";
 
 let n = 0, bad = 0;
 const check = (what: string, ok: boolean, got?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, got === undefined ? "" : JSON.stringify(got)); } };
@@ -13,7 +13,11 @@ check("without an ending, the type says it", isRecording("recording", "audio/web
 
 const log = "[silencedetect @ 0x1] silence_start: 3.5\n[silencedetect @ 0x1] silence_end: 4.5 | silence_duration: 1\nsilence_start: -0.01\nsilence_end: 0.5\nsilence_start: 590.2";
 check("pauses are read from ffmpeg's words, also one that never ends", JSON.stringify(silencesIn(log, 600)) === JSON.stringify([{ start: 3.5, end: 4.5 }, { start: 0, end: 0.5 }, { start: 590.2, end: 600 }]), silencesIn(log, 600));
-check("silent all through", isSilent([{ start: 0, end: 59.5 }], 60) && !isSilent([{ start: 0, end: 30 }], 60) && !isSilent([], 60));
+check("a phone's other kinds of file, and an odd ending the type vouches for", ["memo.qta", "voice.weba", "call.wmv"].every((f) => isRecording(f)) && isRecording("Call 4.12 Kira", "audio/mp4"));
+check("⚠ one short word is an answer", !isSilent([{ start: 0, end: 1 }, { start: 1.5, end: 3 }], 3));
+check("a faint one is lifted, a loud one isn't", liftBy("max_volume: -32.4 dB", false) === 29 && liftBy("max_volume: -3.0 dB", false) === 0 && liftBy("max_volume: -3.0 dB", true) === 20);
+check("⚠ nothing at all is never made loud", liftBy("max_volume: -91.0 dB", true) === 0 && liftBy("", false) === 0);
+check("silent all through", isSilent([{ start: 0, end: 59.9 }], 60) && !isSilent([{ start: 0, end: 30 }], 60) && !isSilent([], 60));
 
 check("a short one is one piece", partsOfSound(300, []).length === 1 && partsOfSound(PART_SECONDS + 50, []).length === 1);
 const p = partsOfSound(1500, [{ start: 560, end: 562 }, { start: 580, end: 584 }, { start: 620, end: 621 }]);

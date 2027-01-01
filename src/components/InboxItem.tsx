@@ -514,9 +514,9 @@ function AnswerForm({ findings, back, primary }: { findings: InboxQuestion[]; ba
       <input type="hidden" name="ids" value={findings.map((f) => f.findingId).join(",")} />
       {findings.map((f) => <input key={f.findingId} type="hidden" name={`seen_${f.findingId}`} value={lastSent(f.suggested)} />)}
       <Back to={back} />
-      <SubmitButton className={(primary ? "btn primary" : "btn") + " group/ask"} pendingText="Saving and writing…" title="Saved to the Experts profile — asked once. Anything left blank is skipped" data-inbox-key={primary ? "a" : undefined} data-inbox-confirm={sent ? `Press A again to save ${waitingWords}` : undefined}>
+      <SubmitButton className={(primary ? "btn primary" : "btn") + " group/ask"} pendingText="Saving and writing…" title="Saved to the Experts profile — asked once. Anything left blank is skipped" data-inbox-key={primary ? "a" : undefined} data-inbox-confirm={sent ? `Press A again to save ${waitingWords}` : undefined} data-inbox-said="Press A again to save what was said">
         <span className="inline-flex items-center gap-1.5 group-data-[asking]/ask:hidden">{asks(findings) > 1 ? "Save the answers and write" : "Save the answer and write"}{primary && <> <BtnKey>A</BtnKey></>}</span>
-        {sent && <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again to save {waitingWords}</span>}
+        <span className="hidden group-data-[asking]/ask:inline-flex items-center gap-1.5" data-inbox-asking>Press <Kbd>A</Kbd> again to save {sent ? waitingWords : "what was said"}</span>
       </SubmitButton>
     </form>
   );
