@@ -49,7 +49,7 @@ export async function UnsourcedNote({ postId }: { postId: string }) {
   const n = of.claims.length;
   return (
     <p className="text-xs m-0 break-words" style={{ color: "var(--amber-on)" }} data-unsourced-note={n}>
-      It states {n === 1 ? "something" : `${n} things`} nobody has a source for: “{of.claims[0].slice(0, 200)}”{n > 1 ? `, and ${n - 1} more` : ""}. Decide before it goes on the website: <Link href={claimsHref(postId)} className="underline">Look at {n === 1 ? "it" : "them"}</Link>.
+      It states {n === 1 ? "something" : `${n} things`} nobody has a source for: “{of.claims[0].slice(0, 200).replace(/\.$/, "")}”{n > 1 ? `, and ${n - 1} more` : ""}. Decide before it goes on the website: <Link href={claimsHref(postId)} className="underline">Look at {n === 1 ? "it" : "them"}</Link>.
     </p>
   );
 }

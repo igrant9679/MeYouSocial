@@ -971,7 +971,7 @@ export const TOOLS: Tool[] = [
       const { overrideGateCore } = await import("@/lib/blog-gates");
       const r = await overrideGateCore(ctx.workspaceId, str(a.articleId, 40), ctx.userId, str(a.reason, 300));
       if (!r) return "no such article";
-      return `override recorded (overrode: ${r.failing.join("; ") || (r.left.length ? "no other check" : "nothing was failing")})${r.moved ? "; advanced to final approval" : "; the article was not at review, so nothing moved"}${r.left.length ? `; it still WON'T PUBLISH until this is fixed, which an override can't cover: ${r.left.map((c) => c.label).join("; ")} (verify_claim or drop_claim)` : ""}`;
+      return `override recorded (overrode: ${r.failing.join("; ") || (r.left.length ? "no other check" : "nothing was failing")})${r.moved ? "; advanced to final approval" : r.final ? `; it is at final approval already${r.left.length ? "" : " and can go out now"}` : "; the article was not at review, so nothing moved"}${r.left.length ? `; it still WON'T PUBLISH until this is fixed, which an override can't cover: ${r.left.map((c) => c.label).join("; ")} (verify_claim or drop_claim)` : ""}`;
     },
   },
   {

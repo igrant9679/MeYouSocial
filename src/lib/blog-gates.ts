@@ -100,7 +100,7 @@ export async function advanceIfReadyCore(workspaceId: string, postId: string, vi
  * checks it overrode), then advance. Returns the labels that were failing, and
  * `left`: what an override can't set aside, so the article still won't publish.
  */
-export async function overrideGateCore(workspaceId: string, postId: string, actorId: string, reason: string): Promise<{ failing: string[]; moved: boolean; left: CheckResult[] } | null> {
+export async function overrideGateCore(workspaceId: string, postId: string, actorId: string, reason: string): Promise<{ failing: string[]; moved: boolean; left: CheckResult[]; /** It had passed review already: now nothing but `left` stops it. */ final: boolean } | null> {
   const loaded = await checksFor(workspaceId, postId);
   if (!loaded) return null;
   const left = publishStops(loaded.checks, true, loaded.post.body);
@@ -117,7 +117,7 @@ export async function overrideGateCore(workspaceId: string, postId: string, acto
     meta: { failing, reason: reason.slice(0, 300) || null, ...(left.length ? { notCovered: left.map((c) => c.label) } : {}) },
   });
   const moved = await advanceIfReadyCore(workspaceId, postId, "override");
-  return { failing, moved, left };
+  return { failing, moved, left, final: loaded.post.status === "final_approval" };
 }
 
 /**

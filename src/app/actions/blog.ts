@@ -650,7 +650,7 @@ export async function overrideGateAction(formData: FormData) {
   revalidatePath("/publish");
   // …and what it can't cover is said now, not found out on the publish day.
   const what = `${result.failing.length ? ` Overrode: ${result.failing.join("; ")}.` : ""}${result.left.length ? ` It still won't publish. ${cantOverrideLine(result.left)}` : ""}`;
-  const said = result.moved ? `Advanced to final approval on your say-so — recorded with your name.${what}` : `Override recorded, but the article is not at review, so nothing moved.${what}`;
+  const said = result.moved ? `Advanced to final approval on your say-so — recorded with your name.${what}` : result.final ? `Override recorded with your name.${result.left.length ? "" : " The article can go out now."}${what}` : `Override recorded, but the article is not at review, so nothing moved.${what}`;
   // The queue's own address when the form came from it (the next item, lib/inbox-queue.ts); the article's own page
   // when it came from the held notice there (lib/articles-view `articleReturn`, 2026-12-09); the Inbox otherwise.
   const fromInbox = inboxReturn(formData.get("back"), "ok", said);
