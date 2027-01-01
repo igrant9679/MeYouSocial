@@ -45,6 +45,16 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-settings-shares",
+    on: ["/admin/settings"],
+    date: "2026-12-31",
+    title: "Workspaces can share settings",
+    body: "For products or subsidiaries of one company: an admin of both workspaces can let the other one use this one's approval rule, writing rules, publish day and hours, link tags, post categories or picture style. Change it once and it counts in both.",
+    href: "/admin/settings#shared-settings",
+    cta: "Open Workspace settings",
+    admin: true,
+  },
+  {
     id: "2026-12-31-account-shares",
     on: ["/setup/connections"],
     date: "2026-12-31",

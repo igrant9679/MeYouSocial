@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { houseRules } from "@/lib/house-rules";
 import { BRAND_DOCS_IN_PROMPT, BRAND_FACTS_IN_PROMPT, renderBrandContext } from "@/lib/brand-context-text";
 
 /**
@@ -494,7 +495,7 @@ const BRAND_DEFAULTS = {
 
 /** Never writes — an unconfigured workspace reads as sensible defaults. */
 export async function getBrandKit(workspaceId: string): Promise<BrandKitView> {
-  const row = await db.brandKit.findUnique({ where: { workspaceId } });
+  const [row, toneGuardrails] = await Promise.all([db.brandKit.findUnique({ where: { workspaceId } }), houseRules(workspaceId)]);
   if (!row) {
     return {
       primaryColor: null,
@@ -504,7 +505,7 @@ export async function getBrandKit(workspaceId: string): Promise<BrandKitView> {
       bodyFont: null,
       logoUrl: null,
       footerCredit: null,
-      toneGuardrails: null,
+      toneGuardrails,
       headingSpec: { ...DEFAULT_HEADING_SPEC },
       ...BRAND_DEFAULTS,
       configured: false,
@@ -518,7 +519,7 @@ export async function getBrandKit(workspaceId: string): Promise<BrandKitView> {
     bodyFont: row.bodyFont,
     logoUrl: row.logoUrl,
     footerCredit: row.footerCredit,
-    toneGuardrails: row.toneGuardrails,
+    toneGuardrails,
     headingSpec: parseHeadingSpec(row.headingSpec),
     featuredImageWidth: row.featuredImageWidth,
     featuredImageHeight: row.featuredImageHeight,
@@ -551,8 +552,8 @@ export async function getBrandKit(workspaceId: string): Promise<BrandKitView> {
  * the most diluted per token.
  */
 export async function brandContextBlock(workspaceId: string): Promise<string | null> {
-  const [kit, facts, docs] = await Promise.all([
-    db.brandKit.findUnique({ where: { workspaceId }, select: { toneGuardrails: true } }),
+  const [tone, facts, docs] = await Promise.all([
+    houseRules(workspaceId),
     db.brandFact.findMany({
       where: { workspaceId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -566,5 +567,5 @@ export async function brandContextBlock(workspaceId: string): Promise<string | n
     }),
   ]);
   // The words themselves are lib/brand-context-text.ts's, so Brand's "What the writer is told" shows this exactly.
-  return renderBrandContext({ tone: kit?.toneGuardrails, facts, docs });
+  return renderBrandContext({ tone, facts, docs });
 }

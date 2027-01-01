@@ -18,6 +18,8 @@ import {
 } from "@/lib/motifs";
 import { RENDER_PATTERNS, isRenderProfile } from "@/lib/design-render";
 import { toneDone, type ToneSection } from "@/lib/tone-view";
+import { heldLine } from "@/lib/settings-shares";
+import { BRAND_CHECK_KEY } from "@/lib/social/brand-check";
 
 /**
  * FR-2 — brand kit, heading/image spec, and the editable 7 Motifs directives.
@@ -46,8 +48,10 @@ export async function saveBrandKitAction(formData: FormData) {
   // ⚠ No logo, colours, fonts or footer here (E-ART-20): Brand → Overview is
   // their one editor (saveBrandAction). This form doesn't render them,
   // and writing them from here would blank them.
+  // While another workspace shares its writing rules, the form has no box for them: this workspace's own stay as they are.
+  const held = await heldLine(workspace.id, BRAND_CHECK_KEY);
   const data = {
-    toneGuardrails: str(formData, "toneGuardrails", 2000),
+    ...(held ? {} : { toneGuardrails: str(formData, "toneGuardrails", 2000) }),
     featuredImageWidth: intField(formData, "featuredImageWidth", 1920, 200, 6000),
     featuredImageHeight: intField(formData, "featuredImageHeight", 1080, 200, 6000),
     ogImageWidth: intField(formData, "ogImageWidth", 1200, 200, 6000),

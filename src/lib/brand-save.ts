@@ -6,6 +6,7 @@ import { setWorkspaceSetting } from "@/lib/settings";
 import { richTextToPlainText, sanitizeRichHtml } from "@/lib/richtext";
 import { BRAND_DOC_MAX_BYTES, brandDocFormat, brandDocNeedsJob, extractBrandDocSync } from "@/lib/brand-docs";
 import { IMAGE_STYLE_KEY } from "@/lib/social/image-styles";
+import { heldLine } from "@/lib/settings-shares";
 import { FRAME_HANDLE_KEY, FRAME_ICONS_KEY, FRAME_KEY, FRAME_WEBSITE_KEY, cleanHandle, websiteLabel } from "@/lib/social/frame";
 import {
   BRAND_GROUPS,
@@ -88,6 +89,8 @@ export async function applyBrandSave(input: {
 
   // ── The values ─────────────────────────────────────────────────────────────
   const f = save.fields;
+  const held = "style" in f || "frame" in f || "icons" in f ? await heldLine(workspaceId, IMAGE_STYLE_KEY) : null;
+  if (held) return { error: held, group: "images" };
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   const kit: Record<string, string | null> = {};
   for (const k of KIT_FIELDS) if (k in f) kit[k] = k.endsWith("Color") ? (str(f[k])?.toLowerCase() ?? null) : str(f[k]);

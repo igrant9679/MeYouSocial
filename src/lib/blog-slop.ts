@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { houseRules } from "@/lib/house-rules";
 import { hasMarker } from "@/lib/citations-extract";
 import { selectSmeProfile } from "@/lib/sme";
 import type { CheckResult } from "@/lib/blog-checks";
@@ -203,17 +204,18 @@ export async function loadEditorialContext(
   post: { id?: string; smeProfileId?: string | null; title?: string; focusKeyword?: string | null; audience?: string | null },
 ): Promise<EditorialContext> {
   const { brandRulesFor } = await import("@/lib/social/brand-hold");
-  const [sme, brand, openComments, openClientComments, brandRules] = await Promise.all([
+  const [sme, brand, openComments, openClientComments, brandRules, guardrails] = await Promise.all([
     selectSmeProfile(workspaceId, post),
-    db.brandKit.findUnique({ where: { workspaceId }, select: { toneGuardrails: true, blockOnOpenComments: true } }),
+    db.brandKit.findUnique({ where: { workspaceId }, select: { blockOnOpenComments: true } }),
     post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false } }) : Promise.resolve(undefined),
     post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false, client: { not: null } } }) : Promise.resolve(undefined),
     brandRulesFor(workspaceId).catch(() => [] as string[]),
+    houseRules(workspaceId),
   ]);
   return {
     smeName: sme?.name ?? null,
     neverSay: sme?.neverSay ?? null,
-    guardrails: brand?.toneGuardrails ?? null,
+    guardrails,
     openComments,
     blockOnOpenComments: brand?.blockOnOpenComments ?? false,
     openClientComments,

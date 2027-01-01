@@ -1,6 +1,7 @@
 import { requireMembership, canEdit, canAdmin } from "@/lib/acl";
+import { houseRules } from "@/lib/house-rules";
 import { db } from "@/lib/db";
-import { getSetting } from "@/lib/settings";
+import { getSetting, settingsFrom } from "@/lib/settings";
 import { frameDetails } from "@/lib/social/post-image";
 import { IMAGE_STYLE_KEY } from "@/lib/social/image-styles";
 import { FRAME_HANDLE_KEY, FRAME_ICONS_KEY, FRAME_KEY, FRAME_WEBSITE_KEY } from "@/lib/social/frame";
@@ -37,6 +38,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
     getSetting(FRAME_WEBSITE_KEY, ws).catch(() => ""),
     getSetting(FRAME_ICONS_KEY, ws).catch(() => ""),
   ]);
+  const [tone, lookFrom] = await Promise.all([houseRules(ws), settingsFrom(ws, "pictures")]);
   const [found, topicsActive, topicsArchived, personas, experts, keywords, clusters, socialsConnected, socialsTotal] = await Promise.all([
     // What the frame falls back to for a blank handle or website, and whether a logo it can use is on file.
     frameDetails(ws, { handle: "", website: "" }).catch(() => null),
@@ -57,7 +59,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
 
   const saved = savedDraft({ kit, org, style: styleRaw, frame: frameRaw, handle: handleRaw, website: websiteRaw, icons: iconsRaw, facts, docs });
   const kept = keptRows({
-    toneSet: Boolean(kit?.toneGuardrails?.trim()),
+    toneSet: Boolean(tone?.trim()),
     topicsActive, topicsArchived, experts, personas, keywords, clusters, socialsConnected, socialsTotal,
     appAccent: workspace.accentColor ?? null,
     appLogo: Boolean(workspace.logoKey),
@@ -79,7 +81,8 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
         foundHandle: found?.handle ?? null,
         foundWebsite: found?.website ?? null,
       }}
-      tone={kit?.toneGuardrails ?? null}
+      tone={tone}
+      lookFrom={lookFrom?.name ?? null}
       kept={kept}
       admin={canAdmin(role)}
       editor={canEdit(role)}

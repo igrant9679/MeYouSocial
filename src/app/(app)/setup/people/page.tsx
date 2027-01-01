@@ -1,7 +1,8 @@
 import { stop } from "@/lib/sentence";
+import { HeldNote } from "@/components/HeldNote";
 import { ShieldCheck } from "lucide-react";
 import { requireRole } from "@/lib/acl";
-import { getSetting } from "@/lib/settings";
+import { getSetting, settingsFrom } from "@/lib/settings";
 import { SubmitButton } from "@/components/SubmitButton";
 import { PeoplePanel } from "@/components/PeoplePanel";
 import { Banner } from "@/components/SocialPostCard";
@@ -14,6 +15,7 @@ import { setRequireApprovalAction } from "@/app/actions/social-workflow";
 export default async function SetupPeople({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { workspace } = await requireRole("ADMIN");
   const { ok, err } = await searchParams;
+  const held = await settingsFrom(workspace.id, "posts");
   const requireApproval = (await getSetting("social:require_approval", workspace.id).catch(() => "")) === "true";
 
   return (
@@ -37,10 +39,10 @@ export default async function SetupPeople({ searchParams }: { searchParams: Prom
             Off: approved and auto-generated posts take the next free slot. Publishing an <b>article</b>{" "}is an admin&apos;s act regardless.
           </div>
         </div>
-        <form action={setRequireApprovalAction}>
+        {held ? <HeldNote from={held.name} admin /> : <form action={setRequireApprovalAction}>
           <input type="hidden" name="enabled" value={requireApproval ? "false" : "true"} />
           <SubmitButton className="btn" pendingText="Saving…">{requireApproval ? "Turn off" : "Turn on"}</SubmitButton>
-        </form>
+        </form>}
       </section>
 
       <PeoplePanel workspaceId={workspace.id} workspaceName={workspace.name} returnTo="/setup/people" />

@@ -1,4 +1,7 @@
 import { stop } from "@/lib/sentence";
+import { groupsHeld } from "@/lib/settings-shares";
+import { groupOfKey } from "@/lib/settings-groups";
+import { HeldNote } from "@/components/HeldNote";
 import { formatZonedMoment, zoneLabel } from "@/lib/zoned-dates";
 import { readHeartbeat, heartbeatNote, isSilent } from "@/lib/engine-heartbeat";
 import { requestNow } from "@/lib/request-time";
@@ -93,7 +96,8 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const dayLabel = (v: string | null) => (v ? (DAYS[parseInt(v, 10)] ?? v) : "any day");
   const campaignLabel = (v: string | null) => (v ? (campaigns.find((c) => c.id === v)?.name ?? "a campaign since removed") : "no campaign");
   const onOff = (v: string | null) => (v === "true" ? "on" : "off");
-  const note = (key: string, fmt?: (v: string | null) => string) => <DialNote change={dialChanges.get(key)} timeZone={queue.timeZone} fmt={fmt} />;
+  const held = await groupsHeld(workspace.id);
+  const note = (key: string, fmt?: (v: string | null) => string) => held.has(groupOfKey(key)!) ? null : <DialNote change={dialChanges.get(key)} timeZone={queue.timeZone} fmt={fmt} />;
   const nextSweepAt = heartbeat ? nextSweepFrom(new Date(heartbeat.at), intervalMin, requestNow()) : null;
   const nextFreeLabel = queue.free[0] ? formatInZone(queue.free[0].at, queue.timeZone) : null;
 
@@ -264,16 +268,22 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
               The target caps how many articles the autopilot drafts in any rolling 7 days (empty = no cap, bounded by approved ideas and the daily AI budget). The publish day holds auto-publishing to one weekday in your posting timezone, and the hours to part of that day — outside them an approved article waits, and Articles says until when. A date set on a post by hand is always honoured.
             </div>
           </div>
+          {held.has("articles") && (
+            <span className="max-w-64 flex flex-col">
+              <span className="font-mono text-sm">{dayLabel(publishDay)} · {hoursLabel(publishHours(hoursRaw, /^[0-6]$/.test(publishDay)))}</span>
+              <HeldNote from={held.get("articles")!.name} admin={admin} />
+            </span>
+          )}
           {admin ? (
             <form action={saveWeeklyArticleTargetAction} className="flex items-center gap-2">
               <input type="number" name="weeklyArticles" min={0} max={50} defaultValue={weeklyArticles || ""} placeholder="∞" className="w-20 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" aria-label="Articles per week" />
-              <select key={`publishDay:${publishDay}`} name="publishDay" defaultValue={publishDay} className="border border-[var(--line-2)] rounded-lg p-2 text-sm" aria-label="Publish day">
+              {!held.has("articles") && <><select key={`publishDay:${publishDay}`} name="publishDay" defaultValue={publishDay} className="border border-[var(--line-2)] rounded-lg p-2 text-sm" aria-label="Publish day">
                 <option value="">Any day</option>
                 <option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option>
               </select>
               <select key={`publishHours:${publishHoursChoice}`} name="publishHours" defaultValue={publishHoursChoice} className="border border-[var(--line-2)] rounded-lg p-2 text-sm" aria-label="Publishing hours">
                 {HOUR_PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
+              </select></>}
               <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
             </form>
           ) : (
@@ -333,10 +343,10 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
               <b className="whitespace-nowrap">Made with AI.</b>
               <span className="flex-1">
                 Label posts with each network&apos;s own AI label:{" "}
-                <select key={`madeWithAi:${madeWithAi}`} name="madeWithAi" defaultValue={madeWithAi} aria-label="Made with AI"
+                {held.has("posts") ? <><b>{MADE_WITH_AI_MODES.find((m) => m.value === madeWithAi)?.label}</b>. <HeldNote from={held.get("posts")!.name} admin={admin} />{" "}</> : <select key={`madeWithAi:${madeWithAi}`} name="madeWithAi" defaultValue={madeWithAi} aria-label="Made with AI"
                   className="border border-[var(--line-2)] rounded px-1 py-0.5 text-xs">
                   {MADE_WITH_AI_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-                </select>
+                </select>}
                 {" "}<span className="text-[var(--mute)]">{MADE_WITH_AI_MODES.find((m) => m.value === madeWithAi)?.means}.</span>{" "}
                 Networks that take one: {AI_LABEL_NETWORKS.join(", ")}. LinkedIn and Threads have none Zernio passes. The networks&apos; labels are about pictures and video, so a post the engine wrote is labelled even when the picture is your own. A tick on a post&apos;s TikTok card labels that video whatever this says.
                 {note(MADE_WITH_AI_KEY, (v) => MADE_WITH_AI_MODES.find((m) => m.value === readMadeWithAi(v))!.label.toLowerCase())}

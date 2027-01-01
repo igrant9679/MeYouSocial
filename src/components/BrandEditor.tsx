@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { HeldNote } from "@/components/HeldNote";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
@@ -77,6 +78,7 @@ export function BrandEditor({
   saved,
   facts,
   tone,
+  lookFrom,
   kept,
   admin,
   editor,
@@ -91,6 +93,8 @@ export function BrandEditor({
   saved: BrandDraft;
   facts: BrandFacts;
   tone: string | null;
+  /** The workspace whose picture style and frame this one uses (lib/settings-shares.ts). */
+  lookFrom: string | null;
   kept: Kept[];
   admin: boolean;
   editor: boolean;
@@ -277,7 +281,7 @@ export function BrandEditor({
             <Group key={c.key} card={c} open={open === c.key} onToggle={() => toggle(c.key)} canChange={canChange(c.key)} problem={hint?.group === c.key ? hint.text : state.group === c.key ? error : null}>
               {c.key === "colours" && <Colours draft={draft} set={set} can={admin} />}
               {c.key === "logo" && <Logo draft={draft} set={set} can={admin} facts={facts} />}
-              {c.key === "images" && <Images draft={draft} set={set} can={admin} facts={facts} />}
+              {c.key === "images" && <Images draft={draft} set={set} can={admin} from={lookFrom} facts={facts} />}
               {c.key === "company" && <Company key={seed.n} draft={draft} saved={seed.from} set={set} setDraft={setDraft} can={editor} />}
               {(c.key === "diffs" || c.key === "products") && <Facts list={c.key} draft={draft} setDraft={setDraft} can={admin} />}
               {c.key === "diffs" && admin && <SiteFacts look={look} setLook={setLook} full={draft.diffs.length >= FACT_LIMITS.perList} onAdd={(f) => setDraft((d) => ({ ...d, diffs: [...d.diffs, { id: null, key: newKey(), subject: "", title: f.text, detail: factSource(f).slice(0, FACT_LIMITS.detail) }] }))} />}
@@ -480,18 +484,20 @@ function Pick({ label, on, onPick, can, blurb }: { label: string; on: boolean; o
   );
 }
 
-function Images({ draft, set, can, facts }: { draft: BrandDraft; set: SetField; can: boolean; facts: BrandFacts }) {
+function Images({ draft, set, can, from, facts }: { draft: BrandDraft; set: SetField; can: boolean; from: string | null; facts: BrandFacts }) {
+  const pick = can && !from;
   const styles = [...IMAGE_STYLES.map((s) => ({ id: s.id as string, label: s.label, blurb: s.blurb })), { id: "mix", label: "Mix", blurb: "A different style each time: the one used longest ago, so posts don't repeat." }];
   const frame = draft.frame;
   return (
     <>
+      {from && <HeldNote from={from} admin={can} />}
       <div role="group" aria-label="Picture style" className="flex flex-wrap items-center gap-2">
         <span className="basis-32 shrink-0 text-xs font-bold">Picture style</span>
-        {styles.map((s) => <Pick key={s.id} label={s.label} blurb={s.blurb} on={draft.style === s.id} onPick={() => can && set("style", s.id)} can={can} />)}
+        {styles.map((s) => <Pick key={s.id} label={s.label} blurb={s.blurb} on={draft.style === s.id} onPick={() => pick && set("style", s.id)} can={pick} />)}
       </div>
       <div role="group" aria-label="Frame on the picture" className="flex flex-wrap items-center gap-2">
         <span className="basis-32 shrink-0 text-xs font-bold">Frame on the picture</span>
-        {FRAME_LAYOUTS.map((l) => <Pick key={l.id} label={l.label} blurb={l.blurb} on={frame === l.id} onPick={() => can && set("frame", l.id)} can={can} />)}
+        {FRAME_LAYOUTS.map((l) => <Pick key={l.id} label={l.label} blurb={l.blurb} on={frame === l.id} onPick={() => pick && set("frame", l.id)} can={pick} />)}
       </div>
       {frame !== "off" && (
         <>
@@ -502,7 +508,7 @@ function Images({ draft, set, can, facts }: { draft: BrandDraft; set: SetField; 
               hint={facts.foundWebsite ? `Blank uses ${facts.foundWebsite}, your connected site.` : "Blank uses the connected website's address."} />
           </div>
           <label className="inline-flex items-center gap-2 text-xs min-h-11">
-            <input type="checkbox" checked={draft.icons} onChange={(e) => can && set("icons", e.target.checked)} disabled={!can} className="w-5 h-5" />
+            <input type="checkbox" checked={draft.icons} onChange={(e) => pick && set("icons", e.target.checked)} disabled={!pick} className="w-5 h-5" />
             Show the icons of the connected networks
           </label>
         </>

@@ -13,6 +13,7 @@ import { approvePost, requestChanges } from "@/lib/social/review";
 import { inboxReturn } from "@/lib/inbox-queue";
 import { approvalsHref, approvalsReturn } from "@/lib/social/approvals-view";
 import { settingsDoneUrl } from "@/lib/settings-list";
+import { heldLine } from "@/lib/settings-shares";
 import { backWithFlash, safeListBack } from "@/lib/social/list-back";
 
 /**
@@ -273,6 +274,8 @@ export async function addCategoryAction(formData: FormData) {
   const backTo: Flash = tabFlash("/setup/schedule");
   const { workspace } = await requireRole("ADMIN");
   const { addCategory } = await import("@/lib/social/categories");
+  const held = await heldLine(workspace.id, "social:categories");
+  if (held) backTo(held);
   const added = await addCategory(workspace.id, String(formData.get("name") ?? ""));
   revalidatePath("/social", "layout");
   backTo(added ? `Category “${added}” is on the list.` : "Give the category a name.", added ? "ok" : "err");
@@ -283,6 +286,8 @@ export async function removeCategoryAction(formData: FormData) {
   const { workspace } = await requireRole("ADMIN");
   const name = String(formData.get("name") ?? "");
   const { removeCategory } = await import("@/lib/social/categories");
+  const held = await heldLine(workspace.id, "social:categories");
+  if (held) backTo(held);
   const gone = await removeCategory(workspace.id, name);
   revalidatePath("/social", "layout");
   backTo(gone ? `Removed “${name}” from the list — posts already filed under it keep the label.` : "That category isn't on the list.", gone ? "ok" : "err");
@@ -320,7 +325,7 @@ export async function saveSocialWorkflowSettingsAction(formData: FormData) {
   // Made with AI (roadmap step 3c): off | engine | all; unset reads as engine, so every choice is written as itself.
   const { MADE_WITH_AI_KEY, MADE_WITH_AI_MODES, readMadeWithAi } = await import("@/lib/social/platform-options");
   const madeWithAi = formData.has("madeWithAi") ? readMadeWithAi(String(formData.get("madeWithAi") ?? "")) : null;
-  if (madeWithAi) await setWorkspaceSetting(workspace.id, MADE_WITH_AI_KEY, madeWithAi);
+  if (madeWithAi && !(await heldLine(workspace.id, MADE_WITH_AI_KEY))) await setWorkspaceSetting(workspace.id, MADE_WITH_AI_KEY, madeWithAi);
   // Rollback dial: the page only offers "Use ideas" when the workspace is on
   // rotation; the rotation itself is set by an operator (a script or a DB
   // row), never from this form, so nobody switches a feed back by accident.
@@ -444,6 +449,8 @@ export async function setRequireApprovalAction(formData: FormData) {
   const backTo: Flash = settingsOr(formData, "/setup/people");
   const { workspace } = await requireRole("ADMIN");
   const on = String(formData.get("enabled") ?? "") === "true";
+  const held = await heldLine(workspace.id, "social:require_approval");
+  if (held) backTo(held);
   await setWorkspaceSetting(workspace.id, "social:require_approval", on ? "true" : "false");
   revalidatePath("/social", "layout");
   revalidatePath("/setup", "layout");
@@ -480,6 +487,8 @@ export async function setMadeWithAiAction(formData: FormData) {
   const raw = String(formData.get("madeWithAi") ?? "").trim();
   const mode = MADE_WITH_AI_MODES.find((m) => m.value === raw);
   if (!mode) backTo("Pick one of the Made with AI choices offered.");
+  const held = await heldLine(workspace.id, MADE_WITH_AI_KEY);
+  if (held) backTo(held);
   await setWorkspaceSetting(workspace.id, MADE_WITH_AI_KEY, mode!.value);
   revalidatePath("/setup", "layout");
   backTo(mode!.value === "off" ? "No post carries the networks' AI label now." : `The networks' AI label now goes on ${mode!.value === "all" ? "every post" : "the posts an AI wrote"}.`, "ok");
@@ -492,6 +501,8 @@ export async function setBrandCheckAction(formData: FormData) {
   const { BRAND_CHECK_KEY } = await import("@/lib/social/brand-check");
   const raw = String(formData.get("brandCheck") ?? "").trim();
   if (raw !== "on" && raw !== "off") backTo("Pick On or Off.");
+  const held = await heldLine(workspace.id, BRAND_CHECK_KEY);
+  if (held) backTo(held);
   await setWorkspaceSetting(workspace.id, BRAND_CHECK_KEY, raw);
   revalidatePath("/setup", "layout");
   backTo(raw === "off" ? "Posts and articles are no longer read against your brand rules." : "Posts and articles are read against your brand rules before they go out.", "ok");

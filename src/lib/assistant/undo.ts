@@ -54,6 +54,8 @@ function settingUndoer(keyOf: (a: Args) => string | null, label: string): Undoer
     },
     async write(before, _after, ctx) {
       const { setWorkspaceSetting } = await import("@/lib/settings");
+      const held = await (await import("@/lib/settings-shares")).heldLine(ctx.workspaceId, String(before!.key));
+      if (held) throw new UndoRefused(held);
       await setWorkspaceSetting(ctx.workspaceId, String(before!.key), String(before!.value ?? ""));
       return before!.value ? `${before!.key} is back to ${before!.value}` : `${before!.key} is back to its default`;
     },

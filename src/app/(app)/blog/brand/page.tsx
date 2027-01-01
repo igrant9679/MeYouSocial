@@ -1,5 +1,6 @@
 import { BRAND_CHECK_KEY, brandCheckOn, rulesFrom } from "@/lib/social/brand-check";
-import { getSetting } from "@/lib/settings";
+import { HeldNote } from "@/components/HeldNote";
+import { getSetting, settingsFrom } from "@/lib/settings";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 import { Banner } from "@/components/SocialPostCard";
@@ -66,6 +67,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
     db.motifDefault.findMany({ where: { workspaceId: workspace.id }, orderBy: [{ tier: "asc" }, { createdAt: "asc" }] }),
     getPlatformMotifs(workspace.id),
   ]);
+  const held = await settingsFrom(workspace.id, "rules");
   const rules = rulesFrom(brand.toneGuardrails).length;
   const renderRules = parseRenderRules(brand.renderRules);
   const history = await db.motifDirectiveVersion.findMany({
@@ -304,16 +306,17 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
             rows={3}
             placeholder={"Never use \"leverage\" as a verb. British spelling. Never promise ranking positions."}
             className="w-full text-xs"
-            disabled={!admin}
+            disabled={!admin || Boolean(held)}
           />
         </label>
+        {held && <HeldNote from={held.name} admin={admin} />}
         <p className="text-xs text-[var(--mute)] m-0" data-brand-check-note>
           {!checkOn ? <>The brand check is <b>off</b>, so no post or article is held for breaking these. </>
             : rules ? <>{rules === 1 ? "1 rule" : `${rules} rules`} saved. A social post that breaks one waits on <Link href="/social/approvals" className="underline">Approvals</Link>, with the rule and the words; an article that breaks one fails its checks and isn&apos;t published. </>
             : <>No rules saved yet, so nothing is checked. Write one rule to a line; a social post that breaks one will wait on Approvals, and an article won&apos;t be published. </>}
-          <Link href="/setup?open=brandCheck" className="underline">Turn the check on or off in Settings</Link>
+          {!held && <Link href="/setup?open=brandCheck" className="underline">Turn the check on or off in Settings</Link>}
         </p>
-        {admin && <AiAssist field="brand.guardrails" target="toneGuardrails" />}
+        {admin && !held && <AiAssist field="brand.guardrails" target="toneGuardrails" />}
 
         <div>
           <h3 className="text-xs font-semibold mb-1">Image dimensions</h3>

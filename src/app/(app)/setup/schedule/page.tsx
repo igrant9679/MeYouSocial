@@ -1,9 +1,10 @@
 import { stop } from "@/lib/sentence";
+import { HeldNote } from "@/components/HeldNote";
 import Link from "next/link";
 import { Link2 as LinkIcon, Megaphone, Clock } from "lucide-react";
 import { requireMembership, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
-import { getSetting } from "@/lib/settings";
+import { getSetting, settingsFrom } from "@/lib/settings";
 import { PostingSchedule } from "@/components/PostingSchedule";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DeleteButton } from "@/components/DeleteButton";
@@ -42,6 +43,7 @@ export default async function SetupSchedule({ searchParams }: { searchParams: Pr
     getSetting("autopilot:publish_day", workspace.id).catch(() => ""),
     listCategories(workspace.id),
   ]);
+  const held = await settingsFrom(workspace.id, "links");
   const activeCampaigns = campaigns.filter((c) => c.status === "active");
   const nextFreeLabel = queue.free[0] ? formatInZone(queue.free[0].at, queue.timeZone) : null;
   const publishDayLabel = /^\d$/.test(publishDay) ? DAY[Number(publishDay)] : null;
@@ -79,7 +81,7 @@ export default async function SetupSchedule({ searchParams }: { searchParams: Pr
           {categories.map((c) => (
             <li key={c} className="inline-flex items-center gap-1 font-mono text-2xs px-2 py-0.5 rounded-full border border-[var(--line-2)]">
               {c}
-              {isAdmin && (
+              {isAdmin && !held && (
                 <form action={removeCategoryAction} className="inline">
                   <input type="hidden" name="name" value={c} />
                   <button type="submit" className="text-[var(--mute)] hover:text-[var(--rose-on)]" title={`Remove ${c} from the list`} aria-label={`Remove ${c}`}>×</button>
@@ -88,7 +90,8 @@ export default async function SetupSchedule({ searchParams }: { searchParams: Pr
             </li>
           ))}
         </ul>
-        {isAdmin && (
+        {held && <HeldNote from={held.name} admin={isAdmin} />}
+        {isAdmin && !held && (
           <form action={addCategoryAction} className="flex items-center gap-2">
             <input name="name" maxLength={40} placeholder="New category" className="text-xs w-48" />
             <SubmitButton className="btn sm" pendingText="Adding…">Add</SubmitButton>
@@ -105,13 +108,13 @@ export default async function SetupSchedule({ searchParams }: { searchParams: Pr
         <p className="text-2xs text-[var(--mute)] mt-2 mb-2 leading-relaxed">
           Appends UTM parameters to links when a post is sent, using <b>the network as the source</b>, so GA4 and <Link href="/insights" className="underline">Insights</Link> can tell LinkedIn traffic from X traffic. Links you tagged yourself are left untouched; tagging happens at send.
         </p>
-        <form action={saveUtmSettingsAction} className="flex flex-wrap items-end gap-2">
+        {held ? <HeldNote from={held.name} admin={isAdmin} /> : <form action={saveUtmSettingsAction} className="flex flex-wrap items-end gap-2">
           <label className="inline-flex items-center gap-1.5 text-xs"><input type="checkbox" name="enabled" defaultChecked={utm.enabled} /> Enabled</label>
           <label className="text-2xs text-[var(--mute)]">Source<input name="source" defaultValue={utm.source} placeholder="(network name)" className="w-32 text-xs block mt-0.5" /></label>
           <label className="text-2xs text-[var(--mute)]">Medium<input name="medium" defaultValue={utm.medium} placeholder="social" className="w-28 text-xs block mt-0.5" /></label>
           <label className="text-2xs text-[var(--mute)]">Campaign<input name="campaign" defaultValue={utm.campaign} placeholder="(optional)" className="w-36 text-xs block mt-0.5" /></label>
           <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
-        </form>
+        </form>}
       </details>
 
       {/* E-SOC-11: a public page of the links in recently sent posts, tagged utm_source=linkinbio. */}

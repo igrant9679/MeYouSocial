@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { articleKey, isRead, partsOfArticle, type CheckableArticle } from "@/lib/article-brand";
 import { overrideHolds, type GateSubject } from "@/lib/blog-gates";
-import { rulesFrom } from "@/lib/social/brand-check";
+import { workspacesWithRules } from "@/lib/house-rules";
 import { brandRulesFor, readAgainst } from "@/lib/social/brand-hold";
 
 /**
@@ -58,13 +58,12 @@ const settled = new Map<string, string>();
 /** The minute pass: articles in review or at final approval that haven't been read as they are now, the soonest first. */
 export async function checkWaitingArticles(now = Date.now()): Promise<{ read: number }> {
   let read = 0;
-  const kits = await db.brandKit.findMany({ where: { toneGuardrails: { not: null } }, select: { workspaceId: true, toneGuardrails: true } });
-  const written = kits.filter((k) => rulesFrom(k.toneGuardrails).length > 0);
+  const written = await workspacesWithRules();
   if (!written.length) return { read };
   const { pausedWorkspaceIds } = await import("@/lib/governance");
   const { workspacesMissingOwnKey } = await import("@/lib/own-key");
   const paused = new Set([...(await pausedWorkspaceIds()), ...(await workspacesMissingOwnKey())]);
-  for (const { workspaceId } of written) {
+  for (const workspaceId of written) {
     if (paused.has(workspaceId)) continue;
     const rules = await brandRulesFor(workspaceId);
     if (!rules.length) continue;

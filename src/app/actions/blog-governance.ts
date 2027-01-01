@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { FUNCTION_LABELS, GOVERNED_FUNCTIONS, MODES, writeAudit } from "@/lib/governance";
 import { runAutopilotCycle } from "@/lib/blog-autopilot";
 import { settingsDoneUrl } from "@/lib/settings-list";
+import { heldLine } from "@/lib/settings-shares";
 
 /** A form from the Settings list (`back=/setup`) goes back to it; any other keeps its page. */
 function toSettings(formData: FormData | undefined, msg: string, kind: "ok" | "err" = "ok"): void {
@@ -78,6 +79,11 @@ export async function saveWeeklyArticleTargetAction(formData: FormData) {
   const sentWeekly = formData.has("weeklyArticles");
   const sentDay = formData.has("publishDay");
   const sentHours = formData.has("publishHours");
+  const held = sentDay || sentHours ? await heldLine(workspace.id, PUBLISH_HOURS_KEY) : null;
+  if (held) {
+    toSettings(formData, held, "err");
+    redirect(`/setup/automation?err=${encodeURIComponent(held)}`);
+  }
   const rawHours = String(formData.get("publishHours") ?? "").trim();
   // Only a preset is saved (each holds 09:00, the hour a client's Approve gives an article); anything else is refused.
   if (sentHours && !isHoursPreset(rawHours)) {

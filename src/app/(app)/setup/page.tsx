@@ -1,4 +1,7 @@
 import { languageName } from "@/lib/writing-language";
+import { houseRules } from "@/lib/house-rules";
+import { groupsHeld, settingsShares } from "@/lib/settings-shares";
+import type { SettingsGroupId } from "@/lib/settings-groups";
 import Link from "next/link";
 import { Fragment } from "react";
 import { OctagonPause, Play } from "lucide-react";
@@ -64,6 +67,9 @@ const modeWord = (what: string, mode: string) =>
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 const sentence = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
+/** The rows that travel with a group of shared settings. */
+const HELD_ROWS: Record<string, SettingsGroupId> = { approval: "posts", madeWithAi: "posts", brandCheck: "rules", publishDay: "articles", publishHours: "articles" };
+
 export default async function SettingsHome({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; changed?: string; was?: string; open?: string }> }) {
   const { workspace, membership, user } = await requireMembership();
   const sp = await searchParams;
@@ -75,7 +81,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
   const now = new Date(requestNow());
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
 
-  const [o, modes, pauseOn, studio, me, tokens, jobsGaveUp, budgetRaw, tokensUsed, video, prices, sender, weeklyRaw, publishDayRaw, autogenRaw, hoursRaw, madeWithAiRaw, brandCheckRaw, brandKit] = await Promise.all([
+  const [o, modes, pauseOn, studio, me, tokens, jobsGaveUp, budgetRaw, tokensUsed, video, prices, sender, weeklyRaw, publishDayRaw, autogenRaw, hoursRaw, madeWithAiRaw, brandCheckRaw, tone] = await Promise.all([
     setupOverview(ws),
     getModes(ws),
     isPauseSwitchOn(ws),
@@ -94,8 +100,11 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
     getSetting(PUBLISH_HOURS_KEY, ws).catch(() => ""),
     getSetting(MADE_WITH_AI_KEY, ws).catch(() => ""),
     getSetting(BRAND_CHECK_KEY, ws).catch(() => ""),
-    db.brandKit.findUnique({ where: { workspaceId: ws }, select: { toneGuardrails: true } }),
+    houseRules(ws),
   ]);
+  const [held, shares] = await Promise.all([groupsHeld(ws), settingsShares(ws)]);
+  // Rows another workspace decides while it shares them with this one (lib/settings-shares.ts): no Change, and whose it is.
+  const heldBy = (id: string) => { const g = HELD_ROWS[id]; return g ? held.get(g)?.name : undefined; };
   const preview = admin ? await autonomyPreview(ws).catch(() => null) : null;
   const a = o.autonomy;
   const tz = o.schedule.timeZone;
@@ -165,6 +174,9 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
       detail: `${used.toLocaleString("en-GB")} tokens used this month`,
     },
     language: { label: languageName(workspace.defaultLanguage) },
+    shared: {
+      label: shares.given.length || shares.taken.length ? [shares.taken.length && `Uses ${plural(shares.taken.length, "group")} from another workspace`, shares.given.length && `Shares ${plural(shares.given.length, "group")} with another workspace`].filter(Boolean).join(". ") : "Nothing shared",
+    },
     email: { label: sender ? `Sent from ${sender.name ?? "a connected mailbox"}${sender.platform ? ", the platform's mailbox" : ""}` : "Not sent: no mailbox is connected" },
     analytics: { label: analytics ? sentence(analytics.detail) : "Not connected" },
     jobs: { label: jobsGaveUp ? `${plural(jobsGaveUp, "job")} gave up in the last 7 days` : "None gave up in the last 7 days" },
@@ -175,7 +187,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
     if (id === "perWeekSocial" && modeOf("social") === "manual") return "Social posts is Off above, so the engine writes none until it is On.";
     if (id === "publishDay" && modeOf("publishing") !== "auto") return "Publishing articles is not By itself, so the day has no effect until it is.";
     if (id === "brandCheck" && brandCheckOn(brandCheckRaw)) {
-      const n = rulesFrom(brandKit?.toneGuardrails).length;
+      const n = rulesFrom(tone).length;
       return n ? `${plural(n, "rule")} written on Tone & motifs.` : "No rules are written yet, so nothing is checked. Write them on Tone & motifs, under Tone guardrails.";
     }
     if (id === "publishHours" && modeOf("publishing") !== "auto") return "Publishing articles is not By itself, so the hours have no effect until it is.";
@@ -185,7 +197,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
   };
 
   const editFor = (def: SettingDef): SettingEdit | null => {
-    if (!def.form || (def.who === "admin" && !admin)) return null;
+    if (!def.form || heldBy(def.id) || (def.who === "admin" && !admin)) return null;
     if (def.id === "studio" && studio.channels === 0) return null;
     const value = stored[def.id] ?? "";
     return {
@@ -217,6 +229,11 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
       detail = `${plural(video?.seconds ?? 0, "second")} used this month. ${videoPrice != null ? `${perSecondUsd(videoPrice)} a second, the operator's price` : "No price a second yet; the operator sets it"}.`;
     }
     if (def.id === "studio" && studio.channels === 0) label = "Hidden: no YouTube channel yet";
+    const from = heldBy(def.id);
+    if (from) detail = `Set in ${from}, which shares it with this workspace.`;
+    // Changing it here changes it there too.
+    const users = shares.given.filter((s) => s.group === HELD_ROWS[def.id] && !s.otherDeleted).map((s) => s.other);
+    if (users.length) detail = [detail, `Also used by ${users.join(", ")}.`].filter(Boolean).join(" ");
     const edit = editFor(def);
     return {
       id: def.id,
@@ -233,6 +250,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
       href: def.kind === "page" && open ? def.href : null,
       more: def.more && open ? { text: def.more, href: def.href } : null,
       closed: def.kind === "page" && !open ? (roleNeededFor(def.href) === "ADMIN" ? "An admin opens this page." : "An editor or admin opens this page.")
+        : from ? `Change it in ${from}.`
         : def.id === "studio" && studio.channels === 0 && admin ? "Add a YouTube channel under Channels first."
         : undefined,
       edit,

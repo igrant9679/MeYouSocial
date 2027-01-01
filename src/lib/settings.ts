@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { groupOfKey, heldSentence, settingsGroup, shareRowKey, type SettingsGroupId } from "@/lib/settings-groups";
 
 /**
  * Workspace-scoped setting resolution (multi-tenant): each company brings its
@@ -9,6 +10,9 @@ import { db } from "@/lib/db";
  * Resolution: WorkspaceSetting[workspaceId, key] → (shareable keys only) the
  * row a workspace shares with this one → Setting[key] → "" (caller applies its
  * env fallback). 30s cache, busted by the admin save actions.
+ *
+ * ⚠ A setting of a group another workspace shares with this one (lib/settings-groups.ts) is read as THAT workspace
+ * reads it, ahead of the own row: see `settingsFrom`.
  */
 
 /**
@@ -130,6 +134,18 @@ async function sharedKeyValue(workspaceId: string, key: string): Promise<string>
   return row?.value ?? "";
 }
 
+/**
+ * The workspace whose choices count here for this group of settings, while another one shares it with this one
+ * (lib/settings-shares.ts); null when the workspace's own do. A deleted giver stops counting at once.
+ */
+export async function settingsFrom(workspaceId: string, group: SettingsGroupId): Promise<{ id: string; name: string } | null> {
+  const share = await db.keyShare.findUnique({
+    where: { toWorkspaceId_key: { toWorkspaceId: workspaceId, key: shareRowKey(group) } },
+    select: { from: { select: { id: true, name: true, deletedAt: true } } },
+  });
+  return share && !share.from.deletedAt ? { id: share.from.id, name: share.from.name } : null;
+}
+
 const CACHE_TTL_MS = 30_000;
 const cache = new Map<string, { value: string; expires: number }>();
 
@@ -147,8 +163,10 @@ export async function getSetting(key: string, workspaceId?: string | null): Prom
     // Platform-managed keys ignore the workspace layer entirely — see the note
     // on PLATFORM_MANAGED_KEYS. Everything else is workspace-first.
     if (workspaceId && !PLATFORM_MANAGED_KEYS.has(key)) {
+      const group = groupOfKey(key);
+      const owner = (group && (await settingsFrom(workspaceId, group))?.id) || workspaceId;
       const ws = await db.workspaceSetting.findUnique({
-        where: { workspaceId_key: { workspaceId, key } },
+        where: { workspaceId_key: { workspaceId: owner, key } },
       });
       value = ws?.value ?? "";
       // No key of its own: one another workspace shares with it comes next,
@@ -215,6 +233,11 @@ export async function setWorkspaceSetting(workspaceId: string, key: string, valu
   if (PLATFORM_MANAGED_KEYS.has(key)) {
     throw new Error(`"${key}" is platform-managed — write it with setPlatformSetting, not per workspace.`);
   }
+  // A setting that comes from another workspace: a row written here would look saved and change nothing. Actions ask
+  // `heldLine` first and say so on the page; this is for the one that forgot.
+  const group = groupOfKey(key);
+  const from = group ? await settingsFrom(workspaceId, group) : null;
+  if (from) throw new Error(heldSentence(settingsGroup(group!)!, from.name));
   const before = (await db.workspaceSetting.findUnique({ where: { workspaceId_key: { workspaceId, key } }, select: { value: true } }))?.value ?? "";
   if (!value) {
     await db.workspaceSetting.deleteMany({ where: { workspaceId, key } });

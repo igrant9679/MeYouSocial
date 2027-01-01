@@ -7158,6 +7158,29 @@ products/or subsidiaries of the same company." This changes the 22 November deci
   never touches it, and reconnecting happens at the lender, which then sends the borrower's waiting legs (`accountsAreBack`).
 - An ended share keeps its row, disconnected, so what was sent still reads. Connected by the workspace itself, it becomes its own.
 
+## A workspace can use another one's settings — 2026-12-31
+
+The owner: "I also want to be able to share Connected accounts and other settings. This would be for workspaces for
+different products/or subsidiaries of the same company." Accounts are above; this is the other half.
+
+- **What can travel is one allowlist**, `SETTINGS_GROUPS` in `lib/settings-groups.ts` (pure): approval and the AI label, the
+  writing rules, when articles go out, link tagging and post categories, how post pictures look. ⚠ Never a key, connection,
+  mailbox, website or notice channel, never autonomy or a weekly number (each workspace has its own pace), and not the time
+  zone: changing it moves every posting slot.
+- **A share is a pointer**: a `KeyShare` row with the key `settings:<group>`. `lib/key-shares.ts` lists and ends only
+  `SHAREABLE_KEYS`, `lib/settings-shares.ts` only `settings:` rows; neither may touch the other's.
+- ⚠ **The giver's choice counts over the own one**, the reverse of a key: a setting always has a value (its default), so
+  "own first" would mean the share does nothing. `getSetting` resolves it (`settingsFrom`), and what the giver never set is
+  the default, not the taker's old value. The taker's rows stay as they are and count again when the share ends.
+- **Nothing is written under a share**: `setWorkspaceSetting` throws for a held key, so an action asks `heldLine` first and
+  says the sentence, and the page draws `HeldNote` (or a row with no Change) instead of the control. Elsie's tools and her
+  undo ask too. A new category typed in Compose files the post and leaves the shared list alone.
+- ⚠ **The Tone guardrails are a column, not a setting**: read them only through `houseRules` / `workspacesWithRules`
+  (`lib/house-rules.ts`). A direct read of `BrandKit.toneGuardrails` tells one writer the shared rules and the next the old ones.
+- No chains, no second giver, only an admin of both starts one, either side ends it, and a deleted giver stops counting at
+  once. One press is one audit row a side, so the admins get one email however many groups it covers.
+- `npm run eval:settings-shares-db` (a throwaway database).
+
 ## Engage reads only this workspace's own accounts, also on a key several workspaces use — 2026-12-31
 
 Found while trying the shares: Zernio's inbox lists answer for every account the KEY reaches, and Engage asked without saying for

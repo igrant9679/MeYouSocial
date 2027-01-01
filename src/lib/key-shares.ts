@@ -72,7 +72,7 @@ async function storedPairs(pairs: Array<{ workspaceId: string; key: string }>): 
 /** The shares this workspace gives, for its Keys page. */
 export async function sharesGiven(workspaceId: string): Promise<GivenShare[]> {
   const rows = await db.keyShare.findMany({
-    where: { fromWorkspaceId: workspaceId },
+    where: { fromWorkspaceId: workspaceId, key: { in: [...SHAREABLE_KEYS] } },
     orderBy: [{ key: "asc" }, { createdAt: "asc" }],
     select: { id: true, key: true, toWorkspaceId: true, createdAt: true, createdById: true, to: { select: { name: true, deletedAt: true } } },
   });
@@ -86,7 +86,7 @@ export async function sharesGiven(workspaceId: string): Promise<GivenShare[]> {
 /** The shares this workspace takes, each with what it is doing right now. */
 export async function sharesTaken(workspaceId: string): Promise<TakenShare[]> {
   const rows = await db.keyShare.findMany({
-    where: { toWorkspaceId: workspaceId },
+    where: { toWorkspaceId: workspaceId, key: { in: [...SHAREABLE_KEYS] } },
     orderBy: [{ key: "asc" }],
     select: { id: true, key: true, fromWorkspaceId: true, createdAt: true, from: { select: { name: true, deletedAt: true } } },
   });
@@ -198,7 +198,7 @@ export async function actorIn(workspaceId: string, actorId: string | null): Prom
 /** End one share, from either side. `workspaceId` is the side the admin is acting in. */
 export async function stopShare(p: { shareId: string; workspaceId: string; actorId: string }): Promise<ShareResult & { side?: "giver" | "taker" }> {
   const share = await db.keyShare.findUnique({
-    where: { id: p.shareId },
+    where: { id: p.shareId, key: { in: [...SHAREABLE_KEYS] } },
     select: { id: true, key: true, fromWorkspaceId: true, toWorkspaceId: true, from: { select: { name: true } }, to: { select: { name: true } } },
   });
   // Not found and not yours read the same: a share id from another workspace tells nothing.

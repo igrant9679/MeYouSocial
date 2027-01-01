@@ -1,4 +1,7 @@
 import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings";
+import { groupOfKey } from "@/lib/settings-groups";
+import { groupsHeld } from "@/lib/settings-shares";
 
 /**
  * Workspace templates (E-SET-04): a new workspace can start from one the
@@ -54,7 +57,12 @@ export async function copyFromTemplate(sourceId: string, targetId: string, parts
   const out: TemplateCounts = { dials: 0, slots: 0, motifs: 0, topics: 0 };
   const want = new Set(parts);
   if (want.has("dials")) {
-    const rows = await db.workspaceSetting.findMany({ where: { workspaceId: sourceId, key: { in: [...TEMPLATE_DIAL_KEYS] } }, select: { key: true, value: true } });
+    const own = await db.workspaceSetting.findMany({ where: { workspaceId: sourceId, key: { in: [...TEMPLATE_DIAL_KEYS] } }, select: { key: true, value: true } });
+    // What counts there, for a group it uses from another workspace: not its own rows, which wait.
+    const held = await groupsHeld(sourceId);
+    const isHeld = (key: string) => held.has(groupOfKey(key)!);
+    const rows = [...own.filter((r) => !isHeld(r.key)),
+      ...(await Promise.all(TEMPLATE_DIAL_KEYS.filter(isHeld).map(async (key) => ({ key, value: await getSetting(key, sourceId) })))).filter((r) => r.value)];
     if (rows.length) out.dials = (await db.workspaceSetting.createMany({ data: rows.map((r) => ({ workspaceId: targetId, key: r.key, value: r.value })), skipDuplicates: true })).count;
   }
   if (want.has("slots")) {

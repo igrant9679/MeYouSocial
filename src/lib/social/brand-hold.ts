@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { withPictures } from "@/lib/social/picture-words-data";
 import { writeAudit } from "@/lib/governance";
+import { houseRules, workspacesWithRules } from "@/lib/house-rules";
 import {
   ARTICLE_CHECK_SYSTEM, BRAND_CHECK_KEY, brandCheckOn, breakLine, breaksToShow, checkKey, checkPrompt, CHECK_SYSTEM, heldHeading, needsCheck, partsOf, readBrandCheck, readVerdict,
   rewriteForRules, rulesFrom, type BrandBreak, type BrandCheck, type CheckablePost, type CheckedPart,
@@ -36,11 +37,11 @@ async function postToRead(id: string) {
 
 /** The workspace's written rules; empty when there are none or the check is off. */
 export async function brandRulesFor(workspaceId: string): Promise<string[]> {
-  const [raw, kit] = await Promise.all([
+  const [raw, tone] = await Promise.all([
     getSetting(BRAND_CHECK_KEY, workspaceId).catch(() => ""),
-    db.brandKit.findUnique({ where: { workspaceId }, select: { toneGuardrails: true } }),
+    houseRules(workspaceId),
   ]);
-  return brandCheckOn(raw) ? rulesFrom(kit?.toneGuardrails) : [];
+  return brandCheckOn(raw) ? rulesFrom(tone) : [];
 }
 
 /** One reading of these words against these rules, or null when no real model answered. */
@@ -167,15 +168,14 @@ const PER_WORKSPACE = 5;
 /** The minute pass: posts scheduled or waiting for approval that haven't been read as they are now, the soonest first. */
 export async function checkUpcomingPosts(now = Date.now()): Promise<{ read: number; held: number }> {
   const out = { read: 0, held: 0 };
-  const kits = await db.brandKit.findMany({ where: { toneGuardrails: { not: null } }, select: { workspaceId: true, toneGuardrails: true } });
-  const written = kits.filter((k) => rulesFrom(k.toneGuardrails).length > 0);
+  const written = await workspacesWithRules();
   if (!written.length) return out;
   const { pausedWorkspaceIds } = await import("@/lib/governance");
   const { workspacesMissingOwnKey } = await import("@/lib/own-key");
   // Paused, or with no AI key of its own to read with: neither is asked.
   const paused = new Set([...(await pausedWorkspaceIds()), ...(await workspacesMissingOwnKey())]);
   for (const [id, until] of waitUntil) if (until <= now) waitUntil.delete(id);
-  for (const { workspaceId } of written) {
+  for (const workspaceId of written) {
     if (paused.has(workspaceId)) continue;
     const rules = await brandRulesFor(workspaceId);
     if (!rules.length) continue;

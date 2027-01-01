@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { OWN } from "@/lib/social/account-shares";
 import { nothingToAnswer, replyFrom, replySystem, toCheck, TURNS, askedNow, type ReplyAsk, type ReplyKind, type Turn } from "@/lib/social/reply-draft";
 import { sameComment } from "@/lib/zernio/v2-shapes";
+import { houseRules } from "@/lib/house-rules";
 import { cachedInboxList } from "@/lib/zernio/inbox-cache";
 import { listCommentablePosts, listInboxComments, listInboxMessages, listInboxReviews, type InboxCommentablePost, type InboxReview } from "@/lib/zernio/inbox";
 
@@ -53,11 +54,11 @@ export async function draftReply(workspaceId: string, i: ReplyInput): Promise<Re
   const why = nothingToAnswer({ kind: i.kind, ...read, typed, guidance });
   if (why) return no(why);
 
-  const [{ writtenDown }, { savedRepliesFor }, { companyFacts }, { excerptFor }, { quoteForPrompt }, { llm, resolveUsableModel }, { networkFor }, workspace, org, kit] = await Promise.all([
+  const [{ writtenDown }, { savedRepliesFor }, { companyFacts }, { excerptFor }, { quoteForPrompt }, { llm, resolveUsableModel }, { networkFor }, workspace, org, tone] = await Promise.all([
     import("@/lib/find-answers-run"), import("@/lib/inbox-team"), import("@/lib/unsourced"), import("@/lib/find-source"), import("@/lib/reach"), import("@/lib/llm"), import("@/lib/social/networks"),
     db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { name: true } }),
     db.orgProfile.findUnique({ where: { workspaceId }, select: { industry: true, audience: true } }),
-    db.brandKit.findUnique({ where: { workspaceId }, select: { toneGuardrails: true } }),
+    houseRules(workspaceId),
   ]);
   const thread = read.thread.filter((t) => t.text.trim()).slice(-TURNS);
   const asked = askedNow(thread) || typed || guidance;
@@ -74,7 +75,7 @@ export async function draftReply(workspaceId: string, i: ReplyInput): Promise<Re
       `The company: ${[workspace.name, org?.industry && `industry: ${org.industry}`, org?.audience && `it serves: ${org.audience}`].filter(Boolean).join("; ")}`,
       sources.length ? `The company's own material:\n${sources.map((s) => `--- ${s.label} ---\n${excerptFor(s.text, asked, 4000)}`).join("\n\n")}` : "The company has written nothing down here, so you know nothing about it but its name.",
       answers && `Answers the team keeps ready; use one when it fits:\n${excerptFor(answers, asked, 6000)}`,
-      kit?.toneGuardrails?.trim() && `How the company wants to sound (hard rules):\n${kit.toneGuardrails.trim().slice(0, 1500)}`,
+      tone?.trim() && `How the company wants to sound (hard rules):\n${tone.trim().slice(0, 1500)}`,
       read.post?.trim() && `Our post on ${networkFor(account.platform)?.label ?? account.platform}, which they commented on:\n${read.post.trim().slice(0, 1500)}`,
       typeof read.rating === "number" && `They gave ${read.rating} out of 5.`,
       `The ${i.kind === "dm" ? "conversation" : i.kind}, oldest first:\n${thread.map((t) => (t.us ? `We wrote: ${t.text.slice(0, 1000)}` : quoteForPrompt(`${t.who ?? "The person"} wrote`, t.text, 1500))).join("\n") || "(no words)"}`,

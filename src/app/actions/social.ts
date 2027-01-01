@@ -21,6 +21,7 @@ import { normaliseWatermark } from "@/lib/social/watermark";
 import { addCategory } from "@/lib/social/categories";
 import { claimNextFreeSlot, formatInZone, getPostingTimeZone, parseZonedInput, queueFailureMessage } from "@/lib/social/slots";
 import { holdBy, RELEASED } from "@/lib/social/hold";
+import { heldLine } from "@/lib/settings-shares";
 import { safeListBack } from "@/lib/social/list-back";
 import { approvalsHref } from "@/lib/social/approvals-view";
 
@@ -936,6 +937,8 @@ export async function saveUtmSettingsAction(formData: FormData) {
   const { workspace } = await requireRole("ADMIN");
   const { setWorkspaceSetting } = await import("@/lib/settings");
   const enabled = String(formData.get("enabled") ?? "") === "on";
+  const held = await heldLine(workspace.id, "social:utm_enabled");
+  if (held) backTo(held);
   await setWorkspaceSetting(workspace.id, "social:utm_enabled", enabled ? "true" : "false");
   await setWorkspaceSetting(workspace.id, "social:utm_source", String(formData.get("source") ?? "").trim());
   await setWorkspaceSetting(workspace.id, "social:utm_medium", String(formData.get("medium") ?? "").trim());

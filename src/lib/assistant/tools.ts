@@ -1110,6 +1110,8 @@ export const TOOLS: Tool[] = [
     async run(a, ctx) {
       const raw = str(a.day, 10).toLowerCase();
       const { setWorkspaceSetting } = await import("@/lib/settings");
+      const held = await (await import("@/lib/settings-shares")).heldLine(ctx.workspaceId, "autopilot:publish_day");
+      if (held) return held;
       if (raw === "any" || raw === "") { await setWorkspaceSetting(ctx.workspaceId, "autopilot:publish_day", ""); return "publish day cleared — any day"; }
       const d = DAY.findIndex((n) => n.toLowerCase().startsWith(raw.slice(0, 3)));
       const day = /^[0-6]$/.test(raw) ? Number(raw) : d;
@@ -1345,6 +1347,8 @@ export const TOOLS: Tool[] = [
       const keys: Record<string, string> = { require_approval: "social:require_approval", autoqueue: "social:autoqueue", evergreen_fill: "social:evergreen_fill", auto_image: "social:auto_image", autogen: "social:autogen", autogen_weekly: "social:autogen_weekly" };
       const key = keys[dial];
       if (!key) return "unknown dial";
+      const held = await (await import("@/lib/settings-shares")).heldLine(ctx.workspaceId, key);
+      if (held) return held;
       const { setWorkspaceSetting } = await import("@/lib/settings");
       let value: string;
       if (dial === "autogen_weekly") { const n = Math.min(50, Math.max(1, parseInt(String(a.value ?? ""), 10) || 5)); value = String(n); }

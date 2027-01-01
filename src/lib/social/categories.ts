@@ -1,4 +1,5 @@
 import { getSetting, setWorkspaceSetting } from "@/lib/settings";
+import { heldLine } from "@/lib/settings-shares";
 
 /**
  * Post categories (Socialmonials parity, 2026-10-17). A post's category was
@@ -63,6 +64,8 @@ export async function addCategory(workspaceId: string, name: string): Promise<st
   const current = await listCategories(workspaceId);
   const existing = current.find((c) => c.toLowerCase() === v.toLowerCase());
   if (existing) return existing;
+  // The list is another workspace's: the post is filed under the name, and the list stays as it is.
+  if (await heldLine(workspaceId, KEY)) return v;
   await setWorkspaceSetting(workspaceId, KEY, JSON.stringify([...current, v].slice(0, MAX)));
   return v;
 }

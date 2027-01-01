@@ -239,6 +239,7 @@ export const SETTINGS: readonly SettingDef[] = [
     effect: "The new name shows everywhere at once. Web addresses do not change.",
     form: { action: "rename", field: "name" },
   },
+  { id: "shared", group: "workspace", kind: "page", name: "Settings shared between workspaces", note: "One set of choices for several products or subsidiaries", href: "/admin/settings#shared-settings", who: "admin", words: "share shared same company subsidiary product brand workspaces reuse" },
   { id: "language", group: "workspace", kind: "page", name: "Writing language", note: "Articles, ideas, posts and captions are written in it", href: "/admin/settings", who: "admin", words: "language spanish french german translate locale" },
   { id: "email", group: "workspace", kind: "page", name: "Notification email", note: "Where digests and alerts are sent from", href: "/admin/email", who: "admin", words: "mail notifications digest sender mailbox" },
   { id: "analytics", group: "workspace", kind: "page", name: "Analytics", note: "Where Measure gets its numbers", href: "/admin/analytics", who: "admin", words: "search console ga4 google analytics measure" },
