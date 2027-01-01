@@ -341,7 +341,7 @@ export async function PostList({
                     <div className="min-w-0 max-md:basis-full" data-results={p.id}>
                       {res ? (
                         <span className="font-mono text-2xs tabular-nums" title={`Latest reading ${formatInZone(res.measuredAt, tz)}`}>
-                          <b>{compact(res.impressions)}</b> <span className="text-[var(--mute)]">impr</span> · <b>{compact(res.engagement)}</b> <span className="text-[var(--mute)]">eng</span> · <b>{compact(res.clicks)}</b> <span className="text-[var(--mute)]">clicks</span>
+                          <b>{compact(res.impressions)}</b> <span className="text-[var(--mute)]">impr</span> · <b>{compact(res.engagement)}</b> <span className="text-[var(--mute)]">eng</span> · <b>{compact(res.clicks)}</b> <span className="text-[var(--mute)]">{res.clicks === 1 ? "click" : "clicks"}</span>
                         </span>
                       ) : (
                         <span className="text-micro text-[var(--mute)]">{p.status === "failed" ? "—" : "not measured yet"}</span>
