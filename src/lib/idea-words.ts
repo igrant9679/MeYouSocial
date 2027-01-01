@@ -18,7 +18,7 @@ export const isRejectReason = (v: unknown): v is RejectReason => typeof v === "s
 
 /** A blank somebody was meant to fill in: "How [Industry Leader] does it", "Save XX%". Not "[Full Guide]". */
 export const hasBlank = (title: string): boolean =>
-  /[[{<](?:your|insert|add|enter)\s[^\]}>]*[\]}>]|[[{<](?:[\w' -]+ )?(?:name|company|industry|leader|competitor|number|product|service|topic|city|brand|customer|client|x+)[\]}>]|(?:^|\s)\$?X{1,3}%|\$X{1,3}\b/i.test(title);
+  /[[{<](?:insert|add|enter)\s[^\]}>]*[\]}>]|[[{<](?:[\w' -]+ )?(?:name|company|industry|leader|competitor|number|product|service|topic|city|brand|customer|client|audience|niche|x+)[\]}>]|(?:^|\s)\$?X{1,3}%|\$X{1,3}\b/i.test(title);
 export const BLANK_WHY = "Its title has a blank in it that nobody filled in.";
 
 /** The button's own words. */

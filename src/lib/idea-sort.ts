@@ -22,6 +22,8 @@ export type Waiting = {
   key: string; title: string; why: string | null; kind: string; topic: string | null; audience: string | null;
   /** Other waiting ideas with nearly the same words. */
   like: string[];
+  /** It updates or shares an article that exists: covering the same ground is its point. */
+  builds: boolean;
   /** Why nobody should say yes to it as it stands: a blank in it, or a claim without a source. */
   flaw: string | null;
 };
@@ -44,12 +46,14 @@ const WHY_MAX = 300;
 
 export const CLAIM_WHY = "It states something nobody has a source for. Settle that first.";
 
+export const BUILDS_WHY = "It builds on an article you have, so it is no copy. Is it worth doing now?";
+
 export const SORT_SYSTEM =
   "A company's content team has a list of ideas for articles, social posts and videos waiting for a yes or a no. For each numbered idea, suggest one. " +
   "You are told what the company does, its topics, and what it has already written or approved.\n" +
   '"yes": it is about what this company does or one of its topics, it is for the people it serves, and one can tell what it would say.\n' +
   '"no": only when one of these is plainly so, named in "because":\n' +
-  '- "duplicate": it would say the same as another idea in the list or something that exists. Name that one in "of" by its number (12, or E4). Of two alike, keep the better one.\n' +
+  '- "duplicate": it would say the same as another idea in the list or something that exists. Name that one in "of" by its number (12, or E4). Of two alike, keep the better one. An update of an article or a post that shares one is never a duplicate of that article.\n' +
   '- "off_brand": it has nothing to do with what the company does.\n' +
   '- "wrong_audience": it is written for people the company does not serve.\n' +
   '- "too_broad": one can\'t tell what it would say.\n' +
@@ -86,7 +90,8 @@ export function readSort(raw: string, asked: Waiting[], existing: string[]): Map
       const named = String(item.of ?? "").trim().match(/^(E?)(\d+)$/i);
       const other = named && !named[1] ? asked[Number(named[2]) - 1] : undefined;
       const of = named?.[1] ? existing[Number(named[2]) - 1] : other && other.key !== w.key ? other.title : undefined;
-      if (!isBecause(item.because) || (item.because === "duplicate" && !of)) e = { ...e, say: "ask" };
+      if (item.because === "duplicate" && named?.[1] && w.builds) e = { ...e, say: "ask", why: BUILDS_WHY };
+      else if (!isBecause(item.because) || (item.because === "duplicate" && !of)) e = { ...e, say: "ask" };
       else {
         e.because = item.because;
         if (item.because === "duplicate") { e.of = of; if (other) sameAs.set(w.key, other.key); }
@@ -119,6 +124,20 @@ export function readSorted(raw: string | null | undefined): Sorted {
     const v = JSON.parse(raw || "null") as Sorted | null;
     return v && typeof v.at === "string" && v.items && typeof v.items === "object" ? v : none;
   } catch { return none; }
+}
+
+/**
+ * What is kept after a reading. ⚠ An idea a person left stays left, also when it is read again. With `again`, the ones beyond the
+ * SORT_MAX just read count as unread: their old suggestion may rest on what has changed.
+ */
+export function keptAfter(was: Sorted["items"], got: Map<string, Entry>, waiting: Iterable<string>, again: boolean): Sorted["items"] {
+  const out: Sorted["items"] = {};
+  for (const k of waiting) {
+    const old = was[k], e = got.get(k);
+    if (e) out[k] = old?.left && (old.title === e.title || !old.title) ? { ...e, left: true } : e;
+    else if (old) out[k] = again ? { ...old, title: "" } : old;
+  }
+  return out;
 }
 
 /** The waiting ideas by what is suggested, in the board's order. `unread`: new since, or worded anew. */

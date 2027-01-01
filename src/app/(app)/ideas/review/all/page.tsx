@@ -8,6 +8,7 @@ import { decideSortedAction, sortIdeasAction, undoSortedAction } from "@/app/act
 import { draftingBlockers, isHeld, weeklyPace } from "@/lib/idea-blockers";
 import { BECAUSE, canUndo, lineUp, startsAs, type Choice, type Entry } from "@/lib/idea-sort";
 import { sortedOf, waitingIdeas, type Row } from "@/lib/idea-sort-run";
+import { SOURCE_LABEL } from "@/lib/idea-history";
 import { ideaLines } from "@/lib/idea-turns-run";
 import { REVIEW_PATH, reviewHref } from "@/lib/ideas-review";
 import { formatDay } from "@/lib/zoned-dates";
@@ -96,6 +97,7 @@ function Group({ title, hue, rows, editor, note }: { title: string; hue: "green"
       <ul className="list-none m-0 mt-2 p-0 flex flex-col">
         {rows.map(({ key, title: t, card: c, e }) => {
           const topic = c.format === "video" ? c.row.workspaceTopic?.name : c.row.topic?.name;
+          const origin = c.format === "video" ? (c.row.sourceVideoId ? SOURCE_LABEL.research : null) : SOURCE_LABEL[c.row.source];
           return (
             <li key={key} className="py-3 border-t border-[var(--line)] flex flex-wrap items-start gap-x-4 gap-y-2" data-sort-row={key}>
               <div className="min-w-0 flex-1 basis-80 flex flex-col gap-1">
@@ -104,7 +106,7 @@ function Group({ title, hue, rows, editor, note }: { title: string; hue: "green"
                   {topic && <Tag hue="indigo">{topic}</Tag>}
                   {e.because && <Tag hue="rose">{BECAUSE[e.because]}</Tag>}
                   {e.left && <Tag hue="amber" title="You looked at this suggestion before and left the idea waiting">left waiting</Tag>}
-                  <span className="text-2xs text-[var(--mute)]">{formatDay(c.createdAt)}</span>
+                  <span className="text-2xs text-[var(--mute)]">{origin ? `${origin} · ${formatDay(c.createdAt)}` : formatDay(c.createdAt)}</span>
                 </span>
                 <Link href={reviewHref({}, { at: key })} className="text-sm font-semibold leading-snug break-words">{t}</Link>
                 <p className="m-0 text-xs break-words" data-sort-why>{e.why}{e.of ? <span className="text-[var(--mute)]">{` Same as: ${e.of}`}</span> : null}</p>

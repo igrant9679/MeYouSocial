@@ -7379,6 +7379,8 @@ them all with a suggestion and a reason. `lib/idea-sort.ts` (pure), `lib/idea-so
   Elsie or `/api/mcp` press the button.
 - **Only a plain ground makes a no** (the four reject reasons, or "past"). A no without one, or a "same as" that names nothing,
   is the person's call. Of two alike, never both out and never both suggested (`readSort`).
+- **An update or a share of an article is no copy of it** (`builds`): covering the same ground is its point. Retired articles don't count as
+  covered. Ideas read in an earlier press and not turned down are told to the next one.
 - **A title with a blank in it** ("How [Industry Leader] does it", `hasBlank`) or a claim nobody has a source for is never
   suggested, and discovery, onboarding and remixed titles keep none with a blank.
 - **An entry belongs to the title that was read**: an idea worded anew is read again (`lineUp`).

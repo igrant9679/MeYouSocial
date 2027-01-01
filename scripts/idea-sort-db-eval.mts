@@ -42,40 +42,44 @@ try {
   const yesVideo = await db.idea.create({ data: { channelId: channel.id, title: "Yes a tour of the review screen", status: "new" } });
   const post = await db.socialIdea.create({ data: { workspaceId: ws.id, hook: "Yes one tip for reviewers", source: "manual" } });
   const postOff = await db.socialIdea.create({ data: { workspaceId: ws.id, hook: "Off holiday recipes", source: "manual" } });
+  await db.blogPost.create({ data: { workspaceId: ws.id, title: "An article that was retired", status: "published", retiredAt: new Date() } });
+  const live = await db.blogPost.findFirstOrThrow({ where: { workspaceId: ws.id, title: "The article that exists" } });
+  const refresh = await article("Same as the article that exists, refreshed", { source: "refresh", postId: live.id, refreshPostId: live.id });
   const maybe = await article("Perhaps a free trial offer");
   const theirs = await db.blogIdea.create({ data: { workspaceId: other.id, title: "Yes of another workspace" } });
   await article("Yes approved long ago already", { status: "approved" });
 
   const r = await sortIdeas(ws.id, user.id);
-  check("one call reads every waiting idea", r.ok && calls === 1 && r.read === 9 && r.yes === 3 && r.no === 4 && r.ask === 2 && r.more === 1, r);
-  check("it is told what exists, and never another workspace's", /E1\. Article: The article that exists/.test(asked) && /Approved article idea: Yes approved long ago/.test(asked) && !/another workspace/.test(asked) && /Grants on film/.test(asked), asked.slice(0, 900));
-  check("nothing is decided by reading", (await waitingIdeas(ws.id)).length === 10);
+  check("one call reads every waiting idea", r.ok && calls === 1 && r.read === 10 && r.yes === 3 && r.no === 4 && r.ask === 3 && r.more === 1, r);
+  check("it is told what exists, and never another workspace's", /E1\. Article: The article that exists/.test(asked) && /Approved article idea: Yes approved long ago/.test(asked) && !/another workspace/.test(asked) && /Grants on film/.test(asked) && !/was retired/.test(asked) && /\(update of an article that exists\) Same as/.test(asked), asked.slice(0, 900));
+  check("nothing is decided by reading", (await waitingIdeas(ws.id)).length === 11);
   const line = lineUp(await waitingIdeas(ws.id), await sortedOf(ws.id));
   check("⚠ a title with a blank is the person's call", line.ask.some((x) => x.key === `article:${blank.id}`));
   check("the one it forgot is still to read", line.unread.length === 1 && line.unread[0].key === `article:${skip.id}`);
   await sortIdeas(ws.id, user.id);
   check("a second press reads only that one", /Skip this one/.test(asked) && !/Off cooking/.test(asked.slice(asked.indexOf("The ideas waiting."))));
+  check("and is told what was suggested before, not what was turned down", /Idea suggested earlier: Yes grants for small towns/.test(asked) && !/earlier: Off cooking/.test(asked));
 
   // Somebody else decided one meanwhile.
   await db.blogIdea.update({ where: { id: same.id }, data: { status: "approved" } });
   const d = await decideSorted(ws.id, user.id, new Map([
     [`article:${yes.id}`, "approve"], [`social:${post.id}`, "approve"], [`video:${yesVideo.id}`, "leave"], [`article:${off.id}`, "reject"], [`social:${postOff.id}`, "reject"],
-    [`video:${video.id}`, "reject"], [`article:${same.id}`, "reject"], [`article:${theirs.id}`, "approve"], [`article:${maybe.id}`, "leave"],
+    [`video:${video.id}`, "reject"], [`article:${same.id}`, "reject"], [`article:${theirs.id}`, "approve"], [`article:${refresh.id}`, "approve"], [`article:${maybe.id}`, "leave"],
   ] as const));
-  check("it does what was chosen", d.yes === 2 && d.no === 3 && d.left === 2 && d.missed === 2, d);
+  check("it does what was chosen", d.yes === 3 && d.no === 3 && d.left === 2 && d.missed === 2, d);
   const a = (id: string) => db.blogIdea.findUniqueOrThrow({ where: { id } });
   check("⚠ an idea decided meanwhile stays as it is", (await a(same.id)).status === "approved");
   check("⚠ another workspace's idea isn't touched", (await a(theirs.id)).status === "discovered");
   check("a rejected idea keeps its ground, as the four buttons would", (await a(off.id)).rejectReason === "off_brand" && (await db.socialIdea.findUniqueOrThrow({ where: { id: postOff.id } })).rejectReason === "off_brand");
   check("an approved post has its time", !!(await db.socialIdea.findUniqueOrThrow({ where: { id: post.id } })).approvedAt);
-  check("every one is in the history", (await db.auditLog.count({ where: { workspaceId: ws.id, actorId: user.id, action: { in: ["ideas.approved", "ideas.rejected", "social.idea_approved", "social.idea_rejected"] } } })) === 5);
+  check("every one is in the history", (await db.auditLog.count({ where: { workspaceId: ws.id, actorId: user.id, action: { in: ["ideas.approved", "ideas.rejected", "social.idea_approved", "social.idea_rejected"] } } })) === 6);
   const left = lineUp(await waitingIdeas(ws.id), await sortedOf(ws.id)).yes.find((x) => x.key === `video:${yesVideo.id}`);
   check("⚠ what was left doesn't stand ready to be approved next time", !!left && startsAs(left.e) === "leave", left);
 
   await db.blogIdea.update({ where: { id: yes.id }, data: { status: "drafted" } });
   check("⚠ nobody else can take my press back", (await undoSorted(ws.id, "somebody")) === null);
   const u = await undoSorted(ws.id, user.id);
-  check("my press is taken back, but not what was made since", u?.back === 4 && u.kept === 1 && (await a(off.id)).status === "discovered" && (await a(off.id)).rejectReason === null && (await a(yes.id)).status === "drafted", u);
+  check("my press is taken back, but not what was made since", u?.back === 5 && u.kept === 1 && (await a(refresh.id)).status === "discovered" && (await a(off.id)).status === "discovered" && (await a(off.id)).rejectReason === null && (await a(yes.id)).status === "drafted", u);
   check("and the video waits again", (await db.idea.findUniqueOrThrow({ where: { id: video.id } })).status === "new");
   check("and what the press marked as left is a suggestion again", startsAs((await sortedOf(ws.id)).items[`video:${yesVideo.id}`]) === "approve");
   check("only once", (await undoSorted(ws.id, user.id)) === null);

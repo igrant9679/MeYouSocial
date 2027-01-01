@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { stuckIdeas } from "@/lib/idea-turns-run";
+import { SORT_FROM } from "@/lib/idea-sort";
+import { REVIEW_PATH, SORT_PATH } from "@/lib/ideas-review";
 import { repliesWaiting } from "@/lib/social/replies-waiting";
 import { getSocialOverview, type AttentionItem, type SocialOverview } from "@/lib/social/overview";
 import { readingsForWorkspace } from "@/lib/social/performance";
@@ -161,8 +163,8 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
         (waiting.length
           ? `Approved ideas are made by the engine on its weekly allowances — waiting in that line now: ${waiting.join(", ")}.`
           : "Approved ideas are made by the engine on its weekly allowances; rejected ones stop coming back.") + noArticle,
-      href: "/ideas",
-      cta: "Triage",
+      href: toTriage >= SORT_FROM ? SORT_PATH : REVIEW_PATH,
+      cta: toTriage >= SORT_FROM ? "Sort them" : "Review",
     });
   }
 
