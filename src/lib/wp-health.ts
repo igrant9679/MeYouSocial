@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { readJson } from "@/lib/db/json";
+import { sentReport } from "@/lib/get-found";
 import { getSetting, setWorkspaceSetting } from "@/lib/settings";
 import { parseSeoDetection, readSeoDetection, type SeoDetection } from "@/lib/wp-seo-detect";
 
@@ -112,14 +114,15 @@ export type PublishReportView = {
 
 /** The latest article's publish report, readable. */
 export async function latestPublishReport(workspaceId: string): Promise<PublishReportView | null> {
-  const post = await db.blogPost.findFirst({
+  const posts = await db.blogPost.findMany({
     where: { workspaceId, publishReport: { not: null } },
     orderBy: { updatedAt: "desc" },
+    take: 20,
     select: { id: true, title: true, publishReport: true, publishedUrl: true },
   });
-  if (!post?.publishReport) return null;
-  let r: Record<string, unknown>;
-  try { r = JSON.parse(post.publishReport) as Record<string, unknown>; } catch { return null; }
+  const found = posts.map((post) => ({ post, r: sentReport(readJson<Record<string, unknown> | null>(post.publishReport, null)) })).find((x) => x.r);
+  if (!found?.r) return null;
+  const { post, r } = found;
   const seo = Array.isArray(r.seo) ? (r.seo as { accepted?: boolean }[]) : [];
   const fm = r.featuredMedia as { applied?: boolean | null } | null | undefined;
   const cats = r.categories as { missed?: string[] } | undefined;

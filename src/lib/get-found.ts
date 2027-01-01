@@ -353,3 +353,9 @@ export function gscGrantLine(identity: string, siteUrl: string, kind: "oauth" | 
   if (kind === "oauth") return `Open Search Console as ${identity} and make sure that account can see “${siteUrl}”, or connect a Google account that can (Settings → Analytics).`;
   return `In Search Console, open the property “${siteUrl}” → Settings → Users and permissions → Add user: ${identity}, permission Restricted (enough to read).`;
 }
+
+/**
+ * A publish report that says what was sent, or null. An article somebody put on the site by hand was never sent, yet the
+ * weekly look at its live page keeps its answer in the same place (`liveHead`): reading `seo` there broke the article's page.
+ */
+export const sentReport = <T extends { seo?: unknown }>(report: T | null): T | null => (Array.isArray(report?.seo) ? report : null);

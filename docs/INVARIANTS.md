@@ -1974,6 +1974,8 @@ before changing code in that area.
   warning). It lands in the publish report as `liveHead`, on the article's Distribute tab as **On the live page**
   (with **Check the live page** for editors — read-only on the site), and on the Website page as "n of 3 right".
   A draft hand-off has no public page and isn't read.
+- ⚠ An article placed on the site by hand has a `liveHead` and nothing about what was sent: read `seo`, `categories` and the rest through `sentReport`
+  (`lib/get-found.ts`). Its page failed to open after the first weekly look (2026-12-31).
 - ⚠ **Only the connected site is read**: the page's host must be the WordPress connection's own host (www. aside),
   and every redirect hop must stay on it — the same trust the REST calls already have; anything else is reported, not
   fetched. Never throws; a page that can't be read says why. The first one of each tag wins, as it does for the

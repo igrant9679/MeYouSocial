@@ -179,5 +179,8 @@ check("B parse: junk is null", G.parseIndexStatus("[]") === null && G.parseIndex
   check("D grant: a signed-in account is told to check that account", G.gscGrantLine("me@example.org", "https://example.org/", "oauth").includes("me@example.org"));
 }
 
+const hand: { seo?: unknown } = { liveHead: {} } as object;
+check("⚠ an article placed by hand has a live check and no report of what was sent", G.sentReport(hand) === null && G.sentReport(null) === null && G.sentReport({ seo: [] }) !== null);
+
 console.log(`get-found: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

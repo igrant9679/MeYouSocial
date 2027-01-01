@@ -114,7 +114,7 @@ import {
 import { askGoogleIndexAction, checkLiveSocialTagsAction, publishToWordPressAction, pushSeoMetaAction } from "@/app/actions/blog-wp";
 import { readIndexStatus } from "@/lib/analytics/url-inspection";
 import { gscConfigured } from "@/lib/analytics/gsc";
-import { indexAdvice, isIndexed } from "@/lib/get-found";
+import { indexAdvice, isIndexed, sentReport } from "@/lib/get-found";
 import type { LiveHead } from "@/lib/live-head";
 import { markPublishedManuallyAction } from "@/app/actions/blog-export";
 import { AddLiveLink } from "@/components/AddLiveLink";
@@ -330,6 +330,8 @@ export default async function BlogPostPage({
   } catch {
     publishReport = null;
   }
+  // ⚠ Not every report says what was sent: see `sentReport`.
+  const sent = sentReport(publishReport);
   // FR-18: what publishing will actually send, mapped to the site's design system.
   const renderProfile = isRenderProfile(brand.renderProfile) ? brand.renderProfile : "html";
   const renderPreview = editor && post.body && open === "improve"
@@ -1589,38 +1591,38 @@ export default async function BlogPostPage({
             )}
 
             {/* The read-back of what WordPress actually stored last time (FR-7). */}
-            {editor && publishReport && (
+            {editor && sent && (
               <details className="text-xs border-t border-[var(--line)] pt-2" data-publish-report>
                 <summary className="cursor-pointer font-semibold">
                   Last publish report{" "}
-                  <span className="font-mono text-micro font-normal text-[var(--mute)]">{publishReport.status} · {publishReport.seoTook ? `${publishReport.seo.length} SEO fields sent` : `${publishReport.seo.filter((s) => s.accepted).length}/${publishReport.seo.length} SEO fields stored`}</span>
+                  <span className="font-mono text-micro font-normal text-[var(--mute)]">{sent.status} · {sent.seoTook ? `${sent.seo.length} SEO fields sent` : `${sent.seo.filter((s) => s.accepted).length}/${sent.seo.length} SEO fields stored`}</span>
                 </summary>
                 <ul className="mt-1 flex flex-col gap-1 p-0 list-none">
-                  {publishReport.seo.map((s) => (
+                  {sent.seo.map((s) => (
                     <li key={s.key} className="flex items-start gap-2">
-                      {s.accepted || publishReport.seoTook ? <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--green-on)" }} /> : <X className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--rose-on)" }} />}
+                      {s.accepted || sent.seoTook ? <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--green-on)" }} /> : <X className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--rose-on)" }} />}
                       <span>
                         <span className="font-code">{s.key}</span>
-                        <span className="text-[var(--mute)]"> · {publishReport.seoTook ? "sent (Rank Math doesn't say what it kept)" : s.accepted ? "stored" : s.stored === null ? "not stored (key may not be REST-registered)" : `stored a different value`}</span>
+                        <span className="text-[var(--mute)]"> · {sent.seoTook ? "sent (Rank Math doesn't say what it kept)" : s.accepted ? "stored" : s.stored === null ? "not stored (key may not be REST-registered)" : `stored a different value`}</span>
                       </span>
                     </li>
                   ))}
-                  {publishReport.seoError && <li style={{ color: "var(--rose-on)" }}>SEO fields: {publishReport.seoError}.</li>}
-                  {publishReport.seo.length === 0 && <li className="text-[var(--mute)]">No SEO plugin mapped — only the post content was sent.</li>}
-                  {publishReport.ogImageUrl ? (
+                  {sent.seoError && <li style={{ color: "var(--rose-on)" }}>SEO fields: {sent.seoError}.</li>}
+                  {sent.seo.length === 0 && <li className="text-[var(--mute)]">No SEO plugin mapped — only the post content was sent.</li>}
+                  {sent.ogImageUrl ? (
                     <li className="flex items-start gap-2">
                       <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--green-on)" }} />
-                      <span>OG image <span className="text-[var(--mute)]">· public at <a href={publishReport.ogImageUrl} target="_blank" rel="noreferrer" className="underline break-all">{publishReport.ogImageUrl}</a></span></span>
+                      <span>OG image <span className="text-[var(--mute)]">· public at <a href={sent.ogImageUrl} target="_blank" rel="noreferrer" className="underline break-all">{sent.ogImageUrl}</a></span></span>
                     </li>
-                  ) : publishReport.ogUploadError ? (
-                    <li style={{ color: "var(--rose-on)" }}>OG image upload to the media library failed: {publishReport.ogUploadError}. Shares use the featured image instead.</li>
+                  ) : sent.ogUploadError ? (
+                    <li style={{ color: "var(--rose-on)" }}>OG image upload to the media library failed: {sent.ogUploadError}. Shares use the featured image instead.</li>
                   ) : null}
-                  {publishReport.featuredUploadFailed && (
-                    <li style={{ color: "var(--rose-on)" }}>Featured image upload to the media library failed{publishReport.featuredUploadError ? `: ${publishReport.featuredUploadError}` : ""}. The post is live without it — set the featured image in WordPress by hand, or fix the cause (a host upload limit, a bad file) before the next publish.</li>
+                  {sent.featuredUploadFailed && (
+                    <li style={{ color: "var(--rose-on)" }}>Featured image upload to the media library failed{sent.featuredUploadError ? `: ${sent.featuredUploadError}` : ""}. The post is live without it — set the featured image in WordPress by hand, or fix the cause (a host upload limit, a bad file) before the next publish.</li>
                   )}
-                  {publishReport.categories.missed.length > 0 && <li style={{ color: "var(--amber-on)" }}>Categories not applied: {publishReport.categories.missed.join(", ")}</li>}
-                  {publishReport.tags.missed.length > 0 && <li style={{ color: "var(--amber-on)" }}>Tags not applied: {publishReport.tags.missed.join(", ")}</li>}
-                  {publishReport.seoUnverified && <li style={{ color: "var(--amber-on)" }}>Could not read the post back — the results above are what we sent, not what WordPress stored.</li>}
+                  {sent.categories.missed.length > 0 && <li style={{ color: "var(--amber-on)" }}>Categories not applied: {sent.categories.missed.join(", ")}</li>}
+                  {sent.tags.missed.length > 0 && <li style={{ color: "var(--amber-on)" }}>Tags not applied: {sent.tags.missed.join(", ")}</li>}
+                  {sent.seoUnverified && <li style={{ color: "var(--amber-on)" }}>Could not read the post back — the results above are what we sent, not what WordPress stored.</li>}
                 </ul>
               </details>
             )}
