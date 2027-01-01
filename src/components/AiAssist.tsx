@@ -28,6 +28,7 @@ export function AiAssist({
   extra,
   channelId,
   label = "Draft with AI",
+  busyLabel = "Drafting…",
   className = "",
 }: {
   /** Key from ASSIST_FIELDS. */
@@ -45,6 +46,8 @@ export function AiAssist({
   extra?: Record<string, string>;
   channelId?: string;
   label?: string;
+  /** What the button says while it works, for a draft that takes longer. */
+  busyLabel?: string;
   className?: string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -52,6 +55,7 @@ export function AiAssist({
   const [isMock, setIsMock] = useState(false);
   const [isThin, setIsThin] = useState(false);
   const [adds, setAdds] = useState<string[]>([]);
+  const [from, setFrom] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guidance, setGuidance] = useState("");
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -86,6 +90,7 @@ export function AiAssist({
         setIsMock(res.mock);
         setIsThin(res.thin);
         setAdds(res.adds);
+        setFrom(res.from);
       } else {
         setError(res.error);
       }
@@ -136,7 +141,7 @@ export function AiAssist({
           title="Draft this field with AI, then review it before it goes in"
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-          {busy ? "Drafting…" : label}
+          {busy ? busyLabel : label}
         </button>
         {/* The author's steering — optional, bounded server-side to 500 chars.
             ⚠ Enter here must draft, NOT submit the surrounding form: every
@@ -195,6 +200,7 @@ export function AiAssist({
             </div>
           )}
           <p className="text-sm whitespace-pre-wrap leading-relaxed">{draft}</p>
+          {!isMock && from && <p className="text-2xs mt-2 mb-0 text-[var(--mute)]" data-draft-from>{`${from} Read it before you use it.`}</p>}
           {!isMock && adds.length > 0 && (
             <p className="text-2xs mt-2 mb-0 px-2 py-1.5 rounded-lg leading-snug break-words" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-draft-adds>
               Nobody gave the AI this: {adds.map((s) => `“${s}”`).join(" ")}{" "}Check it&apos;s true before you use this draft.

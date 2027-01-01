@@ -6731,7 +6731,7 @@ makes us different, admins) reads the site's own pages and offers what they stat
 - ⚠ A product page shows screens with sample data. A company rounds what it claims ("165M+", "more than 200"), a sample is exact: an exact figure is
   offered only in a sentence that names the company or says "we". Loosen this and made-up numbers become the company's facts.
 - Prices and offers ("15% off", "0% down") are left out, and so are a customer's quoted words and a time stamp a page hides.
-- The website is the connected one, else Search Console's, else the address typed on Brand (Post images, Website on the frame).
+- The website is the address typed on Brand (Company, Your website), else the connected one, else Search Console's.
 - Pages come from `ownSite` / `knownPages` / `pagesFor` (lib/find-answers-run.ts): never posts, never another site, never words of an article Publisher
   published. What Brand says already isn't offered (`says`, the same test the draft check uses).
 - ⚠ Text on Brand may have been pasted with line breaks in mid-sentence (CommunityForce's was): `says` and the test above read it through `unwrap`,
@@ -7247,3 +7247,22 @@ Found by the same walk through the earlier lists, both put right that day:
 - ⚠ What a person vouched for is recognised by its short words too (`says`, `lib/draft-claims.ts`): three words in common, or two where the source has only
   one long word. "How 64% of Loaves Dry Out" was said to be fine, and its own article still asked for a source.
 - A speaker's name without bold ("HOST:", "Narrator:") is a script's own label (`LEAD`, `lib/script-claims.ts`): "Say it without this" took it away.
+
+## Publisher gets to know a company from its website's address — 2026-12-31
+
+The owner's "How could this be better for the people who use it?", after going through the earlier lists by hand: a new workspace had to describe its
+company from nothing, its website could be typed only under a picture frame, and the figures on a site that keeps posts beside its pages weren't found.
+
+- **Your website** is a field of Brand → Company, always shown. It is the old `social:frame_website` row, so the frame still prints it. What is typed there
+  wins over the connected site (`ownSite`, `frameDetails`). ⚠ Company is an editor's group, this one field an admin's: `refusedWebsite`, checked in
+  `applyBrandSave` beside `refusedFor`.
+- **Draft from your website** is the description's draft button (`readsSite` in `lib/assist/fields.ts`, `lib/site-says.ts`): the home page and four pages
+  that say what the company does, as typed in the box (not saved yet) or as known. ⚠ The text is quoted (`quoteForPrompt`, `QUOTED_MATERIAL_RULE`), it
+  proposes and never fills in, and `adds` names what the pages don't state. `aiStop` comes before the site is read.
+- ⚠ Which addresses are posts is told by the sitemap they stand in (`sitemapKind`, `PageRow.kind`), not by the address: WordPress sites often keep posts at
+  the top level, and all twelve pages read on lsi-media.com were posts. The home page is never one. A long slug counts as a headline (`named`).
+- ⚠ A cache that a save must empty lives in `sharedMap` (`lib/shared-map.ts`), on `globalThis`: a page's action and an address under /api are separate bundles,
+  and a route answered from the old setting for up to 30 seconds. `npm run eval:shared-map` names the files.
+- ⚠ What a search found on Brand is kept outside the component (`useLook`): a save draws the page anew, and an answer that came during it was lost.
+- The writer of an article's social variants is given `backedTitle`, like every other writer: a title's open figure was quoted in each, and each thrown away.
+- `npm run eval:find-answers`, `eval:site-facts`, `eval:brand-summary`, `eval:shared-map`; on a throwaway database `eval:find-answers-db`, `eval:site-facts-db`.

@@ -282,7 +282,7 @@ export function BrandEditor({
               {c.key === "colours" && <Colours draft={draft} set={set} can={admin} />}
               {c.key === "logo" && <Logo draft={draft} set={set} can={admin} facts={facts} />}
               {c.key === "images" && <Images draft={draft} set={set} can={admin} from={lookFrom} facts={facts} />}
-              {c.key === "company" && <Company key={seed.n} draft={draft} saved={seed.from} set={set} setDraft={setDraft} can={editor} />}
+              {c.key === "company" && <Company key={seed.n} draft={draft} saved={seed.from} set={set} setDraft={setDraft} can={editor} admin={admin} found={facts.foundWebsite} />}
               {(c.key === "diffs" || c.key === "products") && <Facts list={c.key} draft={draft} setDraft={setDraft} can={admin} />}
               {c.key === "diffs" && admin && <SiteFacts look={look} setLook={setLook} listed={draft.diffs} full={draft.diffs.length >= FACT_LIMITS.perList} onAdd={(f) => setDraft((d) => ({ ...d, diffs: [...d.diffs, { id: null, key: newKey(), subject: "", title: f.text, detail: factSource(f).slice(0, FACT_LIMITS.detail) }] }))} />}
               {c.key === "docs" && <Documents draft={draft} setDraft={setDraft} can={admin} fileRef={fileRef} accept={docAccept} maxBytes={docMaxBytes} />}
@@ -504,9 +504,8 @@ function Images({ draft, set, can, from, facts }: { draft: BrandDraft; set: SetF
           <div className="flex flex-wrap gap-3">
             <Text label="Handle on the frame" value={draft.handle} onChange={(v) => set("handle", v)} can={can} placeholder={facts.foundHandle ?? "@yourhandle"} maxLength={60}
               hint={facts.foundHandle ? `Blank uses ${facts.foundHandle}, the handle your accounts share.` : "Blank uses the handle your connected accounts share."} />
-            <Text label="Website on the frame" value={draft.website} onChange={(v) => set("website", v)} can={can} placeholder={facts.foundWebsite ?? "www.example.com"} maxLength={200}
-              hint={facts.foundWebsite ? `Blank uses ${facts.foundWebsite}, your connected site.` : "Blank uses the connected website's address."} />
           </div>
+          <p className="m-0 text-2xs text-[var(--mute)]">{`The address on the frame is ${draft.website.trim() || facts.foundWebsite || "left out until Publisher knows your website"}. Change it under Company, Your website.`}</p>
           <label className="inline-flex items-center gap-2 text-xs min-h-11">
             <input type="checkbox" checked={draft.icons} onChange={(e) => pick && set("icons", e.target.checked)} disabled={!pick} className="w-5 h-5" />
             Show the icons of the connected networks
@@ -523,10 +522,15 @@ function Images({ draft, set, can, from, facts }: { draft: BrandDraft; set: SetF
 
 // ── Company ───────────────────────────────────────────────────────────────────
 
-function Company({ draft, saved, set, setDraft, can }: { draft: BrandDraft; saved: BrandDraft; set: SetField; setDraft: SetDraft; can: boolean }) {
+function Company({ draft, saved, set, setDraft, can, admin, found }: { draft: BrandDraft; saved: BrandDraft; set: SetField; setDraft: SetDraft; can: boolean; admin: boolean; found: string | null }) {
   const onHtml = useCallback((html: string) => setDraft((d) => ({ ...d, descriptionHtml: html, description: richTextToPlainText(html) })), [setDraft]);
+  const site = draft.website.trim() || found;
   return (
     <>
+      <div className="flex" data-your-website>
+        <Text label="Your website" value={draft.website} onChange={(v) => set("website", v)} can={admin} placeholder={found ?? "www.example.com"} maxLength={200}
+          hint={found ? `Blank uses ${found}, your connected site. Post pictures with a frame show it.` : "Publisher reads it to suggest the description below, find your figures and answer an article's questions. It changes nothing there. Post pictures with a frame show it."} />
+      </div>
       <div className={LABEL}>
         <span>What the company does, for whom, and what makes it different</span>
         {/* WYSIWYG, the one editor for the description. AiAssist finds the plain field by name and writes into it;
@@ -537,7 +541,8 @@ function Company({ draft, saved, set, setDraft, can }: { draft: BrandDraft; save
             placeholder="e.g. LSI Media is a digital agency helping nonprofits grow through content-led SEO…" />
         </div>
       </div>
-      {can && <AiAssist field="workspace.description" target="description" siblings={{ industry: "Industry", audience: "Primary audience" }} />}
+      {can && <AiAssist field="workspace.description" target="description" siblings={{ industry: "Industry", audience: "Primary audience" }} extra={{ "Your website": draft.website }}
+        label={site ? "Draft from your website" : "Draft with AI"} busyLabel={site ? "Reading your website…" : undefined} />}
       <div className="flex flex-wrap gap-3">
         <label className={`${LABEL} flex-1 basis-52`}>
           Industry

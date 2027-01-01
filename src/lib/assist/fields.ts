@@ -33,6 +33,8 @@ export type AssistField = {
    * cannot be drafted should say so and name the cheapest way to fix it.
    */
   groundingHint?: string;
+  /** Drafted from the company's own website too, when its address is known or typed (lib/site-says.ts). */
+  readsSite?: boolean;
 };
 
 export const ASSIST_FIELDS = {
@@ -70,12 +72,14 @@ export const ASSIST_FIELDS = {
   "workspace.description": {
     label: "Company description",
     instruction:
-      "Describe what this company does, for whom, and what problem it solves. Factual and specific; no taglines.",
+      "Describe what this company does, for whom, and what problem it solves. Factual and specific; no taglines. " +
+      "Leave out figures, prices, awards and customers' names: those are listed on their own.",
     maxWords: 80,
     context: ["workspace"],
+    readsSite: true,
     groundingHint:
-      "Type a rough sentence of your own and press this again — it will sharpen what you wrote. " +
-      "Or fill in Industry and Primary audience below first, and it will have something to work from.",
+      "Type your website's address above and press this again: Publisher reads the site and suggests the words. " +
+      "Or type a rough sentence of your own, and it will sharpen that.",
   },
 
   // ── Brand ─────────────────────────────────────────────────────────────────

@@ -18,18 +18,18 @@ export const within = <T,>(p: Promise<T>, ms: number): Promise<T> => {
   return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error("it took too long")), ms); })]).finally(() => clearTimeout(t));
 };
 
-/** The company's own website: the one it publishes to, else its Search Console property, else the address an admin typed on Brand. Never the last site audited, which can be anyone's. */
+/** The company's own website: the address an admin typed on Brand ("Your website"), else the one it publishes to, else its Search Console property. Never the last site audited, which can be anyone's. */
 export async function ownSite(workspaceId: string): Promise<string | null> {
   const wp = await db.wordPressConnection.findUnique({ where: { workspaceId }, select: { baseUrl: true } });
   const { getSetting } = await import("@/lib/settings");
-  const gsc = wp?.baseUrl ? "" : (await getSetting("gsc:site_url", workspaceId).catch(() => "")).trim();
-  const typed = wp?.baseUrl || gsc ? "" : (await getSetting(FRAME_WEBSITE_KEY, workspaceId).catch(() => "")).trim();
-  const raw = wp?.baseUrl || (gsc.startsWith("sc-domain:") ? `https://${gsc.slice("sc-domain:".length)}/` : gsc || (typed && `https://${typed.replace(/^https?:\/\//i, "")}/`));
+  const typed = (await getSetting(FRAME_WEBSITE_KEY, workspaceId).catch(() => "")).trim();
+  const gsc = typed || wp?.baseUrl ? "" : (await getSetting("gsc:site_url", workspaceId).catch(() => "")).trim();
+  const raw = (typed && `https://${typed.replace(/^https?:\/\//i, "")}/`) || wp?.baseUrl || (gsc.startsWith("sc-domain:") ? `https://${gsc.slice("sc-domain:".length)}/` : gsc);
   try { return new URL(raw).toString(); } catch { return null; }
 }
 
 /** The addresses that site is known to have: recorded or read from WordPress, the last audit's, else its sitemap's. */
-export async function knownPages(workspaceId: string, home: string): Promise<PageRow[]> {
+export async function knownPages(workspaceId: string, home: string, sitemapMs = SITEMAP_MS): Promise<PageRow[]> {
   const { crawlable, siteOf } = await import("@/lib/site-audit/crawl");
   const site = siteOf(home);
   const [recorded, audits] = await Promise.all([
@@ -40,7 +40,7 @@ export async function knownPages(workspaceId: string, home: string): Promise<Pag
   const audited = audit ? await db.siteAuditPage.findMany({ where: { auditId: audit.id, indexable: true }, select: { url: true, title: true }, take: 500 }) : [];
   const rows: PageRow[] = [{ url: home, title: null }, ...recorded, ...audited].filter((r) => crawlable(r.url, site));
   // ⚠ Recorded pages are mostly posts (WordPress's list, or our own articles), so the sitemap is read too: it has the rest, and it alone says which are posts.
-  return [...rows, ...(await sitemapPages(home, undefined, SITEMAP_MS, 1000)).map((r) => ({ ...r, title: null }))];
+  return [...rows, ...(await sitemapPages(home, undefined, sitemapMs, 1000)).map((r) => ({ ...r, title: null }))];
 }
 
 /** The addresses in a site's sitemap. What was read of a slow one within `ms` is used; `each` cuts every file of it. */
@@ -123,7 +123,7 @@ async function look(workspaceId: string, asks: Ask[]): Promise<{ looked: Looked;
   if (!sources.length) {
     return none(home
       ? "None of your website's pages could be read, and there is nothing of yours under Brand. Try again later, or add a document there."
-      : "Publisher doesn't know your website and has no document of yours. Type its address on Brand (Post images, Website on the frame), or add a document there.", { unread });
+      : "Publisher doesn't know your website and has no document of yours. Type its address on Brand (Company, Your website), or add a document there.", { unread });
   }
 
   const [{ llm, resolveUsableModel }, { quoteForPrompt, QUOTED_MATERIAL_RULE }] = await Promise.all([import("@/lib/llm"), import("@/lib/reach")]);

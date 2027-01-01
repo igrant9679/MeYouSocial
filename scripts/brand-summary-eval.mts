@@ -11,7 +11,7 @@
 const S = await import("../src/lib/brand-summary");
 const C = await import("../src/lib/brand-context-text");
 const {
-  BRAND_GROUPS, groupForHash, savedDraft, brandChanges, saveLine, draftProblems, savePayload, saveGroups, parseBrandSave, refusedFor,
+  BRAND_GROUPS, groupForHash, savedDraft, brandChanges, saveLine, draftProblems, savePayload, saveGroups, parseBrandSave, refusedFor, refusedWebsite,
   groupCards, readiness, promptFacts, promptDocs, writerBrief, pictureLine, endWithName, frameSampleHref, keptRows, quoted, newDocName,
   COLOUR_PROBLEM, EMPTY_FACT_PROBLEM, LONG_LIST_PROBLEM, FACT_LIMITS,
 } = S;
@@ -163,7 +163,7 @@ const MAX = 10 * 1024 * 1024;
 {
   const d = clone(saved); d.handle = "LSI Media"; d.website = "not a site";
   const p = draftProblems(saved, d, { maxDocBytes: MAX });
-  check("a handle with a space and a non-address are refused", p.length === 2 && p.every((x) => x.group === "images") && p[0].text.includes("“LSI Media”") && p[1].text.includes("www.example.com"), p);
+  check("a handle with a space and a non-address are refused", p.length === 2 && p[0].group === "images" && p[1].group === "company" && p[0].text.includes("“LSI Media”") && p[1].text.includes("www.example.com"), p);
   d.handle = "@LSIMedia"; d.website = "https://www.lsi.test/";
   check("a good handle and address pass", draftProblems(saved, d, { maxDocBytes: MAX }).length === 0);
 }
@@ -236,7 +236,7 @@ check("a non-object is refused", !parseBrandSave(42).ok && !parseBrandSave(null)
   const r = parseBrandSave({ fields: { handle: "two words" } });
   check("a bad handle is refused", !r.ok && r.group === "images" && r.error.includes("isn't a handle"), r);
   const w = parseBrandSave({ fields: { website: "nowhere" } });
-  check("a bad website is refused", !w.ok && w.group === "images" && w.error.includes("isn't a web address"), w);
+  check("a bad website is refused", !w.ok && w.group === "company" && w.error.includes("isn't a web address"), w);
 }
 {
   const r = parseBrandSave({ fields: { style: "junk", frame: "junk", footerCredit: "x".repeat(400), primaryColor: "  " } });
@@ -277,6 +277,8 @@ check("a new document with nothing in it is refused", !parseBrandSave({ newDoc: 
   const colours = parseBrandSave({ fields: { industry: "Media", primaryColor: "#000000" }, newDoc: { name: "", text: "t", file: false } });
   check("an editor may save the company", company.ok && refusedFor(company.save, false).length === 0);
   check("an editor may not save an admin's groups", colours.ok && eq(refusedFor(colours.save, false), ["colours", "docs"]));
+  const site = parseBrandSave({ fields: { website: "www.lsi.test" } });
+  check("⚠ the website is under Company, and an admin's: Publisher reads that site", site.ok && eq(saveGroups(site.save), ["company"]) && refusedWebsite(site.save, false) && !refusedWebsite(site.save, true) && company.ok && !refusedWebsite(company.save, false));
   check("an admin may save anything", colours.ok && refusedFor(colours.save, true).length === 0);
 }
 

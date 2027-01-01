@@ -11,7 +11,7 @@ import { FRAME_HANDLE_KEY, FRAME_ICONS_KEY, FRAME_KEY, FRAME_WEBSITE_KEY, cleanH
 import {
   BRAND_GROUPS,
   groupTitle,
-  refusedFor,
+  refusedFor, refusedWebsite,
   saveGroups,
   type BrandSave,
   type GroupKey,
@@ -51,6 +51,7 @@ export async function applyBrandSave(input: {
   if (refused.length) {
     return { error: `Only an admin can change ${refused.map((g) => groupTitle(g).toLowerCase()).join(", ")}. Your other changes were not saved either.`, group: refused[0] };
   }
+  if (refusedWebsite(save, isAdmin)) return { error: "Only an admin can change your website's address. Your other changes were not saved either.", group: "company" };
   const groups = saveGroups(save);
   if (!groups.length) return { ok: "There was nothing new to save.", anchor: null, warn: false };
 

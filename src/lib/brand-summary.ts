@@ -135,8 +135,9 @@ export const BRAND_FIELDS: ReadonlyArray<{ field: ScalarField; group: GroupKey; 
   { field: "style", group: "images", label: "Picture style", kind: "text", max: 20 },
   { field: "frame", group: "images", label: "Frame on the picture", kind: "text", max: 20 },
   { field: "handle", group: "images", label: "Handle on the frame", kind: "text", max: 60 },
-  { field: "website", group: "images", label: "Website on the frame", kind: "text", max: 200 },
   { field: "icons", group: "images", label: "Network icons on the frame", kind: "bool", max: 0 },
+  // ⚠ An admin's, though the group is an editor's too (`refusedWebsite`): Publisher reads this site, and post pictures show it.
+  { field: "website", group: "company", label: "Your website", kind: "text", max: 200 },
   { field: "descriptionHtml", group: "company", label: "What the company does", kind: "html", max: 40_000 },
   { field: "industry", group: "company", label: "Industry", kind: "text", max: 200 },
   { field: "audience", group: "company", label: "Who it is for", kind: "text", max: 300 },
@@ -303,7 +304,7 @@ export function draftProblems(saved: BrandDraft, draft: BrandDraft, opts: { maxD
     if (changed(f) && t(draft[f]) && !isHex(draft[f])) out.push({ group: "colours", text: COLOUR_PROBLEM });
   }
   if (changed("handle") && t(draft.handle) && !cleanHandle(draft.handle)) out.push({ group: "images", text: handleProblem(draft.handle) });
-  if (changed("website") && t(draft.website) && !websiteLabel(draft.website)) out.push({ group: "images", text: websiteProblem(draft.website) });
+  if (changed("website") && t(draft.website) && !websiteLabel(draft.website)) out.push({ group: "company", text: websiteProblem(draft.website) });
   for (const k of ["diffs", "products"] as const) {
     if (draft[k].some((f) => !t(f.title))) out.push({ group: k, text: EMPTY_FACT_PROBLEM });
     if (draft[k].length > FACT_LIMITS.perList) out.push({ group: k, text: LONG_LIST_PROBLEM });
@@ -465,6 +466,9 @@ export function parseBrandSave(raw: unknown): ParsedSave {
 }
 
 /** The admin-only groups a save touches: refused whole for an editor, never half-written. */
+/** The one field of Company that only an admin may change. */
+export const refusedWebsite = (save: BrandSave, isAdmin: boolean): boolean => !isAdmin && "website" in save.fields;
+
 export function refusedFor(save: BrandSave, isAdmin: boolean): GroupKey[] {
   return isAdmin ? [] : saveGroups(save).filter(groupAdminOnly);
 }

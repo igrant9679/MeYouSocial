@@ -72,7 +72,7 @@ export async function lookOnWebsite(workspaceId: string, only: string | null, de
   for (const p of posts) {
     const replaces = p.refreshStartedAt ? p.publishedUrl : null;
     if (!replaces && !home) {
-      out.lines.set(p.id, "Publisher doesn't know your website, so it can't look. Type its address on Brand, under Post images (Website on the frame), and save.");
+      out.lines.set(p.id, "Publisher doesn't know your website, so it can't look. Type its address on Brand, under Company (Your website), and save.");
       continue;
     }
     const taken = others.filter((o) => o.id !== p.id).map((o) => o.url);

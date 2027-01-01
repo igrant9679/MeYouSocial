@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-your-website",
+    date: "2026-12-31",
+    title: "Publisher can describe your company from its website",
+    body: "Type your address under Brand, Company and press Draft from your website. Publisher reads a few of your pages and suggests what to say about the company; nothing is filled in until you press Use it. It also finds your figures better now: on sites that keep blog posts beside their pages, it used to read the posts.",
+    href: "/brand#company",
+    cta: "Open Brand",
+  },
+  {
     id: "2026-12-31-article-day",
     date: "2026-12-31",
     title: "An article's day, when a person puts it on the website",

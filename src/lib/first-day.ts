@@ -37,7 +37,7 @@ export function firstDaySteps(f: FirstDayFacts): FirstDayStep[] {
   const steps: FirstDayStep[] = [
     {
       id: "company", title: "Say what your company does", done: f.described, optional: false, href: "/brand#company", cta: "Open Brand",
-      why: "Everything Publisher writes for you starts from this. A few sentences are enough.",
+      why: "Everything Publisher writes for you starts from this. Type your website's address there and Publisher reads it and suggests the words.",
     },
     {
       id: "account", title: "Connect a social account", done: f.accounts > 0, optional: false, href: "/admin/connections", cta: "Connect an account",

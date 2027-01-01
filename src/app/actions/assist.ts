@@ -7,6 +7,9 @@ import { db } from "@/lib/db";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
 import { ASSIST_FIELDS, isAssistField, type AssistField } from "@/lib/assist/fields";
+import { aiStop } from "@/lib/press-says";
+import { quoteForPrompt, QUOTED_MATERIAL_RULE } from "@/lib/reach/core";
+import { siteSays, type SiteSays } from "@/lib/site-says";
 
 /**
  * Drafts prose for one registered field.
@@ -22,7 +25,7 @@ import { ASSIST_FIELDS, isAssistField, type AssistField } from "@/lib/assist/fie
  */
 
 export type AssistResult =
-  | { ok: true; text: string; provider: string; mock: boolean; thin: boolean; /** What it states that nobody gave it. */ adds: string[] }
+  | { ok: true; text: string; provider: string; mock: boolean; thin: boolean; /** What it states that nobody gave it. */ adds: string[]; /** The company's own pages it was written from, in a sentence. */ from: string | null }
   | { ok: false; error: string };
 
 export async function draftFieldAction(input: {
@@ -128,11 +131,24 @@ export async function draftFieldAction(input: {
   // in both count and length so a crafted form post can't inflate the prompt.
   for (const [k, v] of Object.entries(input.siblings ?? {}).slice(0, 8)) {
     const value = String(v ?? "").trim().slice(0, 500);
-    if (value) { facts.push(`${k.slice(0, 60)}: ${value}`); grounding++; }
+    // An address says nothing about the company; what stands there does, below.
+    if (value && k !== "Your website") { facts.push(`${k.slice(0, 60)}: ${value}`); grounding++; }
   }
 
   const guidance = String(input.guidance ?? "").trim().slice(0, 500);
   if (guidance) grounding++;
+
+  // The company's own website says what it does, which nobody should have to type again. Its address may be typed and not saved yet.
+  let says: SiteSays | null = null;
+  if (spec.readsSite) {
+    const stop = await aiStop(workspace.id);
+    if (stop) return { ok: false, error: stop };
+    says = await siteSays(workspace.id, input.siblings?.["Your website"]);
+    if (says?.pages.length) grounding += 2;
+    else if (says && grounding === 0 && !current) {
+      return { ok: false, error: `None of the pages of ${says.site} could be read. Check the address, or type a rough sentence of your own and press this again.` };
+    }
+  }
 
   // ⚠ Refuse rather than draft from nothing. The user's OWN text counts as
   // grounding — "improve what I wrote" works with no other context at all — so
@@ -166,10 +182,12 @@ export async function draftFieldAction(input: {
     "You draft a single form field for a content platform. " +
     "Return ONLY the field's text — no preamble, no explanation, no quotation marks around it, no markdown headings. " +
     "⚠ Never invent facts. If a specific (a number, a date, a credential, a customer name) is not given above, leave it out rather than inventing a plausible one — " +
-    "this text goes into a real company's brand configuration and a fabricated detail will be believed.";
+    "this text goes into a real company's brand configuration and a fabricated detail will be believed." +
+    (says?.pages.length ? ` ${QUOTED_MATERIAL_RULE}` : "");
 
   const prompt = [
     facts.length ? `Context:\n${facts.join("\n")}` : "Context: none supplied.",
+    says?.pages.length ? `The company's own website, which says best what it does:\n${says.pages.map((p) => quoteForPrompt(p.url, p.text, 4_000)).join("\n")}` : "",
     motifs ? `Tone:\n${motifs}` : "",
     guardrails ?? "",
     `Field: ${spec.label}`,
@@ -212,7 +230,7 @@ export async function draftFieldAction(input: {
     // ⚠ A made-up figure accepted into Brand is worse than one in a post: from then on it counts as what the company says
     // about itself, and every later check lets it through. So it's named before anyone presses Use it.
     const adds = claimsOf(text, [...facts, current, guidance].join("\n"), await companyFacts(workspace.id));
-    return { ok: true, text, provider, mock: provider === "mock", thin: grounding <= 1, adds };
+    return { ok: true, text, provider, mock: provider === "mock", thin: grounding <= 1, adds, from: says?.pages.length ? `Written from ${says.pages.length === 1 ? "one page" : `${says.pages.length} pages`} of ${says.site}.` : null };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : "Generation failed." };
   }
