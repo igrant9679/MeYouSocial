@@ -2,7 +2,6 @@ import { ExternalLink, Search } from "lucide-react";
 import { findSourceAction, verifyCitationAction } from "@/app/actions/blog";
 import { SubmitButton } from "@/components/SubmitButton";
 import { foundLine, readFound, VERDICT_WORDS } from "@/lib/find-source";
-import { formatDay } from "@/lib/zoned-dates";
 
 /**
  * Find a source for one claim (lib/find-source.ts): the button, and under it what the last look found, each page with
@@ -34,7 +33,7 @@ export function SourceFinder({ id, found: json, stayBack, usedBack }: { id: stri
                   <span className="px-1.5 py-0.5 rounded-full font-semibold" style={{ background: `var(--${v.hue}-soft)`, color: `var(--${v.hue}-on)` }}>{v.label}</span>
                   <a href={c.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline inline-flex items-center gap-1 min-w-0 break-words">{c.title} <ExternalLink className="w-3 h-3 shrink-0" aria-hidden /></a>
                 </div>
-                <span className="text-2xs text-[var(--mute)]">{c.site}{c.published ? ` · published ${formatDay(new Date(`${c.published}T12:00:00Z`), "UTC")}` : ""}</span>
+                <span className="text-2xs text-[var(--mute)]">{c.site}</span>
                 <blockquote className="m-0 pl-2.5 border-l-2 border-[var(--line-2)] leading-relaxed break-words">“{c.passage}”</blockquote>
                 {c.why && <span className="text-[var(--mute)]">{c.why}</span>}
                 {c.verdict !== "contradicts" && (
