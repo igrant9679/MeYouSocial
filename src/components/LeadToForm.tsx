@@ -9,10 +9,12 @@ type Row = { id: string; name: string; url: string; gone: boolean };
 const FIELD = "flex-1 basis-64 min-w-0 text-xs";
 
 /** Settings → Automation → Where posts lead. Every box is state, so a refused save and a suggestion never lose what was typed. */
-export function LeadToForm({ on, x, page, pageGone, topics, xAccount, prices }: {
+export function LeadToForm({ on, x, page, pageGone, topics, xAccount, prices, reach }: {
   on: boolean; x: boolean; page: string; pageGone: boolean; topics: Row[];
   /** An X account is connected. */
   xAccount: boolean; prices: { plain: string; link: string };
+  /** Which accounts carry it, without the X box ticked and with it. */
+  reach: { plain: { text: string; none: boolean }; withX: { text: string; none: boolean } };
 }) {
   const [refused, save, saving] = useActionState(saveLeadToAction, null);
   const [isOn, setOn] = useState(on);
@@ -38,6 +40,7 @@ export function LeadToForm({ on, x, page, pageGone, topics, xAccount, prices }: 
         setUrls((u) => ({ ...u, ...Object.fromEntries(fill.filter((t) => !u[t.id]?.trim()).map((t) => [t.id, r.topics[t.id]])) }));
         setRest((v) => (v.trim() ? v : r.home!));
         setGuessed(new Set(fill.map((t) => t.id)));
+        if (r.pages.length < 2) return setLine(`Only the home page of ${r.site} could be read, so there is nothing to suggest for the Topics. Type their pages here.`);
         setLine(`${r.pages.length} ${r.pages.length === 1 ? "page" : "pages"} found on ${r.site}. ${fill.length ? `${fill.length === 1 ? "One Topic" : `${fill.length} Topics`} got a page that seems to fit: check ${fill.length === 1 ? "it" : "each one"}, then save.` : "None seems made for a Topic without one: pick or type theirs, or leave them empty."}`);
       }
     } catch {
@@ -47,6 +50,7 @@ export function LeadToForm({ on, x, page, pageGone, topics, xAccount, prices }: 
     }
   };
 
+  const carries = onX ? reach.withX : reach.plain;
   const set = Object.values(urls).filter((u) => u.trim()).length;
   return (
     // Not `action={save}`: React resets a form after its action, and a refused save must leave every box and tick as it was.
@@ -80,6 +84,7 @@ export function LeadToForm({ on, x, page, pageGone, topics, xAccount, prices }: 
         <input type="checkbox" name="x" checked={onX} onChange={(e) => setOnX(e.target.checked)} className="mt-0.5" />
         <span><b>On X too.</b> {`X charges more for a post with a link: ${prices.link} each instead of ${prices.plain}, taken from your Zernio balance.${xAccount ? "" : " No X account is connected here."}`}</span>
       </label>
+      <p className="text-xs m-0" style={{ color: carries.none ? "var(--amber-on)" : "var(--mute)" }} data-lead-reach>{carries.text}</p>
       {refused && <p className="text-xs m-0" style={{ color: "var(--rose-on)" }} role="alert" data-lead-refused>{refused}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="btn sm" disabled={saving} aria-busy={saving}>{saving ? "Opening the pages…" : "Save"}</button>

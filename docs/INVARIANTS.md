@@ -7537,3 +7537,6 @@ and `lead-to-data.ts`; the setting is `social:lead_to`, set on Settings → Auto
   for the card, and it clears itself when the page is back. No answer isn't held against a page, and none of it stops a post.
 - **`withinRules` takes `targets` as a function of the text**: a leg's own version holds the post's words, so after a rewrite the legs
   are made again, and the stored `brandCheck` key fits the stored post. With fixed legs every such post was read a second time.
+- ⚠ **Turning it off always works.** A page already saved in its box is kept, marked gone, and never refuses the save; only a NEW address must open.
+- **A paused Topic keeps its page** and isn't counted (`leadLine` takes the ids of the active ones); a deleted or merged one's goes at the next save.
+- **The card says which of the workspace's own accounts carry the link** (`reachLine`), amber when none do.

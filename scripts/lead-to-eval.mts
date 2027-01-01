@@ -1,6 +1,6 @@
 /** Where the engine's posts lead (src/lib/social/lead-to.ts). Pure: `npm run eval:lead-to`. */
 import { readFileSync } from "node:fs";
-import { leadComment, leadLine, leadPlace, pageAddress, pageName, pagesInTurn, readLeadTo, suggestLeads, withLead, type LeadPage, type LeadTo } from "../src/lib/social/lead-to";
+import { leadComment, leadLine, leadPlace, pageAddress, pageName, pagesInTurn, reachLine, readLeadTo, suggestLeads, withLead, type LeadPage, type LeadTo } from "../src/lib/social/lead-to";
 import { firstLinkIn, readTargetOptions, splitLinks } from "../src/lib/social/platform-options";
 import { applyUtm, UTM_DEFAULTS } from "../src/lib/social/utm-apply";
 import { postLength } from "../src/lib/social/text-length";
@@ -71,8 +71,11 @@ check("a generic word alone is no fit", named("Employee recognition software", [
 check("a page's title counts too", named("Award reviews", [], [...rows, { url: "https://example.com/p/17", title: "Review awards in one place" }]) === "https://example.com/p/17");
 
 // ── What it says ──
-check("the line", leadLine({ ...to, on: false }, 4) === "No link" && leadLine(to, 4) === "A page for 1 Topic, the rest to example.com" && leadLine({ ...to, topics: {} }, 4) === "All to example.com" && leadLine(to, 1) === "A page for every Topic", [leadLine(to, 4), leadLine(to, 1)]);
-check("a page that is gone is said", leadLine({ ...to, page: { ...home, gone: "2027-01-01" } }, 4).endsWith("One page is gone"));
+const FOUR = ["t1", "t2", "t3", "t4"];
+check("the line", leadLine({ ...to, on: false }, FOUR) === "No link" && leadLine(to, FOUR) === "A page for 1 Topic, the rest to example.com" && leadLine({ ...to, topics: {} }, FOUR) === "All to example.com" && leadLine(to, ["t1"]) === "A page for every Topic", [leadLine(to, FOUR), leadLine(to, ["t1"])]);
+check("a paused Topic's page isn't counted", leadLine({ ...to, topics: { t1: rye, t9: { ...rye, gone: "2027-01-01" } } }, FOUR) === "A page for 1 Topic, the rest to example.com" && leadLine({ ...to, topics: { t9: rye } }, FOUR) === "All to example.com");
+check("which accounts carry it", reachLine(["linkedin", "facebook", "facebook", "instagram"], false).text === "Of your accounts, LinkedIn and Facebook will carry it. Instagram won't." && /^All your accounts.*X/.test(reachLine(["twitter"], true).text) && reachLine(["twitter"], false).none && reachLine([], true).none && !reachLine(["threads"], false).none, [reachLine(["linkedin", "facebook", "facebook", "instagram"], false), reachLine(["twitter"], true)]);
+check("a page that is gone is said", leadLine({ ...to, page: { ...home, gone: "2027-01-01" } }, FOUR).endsWith("One page is gone"));
 
 // ── Wired in ──
 check("both writers put it on, and the rules are read with it", ["drafting", "autogen"].every((f) => { const s = src(`lib/social/${f}.ts`); return s.includes("leadFor(") && s.includes("targets: legs,") && s.includes("create: legs(text),"); }));

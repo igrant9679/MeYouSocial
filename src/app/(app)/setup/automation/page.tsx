@@ -5,7 +5,7 @@ import { HeldNote } from "@/components/HeldNote";
 import { formatZonedMoment, zoneLabel } from "@/lib/zoned-dates";
 import { readHeartbeat, heartbeatNote, isSilent } from "@/lib/engine-heartbeat";
 import { LeadToForm } from "@/components/LeadToForm";
-import { LEAD_TO_KEY, X_POST_PRICE, leadLine, readLeadTo } from "@/lib/social/lead-to";
+import { LEAD_TO_KEY, X_POST_PRICE, leadLine, reachLine, readLeadTo } from "@/lib/social/lead-to";
 import { requestNow } from "@/lib/request-time";
 import Link from "next/link";
 import { Bot, Link2, OctagonPause, Play, Search, Sparkles } from "lucide-react";
@@ -15,6 +15,8 @@ import { GOVERNED_FUNCTIONS, FUNCTION_LABELS, MODES, getModes, isPauseSwitchOn }
 import { SubmitButton } from "@/components/SubmitButton";
 import { Banner } from "@/components/SocialPostCard";
 import { runAutopilotNowAction, setFunctionModeAction, toggleGlobalPauseAction, unscheduleAllSocialAction, saveWeeklyArticleTargetAction, toggleAutoSeoAction, toggleFullAutonomyAction } from "@/app/actions/blog-governance";
+import { PICKABLE } from "@/lib/social/account-shares";
+import { engineTargets } from "@/lib/social/picture-networks";
 import { ARTICLE_SHARE_KEY, AUTO_SHARE_WINDOW_DAYS, SHARE_MODES, parseShareMode, shareModeLabel } from "@/lib/social/article-share-options";
 import { saveSocialWorkflowSettingsAction } from "@/app/actions/social-workflow";
 import { pauseSocialQueueAction, resumeSocialQueueAction } from "@/app/actions/social-queue-pause";
@@ -48,7 +50,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const { workspace, membership } = await requireMembership();
   const { ok, err, confirmUnschedule } = await searchParams;
   const admin = canAdmin(membership.role);
-  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi, lead, topics, xAccounts] = await Promise.all([
+  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi, lead, topics, engineAccounts] = await Promise.all([
     getModes(workspace.id),
     isPauseSwitchOn(workspace.id),
     db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: { in: ["autopilot.cycle", "autopilot.manual_run"] } }, orderBy: { createdAt: "desc" } }),
@@ -72,7 +74,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     getSetting(MADE_WITH_AI_KEY, workspace.id).catch(() => "").then(readMadeWithAi),
     getSetting(LEAD_TO_KEY, workspace.id).catch(() => "").then(readLeadTo),
     db.topic.findMany({ where: { workspaceId: workspace.id, status: "active" }, orderBy: [{ priority: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
-    db.zernioAccount.count({ where: { workspaceId: workspace.id, status: "connected", platform: "twitter" } }),
+    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected", ...PICKABLE }, select: { platform: true } }).then((a) => engineTargets(a, true).map((x) => x.platform)),
   ]);
   // Roadmap step 3a: the publish day's hours, the unset default spelled out (08:00–17:00 with a day, any time without).
   const publishHoursChoice = hoursChoice(hoursRaw, /^[0-6]$/.test(publishDay));
@@ -104,7 +106,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const held = await groupsHeld(workspace.id);
   const note = (key: string, fmt?: (v: string | null) => string) => held.has(groupOfKey(key)!) ? null : <DialNote change={dialChanges.get(key)} timeZone={queue.timeZone} fmt={fmt} />;
   // The history cuts a long value, and half a list of pages reads as none.
-  const leadWas = (v: string | null) => { if (v?.endsWith("…")) return "other pages"; const l = leadLine(readLeadTo(v), topics.length); return l.charAt(0).toLowerCase() + l.slice(1); };
+  const leadWas = (v: string | null) => { if (v?.endsWith("…")) return "other pages"; const l = leadLine(readLeadTo(v), topics.map((t) => t.id)); return l.charAt(0).toLowerCase() + l.slice(1); };
   const nextSweepAt = heartbeat ? nextSweepFrom(new Date(heartbeat.at), intervalMin, requestNow()) : null;
   const nextFreeLabel = queue.free[0] ? formatInZone(queue.free[0].at, queue.timeZone) : null;
 
@@ -423,7 +425,8 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
             key={dialChanges.get(LEAD_TO_KEY)?.at?.toString() ?? "unset"}
             on={lead.on} x={lead.x} page={lead.page?.url ?? ""} pageGone={Boolean(lead.page?.gone)}
             topics={topics.map((t) => ({ id: t.id, name: t.name, url: lead.topics[t.id]?.url ?? "", gone: Boolean(lead.topics[t.id]?.gone) }))}
-            xAccount={xAccounts > 0} prices={X_POST_PRICE}
+            xAccount={engineAccounts.includes("twitter")} prices={X_POST_PRICE}
+            reach={{ plain: reachLine(engineAccounts, false), withX: reachLine(engineAccounts, true) }}
           />
           {note(LEAD_TO_KEY, leadWas)}
         </div>

@@ -19,7 +19,7 @@ export async function saveLeadToAction(_was: string | null, formData: FormData):
   if (!r.ok) return r.message;
   revalidatePath("/setup", "layout");
   revalidatePath("/social", "layout");
-  const count = await db.topic.count({ where: { workspaceId: workspace.id, status: "active" } });
-  const line = leadLine(r.to, count);
+  const active = await db.topic.findMany({ where: { workspaceId: workspace.id, status: "active" }, select: { id: true } });
+  const line = leadLine(r.to, active.map((t) => t.id));
   pressSays(LEAD_TO_CARD, "ok", r.to.on ? `From now on the posts the engine writes lead to your website: ${line.charAt(0).toLowerCase()}${line.slice(1)}. Posts already written stay as they are.` : "Saved. The posts the engine writes carry no link of their own.");
 }

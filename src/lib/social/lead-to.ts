@@ -128,11 +128,24 @@ export function suggestLeads(topics: TopicWords[], rows: PageRow[], own: Set<str
 }
 const depth = (url: string) => new URL(url).pathname.split("/").filter(Boolean).length;
 
-/** What the card and the Settings row say it is set to. */
-export function leadLine(to: LeadTo, topics: number): string {
+const listed = (names: string[]) => new Intl.ListFormat("en").format(names);
+
+/** Which of the workspace's own accounts will carry the link, said on the card. `none` = the setting would do nothing here. */
+export function reachLine(providers: string[], x: boolean): { text: string; none: boolean } {
+  const name = (p: string) => networkFor(p)?.label ?? p;
+  const all = [...new Set(providers.map((p) => p.trim().toLowerCase()))];
+  const yes = all.filter((p) => leadPlace(p, x)).map(name), no = all.filter((p) => !leadPlace(p, x)).map(name);
+  if (!all.length) return { text: "No account the engine posts to is connected yet.", none: true };
+  if (!yes.length) return { text: `None of your accounts can carry it: ${listed(no)}.`, none: true };
+  return { text: no.length ? `Of your accounts, ${listed(yes)} will carry it. ${listed(no)} won't.` : `All your accounts will carry it: ${listed(yes)}.`, none: false };
+}
+
+/** What the card and the Settings row say it is set to. `active` = the ids of the Topics in use: a paused one's page is kept and not counted. */
+export function leadLine(to: LeadTo, active: string[]): string {
   if (!to.on) return "No link";
-  const own = Object.keys(to.topics).length;
-  const gone = [to.page, ...Object.values(to.topics)].filter((p) => p?.gone).length;
+  const topics = active.length, mine = active.flatMap((id) => to.topics[id] ?? []);
+  const own = mine.length;
+  const gone = [to.page, ...mine].filter((p) => p?.gone).length;
   const line = own ? `${own === topics ? "A page for every Topic" : `A page for ${own} ${own === 1 ? "Topic" : "Topics"}`}${to.page ? `${own === topics ? "" : `, the rest to ${pageLabel(to.page.url)}`}` : ""}` : to.page ? `All to ${pageLabel(to.page.url)}` : "No page named";
   return gone ? `${line}. ${gone === 1 ? "One page is gone" : `${gone} pages are gone`}` : line;
 }

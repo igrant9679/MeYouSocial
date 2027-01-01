@@ -46,11 +46,16 @@ async function openPage(url: string, deps: CrawlDeps): Promise<{ page: LeadPage 
 
 export type LeadForm = { on: boolean; x: boolean; page: string; topics: Record<string, string> };
 
-/** Save what an admin named. All or nothing: every new address is opened first, and one that can't be used changes nothing. */
+/**
+ * Save what an admin named. All or nothing: every new address is opened first, and one that can't be used changes nothing.
+ * ⚠ A page that was already saved in that box never refuses a save, even when it is gone: somebody must always be able to turn this off.
+ */
 export async function saveLeadTo(workspaceId: string, form: LeadForm, deps: CrawlDeps = liveDeps()): Promise<{ ok: true; to: LeadTo } | { ok: false; message: string }> {
   const was = await leadTo(workspaceId);
   const known = new Map([was.page, ...Object.values(was.topics)].flatMap((p) => (p && !p.gone ? [[p.url, p] as const] : [])));
   const active = await topicsOf(workspaceId);
+  // A paused Topic has no box on the form: its page waits for it. A deleted or merged one's goes.
+  const away = (await db.topic.findMany({ where: { workspaceId, status: { not: "active" }, id: { in: Object.keys(was.topics) } }, select: { id: true } })).map((t) => [t.id, was.topics[t.id]] as const);
   const typed: { topic: string | null; raw: string; where: string }[] = [
     { topic: null, raw: form.page, where: "the page for every other post" },
     ...active.map((t) => ({ topic: t.id, raw: form.topics[t.id] ?? "", where: `the Topic “${t.name}”` })),
@@ -61,15 +66,17 @@ export async function saveLeadTo(workspaceId: string, form: LeadForm, deps: Craw
   if (form.on && !named.length) return { ok: false, message: "Name at least one page for the posts to lead to, or leave the link off. Nothing was changed." };
   const fresh = [...new Set(named.map((t) => t.url!))].filter((u) => !known.has(u));
   for (let i = 0; i < fresh.length; i += 6) {
-    for (const r of await Promise.all(fresh.slice(i, i + 6).map((u) => openPage(u, deps)))) {
-      if ("problem" in r) return { ok: false, message: `${r.problem} Nothing was changed.` };
-      known.set(r.page.url, r.page);
+    for (const [u, r] of await Promise.all(fresh.slice(i, i + 6).map(async (u) => [u, await openPage(u, deps)] as const))) {
+      if ("page" in r) { known.set(u, r.page); continue; }
+      const old = named.filter((t) => t.url === u).map((t) => (t.topic ? was.topics[t.topic] : was.page));
+      if (!old.every((p) => p?.url === u)) return { ok: false, message: `${r.problem} Nothing was changed.` };
+      known.set(u, old[0]!);
     }
   }
   const rest = named.find((t) => !t.topic);
   const to: LeadTo = {
     on: form.on, x: form.x, page: rest ? known.get(rest.url!)! : null,
-    topics: Object.fromEntries(named.flatMap((t) => (t.topic ? [[t.topic, known.get(t.url!)!]] : []))),
+    topics: Object.fromEntries([...away, ...named.flatMap((t) => (t.topic ? [[t.topic, known.get(t.url!)!] as const] : []))]),
   };
   const empty = JSON.stringify(to) === JSON.stringify(NO_LEAD);
   await setWorkspaceSetting(workspaceId, LEAD_TO_KEY, empty ? "" : JSON.stringify(to));

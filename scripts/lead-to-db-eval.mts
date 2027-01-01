@@ -92,7 +92,16 @@ try {
   invalidateSettingsCache();
   check("and it is kept as gone, for Settings", !!(await leadTo(ws.id)).topics[bread.id].gone && !(await leadPages(ws.id)).some((p) => p.url.endsWith("/rye")));
   const again = await pages(`${U}/`, { [bread.id]: `${U}/rye` });
-  check("saving it again opens it again", !again.ok && /404/.test(again.message), again);
+  check("saving it again opens it again and keeps it as gone: a page that went away never blocks a save", again.ok && !!again.to.topics[bread.id].gone && opened.at(-1) === `${U}/rye`, again);
+  const offNow = await pages(`${U}/`, { [bread.id]: `${U}/rye` }, false);
+  check("so the link can be turned off while a page is gone", offNow.ok && !offNow.to.on);
+  const spread = await pages(`${U}/`, { [bread.id]: `${U}/rye`, [cake.id]: `${U}/rye` });
+  check("but a gone page is refused for another Topic", !spread.ok && /404/.test(spread.message) && !(await leadTo(ws.id)).on, spread);
+  await db.topic.update({ where: { id: bread.id }, data: { status: "paused" } });
+  const paused = await pages(`${U}/`, {});
+  check("a paused Topic's page waits for it", paused.ok && paused.to.topics[bread.id]?.url === `${U}/rye`, paused);
+  await db.topic.update({ where: { id: bread.id }, data: { status: "active" } });
+  await pages(`${U}/`, { [bread.id]: `${U}/rye` });
   site.set(`${U}/`, { status: 404 });
   const bare = await draft("All gone");
   check("both gone: the post still goes, without a link", !!bare.post && bare.post.targets.every((t) => !t.firstComment), bare.r);
