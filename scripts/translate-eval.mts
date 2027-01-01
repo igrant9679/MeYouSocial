@@ -92,7 +92,7 @@ for (const f of ["src/app/actions/blog-craft.ts", "src/lib/blog-seo.ts", "src/li
 }
 const optimize = readFileSync("src/app/actions/blog-optimize.ts", "utf8");
 check("…and so do the FAQ and the takeaways, their headings too", (optimize.match(/language: post\.language,/g) ?? []).length === 2 && (optimize.match(/post\.language \?\? articleLanguage\(/g) ?? []).length === 2);
-check("…and the post for an article", (readFileSync("src/lib/social/drafting.ts", "utf8").match(/language: idea\.sourceBlogPost\?\.language,/g) ?? []).length === 2);
+check("…and the post for an article, its longer text too", (readFileSync("src/lib/social/drafting.ts", "utf8").match(/language: idea\.sourceBlogPost\?\.language,/g) ?? []).length === 3);
 
 // ── It waits for a person ──
 check("the new article is made in drafting, and nowhere else", (readFileSync("src/lib/translate-article.ts", "utf8").match(/status: "/g) ?? []).length === 1 && readFileSync("src/lib/translate-article.ts", "utf8").includes('status: "drafting"'));

@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-longer-posts",
+    date: "2027-01-01",
+    title: "Longer posts where people read them",
+    body: "The engine can write a fuller text for LinkedIn, Facebook or Instagram, instead of sending them the short one that has to fit X. Same point, same facts, same checks, and you see it in the preview. It's off until an admin ticks a network.",
+    href: "/setup/automation#longer-posts",
+    cta: "Choose the networks",
+    admin: true,
+  },
+  {
     id: "2027-01-01-posts-lead-to",
     date: "2027-01-01",
     title: "The engine's posts can lead to your website",

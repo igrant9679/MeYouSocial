@@ -5,10 +5,12 @@ import { HeldNote } from "@/components/HeldNote";
 import { formatZonedMoment, zoneLabel } from "@/lib/zoned-dates";
 import { readHeartbeat, heartbeatNote, isSilent } from "@/lib/engine-heartbeat";
 import { LeadToForm } from "@/components/LeadToForm";
+import { saveFullerAction } from "@/app/actions/fuller";
+import { FULLER_KEY, FULLER_NETWORKS, fullerLine, readFuller } from "@/lib/social/fuller";
 import { LEAD_TO_KEY, X_POST_PRICE, leadLine, reachLine, readLeadTo } from "@/lib/social/lead-to";
 import { requestNow } from "@/lib/request-time";
 import Link from "next/link";
-import { Bot, Link2, OctagonPause, Play, Search, Sparkles } from "lucide-react";
+import { AlignLeft, Bot, Link2, OctagonPause, Play, Search, Sparkles } from "lucide-react";
 import { requireMembership, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { GOVERNED_FUNCTIONS, FUNCTION_LABELS, MODES, getModes, isPauseSwitchOn } from "@/lib/governance";
@@ -50,7 +52,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const { workspace, membership } = await requireMembership();
   const { ok, err, confirmUnschedule } = await searchParams;
   const admin = canAdmin(membership.role);
-  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi, lead, topics, engineAccounts] = await Promise.all([
+  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi, lead, topics, engineAccounts, fuller] = await Promise.all([
     getModes(workspace.id),
     isPauseSwitchOn(workspace.id),
     db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: { in: ["autopilot.cycle", "autopilot.manual_run"] } }, orderBy: { createdAt: "desc" } }),
@@ -75,6 +77,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     getSetting(LEAD_TO_KEY, workspace.id).catch(() => "").then(readLeadTo),
     db.topic.findMany({ where: { workspaceId: workspace.id, status: "active" }, orderBy: [{ priority: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
     db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected", ...PICKABLE }, select: { platform: true } }).then((a) => engineTargets(a, true).map((x) => x.platform)),
+    getSetting(FULLER_KEY, workspace.id).catch(() => "").then(readFuller),
   ]);
   // Roadmap step 3a: the publish day's hours, the unset default spelled out (08:00–17:00 with a day, any time without).
   const publishHoursChoice = hoursChoice(hoursRaw, /^[0-6]$/.test(publishDay));
@@ -96,7 +99,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     // E-ENG-04: the week's cycles, newest first.
     db.engineCycle.findMany({ where: { workspaceId: workspace.id, at: { gte: new Date(requestNow() - KEEP_DAYS * 86_400_000) } }, orderBy: { at: "desc" }, take: 3000, select: { at: true, skipped: true, budgetReached: true, activity: true, failed: true, report: true } }).catch(() => []),
     // E-SET-05: who last changed each dial here, and from what.
-    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY, LEAD_TO_KEY]).catch(() => new Map()),
+    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY, LEAD_TO_KEY, FULLER_KEY]).catch(() => new Map()),
     lastModeChanges(workspace.id).catch(() => new Map()),
   ]);
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -429,6 +432,28 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
             reach={{ plain: reachLine(engineAccounts, false), withX: reachLine(engineAccounts, true) }}
           />
           {note(LEAD_TO_KEY, leadWas)}
+        </div>
+      )}
+
+      {/* Longer posts (2027-01-01): which networks get a fuller text than the one that has to fit X. */}
+      {admin && (
+        <div id="longer-posts" className="card mb-4 scroll-mt-28" data-longer-posts={fuller.join(",")}>
+          <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><AlignLeft className="w-4 h-4" style={{ color: "var(--violet-on)" }} /> Longer posts</h2>
+          <p className="text-xs text-[var(--mute)] mb-3 max-w-prose">
+            {`The engine writes one short text, up to 240 characters so that it fits X, and sends it to every network. Tick a network and it gets its own text instead: the same point carried further, in 600 to 1,100 characters, from the same facts and with the same checks. You see it in the post's preview and on Approvals. If it doesn't pass, the short text goes out there too. Each longer text takes one or two more AI calls.`}
+          </p>
+          <form action={saveFullerAction} className="flex flex-col gap-3" key={`fuller:${fuller.join(",")}`}>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {FULLER_NETWORKS.map((n) => (
+                <label key={n} className="inline-flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" name="network" value={n} defaultChecked={fuller.includes(n)} />
+                  <span>{fullerLine([n])}{engineAccounts.includes(n) ? null : <span className="text-xs text-[var(--mute)]"> (no account connected)</span>}</span>
+                </label>
+              ))}
+            </div>
+            <div><SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton></div>
+          </form>
+          {note(FULLER_KEY, (v) => (readFuller(v).length ? fullerLine(readFuller(v)) : "the same text everywhere"))}
         </div>
       )}
 

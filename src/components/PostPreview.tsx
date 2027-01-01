@@ -48,6 +48,8 @@ export type PreviewPost = {
   thread?: string[] | null;
   /** True when no account on this network is ticked yet — shown, but marked. */
   unselected?: boolean;
+  /** True when this network's words aren't the post's shared ones: whoever approves it reads each (2027-01-01). */
+  ownText?: boolean;
 };
 
 type CardState = { state: "loading" } | { state: "done"; card: LinkCard; note?: string };
@@ -180,6 +182,7 @@ export function PostPreviewPane({
               style={on ? { borderColor: net?.color ?? "var(--accent)", background: "var(--accent-soft)", color: "var(--accent-on)" } : { borderColor: "var(--line-2)" }}>
               <span className="w-2 h-2 rounded-full" style={{ background: net?.color ?? "var(--mute)" }} />
               {skinForFormat(p.provider, p.subFormat).label}{p.subFormat ? ` ${p.subFormat === "story" ? "Story" : p.trial ? "Trial reel" : "Reel"}` : ""}
+              {p.ownText && <span className="font-normal" data-preview-own-text title="This network gets its own text, not the shared one">· own text</span>}
               {p.unselected && <span className="font-normal text-[var(--mute)]">· not ticked</span>}
             </button>
           );

@@ -7546,3 +7546,19 @@ and `lead-to-data.ts`; the setting is `social:lead_to`, set on Settings → Auto
 `npm run push` runs `npm run evals` (`scripts/evals.mts`) first and pushes nothing when one fails: every `eval:*` script that neither names
 DATABASE_URL nor opens `lib/db`, six at a time, under 20 seconds. A commit had gone live with its own new check failing, read past in a
 long output. A new pure check joins by itself. Never add a way around it; the `-db` ones still run by hand on a throwaway database.
+
+## A fuller text where there is room (2027-01-01)
+
+The engine's text has to fit X, so every network got 240 characters. `lib/social/fuller.ts` (pure) and `fuller-run.ts`; the setting is
+`social:fuller_on` ("linkedin,facebook,instagram", blank = off), set on Settings → Automation, **Longer posts**.
+
+- **Off until an admin ticks a network.** It changes what goes out in public.
+- **It is the leg's own text** (`SocialPostTarget.text`), stored as the post is written, so the preview, Approvals, the editor, the brand check and
+  evergreen show what will be sent. `SocialPost.text` stays the short one.
+- ⚠ **It never stops or delays a post.** No answer, a failed check, or hardly longer than the short one (`isFuller`): the short text goes there.
+- **Same facts, same checks**: `given` is the short writer's, plus the shared article's `backed` body, never its raw one. A feed's item is left short:
+  only its title is known, and a longer text about it would be made up.
+- ⚠ **A breach of the company's rules takes it off first** (`drop` in `withinRules`), and the short text is read by itself: a longer text never holds
+  the post, nor has a good short one rewritten for words it never had. It also goes when the short text is rewritten (`legs(text)`).
+- **Whoever approves is told**: a preview tab whose network has words of its own says "own text" (`PreviewPost.ownText`).
+- **The link is put back in code** (`insertLinkAt`), not by the writer, and `leadFor` runs after it, on the legs as they stand.

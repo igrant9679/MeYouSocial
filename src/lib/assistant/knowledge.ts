@@ -261,6 +261,12 @@ A second writer: an admin can name one under Settings → Workspace, the card "A
 Made with AI: a dial per workspace (Settings → Automation, the Social posts card; or the Settings list): Off, Posts the engine wrote (suggested, and the default), or Every post. "The engine wrote" = the engine's posts, Elsie's, Caption Studio's and an AI app's; not a person's, a CSV import, RSS or Producer Studio; an evergreen repost follows its original. It sets each network's own label through Zernio: YouTube (altered or synthetic content), Instagram, Pinterest, Facebook (videos only), TikTok (videos only), X (with a picture or video); LinkedIn and Threads have none. The labels are about pictures and video, so an engine post carrying the team's own photo is labelled too under the default. The TikTok card's own AI-generated tick still labels that post whatever the dial says. You cannot change any of these yourself — tell the person where each is.`,
   },
   {
+    id: "longer-posts",
+    title: "Longer posts: the engine's own text for LinkedIn, Facebook and Instagram",
+    keywords: ["longer", "long post", "linkedin", "length", "characters", "short posts", "facebook", "instagram", "fuller"],
+    body: `Since 2027-01-01. Off until an admin ticks a network: Settings → Automation, the card "Longer posts" (/setup/automation#longer-posts). The engine writes one short text of up to 240 characters so it fits X, and sends it everywhere; a ticked network (LinkedIn, Facebook, Instagram) gets its own text of about 600 to 1,100 characters instead: the same point carried further, from the same facts, and from the article itself when the post shares one. Same checks as the short one (made-up figures, the day, repeats, the company's rules); one that fails is dropped and the short text goes there, so a post is never held up by it. It applies to posts the engine writes, Draft now included; posts already written, posts people write and posts about an RSS item are left alone. The text stands in the preview, on Approvals and in the editor as that network's own text. For a post a person writes, Compose's Tailor per network suggests versions. You can't set it; send an admin to the card.`,
+  },
+  {
     id: "where-posts-lead",
     title: "Where posts lead: the engine's posts link to the company's website",
     keywords: ["link", "website", "first comment", "traffic", "visits", "landing page", "where posts lead", "topic page", "clicks"],

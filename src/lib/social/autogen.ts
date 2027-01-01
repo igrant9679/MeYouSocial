@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
+import { fullerFor } from "@/lib/social/fuller-run";
 import { leadFor } from "@/lib/social/lead-to-data";
 import { engineTargets, pictureWillCome } from "@/lib/social/picture-networks";
 import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/social/slots";
@@ -108,10 +109,9 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
     `${postDateRule(dates)} ` +
     "Write something genuinely useful or thought-provoking about the topic, in the company's voice.";
+  const grounds = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? ""];
   const ask = [
-    `Context:\n${facts.join("\n")}`,
-    motifs ? `Tone:\n${motifs}` : "",
-    guardrails ?? "",
+    ...grounds,
     feed.block,
     "Write the post.",
   ].filter(Boolean).join("\n\n");
@@ -180,12 +180,15 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     : null;
   // The page of the website this Topic leads to (lib/social/lead-to.ts).
   const lead = await leadFor(workspaceId, topic.id, campaign?.utmCampaign);
-  const legs = (t: string) => lead(t, targetRows);
+  // A longer text for the networks an admin ticked (lib/social/fuller.ts).
+  const fuller = await fullerFor({ workspaceId, model, context: grounds.filter(Boolean).join("\n\n"), short: fitted.text, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house } });
+  const legs = (t: string) => lead(t, fuller.legs(t, targetRows));
   // Read against the company's own rules before it is stored: rewritten once if it breaks one, else held below.
   const branded = await withinRules({
     workspaceId,
     text: fitted.text,
     targets: legs,
+    drop: fuller.drop,
     rewrite: async (post, request) => {
       const next = await again(post, request);
       const fit = next ? await fitPost({ raw: next, count: tagCount, house, limit: MAX_CHARS, rewrite: async () => null }) : null;
@@ -230,7 +233,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     action: "social.post_generated",
     entityType: "social_post",
     entityId: post.id,
-    meta: { topic: topic.name, provider: res.provider, scheduled: Boolean(scheduledAt) && !brandHeld, ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}) },
+    meta: { topic: topic.name, provider: res.provider, scheduled: Boolean(scheduledAt) && !brandHeld, ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(fuller.written() && !branded.rewritten ? { fuller: true } : {}), ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}) },
   });
   if (requireApproval) {
     await notify({

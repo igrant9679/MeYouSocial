@@ -683,6 +683,7 @@ function ComposerForm({
         accountName: account?.name ?? null,
         handle: account?.handle ?? null,
         text: sent.text,
+        ownText: customizing.has(p) && !!variants[p]?.trim() && variants[p].trim() !== text.trim(),
         comment: sent.comment,
         media: alone ? [] : previewMediaFor(p),
         extras: extrasLines(p, extras, sent.text),

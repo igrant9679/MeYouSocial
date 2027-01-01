@@ -9,6 +9,7 @@ import { writeAudit, isGloballyPaused } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
+import { fullerFor } from "@/lib/social/fuller-run";
 import { leadFor } from "@/lib/social/lead-to-data";
 import { engineTargets, pictureWillCome } from "@/lib/social/picture-networks";
 import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/social/slots";
@@ -18,7 +19,7 @@ import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
 import { settleRepeats } from "@/lib/social/feed-memory";
 import { feedMemory } from "@/lib/social/feed-memory-data";
-import { inventedIn, settleInvented } from "@/lib/draft-claims";
+import { inventedIn, linesOf, settleInvented } from "@/lib/draft-claims";
 import { ideaVouches } from "@/lib/idea-claims";
 import { notResting, recordTry } from "@/lib/idea-tries-run";
 import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
@@ -208,7 +209,8 @@ async function writePostFromIdea(
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
     `${postDateRule(dates)} ` +
     "Say the idea well, in the company's voice.";
-  const ask = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", feed.block, "Write the post."].filter(Boolean).join("\n\n");
+  const grounds = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? ""];
+  const ask = [...grounds, feed.block, "Write the post."].filter(Boolean).join("\n\n");
   const res = await llm.complete({
     purpose: "social.draft",
     language: idea.sourceBlogPost?.language,
@@ -298,12 +300,21 @@ async function writePostFromIdea(
     : null;
   // A post with no link of its own carries the page of the website its Topic leads to (lib/social/lead-to.ts).
   const lead = link ? null : await leadFor(workspaceId, idea.topicId, campaign?.utmCampaign);
-  const legs = (t: string) => (lead ? lead(t, targetRows) : targetRows);
+  // A longer text for the networks an admin ticked (lib/social/fuller.ts). Not for a feed's item: the writer knows only its title.
+  const fuller = idea.sourceUrl && !idea.sourceBlogPost ? null : await fullerFor({
+    workspaceId, model, language: idea.sourceBlogPost?.language, context: grounds.filter(Boolean).join("\n\n"), short: fitted.text,
+    article: backed ? linesOf(backed).replace(/\n{2,}/g, "\n").trim() : null, link, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house },
+  });
+  const legs = (t: string) => {
+    const rows = fuller ? fuller.legs(t, targetRows) : targetRows;
+    return lead ? lead(t, rows) : rows;
+  };
   // Read against the company's own rules before it is stored: rewritten once if it breaks one, else held below.
   const branded = await withinRules({
     workspaceId,
     text: fitted.text,
     targets: legs,
+    drop: fuller?.drop,
     rewrite: async (post, request) => {
       const next = await again(post, request);
       const fit = next ? await fitPost({ raw: next, count: tagCount, house, limit, rewrite: async () => null }) : null;
@@ -377,7 +388,7 @@ async function writePostFromIdea(
     action: who.share ? "social.article_shared" : "social.post_generated",
     entityType: "social_post",
     entityId: post.id,
-    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, provider: res.provider, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}), ...(who.placement ? { placement: who.placement, status } : {}), ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
+    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, provider: res.provider, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}), ...(who.placement ? { placement: who.placement, status } : {}), ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(fuller?.written() && !branded.rewritten ? { fuller: true } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
   });
   if (approval === "pending") {
     await notify({

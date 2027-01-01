@@ -62,6 +62,7 @@ export async function previewPostsFor(post: PostForPreview): Promise<PreviewPost
       accountName: account?.displayName ?? account?.username ?? t.accountName,
       handle: account?.username ?? null,
       text,
+      ownText: !!t.text?.trim() && t.text.trim() !== post.text.trim(),
       comment,
       media: options.document ? [] : media(legFiles(options, ownKeys.length ? ownKeys : baseKeys)),
       extras: extrasLines(t.provider, options, text),

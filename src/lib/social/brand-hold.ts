@@ -209,12 +209,15 @@ export async function withinRules(input: {
   targets: (text: string) => NewTargets;
   /** One more version from the same writer, already settled to fit; null when none came or none fits. */
   rewrite: (text: string, request: string) => Promise<string | null>;
+  /** Takes off what the post can do without (its longer texts); false when there is nothing to take. Tried before a rewrite. */
+  drop?: () => boolean;
 }): Promise<{ text: string; check: BrandCheck | null; rewritten: boolean }> {
   const same = { text: input.text, check: null, rewritten: false };
   const rules = await brandRulesFor(input.workspaceId).catch(() => [] as string[]);
   if (!rules.length) return same;
   const read = (text: string) => readAgainst(input.workspaceId, rules, partsOf({ text, firstComment: null, targets: input.targets(text) }));
-  const first = await read(input.text);
+  let first = await read(input.text);
+  if (first?.breaks.length && input.drop?.()) first = await read(input.text);
   if (!first?.breaks.length) return { ...same, check: first };
   const again = await input.rewrite(input.text, rewriteForRules(first.breaks)).catch(() => null);
   const second = again ? await read(again) : null;

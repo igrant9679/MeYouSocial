@@ -155,7 +155,7 @@ export const SETTINGS: readonly SettingDef[] = [
   },
   {
     id: "perWeekSocial", group: "runs", kind: "number", name: "Social posts a week", note: "The most the engine writes of its own in a week",
-    href: "/setup/automation", more: "All of Automation", who: "admin", words: "weekly social autogen posts cadence",
+    href: "/setup/automation", more: "All of Automation", who: "admin", words: "weekly social autogen posts cadence longer linkedin length text",
     unit: { one: "social post a week", many: "social posts a week" }, min: 0, max: 50,
     effect: "The engine writes no more than this many posts of its own in a week. 0 means it writes none of its own.",
     form: { action: "socialWeekly", field: "perWeek" },
