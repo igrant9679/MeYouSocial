@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
+import { notesBlock, notesOf } from "@/lib/article-notes";
+import { NOTES_RULE } from "@/lib/article-notes-text";
 import { db } from "@/lib/db";
 import { llm } from "@/lib/llm";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
@@ -74,17 +76,18 @@ export async function regenerateSectionAction(formData: FormData) {
   });
   if (idx < 0) pressSays(`/blog/${id}`, "err", `The text has no section with the heading “${heading.slice(0, 80)}”, so there was nothing to rewrite. The outline and the text have grown apart: change the heading in one of them.`);
 
+  const notes = await notesOf(workspace.id, id);
   const res = await llm.complete({
     purpose: "article.craft",
     language: post.language,
     model: post.model ?? "",
     system:
       "Rewrite one section of a blog post. Respond ONLY with the replacement HTML for that section, starting with the same <h2> heading. Keep every picture (<img>, <figure>) and every link it has. " +
-      "Never invent statistics or quotes; flag unverifiable claims with [NEEDS SOURCE].",
+      "Never invent statistics or quotes; flag unverifiable claims with [NEEDS SOURCE]." + (notes ? `\n\n${NOTES_RULE}` : ""),
     messages: [
       {
         role: "user",
-        content: `Post title: "${post.title}"${post.focusKeyword ? ` (focus keyword: ${post.focusKeyword})` : ""}\n\nRewrite this section, improving clarity and depth:\n\n${parts[idx]}`,
+        content: `Post title: "${post.title}"${post.focusKeyword ? ` (focus keyword: ${post.focusKeyword})` : ""}\n\nRewrite this section, improving clarity and depth:\n\n${parts[idx]}${notes ? `\n\n${notesBlock(notes, `${heading} ${parts[idx].replace(/<[^>]+>/g, " ")}`, 16_000)}` : ""}`,
       },
     ],
     maxTokens: 1500,

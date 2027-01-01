@@ -1,3 +1,5 @@
+import { NOTES_LABEL } from "@/lib/article-notes-text";
+import { notesOf } from "@/lib/article-notes";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { parseQuestions, readSuggested } from "@/lib/ask-expert";
@@ -110,7 +112,7 @@ export async function writtenDown(workspaceId: string, questions: string): Promi
   ];
 }
 
-async function look(workspaceId: string, asks: Ask[]): Promise<{ looked: Looked; found: (FoundAnswer | null)[] }> {
+async function look(workspaceId: string, asks: Ask[], notes: string): Promise<{ looked: Looked; found: (FoundAnswer | null)[] }> {
   const at = new Date().toISOString();
   const none = (problem: string, extra: Partial<Looked> = {}) => ({ looked: { at, pages: 0, docs: 0, unread: 0, asked: asks.length, found: 0, ...extra, problem }, found: asks.map(() => null) });
   const [{ isGloballyPaused }, { ownKeyStop }] = await Promise.all([import("@/lib/governance"), import("@/lib/own-key")]);
@@ -121,6 +123,8 @@ async function look(workspaceId: string, asks: Ask[]): Promise<{ looked: Looked;
   const questions = asks.map((a) => a.q);
   const all = questions.join("\n");
   const [home, docs] = await Promise.all([ownSite(workspaceId), writtenDown(workspaceId, all)]);
+  // What a person gave this very article comes first.
+  if (notes) docs.unshift({ label: NOTES_LABEL, url: null, text: notes, room: 20_000 });
   const sources: Source[] = [...docs];
   let pages = 0;
   /** What our own published articles say: a listing that carries a piece of one proves nothing. */
@@ -156,7 +160,7 @@ async function look(workspaceId: string, asks: Ask[]): Promise<{ looked: Looked;
     maxTokens: 6000,
     messages: [{ role: "user", content: [
       `Questions:\n${questions.map((q, i) => `${i + 1}. ${q}`).join("\n")}`,
-      ...sources.map((s, i) => `Source ${i + 1}:\n${quoteForPrompt(s.label, excerptFor(s.text, all, room), room + 500)}`),
+      ...sources.map((s, i) => `Source ${i + 1}:\n${quoteForPrompt(s.label, excerptFor(s.text, all, s.room ?? room), (s.room ?? room) + 500)}`),
     ].join("\n\n") }],
   }).catch((e) => { console.warn(`[find-answers] ${workspaceId}: ${e instanceof Error ? e.message : e}`); return null; });
   const found = (res && res.provider !== "mock" ? answersFrom(res.content ?? "", asks.length, sources) : null)
@@ -180,7 +184,7 @@ export async function lookForAnswers(workspaceId: string, postId: string, actorI
   if (!findings.length) return { ok: false, found: [], line: "This article has no open question." };
   if (!asks.length) return { ok: false, found: [], line: "Every open question already has an answer waiting to be read." };
 
-  const { looked, found } = await look(workspaceId, asks);
+  const { looked, found } = await look(workspaceId, asks, await notesOf(workspaceId, postId));
   const kept = new Set<number>();
   for (const id of new Set(asks.map((a) => a.findingId))) {
     // Read again: a colleague may have answered in the meantime, and their answer keeps its place.

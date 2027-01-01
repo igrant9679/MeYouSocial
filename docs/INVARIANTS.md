@@ -7430,3 +7430,23 @@ A property can name the right website and still be one nothing is sent to: 1 vis
   visits. A new place that shows GA4 figures asks `wrongVisitsHere`. Reports carry none.
 - Search Console refused and the property unseen at once, for the same address: **one message asks for both** (`askForBoth`).
 - Under `QUIET_SESSIONS` visits in 28 days is never called fine. It isn't an Inbox item: a new website has few.
+
+## An article can be written from what a person already has (2027-01-01)
+
+Finished articles waited for weeks on questions nobody answered: the writer had a title and general knowledge, and no facts of the
+company's own. A person often has them in a call or a document. `lib/article-notes-text.ts` (pure, `npm run eval:article-notes`),
+`lib/article-notes.ts` (`npm run eval:article-notes-db`, throwaway DB only), `NotesBox`, `NotesCard`, `/api/blog/notes-file`.
+
+- ⚠ The notes live in `BlogPostNotes`, never on `BlogPost`: whole rows of that are read and passed on in many places, and a call is
+  private. Editors see them; the audit log has their length, never their words.
+- ⚠ Only a person's press puts notes in. Not Elsie, MCP or `/api/v1`: what a model wrote would then count as the company's own word.
+- What the notes state counts as given wherever a statement is judged: `generateDraftCore`'s facts, `unsourcedArticles` (so also
+  `backedBody`), and as the first source of Look for the answers. A new judge of an article's statements reads them too.
+- Every writer of the article's words is told them, with `NOTES_RULE`: the outline, the draft, a section's rewrite. Whoever asks the
+  author questions is told not to ask what they answer (`ASK_NOTHING_ANSWERED`).
+- The writer names nobody from them unless they say it may. That is a request, so a speaker the article does name is pointed out
+  (`namedFrom`, by the names in front of what is said; not an expert of ours). A customer spoken about can't be recognised: the Help says so.
+- `cleanNotes` takes times, cue numbers and tags out of a transcript, and only out of a transcript: three timed lines or a cue.
+  "10:30 start" in somebody's own notes is a fact. Kept notes read again stay the same.
+- A file is read into the box, where a person sees its words first; it is stored nowhere and no AI reads it. A scan is refused.
+- Too long is refused with its length, never cut silently; the words typed stay in the box (`data-keep`).

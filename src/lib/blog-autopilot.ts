@@ -1,4 +1,6 @@
 import { tellArticleFailed, tellArticlePublished } from "@/lib/outgoing/send";
+import { notesBlock, notesOf } from "@/lib/article-notes";
+import { NOTES_MAX, NOTES_RULE } from "@/lib/article-notes-text";
 import { db } from "@/lib/db";
 import { rejectedLine } from "@/lib/reject-reasons";
 import { env } from "@/lib/env";
@@ -315,6 +317,7 @@ export async function generateOutlineCore(workspaceId: string, postId: string): 
     todayRule(new Date(), await getPostingTimeZone(workspaceId));
   // The dominant motif decides the shape of the outline, not just the prose;
   // the expert decides what the sections can credibly claim.
+  const notes = await notesOf(workspaceId, postId);
   const [motifs, sme, asked] = await Promise.all([
     motifPromptFor(workspaceId, post, "short"),
     smePromptFor(workspaceId, post, "short"),
@@ -332,6 +335,7 @@ export async function generateOutlineCore(workspaceId: string, postId: string): 
     asked.length
       ? `Questions people ask Google about this keyword. Where one fits the article, make a section that answers it (the heading may be the question). Skip the ones that don't fit. ${QUOTED_MATERIAL_RULE}\n${quoteForPrompt("People also ask (Google)", asked.map((q) => `- ${q}`).join("\n"), 1200)}`
       : null,
+    notes ? `Plan the article around these notes: a section for each thing in them that the title is about, with points that name their facts.\n${NOTES_RULE}\n${notesBlock(notes, post.title, 40_000)}` : null,
     secondary.length ? `Secondary keywords to cover: ${secondary.join(", ")}.` : null,
     templateGuidance(post.templateKey) ? `Structure: ${templateGuidance(post.templateKey)}` : null,
     post.audience ? `Audience: ${post.audience}.` : null,
@@ -432,10 +436,11 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
   const voice = channel?.voiceProfiles[0];
   // FR-2: the motif blend (post selection, else the workspace default for this
   // tier/audience) is the tone engine — it replaced the old 4-option tone field.
-  const [motifs, guardrails, speaker] = await Promise.all([
+  const [motifs, guardrails, speaker, notes] = await Promise.all([
     motifPromptFor(workspaceId, post),
     brandContextBlock(workspaceId),
     selectSmeProfile(workspaceId, post),
+    notesOf(workspaceId, post.id),
   ]);
   const sme = speaker ? smeBlock(speaker) : null;
 
@@ -452,6 +457,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
       ? `Audience profile (JSON): demographics ${clip(channel.audience.demographics) ?? "n/a"}; psychographics ${clip(channel.audience.psychographics) ?? "n/a"}`
       : null,
     guardrails,
+    notes ? NOTES_RULE : null,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -486,6 +492,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
       : "Structure: strong opening hook, 3–5 h2 sections, actionable close.",
     trackLabel(post.contentTier) ? `This is a ${trackLabel(post.contentTier)} piece.` : null,
     `Length: about ${target} words. HTML only.`,
+    notes ? notesBlock(notes, [post.title, ...outline.flatMap((s) => [s.heading, ...s.points])].join(" "), NOTES_MAX) : null,
     current ? `The version that is live now (HTML):\n${current}` : null,
   ]
     .filter(Boolean)
@@ -531,7 +538,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
     fineOnArticles(workspaceId, [post.id]).then((m) => m.get(post.id) ?? []),
     db.blogCitation.findMany({ where: { postId: post.id, verified: true }, select: { claim: true } }),
   ]);
-  const facts = [articleCompanyLine(org), sme, guardrails, brief.refreshOf, ...fine].filter(Boolean).join("\n");
+  const facts = [articleCompanyLine(org), sme, guardrails, notes, brief.refreshOf, ...fine].filter(Boolean).join("\n");
   const checked = await checkDraft({
     workspaceId, model: post.model, body: res.content,
     given: {
@@ -573,7 +580,7 @@ export async function generateDraftCore(workspaceId: string, postId: string, bri
     // ⚠ provider, not just model: `model` is what was ASKED FOR. The 08-21
     // mock drafts audited as "claude-sonnet" while the mock had answered —
     // the ledger must record who actually replied.
-    meta: { model: res.model, provider: res.provider, claimsFlagged: claims.length, ...(checked.out.length ? { takenOut: checked.out.slice(0, 8).map((s) => s.slice(0, 240)) } : {}), ...(checked.fine?.length ? { fineClaims: checked.fine.slice(0, 20).map((s) => s.slice(-240)) } : {}) },
+    meta: { model: res.model, provider: res.provider, claimsFlagged: claims.length, ...(notes ? { fromNotes: true } : {}), ...(checked.out.length ? { takenOut: checked.out.slice(0, 8).map((s) => s.slice(0, 240)) } : {}), ...(checked.fine?.length ? { fineClaims: checked.fine.slice(0, 20).map((s) => s.slice(-240)) } : {}) },
   });
   return true;
 }

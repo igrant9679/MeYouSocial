@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { closeArticleLinks } from "@/lib/share-links";
+import { keepNotes } from "@/lib/article-notes";
 import { runBlogChecks } from "@/lib/blog-checks";
 import { advanceIfReadyCore, bodyHash, CLEAR_APPROVAL, clearGateOverrideCore, gatesSatisfied, overrideGateCore, overrideHolds, returnToReviewAfterEdit, stopsPublishing } from "@/lib/blog-gates";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
@@ -61,7 +62,30 @@ export async function createBlogPostAction(formData: FormData) {
     },
   });
   revalidatePath("/blog");
+  // What they gave to write it from (lib/article-notes.ts). Notes that can't be kept don't cost them the article: the page says why.
+  const typed = String(formData.get("notes") ?? "");
+  if (typed.trim()) {
+    const kept = await keepNotes(workspace.id, post.id, typed, user.id);
+    if (!kept.ok) pressSays(`/blog/${post.id}`, "err", `The article is made, without the notes. ${kept.why}`);
+  }
+  if (formData.get("do") === "write") return draftNow(workspace.id, user.id, post.id);
   redirect(`/blog/${post.id}`);
+}
+
+/** The notes an article is written from: keep them, and write the draft from them when that button was pressed. */
+export async function articleNotesAction(formData: FormData) {
+  const id = String(formData.get("id"));
+  const { workspace, user } = await requireRole("EDITOR");
+  const typed = String(formData.get("notes") ?? ""), at = `/blog/${encodeURIComponent(id)}`;
+  // ⚠ Before anything is kept: an emptied box would take the saved notes away on the way to this refusal.
+  if (formData.get("do") === "write" && !typed.trim()) pressSays(at, "err", "The box is empty, so there was nothing to write from. Put your notes in it, or press Generate draft to write without new ones.");
+  const kept = await keepNotes(workspace.id, id, typed, user.id);
+  if (!kept.ok) pressSays(at, "err", kept.why);
+  revalidatePath(`/blog/${id}`);
+  if (formData.get("do") === "write") {
+    return draftNow(workspace.id, user.id, id);
+  }
+  pressSays(at, "ok", kept.notes ? "The notes are saved. The next draft is written from them." : "This article has no notes now.");
 }
 
 export async function updateBlogPostAction(formData: FormData) {
@@ -381,11 +405,16 @@ export async function deleteBlogPostAction(formData: FormData) {
  * Spark ride in the system prompt.
  */
 export async function generateBlogDraftAction(formData: FormData) {
-  const id = String(formData.get("id"));
   const { workspace, user } = await requireRole("EDITOR");
+  await draftNow(workspace.id, user.id, String(formData.get("id")));
+}
+
+/** Write the draft a person pressed for, and say on its page how it went. Ends in a redirect. */
+async function draftNow(workspaceId: string, userId: string, id: string): Promise<void> {
+  const workspace = { id: workspaceId }, user = { id: userId };
   const post = await db.blogPost.findFirst({
     where: { id, workspaceId: workspace.id },
-    select: { id: true, status: true, body: true, wpPostId: true, publishedUrl: true, scheduledAt: true, protectedFromRewrite: true },
+    select: { notes: { select: { postId: true } }, id: true, status: true, body: true, wpPostId: true, publishedUrl: true, scheduledAt: true, protectedFromRewrite: true },
   });
   if (!post) return;
   // ⚠ Regenerating an approved or live article used to rewrite it in place
@@ -443,7 +472,7 @@ export async function generateBlogDraftAction(formData: FormData) {
   // meta. In a job so the editor's button returns as soon as the prose exists.
   await jobs.enqueue("blog.finishdraft", { workspaceId: workspace.id, postId: id }, { refId: id, workspaceId: workspace.id });
   revalidatePath(`/blog/${id}`);
-  pressSays(`/blog/${id}`, "ok", "The draft is written. Its pictures and search texts follow by themselves in a few minutes.");
+  pressSays(`/blog/${id}`, "ok", `The draft is written${post.notes ? " from your notes" : ""}. Its pictures and search texts follow by themselves in a few minutes.`);
 }
 
 /** An admin takes back their "Advance anyway" (ART-09). */

@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-article-notes",
+    date: "2027-01-01",
+    title: "Have an article written from a call or your own notes",
+    body: "New article now has a box for what you already have: a call's transcript, a document, or a few lines. Press Create it and write the draft, and the article is built on that, with your facts first. What your notes state needs no other source, so there is less to answer afterwards. An article you already have takes notes too, under its text.",
+    href: "/publish?new=1",
+    cta: "Start an article",
+    on: ["/blog"],
+  },
+  {
     id: "2027-01-01-ga4-tag",
     date: "2027-01-01",
     title: "Publisher checks that your website sends its visits to the Analytics it reads",

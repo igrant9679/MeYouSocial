@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { FileText, Plus } from "lucide-react";
+import { NotesBox } from "@/components/NotesBox";
 import { SubmitButton } from "@/components/SubmitButton";
+import { NOTES_HINT } from "@/lib/article-notes-text";
 import { createBlogPostAction } from "@/app/actions/blog";
 
 /**
@@ -45,14 +47,18 @@ export function ArticlesHead({
         </div>
       </div>
       {editor && newOpen && (
-        <form action={createBlogPostAction} className="card mb-3 flex flex-wrap items-end gap-3" data-new-article-box>
+        <form action={createBlogPostAction} data-keep="article:new" className="card mb-3 flex flex-wrap items-end gap-3" data-new-article-box>
           <label className="flex-[1_1_22rem] flex flex-col gap-1 text-xs font-semibold">
             Title of the new article
             <input name="title" required maxLength={300} autoFocus className="border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-sm font-normal w-full" />
           </label>
-          <SubmitButton className="btn primary" pendingText="Creating…">Create and open it</SubmitButton>
+          <div className="basis-full">
+            <NotesBox rows={5} label="What you already have for it, if anything: a call's transcript, a document, or a few notes" hint={NOTES_HINT} />
+          </div>
+          <SubmitButton name="do" value="open" className="btn primary" pendingText="Working…">Create and open it</SubmitButton>
+          <SubmitButton name="do" value="write" className="btn" pendingText="Working… a draft takes up to three minutes">Create it and write the draft</SubmitButton>
           <Link href={closeHref} scroll={false} className="btn">Cancel</Link>
-          <p className="basis-full text-2xs text-[var(--mute)] m-0">It opens on its text. Write it yourself, or press Generate draft there to have it drafted from your voice and audience.</p>
+          <p className="basis-full text-2xs text-[var(--mute)] m-0">It opens on its text either way, and nothing is published. The draft is written in your voice, for your audience, and from what you put in the box.</p>
         </form>
       )}
     </>

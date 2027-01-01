@@ -13,7 +13,7 @@ import { normalizeUrl } from "@/lib/link-inventory";
  * ⚠ It only fills a box nobody has answered, and the question stays open until a person saves it.
  */
 
-export type Source = { label: string; url: string | null; text: string; /** Whose words these are, when a person said them. */ who?: string };
+export type Source = { label: string; url: string | null; text: string; /** Whose words these are, when a person said them. */ who?: string; /** Characters of it the model may see, when it is more than the others'. */ room?: number };
 export type Looked = { at: string; pages: number; docs: number; /** Pages that couldn't be read. */ unread: number; asked: number; found: number; problem: string | null };
 /** `kind`: what the site's own sitemap files it under ("post-sitemap.xml"). Many sites keep their posts at the top level, where the address says nothing. */
 export type PageRow = { url: string; title: string | null; topic?: string | null; kind?: "post" | "page" };

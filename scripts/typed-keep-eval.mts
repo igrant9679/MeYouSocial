@@ -66,6 +66,7 @@ const EXCUSED: Record<string, string> = {
   "src/components/ChannelEditor.tsx": "use-kept-draft.ts",
   "src/components/RichTextEditor.tsx": "a hidden copy of the text",
   "src/components/AnswerBox.tsx": "its form is FindingCards'",
+  "src/components/NotesBox.tsx": "its forms are ArticlesHead's and NotesCard's",
   "src/app/(app)/scripts/[id]/ScriptEditor.tsx": "saves by itself",
   "src/app/(app)/blog/[id]/NewsletterCard.tsx": "saves when the box is left",
 };

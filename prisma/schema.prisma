@@ -352,10 +352,21 @@ model BlogPost {
   aiVisits      AiVisit[]
   emailVisits   EmailVisit[]
   searchPages   SearchPage[]
+  notes     BlogPostNotes?
   versions  BlogPostVersion[]
 
   @@unique([translationOfId, language])
   @@index([workspaceId, status])
+}
+
+// What a person gave an article to be written from: a transcript, their own notes, a document (lib/article-notes.ts). A table of its own,
+// so that nothing that reads an article's row hands a private conversation on.
+model BlogPostNotes {
+  postId      String   @id
+  text        String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+  post        BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
 }
 
 // Version history — snapshot on every generation and manual save.

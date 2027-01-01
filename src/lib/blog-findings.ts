@@ -1,4 +1,6 @@
 import { FAQ_WORDS, TAKEAWAY_WORDS } from "@/lib/writing-language";
+import { notesBlock, notesOf } from "@/lib/article-notes";
+import { ASK_NOTHING_ANSWERED } from "@/lib/article-notes-text";
 import { db } from "@/lib/db";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { getSearchProvider } from "@/lib/search";
@@ -143,6 +145,7 @@ export async function generateFindingsCore(
   const text = stripTags(post.body).slice(0, 3500);
   const headings = [...post.body.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].map((m) => stripTags(m[1])).filter(Boolean);
   const sources = opts?.sources ?? FINDING_SOURCES;
+  const notes = await notesOf(workspaceId, postId);
   const drafts: Array<{ source: FindingSource; f: DraftFinding }> = [];
 
   if (sources.includes("eeat")) {
@@ -153,7 +156,7 @@ export async function generateFindingsCore(
         "Classify each finding by what it needs. " +
         'knowledge: only the author can supply it — first-hand experience, credentials, a real client example, a source they hold. Give 2–3 short, specific questions whose answers would resolve it; tag each with the intake area it belongs to, one of: practice, experience, credentials, misconceptions, opinions, cases, questions, always, never, explanations. ' +
         'mechanical: the article already contains what is needed and the fix is editorial — a clarifying paragraph from material already in the article, a summary, naming what the article already implies. Give the exact HTML to insert (one or two <p>, optionally an <h3>) and "anchor": the exact text of the existing h2 it belongs after ("" to append at the end). ' +
-        NO_INVENTION +
+        NO_INVENTION + (notes ? ` ${ASK_NOTHING_ANSWERED}` : "") +
         ' Respond ONLY with JSON: {"findings":[{"kind":"knowledge"|"mechanical","title":string,"detail":string,"questions":[{"q":string,"intakeId":string}],"proposal":string,"anchor":string}]} — at most 4, most valuable first; title is an imperative under 90 characters, detail says why it matters in one sentence.',
       [
         `Article: "${post.title}"`,
@@ -161,6 +164,7 @@ export async function generateFindingsCore(
         `Citations: ${post.citations.filter((c) => c.verified).length} verified, ${post.citations.filter((c) => !c.verified).length} unverified.`,
         headings.length ? `Existing h2 headings: ${headings.join(" | ")}` : null,
         `Content:\n${text}`,
+        notes ? notesBlock(notes, `${post.title} ${headings.join(" ")}`, 30_000) : null,
       ].filter(Boolean).join("\n\n"),
     );
     if (mock) result.skipped.push({ source: "eeat", why: "AI provider unavailable" });

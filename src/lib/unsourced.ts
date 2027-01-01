@@ -71,7 +71,7 @@ export async function unsourcedArticles(workspaceId: string, of?: string | strin
   const posts = await db.blogPost.findMany({
     where: { workspaceId, body: { not: null }, ...(of ? { id: typeof of === "string" ? of : { in: of } } : { status: { in: STEPS } }) },
     orderBy: { updatedAt: "desc" }, take: READ_AT_MOST,
-    select: { id: true, title: true, metaTitle: true, metaDescription: true, ogTitle: true, ogDescription: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true } } },
+    select: { id: true, title: true, metaTitle: true, metaDescription: true, ogTitle: true, ogDescription: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true } }, notes: { select: { text: true } } },
   });
   if (!posts.length) return [];
   const [facts, own, onIdeas, fine] = await Promise.all([
@@ -81,8 +81,8 @@ export async function unsourcedArticles(workspaceId: string, of?: string | strin
     fineOnArticles(workspaceId, posts.map((p) => p.id)),
   ]);
   return posts.map((p) => {
-    // An answer somebody gave to this article's own questions backs this article, and so does what they called fine on its idea.
-    const told = [...(onIdeas.get(p.id) ?? []), ...p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })];
+    // An answer somebody gave to this article's own questions backs this article, and so do the notes it was written from and what they called fine on its idea.
+    const told = [...(p.notes ? [p.notes.text] : []), ...(onIdeas.get(p.id) ?? []), ...p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })];
     const settled = [...p.citations, ...(fine.get(p.id) ?? [])];
     const all = unsourcedIn(p.body!, facts, settled, own);
     const fields = unsourcedFields({ ...p, body: p.body! }, [facts, told.join("\n")], settled);

@@ -99,6 +99,7 @@ import { BlogBodyEditor } from "@/components/BlogBodyEditor";
 import { anchorPresent, mentionHandles, mentionSegments } from "@/lib/comment-anchors";
 import { stripExecutableHtml } from "@/lib/html-safety";
 import { displayTimeZone } from "@/lib/display-zone";
+import { NotesCard } from "./NotesCard";
 import { AnchoredCommentForm, CommentableText } from "./CommentAnchors";
 import {
   addCitationAction,
@@ -656,7 +657,7 @@ export default async function BlogPostPage({
                   ? "Revise rewrites from the live text; it goes back through review, and the live page stays as it is until the revision publishes in place."
                   : post.status === "final_approval"
                     ? "Regenerate overwrites the text and sends it back through review — its publish date doesn't carry over."
-                    : "Regenerate rewrites the text from your channel voice and audience, over what is here: save your edits first."}
+                    : "Regenerate rewrites the text from your voice, your audience and your notes, over what is here: save your edits first."}
               </p>
             )}
 
@@ -692,6 +693,8 @@ export default async function BlogPostPage({
               </details>
             )}
           </div>
+
+          {editor && <NotesCard workspaceId={workspace.id} postId={post.id} body={post.body} canWrite={!(post.status === "published" && post.wpPostId == null) && !post.protectedFromRewrite} />}
 
           {/* What Improve made: the outline, title ideas, sources to link, notes for the publisher. */}
           {outline.length > 0 && (
