@@ -2,7 +2,7 @@
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { console.error("Refusing: point DATABASE_URL at a local throwaway database."); process.exit(1); }
 process.env.AUTH_SECRET ||= "eval-only-secret";
 
-let aiDown = false, searchDown = false, noneIn = false, meanwhile: (() => Promise<unknown>) | null = null, weave = "<p>Weighing flour cuts waste by 12%.</p>";
+let aiDown = false, searchDown = false, oneDown = "", noneIn = false, meanwhile: (() => Promise<unknown>) | null = null, weave = "<p>Weighing flour cuts waste by 12%.</p>";
 const asked: string[] = [], searched: string[] = [], readPages: string[] = [];
 const STUDY = "Bakers who weigh flour waste 12% less of it each year.", RULE = "Flour must be stored at least 15 centimetres above the floor.";
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -22,6 +22,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (u.startsWith("https://api.tavily.com/")) {
     if (searchDown) return Response.json({ error: "down" }, { status: 500 });
+    if (oneDown && raw.includes(oneDown)) return Response.json({ error: "down" }, { status: 500 });
     searched.push(raw);
     return Response.json({ results: ["https://www.example.com/study", "https://reddit.com/r/flour", "https://www.example.org/study", "https://www.example.net/storage"].map((url) => ({ title: "A page", url, content: "x" })) });
   }
@@ -36,7 +37,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { lookOnWeb } = await import("../src/lib/web-answers-run");
-const { readWebLook, webAsks } = await import("../src/lib/web-answers");
+const { readWebLook, webAsks, webLookLine } = await import("../src/lib/web-answers");
 const { readLooked } = await import("../src/lib/find-answers");
 const { addSuggested, readSuggested } = await import("../src/lib/ask-expert");
 const { answerFindingCore } = await import("../src/lib/blog-findings");
@@ -79,6 +80,13 @@ try {
   check("the search is down: said with a reason", /web search didn't answer/.test(off!.problem ?? ""), off);
   check("⚠ a look that failed doesn't count as tried", !readWebLook((await row(f1.id)).looked)?.tried?.length);
   searchDown = false;
+
+  oneDown = "search 1 flour";
+  const half = await lookOnWeb(ws.id, post.id, user.id);
+  check("⚠ one search gave no answer: said, and that question isn't called looked up", half!.missed === 1 && half!.asked === 2 && /couldn't be looked up this time/.test(webLookLine(half!)) && !readWebLook((await row(f1.id)).looked)?.tried?.length && readWebLook((await row(f2.id)).looked)?.tried?.length === 1, half);
+  oneDown = "";
+  await db.blogFinding.updateMany({ where: { postId: post.id }, data: { looked: null, suggested: null } });
+  searched.length = 0; readPages.length = 0;
 
   asked.length = 0;
   const r = await lookOnWeb(ws.id, post.id, user.id);

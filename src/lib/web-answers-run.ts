@@ -10,10 +10,10 @@ import { asksForSource, keepLook, MAX_ASKS, MAX_PAGES_EACH, readWebLook, searche
 
 type WebAsk = { findingId: string; n: number; q: string; about: string };
 
-async function look(workspaceId: string, title: string, asks: WebAsk[]): Promise<{ looked: Looked; found: (FoundAnswer | null)[]; /** Which ones only the company can answer, as the AI sees it; empty when it never said. */ inside: boolean[] }> {
+async function look(workspaceId: string, title: string, asks: WebAsk[]): Promise<{ looked: Looked; found: (FoundAnswer | null)[]; /** Which ones weren't looked up after all: the search or the AI gave no answer. */ failed: boolean[]; /** Which ones only the company can answer, as the AI sees it; empty when it never said. */ inside: boolean[] }> {
   const at = new Date().toISOString();
-  let inside: boolean[] = [];
-  const none = (problem: string, extra: Partial<Looked> = {}) => ({ looked: { at, pages: 0, docs: 0, unread: 0, asked: asks.length, found: 0, ...extra, problem }, found: asks.map(() => null), inside });
+  let inside: boolean[] = [], failed: boolean[] = [];
+  const none = (problem: string, extra: Partial<Looked> = {}) => ({ looked: { at, pages: 0, docs: 0, unread: 0, asked: asks.length, found: 0, ...extra, problem }, found: asks.map(() => null), failed, inside });
   const [{ isGloballyPaused }, { ownKeyStop }, { getSearchProvider }, { llm, resolveUsableModel }, { quoteForPrompt, QUOTED_MATERIAL_RULE, reasonOf, ReachError }] = await Promise.all([
     import("@/lib/governance"), import("@/lib/own-key"), import("@/lib/search"), import("@/lib/llm"), import("@/lib/reach"),
   ]);
@@ -37,10 +37,11 @@ async function look(workspaceId: string, title: string, asks: WebAsk[]): Promise
 
   const hosts = await ownHosts(workspaceId);
   let refused: unknown = null, unjudged = 0;
+  failed = asks.map(() => false);
   const each = await Promise.all(asks.map(async (a, i): Promise<{ pages: number; unread: number; found: FoundAnswer | null }> => {
     const query = searches[i];
     if (!query) return { pages: 0, unread: 0, found: null };
-    const hits = await searchFor(workspaceId, query).catch((e) => { if (!(e instanceof ReachError && e.code === "NOT_FOUND")) refused = e; return []; });
+    const hits = await searchFor(workspaceId, query).catch((e) => { if (!(e instanceof ReachError && e.code === "NOT_FOUND")) { refused = e; failed[i] = true; } return []; });
     const { pages, unread } = await readPages(workspaceId, pagesToRead([hits], hosts).slice(0, MAX_PAGES_EACH));
     if (!pages.length) return { pages: 0, unread: unread.length, found: null };
     const said = await ask(`${WEB_JUDGE_SYSTEM}${QUOTED_MATERIAL_RULE}`, [
@@ -48,15 +49,16 @@ async function look(workspaceId: string, title: string, asks: WebAsk[]): Promise
       ...pages.map((p, n) => `Page ${n + 1}:\n${quoteForPrompt(p.title, excerptFor(p.text, `${a.q} ${query}`), 5000)}`),
     ].join("\n\n"));
     const found = said === null ? "unread" : webAnswer(said, a.q, pages);
-    if (found === "unread") unjudged++;
+    if (found === "unread") { unjudged++; failed[i] = true; }
     return { pages: pages.length, unread: unread.length, found: found === "unread" ? null : found };
   }));
   const found = each.map((e) => e.found);
   const pages = each.reduce((n, e) => n + e.pages, 0), unread = each.reduce((n, e) => n + e.unread, 0), asked = searches.filter(Boolean).length;
+  const missed = failed.filter(Boolean).length;
   const extra = { pages, unread, asked, found: found.filter(Boolean).length };
   if (!extra.found && unjudged) return none("The pages were read, but no AI model answered to compare them with the questions. Try again in a few minutes.", extra);
   if (!pages && refused) return none(`The web search didn't answer (${reasonOf(refused)}), so nothing was read. Try again in a few minutes.`, extra);
-  return { looked: { at, docs: 0, ...extra, problem: null }, found, inside };
+  return { looked: { at, docs: 0, ...extra, asked: asked - missed, ...(missed ? { missed } : {}), problem: null }, found, failed, inside };
 }
 
 /** For the button. Up to MAX_ASKS questions a press, those never looked up first. Null when the article isn't here. */
@@ -72,18 +74,18 @@ export async function lookOnWeb(workspaceId: string, postId: string, actorId: st
   }).sort((a, b) => Number(a.again) - Number(b.again)).slice(0, MAX_ASKS);
   if (!asks.length) return { at: new Date().toISOString(), pages: 0, docs: 0, unread: 0, asked: 0, found: 0, problem: "No open question here asks for something published." };
 
-  const { looked, found, inside } = await look(workspaceId, post.title, asks);
+  const { looked, found, failed, inside } = await look(workspaceId, post.title, asks);
   let kept = 0;
   const from: string[] = [];
   for (const f of findings) {
-    const mine = asks.flatMap((a, i) => (a.findingId === f.id ? [{ n: a.n, found: found[i], inside: inside[i] ?? false }] : []));
+    const mine = asks.flatMap((a, i) => (a.findingId === f.id ? [{ n: a.n, found: found[i], inside: inside[i] ?? false, failed: failed[i] ?? false }] : []));
     if (!mine.length) continue;
     // Read again: somebody may have answered while the pages were read, and their answer keeps its place.
     const now = await db.blogFinding.findFirst({ where: { id: f.id, status: "open" }, select: { questions: true, suggested: true, looked: true } });
     if (!now) continue;
     const last = readWebLook(now.looked);
     const add = (had: number[] | undefined, more: typeof mine) => [...new Set([...(had ?? []), ...more.map((m) => m.n)])];
-    await db.blogFinding.updateMany({ where: { id: f.id }, data: { looked: keepLook(now.looked, "web", { ...looked, tried: looked.problem ? last?.tried ?? [] : add(last?.tried, mine), inside: add(last?.inside, mine.filter((m) => m.inside)) }) } });
+    await db.blogFinding.updateMany({ where: { id: f.id }, data: { looked: keepLook(now.looked, "web", { ...looked, tried: looked.problem ? last?.tried ?? [] : add(last?.tried, mine.filter((m) => !m.failed)), inside: add(last?.inside, mine.filter((m) => m.inside)) }) } });
     const boxes = parseQuestions(now.questions).map((_, n) => mine.find((m) => m.n === n)?.found ?? null);
     const next = fillEmpty(now.suggested, boxes, looked.at);
     if (!next) continue;

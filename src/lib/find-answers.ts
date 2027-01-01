@@ -15,7 +15,7 @@ import { normalizeUrl } from "@/lib/link-inventory";
  */
 
 export type Source = { label: string; url: string | null; text: string; /** Whose words these are, when a person said them. */ who?: string; /** Characters of it the model may see, when it is more than the others'. */ room?: number };
-export type Looked = { at: string; pages: number; docs: number; /** Pages that couldn't be read. */ unread: number; asked: number; found: number; problem: string | null; /** The questions of this card looked up on the web (lib/web-answers.ts), and those the AI says only the company can answer: not offered again. */ tried?: number[]; inside?: number[] };
+export type Looked = { at: string; pages: number; docs: number; /** Pages that couldn't be read. */ unread: number; asked: number; found: number; problem: string | null; /** Questions that weren't looked up after all: the search or the AI gave no answer. */ missed?: number; /** The questions of this card looked up on the web (lib/web-answers.ts), and those the AI says only the company can answer: not offered again. */ tried?: number[]; inside?: number[] };
 /** `kind`: what the site's own sitemap files it under ("post-sitemap.xml"). Many sites keep their posts at the top level, where the address says nothing. */
 export type PageRow = { url: string; title: string | null; topic?: string | null; kind?: "post" | "page" };
 
@@ -225,7 +225,7 @@ export function readLooked(raw: string | null | undefined): Looked | null {
   try {
     const v = JSON.parse(raw ?? "") as Partial<Looked> | null;
     const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
-    return v && typeof v.at === "string" ? { at: v.at, pages: n(v.pages), docs: n(v.docs), unread: n(v.unread), asked: n(v.asked), found: n(v.found), problem: typeof v.problem === "string" ? v.problem : null, ...places("tried", v.tried), ...places("inside", v.inside) } : null;
+    return v && typeof v.at === "string" ? { at: v.at, pages: n(v.pages), docs: n(v.docs), unread: n(v.unread), asked: n(v.asked), found: n(v.found), problem: typeof v.problem === "string" ? v.problem : null, ...(n(v.missed) ? { missed: n(v.missed) } : {}), ...places("tried", v.tried), ...places("inside", v.inside) } : null;
   } catch { return null; }
 }
 

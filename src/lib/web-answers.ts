@@ -116,8 +116,9 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function webLookLine(l: Looked, waiting = true): string {
   if (l.problem) return l.problem;
   const missed = l.unread ? ` ${count(l.unread, "page")} couldn't be read.` : "";
+  const again = l.missed ? ` ${l.missed === 1 ? "One question" : `${l.missed} questions`} couldn't be looked up this time: press it again in a few minutes.` : "";
   const asked = l.asked === 1 ? "one question" : `${l.asked} questions`;
-  if (!l.pages) return `Searched the web for ${asked}: no page that could be read.${missed}`;
-  if (!l.found) return `Read ${count(l.pages, "public page")} for ${asked}: none gives the answer.${missed}`;
-  return `Read ${count(l.pages, "public page")} for ${asked}: found an answer to ${l.found === l.asked ? (l.asked === 1 ? "it" : l.asked === 2 ? "both" : "all of them") : l.found}.${waiting ? " Open each page and check it before you save." : ""}${missed}`;
+  if (!l.pages) return `Searched the web for ${asked}: no page that could be read.${missed}${again}`;
+  if (!l.found) return `Read ${count(l.pages, "public page")} for ${asked}: none gives the answer.${missed}${again}`;
+  return `Read ${count(l.pages, "public page")} for ${asked}: found an answer to ${l.found === l.asked ? (l.asked === 1 ? "it" : l.asked === 2 ? "both" : "all of them") : l.found}.${waiting ? " Open each page and check it before you save." : ""}${missed}${again}`;
 }
