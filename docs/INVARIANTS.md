@@ -7196,6 +7196,21 @@ comments, and could open a thread by its address. Reviews named the profile alre
   connect itself; `mustBeOwn` runs before a thread's messages or comments are read. A new inbox read goes through it.
 - A workspace with no account of its own asks Zernio for nothing.
 
+## Two workspaces on one shared account keep clear of each other — 2026-12-31
+
+The owner's "then take the next step", after "I also want to be able to share Connected accounts". An account lent to another workspace has two
+queues behind it, and neither side saw the other's: both could post to one page in the same minute. `lib/social/next-door.ts` (pure, also in the
+browser, `npm run eval:next-door`), `lib/social/next-door-data.ts` (`npm run eval:account-shares-db`, a throwaway database).
+
+- `postsNextDoor` reads the other side's scheduled posts through a LIVE share only, and only the legs to that account. ⚠ Its words go only to somebody
+  who is an active member there (`viewerId`), and a workspace that borrows from the same third one is "Another workspace" to a person who isn't in it.
+- Less than an hour apart is close (`CLOSE_MINUTES`). ⚠ Nothing is refused: a time a person picked stands, and Compose and the calendar's panel say it (`closeLine`).
+- Every way to take a slot goes through `claimFree` with `near` (`clearSlot`): the next slot of the same lane that keeps clear, unless it is over a week
+  later (`WAIT_DAYS`), then the close one. A new caller passes the post's accounts: `claimNextFreeSlot(ws, postId, category, accountIds)` reads them
+  itself for a stored post. The sweep's preview (`sweep-plan.ts`) picks the same way.
+- Compose compares wall clocks of the posting time zone, never the browser's (`besideFor`); "Best time" keeps its measured time and says when it is close.
+- On the calendar the marks are read-only, and follow the network filter.
+
 ## The Inbox lists what waits in every workspace — 2026-12-31
 
 The owner's "What's the next enhancement? Choose it yourself and build it". Someone in several workspaces saw "4 elsewhere" and had to

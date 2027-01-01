@@ -324,7 +324,7 @@ async function writePostFromIdea(
   // them to read first. A share says where it goes (draft · queue · now).
   const queueIt = who.placement ? who.placement === "queue" && mayGo : !requireApproval && !who.actorId;
   if (queueIt) {
-    const claim = await claimNextFreeSlot(workspaceId, undefined, null);
+    const claim = await claimNextFreeSlot(workspaceId, undefined, null, targets.map((a) => a.accountId));
     if (!("error" in claim)) { scheduledAt = claim.at; status = "scheduled"; }
   }
   if (who.placement === "now" && mayGo) {

@@ -13,6 +13,7 @@ import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
 import { SocialComposer, type ComposerInitial } from "@/components/SocialComposer";
+import { besideFor, postsNextDoor } from "@/lib/social/next-door-data";
 import { formatInZone, getQueue, toZonedInput } from "@/lib/social/slots";
 import { listCategories } from "@/lib/social/categories";
 import { canWatermark } from "@/lib/social/watermark";
@@ -130,7 +131,8 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
 
   const nextFree = queue.free[0] ? formatInZone(queue.free[0].at, queue.timeZone) : null;
   const slotCategories = [...new Set(queue.slots.map((s) => s.category).filter((c): c is string => Boolean(c)))];
-  const [categories, watermarkAvailable, optimal] = await Promise.all([
+  const [beside, categories, watermarkAvailable, optimal] = await Promise.all([
+    postsNextDoor(workspace.id),
     listCategories(workspace.id, [...slotCategories, post.category]),
     canWatermark(workspace.id),
     optimalTime(workspace.id, post.id).catch(() => ({ ok: false as const, reason: "The best-time report couldn't be read." })),
@@ -189,9 +191,10 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
           categories={categories}
           approvalNotice={post.approval === "pending" || post.approval === "changes"}
           initial={initial}
-          queue={{ nextFree, hasSlots: queue.slots.some((s) => s.enabled), timeZone: queue.timeZone }}
+          queue={{ nextFree, nextAt: queue.free[0] ? toZonedInput(queue.free[0].at, queue.timeZone) : null, hasSlots: queue.slots.some((s) => s.enabled), timeZone: queue.timeZone }}
+          beside={besideFor(beside, accounts, queue.timeZone)}
           watermarkAvailable={watermarkAvailable}
-          optimal={optimal.ok ? { label: optimal.label, why: optimal.why } : { reason: optimal.reason }}
+          optimal={optimal.ok ? { label: optimal.label, why: optimal.why, at: toZonedInput(optimal.at, queue.timeZone) } : { reason: optimal.reason }}
           snippets={await db.socialSnippet.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" }, select: { id: true, name: true, body: true, category: true } })}
           articles={extras.articles}
           unlinkedArticles={extras.unlinkedArticles}

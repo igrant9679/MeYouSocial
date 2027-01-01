@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
+import { clearSlot, type Near } from "@/lib/social/next-door";
 
 /**
  * Posting schedule / queue slots — Buffer's core loop.
@@ -362,23 +363,30 @@ async function reserveMinute(workspaceId: string, at: Date): Promise<boolean> {
   return true;
 }
 
-/** The first free slot (by the category rule) nobody else has just been handed. */
-export async function claimFree(workspaceId: string, free: FreeSlot[], category: string | null | undefined): Promise<FreeSlot | null> {
+/**
+ * The first free slot (by the category rule) nobody else has just been handed. `near` says which times are too close to
+ * another workspace's post on the same shared account (`next-door.ts`): one of those is taken only when the next clear
+ * slot is over a week later.
+ */
+export async function claimFree(workspaceId: string, free: FreeSlot[], category: string | null | undefined, near?: Near): Promise<FreeSlot | null> {
   let remaining = free;
   for (;;) {
-    const slot = pickFreeSlot(remaining, category);
+    const slot = clearSlot(remaining, (f) => pickFreeSlot(f, category), near);
     if (!slot) return null;
     if (await reserveMinute(workspaceId, slot.at)) return slot;
     remaining = remaining.filter((s) => s.at.getTime() !== slot.at.getTime());
   }
 }
 
+/** The accounts a post being placed goes to: as stored, or given for one that isn't stored yet. */
+const nearOf = async (workspaceId: string, postId?: string, accountIds?: string[]) => (postId || accountIds?.length ? (await import("@/lib/social/next-door-data")).nearForPost(workspaceId, { postId, accountIds }) : undefined);
+
 /** The single next free slot for that category, or null when none. Reserved for the caller. */
 export async function nextFreeSlot(
   workspaceId: string, excludePostId?: string, category?: string | null,
 ): Promise<Date | null> {
   const { free } = await getQueue(workspaceId, { excludePostId, limit: CLAIM_LIMIT });
-  return (await claimFree(workspaceId, free, category))?.at ?? null;
+  return (await claimFree(workspaceId, free, category, await nearOf(workspaceId, excludePostId)))?.at ?? null;
 }
 
 /**
@@ -408,11 +416,11 @@ export function formatInZone(at: Date, timeZone: string): string {
 }
 
 export async function claimNextFreeSlot(
-  workspaceId: string, excludePostId?: string, category?: string | null,
+  workspaceId: string, excludePostId?: string, category?: string | null, accountIds?: string[],
 ): Promise<{ at: Date } | { error: QueueFailure }> {
   const { slots, free } = await getQueue(workspaceId, { excludePostId, limit: CLAIM_LIMIT });
   if (slots.filter((s) => s.enabled).length === 0) return { error: "no-slots" };
-  const slot = await claimFree(workspaceId, free, category);
+  const slot = await claimFree(workspaceId, free, category, await nearOf(workspaceId, excludePostId, accountIds));
   if (!slot) return { error: "full" };
   return { at: slot.at };
 }

@@ -203,6 +203,38 @@ try {
   await restoreWorkspace(parent.id);
   check("restored, it works again", (await row(product.id, "pli"))!.status === "connected");
 
+  // ── Each side keeps clear of the other's posts on it (lib/social/next-door.ts) ──
+  const { postsNextDoor } = await import("../src/lib/social/next-door-data");
+  const { claimNextFreeSlot, nextFreeSlot, getQueue } = await import("../src/lib/social/slots");
+  check("nothing scheduled, nothing next door", (await postsNextDoor(product.id)).length === 0);
+  for (const w of [parent, product]) await db.postingSlot.createMany({ data: [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) => [540, 720].map((minute) => ({ workspaceId: w.id, weekday, minute }))) });
+  const [s1, s2] = (await getQueue(product.id)).free;
+  const due = async (ws: string, ids: string[], scheduledAt: Date, status = "scheduled") => (await db.socialPost.create({ data: { workspaceId: ws, text: "Words of a post that isn't out yet", status, scheduledAt, targets: { create: ids.map((id) => ({ provider: id === "pfb" ? "facebook" : id === "xtw" ? "twitter" : "linkedin", accountId: `${id}-${tag}` })) } } })).id;
+  const theirs = await due(parent.id, ["pli", "pfb"], new Date(s1.at.getTime() + 20 * 60_000));
+  await due(parent.id, ["pfb"], s2.at);
+  await due(parent.id, ["pli"], s2.at, "draft");
+  const seen = await postsNextDoor(product.id, boss);
+  check("⚠ the borrower sees the lender's posts on that account, and no other", seen.length === 1 && seen[0].id === theirs && seen[0].accountIds.join() === `pli-${tag}` && seen[0].where === "LinkedIn (Parent linkedin)" && seen[0].who === parent.name, seen);
+  const outsider = await person([[product.id, "EDITOR"]]);
+  check("⚠ its words only for somebody in that workspace", !!seen[0].text && (await postsNextDoor(product.id, outsider))[0].text === null && (await postsNextDoor(product.id))[0].text === null);
+  check("a workspace outside the share sees nothing", (await postsNextDoor(third.id, boss)).length === 0);
+  const mine = await post([["linkedin", "pli"]]), plain = await post([["twitter", "xtw"]]);
+  check("the queue keeps an hour away", (await nextFreeSlot(product.id, mine))?.getTime() === s2.at.getTime(), [s1, s2]);
+  check("⚠ …and a post that goes elsewhere takes the first slot", (await nextFreeSlot(product.id, plain))?.getTime() === s1.at.getTime());
+  const [, , s3, s4] = (await getQueue(product.id)).free;
+  await due(product.id, ["pli"], s3.at);
+  const back = await postsNextDoor(parent.id, half);
+  check("the lender sees the borrower's too, named", back.length === 1 && back[0].who === product.name && !!back[0].text, back);
+  for (const at of [s1.at, s2.at]) await due(parent.id, ["pfb"], at);
+  const claim = await claimNextFreeSlot(parent.id, undefined, null, [`pli-${tag}`]);
+  check("…and its queue keeps clear as well, before the post is stored", "at" in claim && claim.at.getTime() === s4.at.getTime(), [claim, s3, s4]);
+  r = await share([li.id], boss, false, third.id);
+  const fellow = await postsNextDoor(third.id, await person([[third.id, "EDITOR"]]));
+  check("⚠ two that borrow from a third see each other's posts, not each other's names", fellow.some((f) => f.who === "Another workspace" && f.text === null) && fellow.some((f) => f.who === parent.name) && (await postsNextDoor(third.id, boss)).some((f) => f.who === product.name), fellow);
+  await S.stopAccountShare({ rowId: (await row(third.id, "pli"))!.id, workspaceId: parent.id, actorId: boss });
+  check("⚠ an ended share shows nothing", (await postsNextDoor(third.id, boss)).length === 0);
+  await db.socialPost.deleteMany({ where: { text: "Words of a post that isn't out yet", workspaceId: { in: [parent.id, product.id] } } });
+
   // ── Ending it ──
   await post([["linkedin", "pli"]], "scheduled");
   let e = await S.stopAccountShare({ rowId: lent.id, workspaceId: third.id, actorId: boss });
@@ -212,7 +244,7 @@ try {
   lent = (await row(product.id, "pli"))!;
   check("the row stays for the record, disconnected", lent.status === "disconnected" && !!lent.shareEndedAt);
   const taken = await db.auditLog.findFirst({ where: { workspaceId: product.id, action: "social_account.share_stopped" }, select: { actorId: true } });
-  const given = await db.auditLog.findFirst({ where: { workspaceId: parent.id, action: "social_account.share_stopped" }, select: { actorId: true } });
+  const given = await db.auditLog.findFirst({ where: { workspaceId: parent.id, action: "social_account.share_stopped" }, orderBy: { createdAt: "desc" }, select: { actorId: true } });
   check("both logs say who, where they are a member", given?.actorId === half && taken?.actorId === half, { given, taken });
   sends.length = 0;
   const p4 = await post([["linkedin", "pli"], ["twitter", "xtw"]]);

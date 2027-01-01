@@ -124,7 +124,7 @@ export async function queueableDrafts(workspaceId: string) {
     where: { workspaceId, status: "draft", scheduledAt: null, heldAt: null, OR: [{ approval: null }, { approval: "approved" }] },
     orderBy: { createdAt: "asc" },
     take: 100,
-    select: { id: true, category: true, text: true },
+    select: { id: true, category: true, text: true, targets: { select: { accountId: true } } },
   });
 }
 
@@ -172,11 +172,12 @@ export async function previewNextSweep(workspaceId: string, now = new Date()) {
     const drafts = await queueableDrafts(workspaceId);
     queue.considered = drafts.length;
     if (drafts.length) {
-      const [{ getQueue, pickFreeSlot }, { scheduleRefusal }] = await Promise.all([import("@/lib/social/slots"), import("@/lib/social/validate")]);
+      const [{ getQueue, pickFreeSlot }, { scheduleRefusal }, { clearSlot, nearFor }, { postsNextDoor }] = await Promise.all([import("@/lib/social/slots"), import("@/lib/social/validate"), import("@/lib/social/next-door"), import("@/lib/social/next-door-data")]);
+      const beside = await postsNextDoor(workspaceId);
       let remaining = (await getQueue(workspaceId, { limit: 2000 })).free;
       for (const d of drafts) {
         if (await scheduleRefusal(d.id)) { queue.refused++; continue; }
-        const slot = pickFreeSlot(remaining, d.category);
+        const slot = clearSlot(remaining, (f) => pickFreeSlot(f, d.category), nearFor(beside, d.targets.map((t) => t.accountId)));
         if (!slot) { queue.full = true; break; }
         queue.picks.push({ id: d.id, text: d.text, at: slot.at });
         remaining = remaining.filter((f) => f.at.getTime() !== slot.at.getTime());

@@ -9,6 +9,7 @@ import { MediaThumb } from "@/components/MediaThumb";
 import { publishNowAction, duplicateSocialPostAction, unscheduleSocialPostAction } from "@/app/actions/social";
 import { queueSocialPostAction } from "@/app/actions/social-slots";
 import { submitForApprovalAction } from "@/app/actions/social-workflow";
+import { closeLine, type NextDoor } from "@/lib/social/next-door";
 import { approvalsHref } from "@/lib/social/approvals-view";
 import { splitTitle } from "@/lib/social/post-list-view";
 import { PANEL_TEXT, canMove, moveDefaults, panelActions, typeLabel, type ChipKind, type PanelContext, type PanelKey } from "@/lib/social/calendar-view";
@@ -72,10 +73,12 @@ function ActionForm({ action, id, back, className, pending, children, role, k }:
  * The ⋯ entries open IN the panel, not as a popover: the panel stays beside the month while the page scrolls, and a
  * popover would be cut off at its edge.
  */
-export function CalendarPanel({ post, when, ctx, back, closedBack, tickedCount, onMove, onClose }: {
+export function CalendarPanel({ post, when, close, ctx, back, closedBack, tickedCount, onMove, onClose }: {
   post: PanelPost;
   /** When it goes, in the viewer's own clock, as the grid shows it. */
   when: string;
+  /** Another workspace's post within the hour of it, on an account both use. */
+  close: NextDoor | null;
   ctx: PanelContext;
   /** The calendar's address with this post open: where its actions come back to. */
   back: string;
@@ -170,6 +173,12 @@ export function CalendarPanel({ post, when, ctx, back, closedBack, tickedCount, 
           <X className="w-4 h-4" />
         </button>
       </div>
+
+      {close && post.scheduledAt && (
+        <p className="m-0 text-xs rounded-md px-2 py-1.5" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-close-to>
+          {`${closeLine(new Date(post.scheduledAt), close)} Move it if you don't want them together.`}
+        </p>
+      )}
 
       {post.picture && (
         <div className="flex flex-col">

@@ -12,6 +12,7 @@ import { networkFor } from "@/lib/social/networks";
 import { formatLabel } from "@/lib/social/platform-options";
 import { SocialCalendar, type CalendarPost } from "@/components/SocialCalendar";
 import { CalendarToolbar } from "@/components/CalendarToolbar";
+import { postsNextDoor } from "@/lib/social/next-door-data";
 import { formatInZone, getQueue } from "@/lib/social/slots";
 import { listKeys, SocialHeader } from "@/components/SocialPostCard";
 import { videosAmong } from "@/lib/social/validate";
@@ -33,7 +34,7 @@ import { calendarHref, chipKind, panelMeta, queueAllTakes, readState } from "@/l
 type SP = Record<string, string | undefined>;
 
 export default async function SocialCalendarPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const { workspace, membership } = await requireRole("EDITOR");
+  const { workspace, membership, user } = await requireRole("EDITOR");
   const sp = await searchParams;
   const state = readState(sp);
   const isAdmin = canAdmin(membership.role);
@@ -80,7 +81,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
     campaign: { select: { name: true, color: true } },
     recycledFrom: { select: { id: true } },
   } as const;
-  const [scheduled, drafts, queue, requireApproval] = await Promise.all([
+  const [scheduled, drafts, queue, requireApproval, nextDoor] = await Promise.all([
     db.socialPost.findMany({
       where: { workspaceId: workspace.id, status: "scheduled" },
       orderBy: { scheduledAt: "asc" },
@@ -102,6 +103,8 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
     }),
     getQueue(workspace.id),
     getSetting("social:require_approval", workspace.id).catch(() => "").then((v) => v === "true"),
+    // What other workspaces send to the accounts shared with them (lib/social/next-door.ts).
+    postsNextDoor(workspace.id, user.id),
   ]);
   // Posts awaiting approval, for the calendar only: ghosts that show where review is holding things up (E-SOC-12).
   // They open on Approvals.
@@ -139,6 +142,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
       id: p.id,
       text: p.text,
       scheduledAt: p.scheduledAt ? p.scheduledAt.toISOString() : null,
+      accountIds: p.targets.map((t) => t.accountId),
       providers: [...new Set(p.targets.map((t) => t.provider.toUpperCase()))],
       status: p.status,
       kind: chipKind(p),
@@ -189,6 +193,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
         freeSlots={freeSlotIso}
         articles={articles?.marks}
         articlesAhead={articlesAhead}
+        nextDoor={nextDoor}
         initial={state}
         ctx={{ admin: isAdmin, approvalOn: requireApproval, canQueue: hasSlots }}
         queueable={queueable}

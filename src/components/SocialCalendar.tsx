@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
-import { FileText, GripVertical, ListPlus, Pencil } from "lucide-react";
+import { FileText, GripVertical, ListPlus, Pencil, Users } from "lucide-react";
 import { rescheduleSocialPostAction } from "@/app/actions/social";
 import { queueAllDraftsAction } from "@/app/actions/social-slots";
 import { networkFor } from "@/lib/social/networks";
+import { closeTo, type NextDoor } from "@/lib/social/next-door";
 import { pruneTicks, useTicks, withTick } from "@/lib/social/ticked-posts";
 import { approvalsHref, heldTitle } from "@/lib/social/approvals-view";
 import {
@@ -44,6 +45,8 @@ export type CalendarPost = {
   text: string;
   scheduledAt: string | null; // ISO; null = a draft with no time (the line above the grid)
   providers: string[];
+  /** Where it goes, by account: to see another workspace's post on the same one. */
+  accountIds: string[];
   status: string;
   /** lib/social/calendar-view.ts `chipKind`: scheduled, proposed (a draft with a time), held (on review), draft. */
   kind: ChipKind;
@@ -193,6 +196,26 @@ function GhostSlot({ iso, onTake }: { iso: string; onTake: (at: Date) => void })
   );
 }
 
+/** Another workspace's post on an account this one shares with it: where it goes and whose it is, nothing to press. Its words only when the page was given them. */
+function NextDoorMark({ p }: { p: NextDoor }) {
+  const time = timeLabel(new Date(p.at));
+  return (
+    <div
+      data-calendar-next-door
+      className="rounded-md px-1.5 py-1 text-micro leading-tight border border-dashed"
+      style={{ background: "var(--violet-soft)", borderColor: "var(--violet)", color: "var(--violet-on)" }}
+      title={`${time}: ${p.who} posts to ${p.where}. It is changed in that workspace.${p.text ? ` It says: ${p.text}` : ""}`}
+    >
+      <span className="flex items-center gap-1 font-mono whitespace-nowrap overflow-hidden">
+        <Users className="w-2.5 h-2.5 shrink-0" />
+        {time}
+        <span className="ml-auto pl-1 truncate">{p.providers.map((n) => networkFor(n)?.label ?? n).join(", ")}</span>
+      </span>
+      <span className="block truncate">{p.who}</span>
+    </div>
+  );
+}
+
 /**
  * Module scope for the same reason as GhostSlot. A link, not a chip: it can't be dragged (`draggable={false}` — a
  * browser drags any link by default, and a drop of one onto a day would look like it did something) and carries no
@@ -228,7 +251,7 @@ type CellTarget = { key: string; half: 0 | 30 };
 const SEL = "border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-xs bg-[var(--bg)] min-w-44";
 
 export function SocialCalendar({
-  workspaceId, posts, freeSlots = [], articles = NO_ARTICLES, articlesAhead = [], initial, ctx, queueable, heldDrafts, timeZone, flash, notes,
+  workspaceId, posts, freeSlots = [], articles = NO_ARTICLES, articlesAhead = [], nextDoor = NO_NEXT_DOOR, initial, ctx, queueable, heldDrafts, timeZone, flash, notes,
 }: {
   /** Keys the remembered ticks — one set per workspace and list (lib/social/ticked-posts.ts). */
   workspaceId: string;
@@ -238,6 +261,8 @@ export function SocialCalendar({
   articles?: CalendarArticleMark[];
   /** The agenda's "Articles due" — empty when the page shows posts alone. */
   articlesAhead?: ArticleAhead[];
+  /** Other workspaces' posts on accounts shared with them (lib/social/next-door.ts). */
+  nextDoor?: NextDoor[];
   /** The address, read on the server (lib/social/calendar-view.ts `readState`). */
   initial: CalendarState;
   /** Who is looking and what the workspace allows: the panel's actions follow it. */
@@ -383,6 +408,18 @@ export function SocialCalendar({
     return [byDayMap, byCellMap];
   }, [articles]);
 
+  // Other workspaces' posts on a shared account, by the same keys; the network filter counts for them too.
+  const beside = useMemo(() => nextDoor.filter((p) => !filter.net || p.providers.includes(filter.net)), [nextDoor, filter.net]);
+  const [besideByDay, besideByCell] = useMemo(() => {
+    const days = new Map<string, NextDoor[]>(), cells = new Map<string, NextDoor[]>();
+    for (const p of beside) {
+      const d = new Date(p.at);
+      days.set(dayKey(d), [...(days.get(dayKey(d)) ?? []), p]);
+      cells.set(cellKey(d), [...(cells.get(cellKey(d)) ?? []), p]);
+    }
+    return [days, cells];
+  }, [beside]);
+
   // `cursor` is the anchor day: month view reads its month, week view the Monday-start week holding it. Today when the
   // address names no day.
   const cursor = useMemo(() => (at ? fromDayKey(at) : new Date(now)), [at, now]);
@@ -412,8 +449,9 @@ export function SocialCalendar({
     for (const iso of freeAvailable) widen(new Date(iso));
     // An article that went out at 05:00 must not be hidden by the default window either.
     for (const a of articles) widen(new Date(a.at));
+    for (const p of beside) widen(new Date(p.at));
     return [lo, hi];
-  }, [allHours, weekStart, scheduled, freeAvailable, articles]);
+  }, [allHours, weekStart, scheduled, freeAvailable, articles, beside]);
 
   /**
    * Commit posts to exact instants, optimistically, each confirmed by the server. One that would land in the past
@@ -727,6 +765,7 @@ export function SocialCalendar({
                       >
                         <span className={`font-mono text-micro ${isToday ? "font-bold" : "text-[var(--mute)]"}`}>{day}</span>
                         {(articlesByDay.get(key) ?? []).map((a) => <ArticleMark key={a.id} a={a} />)}
+                        {(besideByDay.get(key) ?? []).map((p) => <NextDoorMark key={p.id} p={p} />)}
                         {dayPosts.map((p) => chip(p, "grid"))}
                         {(freeByDay.get(key) ?? []).map((iso) => (
                           <GhostSlot key={iso} iso={iso} onTake={(t) => { setOverDay(null); if (dragId) dropAt(dragId, t); setDragId(null); }} />
@@ -798,6 +837,7 @@ export function SocialCalendar({
                             {/* Say where the drop will actually land, since it snaps. */}
                             {over && <span className="font-mono text-micro self-end" style={{ color: "var(--accent-on)" }}>{hourLabel(hour, over.half)}</span>}
                             {(articlesByCell.get(key) ?? []).map((a) => <ArticleMark key={a.id} a={a} />)}
+                            {(besideByCell.get(key) ?? []).map((p) => <NextDoorMark key={p.id} p={p} />)}
                             {cellPosts.map((p) => chip(p, "grid"))}
                             {cellFree.map((iso) => (
                               <GhostSlot key={iso} iso={iso} onTake={(t) => { setOverCell(null); if (dragId) dropAt(dragId, t); setDragId(null); }} />
@@ -826,6 +866,19 @@ export function SocialCalendar({
                       <li key={a.id} className="flex items-baseline gap-3 flex-wrap px-4 py-2 border-t border-[var(--line)] text-xs">
                         <span className="font-mono text-2xs text-[var(--mute)] w-40 shrink-0">{a.when}</span>
                         <Link href={`/blog/${a.id}`} className="underline">{a.title}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {beside.length > 0 && (
+                <section className="card !p-0" data-agenda-next-door>
+                  <h3 className="m-0 px-4 py-2.5 font-mono font-bold text-sm">Other workspaces, on accounts you share <span className="font-normal text-[var(--mute)]">{beside.length}</span></h3>
+                  <ul className="m-0 p-0 list-none">
+                    {beside.map((p) => (
+                      <li key={p.id} className="flex items-baseline gap-3 flex-wrap px-4 py-2 border-t border-[var(--line)] text-xs">
+                        <span className="font-mono text-2xs text-[var(--mute)] w-40 shrink-0">{whenLabel(p.at)}</span>
+                        <span className="min-w-0 flex-1">{p.who} · {p.where}{p.text ? <span className="text-[var(--mute)]"> · {p.text}</span> : null}</span>
                       </li>
                     ))}
                   </ul>
@@ -872,6 +925,7 @@ export function SocialCalendar({
               key={`${cur.id}|${cur.scheduledAt ?? ""}`}
               post={cur}
               when={whenLabel(cur.scheduledAt)}
+              close={cur.scheduledAt && !cur.held ? closeTo(new Date(cur.scheduledAt), cur.accountIds, nextDoor) : null}
               ctx={ctx}
               back={here}
               closedBack={closedHere}
@@ -901,6 +955,7 @@ export function SocialCalendar({
 const subscribeNothing = () => () => {};
 /** One array for "no articles", so the default prop doesn't change identity on every render and re-run the memos. */
 const NO_ARTICLES: CalendarArticleMark[] = [];
+const NO_NEXT_DOOR: NextDoor[] = [];
 
 /**
  * The time, re-read each minute, so "past" and "today" move on while the calendar stays open. Kept in state rather

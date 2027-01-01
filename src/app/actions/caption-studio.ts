@@ -483,7 +483,7 @@ export async function saveBatchAction(formData: FormData) {
       timeChosen = true;
       status = "scheduled";
     } else if (mode === "queue") {
-      const claim = await claimNextFreeSlot(workspace.id, undefined, category);
+      const claim = await claimNextFreeSlot(workspace.id, undefined, category, accounts.map((a) => a.accountId));
       if ("error" in claim) { notes.push(`${label}: ${queueFailureMessage(claim.error)}`); break; }
       scheduledAt = claim.at;
       status = "scheduled";

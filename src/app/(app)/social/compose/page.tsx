@@ -9,7 +9,8 @@ import { SocialComposer } from "@/components/SocialComposer";
 import { storage } from "@/lib/storage";
 import { HelpTip } from "@/components/HelpTip";
 import { SOCIAL_TIPS } from "@/lib/help-tips";
-import { formatInZone, getQueue } from "@/lib/social/slots";
+import { besideFor, postsNextDoor } from "@/lib/social/next-door-data";
+import { formatInZone, getQueue, toZonedInput } from "@/lib/social/slots";
 import { listCategories } from "@/lib/social/categories";
 import { canWatermark } from "@/lib/social/watermark";
 import { optimalTime } from "@/lib/social/optimal";
@@ -43,7 +44,7 @@ export default async function SocialComposePage({ searchParams }: { searchParams
     db.zernioAccount.findMany({
       where: { workspaceId: workspace.id, status: "connected" },
       orderBy: { createdAt: "asc" },
-      select: { id: true, platform: true, displayName: true, username: true, sharedFrom: { select: { name: true } } },
+      select: { id: true, accountId: true, platform: true, displayName: true, username: true, sharedFrom: { select: { name: true } } },
     }),
     db.topic.findMany({
       where: { workspaceId: workspace.id, status: "active" },
@@ -86,7 +87,8 @@ export default async function SocialComposePage({ searchParams }: { searchParams
   const preload = template ? templateMedia : picked;
   const words = await wordsOf(workspace.id, preload.map((m) => m.key));
   const snippets = await db.socialSnippet.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" }, select: { id: true, name: true, body: true, category: true } });
-  const [categories, watermarkAvailable, optimal] = await Promise.all([
+  const [beside, categories, watermarkAvailable, optimal] = await Promise.all([
+    postsNextDoor(workspace.id),
     listCategories(workspace.id, slotCategories),
     canWatermark(workspace.id),
     optimalTime(workspace.id).catch(() => ({ ok: false as const, reason: "The best-time report couldn't be read." })),
@@ -131,12 +133,13 @@ export default async function SocialComposePage({ searchParams }: { searchParams
         utm={utm}
         categories={categories}
         approvalNotice={requireApproval && !canAdmin(membership.role)}
-        queue={{ nextFree: nextFreeLabel, hasSlots, timeZone: queue.timeZone }}
+        queue={{ nextFree: nextFreeLabel, nextAt: queue.free[0] ? toZonedInput(queue.free[0].at, queue.timeZone) : null, hasSlots, timeZone: queue.timeZone }}
+        beside={besideFor(beside, accounts, queue.timeZone)}
         watermarkAvailable={watermarkAvailable}
         preloadMedia={preload.map((m) => ({ key: m.key, url: storage.url(m.key), video: !!m.contentType?.startsWith("video/"), words: words.get(m.key) ?? fromDescription(m.description) }))}
         seed={template ? { text: template.text, firstComment: template.firstComment, category: template.category } : promoted ? { ...promoted, firstComment: null, category: null } : undefined}
         canKeepBoard={canAdmin(membership.role)}
-        optimal={optimal.ok ? { label: optimal.label, why: optimal.why } : { reason: optimal.reason }}
+        optimal={optimal.ok ? { label: optimal.label, why: optimal.why, at: toZonedInput(optimal.at, queue.timeZone) } : { reason: optimal.reason }}
         snippets={snippets}
         defaultAccountIds={defaultAccountIds}
         articles={extras.articles}

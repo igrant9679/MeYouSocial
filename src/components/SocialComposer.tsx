@@ -24,6 +24,7 @@ import { lengthNote, postLength } from "@/lib/social/text-length";
 import { WATERMARK_POSITIONS } from "@/lib/social/watermark-options";
 import { HelpTip, WithTip } from "@/components/HelpTip";
 import { SOCIAL_TIPS } from "@/lib/help-tips";
+import { closeLine, closeTo } from "@/lib/social/next-door";
 import { extrasLines, extrasProblem } from "@/lib/social/post-extras";
 import { AiAssist } from "@/components/AiAssist";
 import {
@@ -144,7 +145,12 @@ export type ComposerInitial = {
 };
 
 /** The measured best time for "Optimal", or why there isn't one (social/optimal.ts). */
-export type ComposerOptimal = { label: string; why: string } | { reason: string };
+export type ComposerOptimal = { label: string; why: string; /** Wall clock, as in `scheduledAtLocal`. */ at: string } | { reason: string };
+
+/** A post of another workspace on an account this one shares with it (lib/social/next-door.ts): `at` is the posting zone's wall clock, `accountIds` are this composer's. */
+export type ComposerBeside = { at: string; accountIds: string[]; where: string; who: string };
+/** Both clocks are the posting zone's own, so read as UTC they are as far apart as they look. */
+const wall = (local: string) => new Date(`${local.slice(0, 16)}:00Z`);
 
 /**
  * Unicode bold / italic (Mathematical Sans-Serif) — what Socialmonials' B and I
@@ -169,6 +175,8 @@ export function styleText(s: string, kind: "bold" | "italic"): string {
 export type ComposerQueue = {
   /** The next free slot, already formatted in the workspace's posting zone. */
   nextFree: string | null;
+  /** The same, as the zone's wall clock. */
+  nextAt?: string | null;
   /** Whether a schedule exists at all — distinguishes "no slots" from "all full". */
   hasSlots: boolean;
   /** The posting timezone a typed date-time is read in, shown beside the field. */
@@ -211,6 +219,7 @@ function ComposerForm({
   queue,
   watermarkAvailable = false,
   optimal,
+  beside = [],
   preloadMedia = [],
   snippets = [],
   seed,
@@ -259,6 +268,8 @@ function ComposerForm({
   /** A usable logo is on file, so the watermark can be offered. */
   watermarkAvailable?: boolean;
   optimal?: ComposerOptimal;
+  /** What other workspaces have scheduled on the accounts shared with them. */
+  beside?: ComposerBeside[];
   /** Library images picked on Distribute → Media, attached as base media. */
   preloadMedia?: Array<{ key: string; url: string; video?: boolean; words?: string }>;
   /** Saved hashtag sets and snippets (E-SOC-10); a category narrows where one is offered. */
@@ -867,9 +878,15 @@ function ComposerForm({
     onDiscard?.();
   };
 
+  // A shared account: another workspace's post within the hour of the time picked here.
+  const besideWall = beside.map((b) => ({ ...b, at: wall(b.at).toISOString() }));
+  const goesAt = when === "schedule" ? scheduledAt : when === "optimal" ? optimalPick?.at ?? "" : "";
+  const close = goesAt ? closeTo(wall(goesAt), [...selected], besideWall) : null;
   const sendTip = when === "now" ? SOCIAL_TIPS.postNow : when === "schedule" ? SOCIAL_TIPS.schedule : when === "queue" ? SOCIAL_TIPS.queue : null;
   const whenLine =
-    when === "queue" ? `Goes out in the next free slot: ${queue?.nextFree ?? "none is free"}.`
+    when === "queue" ? (queue?.nextAt && closeTo(wall(queue.nextAt), [...selected], besideWall)
+      ? "Goes out in the next free slot an hour or more away from another workspace's post on the same account."
+      : `Goes out in the next free slot: ${queue?.nextFree ?? "none is free"}.`)
     : when === "now" ? "Goes out to the ticked profiles as soon as you press the button."
     : when === "schedule" ? `Goes out on the date and time you set${queue?.timeZone ? `, in ${queue.timeZone}` : ""}.`
     : when === "optimal" ? `Goes out at the best measured time: ${optimalPick?.label ?? "not measured yet"}.`
@@ -1490,6 +1507,11 @@ function ComposerForm({
           )}
         </div>
         <p className="text-xs text-[var(--mute)] m-0" role="status" data-send-when title={when === "optimal" && optimalPick ? optimalPick.why : undefined}>{whenLine}</p>
+        {close && (
+          <p className="text-xs m-0" role="status" style={{ color: "var(--amber-on)" }} data-close-to>
+            {`${closeLine(wall(goesAt), close)} Pick a time an hour or more away, or keep it if that's what you want.`}
+          </p>
+        )}
         {/* Add to queue is offered only when there IS a free slot to take, so it never promises a time the schedule can't supply. */}
         {queue && !queue.nextFree && queue.hasSlots && (
           <span className="text-2xs" style={{ color: "var(--amber-on)" }}>

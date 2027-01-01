@@ -347,7 +347,7 @@ export async function queueAllDraftsAction(formData?: FormData) {
   const all = await db.socialPost.findMany({
     where: { workspaceId: workspace.id, status: "draft" },
     orderBy: { createdAt: "asc" },
-    select: { id: true, approval: true, category: true, scheduledAt: true, heldAt: true, _count: { select: { targets: true } } },
+    select: { id: true, approval: true, category: true, scheduledAt: true, heldAt: true, targets: { select: { accountId: true } }, _count: { select: { targets: true } } },
   });
   if (all.length === 0) backTo("No drafts to queue.");
 
@@ -394,11 +394,11 @@ export async function queueAllDraftsAction(formData?: FormData) {
   if (drafts.length) {
     const { slots, free } = await getQueue(workspace.id, { limit: 2000 });
     if (slots.filter((s) => s.enabled).length === 0 && pairs.length === 0) backTo(queueFailureMessage("no-slots"));
-    const { claimFree } = await import("@/lib/social/slots");
+    const [{ claimFree }, { nearFor }, beside] = await Promise.all([import("@/lib/social/slots"), import("@/lib/social/next-door"), import("@/lib/social/next-door-data").then((m) => m.postsNextDoor(workspace.id))]);
     let remaining = free;
     for (const d of drafts) {
       // Reserved as it's handed out — the autopilot may be queueing too (SOC-16).
-      const slot = await claimFree(workspace.id, remaining, d.category);
+      const slot = await claimFree(workspace.id, remaining, d.category, nearFor(beside, d.targets.map((t) => t.accountId)));
       if (!slot) continue; // nothing this category can take — try the next draft
       pairs.push({ id: d.id, at: slot.at, slotted: true });
       remaining = remaining.filter((f) => f.at.getTime() !== slot.at.getTime());

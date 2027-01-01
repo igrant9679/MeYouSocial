@@ -195,7 +195,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
   let scheduledAt: Date | null = null;
   let status = "draft";
   if (!requireApproval) {
-    const claim = await claimNextFreeSlot(workspaceId, undefined, null);
+    const claim = await claimNextFreeSlot(workspaceId, undefined, null, targets.map((a) => a.accountId));
     if (!("error" in claim)) { scheduledAt = claim.at; status = "scheduled"; }
   }
 

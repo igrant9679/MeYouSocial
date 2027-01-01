@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-next-door",
+    date: "2026-12-31",
+    title: "Shared accounts keep clear of each other",
+    body: "When two workspaces post to the same shared account, each calendar now shows the other's scheduled posts there. The queue keeps an hour between them, and Compose tells you when a time you pick is closer than that.",
+    href: "/social/calendar",
+    cta: "Open the Calendar",
+  },
+  {
     id: "2026-12-31-inbox-everywhere",
     date: "2026-12-31",
     title: "One list for all your workspaces",

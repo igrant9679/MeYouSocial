@@ -337,7 +337,7 @@ export async function createSocialPostAction(formData: FormData) {
     // Next free slot on the workspace's posting schedule, respecting the
     // post's category. Refuses rather than inventing a time — a queue with no
     // schedule has nowhere to put this.
-    const claim = await claimNextFreeSlot(workspace.id, undefined, category);
+    const claim = await claimNextFreeSlot(workspace.id, undefined, category, accounts.map((a) => a.accountId));
     if ("error" in claim) backTo(queueFailureMessage(claim.error));
     scheduledAt = claim.at;
     status = "scheduled";
@@ -705,7 +705,7 @@ export async function updateSocialPostAction(formData: FormData) {
   } else if (when === "queue") {
     // Excludes this post's own slot, so re-queueing an already-queued post can
     // keep the slot it's in rather than being pushed to the back of the line.
-    const claim = await claimNextFreeSlot(workspace.id, post!.id, category);
+    const claim = await claimNextFreeSlot(workspace.id, post!.id, category, accounts.map((a) => a.accountId));
     if ("error" in claim) backTo(queueFailureMessage(claim.error));
     scheduledAt = claim.at;
     status = "scheduled";

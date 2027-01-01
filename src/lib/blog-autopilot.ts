@@ -2088,13 +2088,14 @@ async function runAutopilotCycleUnlocked(workspaceId: string): Promise<CycleRepo
       if (drafts.length) {
         const { free } = await getQueue(workspaceId, { limit: 2000 });
         let remaining = free;
+        const [{ nearFor }, beside] = await Promise.all([import("@/lib/social/next-door"), import("@/lib/social/next-door-data").then((m) => m.postsNextDoor(workspaceId))]);
         const { scheduleRefusal } = await import("@/lib/social/validate");
         for (const d of drafts) {
           // A draft its networks would certainly reject waits instead of taking
           // a slot to fail in (SOC-14) — often an auto-image still on its way.
           if (await scheduleRefusal(d.id)) continue;
           // Reserved, so a person queueing at the same moment can't take it too.
-          const slot = await claimFree(workspaceId, remaining, d.category);
+          const slot = await claimFree(workspaceId, remaining, d.category, nearFor(beside, d.targets.map((t) => t.accountId)));
           if (!slot) break; // calendar full — the rest wait for a slot, not a person
           await db.socialPost.update({ where: { id: d.id }, data: { scheduledAt: slot.at, status: "scheduled", timeChosen: false } });
           remaining = remaining.filter((f) => f.at.getTime() !== slot.at.getTime());

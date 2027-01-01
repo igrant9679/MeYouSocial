@@ -3,6 +3,8 @@ import { PICKABLE } from "@/lib/social/account-shares";
 import { getSetting } from "@/lib/settings";
 import { isGloballyPaused, writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
+import { nearFor } from "@/lib/social/next-door";
+import { postsNextDoor } from "@/lib/social/next-door-data";
 import { claimFree, formatInZone, getQueue, type FreeSlot } from "@/lib/social/slots";
 import { evergreenState, parseVariants, recycleText } from "@/lib/social/evergreen-rules";
 
@@ -105,15 +107,15 @@ export async function recycleEvergreenPosts(): Promise<number> {
       .sort((a, b) => a.lastOut - b.lastOut)
       .map(({ s }) => s);
 
+    const beside = eligible.length ? await postsNextDoor(workspaceId) : [];
     let clonedHere = 0;
     for (const source of eligible) {
       if (clonedHere >= MAX_CLONES_PER_WORKSPACE_PER_SWEEP) break;
-      // Reserved, like every other claim — the queue may be filling too (SOC-16).
-      const slot = await claimFree(workspaceId, free, source.category);
-      if (!slot) break; // nothing this or any fallback category can take
-
       const targets = source.targets.filter((t) => connected.has(t.accountId));
       if (targets.length === 0) continue; // every original account is gone
+      // Reserved, like every other claim — the queue may be filling too (SOC-16).
+      const slot = await claimFree(workspaceId, free, source.category, nearFor(beside, targets.map((t) => t.accountId)));
+      if (!slot) break; // nothing this or any fallback category can take
       // The original and its variants take turns (E-SOC-15). A variant replaces
       // the text everywhere, so per-network wording of the original is dropped.
       const turn = recycleText(source.text, parseVariants(source.recycleVariants), source.timesRecycled);
