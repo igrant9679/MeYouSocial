@@ -7444,8 +7444,13 @@ company's own. A person often has them in a call or a document. `lib/article-not
   `backedBody`), and as the first source of Look for the answers. A new judge of an article's statements reads them too.
 - Every writer of the article's words is told them, with `NOTES_RULE`: the outline, the draft, a section's rewrite. Whoever asks the
   author questions is told not to ask what they answer (`ASK_NOTHING_ANSWERED`).
-- The writer names nobody from them unless they say it may. That is a request, so a speaker the article does name is pointed out
-  (`namedFrom`, by the names in front of what is said; not an expert of ours). A customer spoken about can't be recognised: the Help says so.
+- The writer names nobody from them unless they say it may. That is a request, so an article that names somebody who speaks in them fails the
+  required check `notes-names` (`namesCheck`, title and search texts too; a translation by the notes of its first article, `notesBehind`),
+  until the name is out, the notes say it may be used, or an admin overrides: the engine publishes by itself. Not an expert of ours. Other
+  names both texts have are only pointed at (`alsoNamed`): nobody can tell a customer from a product by the words.
+- ⚠ Words from the notes stay with their article. Found for a question and saved (`fromNotes`), they never go to the Experts profile, which
+  every other article's writer reads; Elsie and AI apps hear that words were found, never the words; a viewer isn't shown them.
+- People say figures in words: `spokenDigits` reads a source's "twelve percent" and "two and a half million dollars" as digits, so they back "12%".
 - `cleanNotes` takes times, cue numbers and tags out of a transcript, and only out of a transcript: three timed lines or a cue.
   "10:30 start" in somebody's own notes is a fact. Kept notes read again stay the same.
 - A file is read into the box, where a person sees its words first; it is stored nowhere and no AI reads it. A scan is refused.

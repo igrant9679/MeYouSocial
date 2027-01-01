@@ -1,4 +1,5 @@
 import { cleanAnswer, readSuggested, type Suggested } from "@/lib/ask-expert";
+import { NOTES_LABEL } from "@/lib/article-notes-text";
 import { plain } from "@/lib/find-source";
 import { normalizeUrl } from "@/lib/link-inventory";
 
@@ -177,6 +178,13 @@ export function answersFrom(raw: string, questions: number, sources: Source[]): 
     out[i] = { a: tidy(a), by: source.label, url: source.url, ...(source.who ? { who: source.who } : {}) };
   }
   return out;
+}
+
+/** Is this saved answer what the article's own notes say? ⚠ Such words stay with the article: notes may be a private conversation, and the Experts profile is read for every other one. */
+export function fromNotes(waiting: Suggested | null, saved: string): boolean {
+  if (!waiting?.found || waiting.by !== NOTES_LABEL) return false;
+  const said = wordSet(waiting.a), mine = wordsOf(saved);
+  return !mine.length || mine.filter((w) => said.has(w)).length * 2 >= mine.length;
 }
 
 /** What the experts answered before, by who said it. Words that came from a page are left out: the page is read itself. */

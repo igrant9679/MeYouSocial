@@ -2,15 +2,17 @@ import { ChevronRight, Sparkles } from "lucide-react";
 import { articleNotesAction } from "@/app/actions/blog";
 import { NotesBox } from "@/components/NotesBox";
 import { SubmitButton } from "@/components/SubmitButton";
-import { namedFrom, namedLine, NOTES_HINT, notesLine } from "@/lib/article-notes-text";
+import { alsoLine, alsoNamed, namedFrom, namedLine, NOTES_HINT, notesLine } from "@/lib/article-notes-text";
 import { notesOf } from "@/lib/article-notes";
 import { countWords } from "@/lib/canvas/duration";
 import { db } from "@/lib/db";
+import { companyFacts } from "@/lib/unsourced";
 
 /** What the article is written from, for editors only: it may be a private conversation. */
-export async function NotesCard({ workspaceId, postId, body, status, asked, canWrite }: { workspaceId: string; postId: string; body: string | null; status: string; /** Opened from a link to it (`?notes=1`). */ asked: boolean; /** The same rule as the Generate draft button's. */ canWrite: boolean }) {
+export async function NotesCard({ workspaceId, postId, title, body, status, asked, canWrite }: { workspaceId: string; postId: string; title: string; body: string | null; status: string; /** Opened from a link to it (`?notes=1`). */ asked: boolean; /** The same rule as the Generate draft button's. */ canWrite: boolean }) {
   const [notes, experts] = await Promise.all([notesOf(workspaceId, postId), db.smeProfile.findMany({ where: { workspaceId, kind: "expert" }, select: { name: true } })]);
   const names = notes && body ? namedLine(namedFrom(notes, body, experts.map((e) => e.name))) : null;
+  const also = notes && body ? alsoLine(alsoNamed(notes, body, `${title}\n${await companyFacts(workspaceId)}`)) : null;
   return (
     <details id="notes" className="card group/n scroll-mt-24 !py-2.5" open={!body || !!names || asked} data-notes-card>
       <summary className="cursor-pointer list-none flex items-center gap-2 text-sm">
@@ -19,6 +21,7 @@ export async function NotesCard({ workspaceId, postId, body, status, asked, canW
         <ChevronRight className="w-4 h-4 text-[var(--mute)] transition-transform group-open/n:rotate-90" aria-hidden />
       </summary>
       {names && <p className="text-xs mt-2.5 mb-0" style={{ color: "var(--amber-on)" }} data-notes-named>{names}</p>}
+      {also && <p className="text-xs text-[var(--mute)] mt-2.5 mb-0" data-notes-also>{also}</p>}
       <form key={notes.length} data-keep={`notes:${postId}`} action={articleNotesAction} className="flex flex-col gap-2.5 mt-2.5 text-xs">
         <input type="hidden" name="id" value={postId} />
         <NotesBox value={notes} rows={notes ? 10 : 6} label="What you already have: a call's transcript, a document, or what you know about this" hint={NOTES_HINT} />

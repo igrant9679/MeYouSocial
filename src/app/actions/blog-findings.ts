@@ -143,8 +143,8 @@ export async function answerFindingsAction(formData: FormData) {
   if (!saved) toInbox("err", lateLine.trim());
   const what = saved === 1 ? "Answer" : `${saved} answers`;
   toInbox(unread || late || why ? "err" : "ok", (written === saved
-    ? `${what} saved to the Experts profile, and a passage was written from ${saved === 1 ? "it" : "them"} for the article.`
-    : `${what} saved to the Experts profile. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Improve it.${why ? ` ${why}` : ""}`) + lateLine + (unread ? ` ${unreadLine(unread)}` : ""));
+    ? `${what} saved, and a passage was written from ${saved === 1 ? "it" : "them"} for the article.`
+    : `${what} saved. ${written ? `A passage was written from ${written} of them` : "The passage for the article could not be written yet"}; retry from the article's Improve it.${why ? ` ${why}` : ""}`) + lateLine + (unread ? ` ${unreadLine(unread)}` : ""));
 }
 
 export async function weaveFindingAction(formData: FormData) {

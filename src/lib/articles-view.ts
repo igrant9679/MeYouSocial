@@ -149,6 +149,7 @@ const REASON: Record<string, string> = {
   "needs-source": "a [NEEDS SOURCE] marker is still in the text",
   citations: "a citation isn't verified yet",
   "brand-rules": "it breaks one of your brand rules",
+  "notes-names": "it names somebody who speaks in its notes",
 };
 /** A failing check in plain words; an unknown one reads as its own label. */
 export function failReason(c: { id: string; label: string }): string {

@@ -822,15 +822,15 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "look_for_answers",
-    description: "Look for the answers to an article's open questions in the company's own website, its documents on Brand and its experts' earlier answers. The words found are copied into the question's boxes, where a person checks and saves them; it answers nothing by itself. Takes a minute or two.",
+    description: "Look for the answers to an article's open questions in the company's own website, its documents on Brand, its experts' earlier answers and the article's own notes. The words found are copied into the question's boxes, where a person checks and saves them; it answers nothing by itself. Takes a minute or two.",
     args: { articleId: "the article id" },
     outside: "the company's own pages and documents",
     async run(a, ctx) {
-      const { lookForAnswers } = await import("@/lib/find-answers-run");
+      const [{ lookForAnswers }, { NOTES_LABEL }] = await Promise.all([import("@/lib/find-answers-run"), import("@/lib/article-notes-text")]);
       const id = str(a.articleId, 40);
       const r = await lookForAnswers(ctx.workspaceId, id, ctx.userId);
       if (!r) return "no such article in this workspace";
-      return [r.line, ...r.found.map((f) => `Q: ${f.q}\n   "${f.a}" — ${f.by}`), ...(r.found.length ? [`They wait in the boxes on /blog/${id}?open=improve for a person to check and save.`] : [])].join("\n");
+      return [r.line, ...r.found.map((f) => (f.by === NOTES_LABEL ? `Q: ${f.q}\n   found in the article's own notes, which only its editors read: the words are in the box, not here` : `Q: ${f.q}\n   "${f.a}" — ${f.by}`)), ...(r.found.length ? [`They wait in the boxes on /blog/${id}?open=improve for a person to check and save.`] : [])].join("\n");
     },
   },
   {

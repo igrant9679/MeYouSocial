@@ -9,6 +9,7 @@ import { sanitizeRichHtml, unwrapBlockParagraphs } from "@/lib/richtext";
 import { INTAKE_IDS, parseAnswers, selectSmeProfile } from "@/lib/sme";
 import { cleanTitle } from "@/lib/list-marker";
 import { cleanAnswer, readSuggested, sameAs, saidBy } from "@/lib/ask-expert";
+import { fromNotes } from "@/lib/find-answers";
 
 /**
  * Optimize → "Address these" (One-Loop redesign, step 1).
@@ -367,7 +368,7 @@ export async function answerFindingCore(
     .map((q, i) => {
       const a = cleanAnswer(answers[i]);
       const same = sameAs(sent[i], a);
-      return { ...q, a, by: saidBy(sent[i], a), from: same?.found && !same.who ? same.by : null };
+      return { ...q, a, by: saidBy(sent[i], a), from: same?.found && !same.who ? same.by : null, private: fromNotes(sent[i], a) };
     })
     .filter((p) => p.a.length > 0);
   if (pairs.length === 0) return { ok: false, reason: "the answer boxes were empty" };
@@ -384,7 +385,10 @@ export async function answerFindingCore(
       answers: now,
     },
   });
-  const late = claimed.count === 0;
+  // ⚠ What came from the article's notes stays with the article (`fromNotes`).
+  const banked = pairs.filter((p) => !p.private);
+  const late = claimed.count === 0 && banked.length > 0;
+  if (claimed.count === 0 && !late) return { ok: false, reason: "somebody had already answered or dismissed the question" };
 
   // Bank the answers where drafting already reads: the Experts profile — the
   // post's own expert, else the best topic match, else a profile for the
@@ -393,12 +397,12 @@ export async function answerFindingCore(
   let profile: { id: string; name: string; answers: string; version: number } | null = post.smeProfileId
     ? await db.smeProfile.findFirst({ where: { id: post.smeProfileId, workspaceId }, select: pick })
     : null;
-  if (!profile) {
+  if (!profile && banked.length) {
     const match = await selectSmeProfile(workspaceId, post);
     if (match) profile = await db.smeProfile.findFirst({ where: { id: match.id }, select: pick });
   }
-  if (!profile) {
-    const by = pairs.every((p) => p.by === pairs[0].by) ? pairs[0].by : null;
+  if (!profile && banked.length) {
+    const by = banked.every((p) => p.by === banked[0].by) ? banked[0].by : null;
     profile = await db.smeProfile.create({
       data: {
         workspaceId,
@@ -410,20 +414,22 @@ export async function answerFindingCore(
       select: pick,
     });
   }
-  const bank = parseAnswers(profile.answers);
-  for (const p of pairs) {
-    const line = `On “${post.title.slice(0, 80)}” — ${p.q}${p.by && p.by !== profile.name ? ` (answered by ${p.by})` : p.from ? ` (from ${p.from})` : ""}\n${p.a}`;
-    bank[p.intakeId] = bank[p.intakeId] ? `${bank[p.intakeId]}\n\n${line}` : line;
+  if (profile && banked.length) {
+    const bank = parseAnswers(profile.answers);
+    for (const p of banked) {
+      const line = `On “${post.title.slice(0, 80)}” — ${p.q}${p.by && p.by !== profile.name ? ` (answered by ${p.by})` : p.from ? ` (from ${p.from})` : ""}\n${p.a}`;
+      bank[p.intakeId] = bank[p.intakeId] ? `${bank[p.intakeId]}\n\n${line}` : line;
+    }
+    await db.smeProfile.update({ where: { id: profile.id }, data: { answers: JSON.stringify(bank), version: profile.version + 1 } });
+    if (!post.smeProfileId) await db.blogPost.update({ where: { id: post.id }, data: { smeProfileId: profile.id } });
   }
-  await db.smeProfile.update({ where: { id: profile.id }, data: { answers: JSON.stringify(bank), version: profile.version + 1 } });
-  if (!post.smeProfileId) await db.blogPost.update({ where: { id: post.id }, data: { smeProfileId: profile.id } });
   await writeAudit({
     workspaceId,
     actorId: actor.id,
     action: "blog.finding_answered",
     entityType: "blog_post",
     entityId: post.id,
-    meta: { findingId: finding.id, answers: pairs.length, ...(late ? { late } : {}), profileId: profile.id, intakeIds: pairs.map((p) => p.intakeId), by: [...new Set(pairs.flatMap((p) => p.by ?? []))], from: [...new Set(pairs.flatMap((p) => p.from ?? []))] },
+    meta: { findingId: finding.id, answers: pairs.length, ...(late ? { late } : {}), ...(banked.length && profile ? { profileId: profile.id } : {}), intakeIds: pairs.map((p) => p.intakeId), by: [...new Set(pairs.flatMap((p) => p.by ?? []))], from: [...new Set(pairs.flatMap((p) => p.from ?? []))] },
   });
 
   if (late) return { ok: false, late, reason: "somebody had already answered or dismissed the question" };
@@ -459,6 +465,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
       "You add the author's first-hand experience to a blog article. Given the article, a finding, and the author's own answers, write the passage that resolves the finding: two to five sentences of HTML (<p>, optionally one <h3>) in the article's voice — first person plural unless the answers are clearly personal. " +
       "Use ONLY facts in the answers; no numbers, names, tools or outcomes that are not in them. " +
       "An answer marked as a colleague's is that person's experience, not the author's: tell it as the team's or a colleague's, never as the author's own \"I\". " +
+      "An answer marked as from the author's private notes may come from a private conversation: use its facts, and never name a person, customer or company it speaks of; say \"a colleague\" or \"one customer\". " +
       "An answer marked as from the company's own page is a fact the company states, not anyone's experience: say it plainly, in your own words. " +
       "Use something from every answer; leave one out only when it says nothing a reader can use. " +
       'Respond ONLY with JSON: {"proposal": string, "anchor": string} — anchor is the exact text of the existing h2 the passage belongs after, or "" for the end.',
@@ -468,7 +475,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
         `Article: "${post.title}"`,
         `Finding: ${finding.title}${finding.detail ? ` — ${finding.detail}` : ""}`,
         headings.length ? `Existing h2 headings: ${headings.join(" | ")}` : null,
-        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${saidBy(sent[i], answers[i]) ? " (a colleague's)" : sameAs(sent[i], answers[i])?.found ? " (from the company's own page)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
+        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${fromNotes(sent[i], answers[i]) ? " (from the author's private notes)" : saidBy(sent[i], answers[i]) ? " (a colleague's)" : sameAs(sent[i], answers[i])?.found ? " (from the company's own page)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
         `Article text:\n${stripTags(post.body).slice(0, 2500)}`,
       ].filter(Boolean).join("\n\n"),
     }],

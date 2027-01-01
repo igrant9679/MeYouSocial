@@ -27,7 +27,9 @@ const { setWorkspaceSetting } = await import("../src/lib/settings");
 const { keepNotes, notesOf } = await import("../src/lib/article-notes");
 const { NOTES_MAX } = await import("../src/lib/article-notes-text");
 const { generateDraftCore, generateOutlineCore } = await import("../src/lib/blog-autopilot");
-const { generateFindingsCore } = await import("../src/lib/blog-findings");
+const { answerFindingCore, generateFindingsCore } = await import("../src/lib/blog-findings");
+const { runBlogChecks } = await import("../src/lib/blog-checks");
+const { loadEditorialContext } = await import("../src/lib/blog-slop");
 const { lookForAnswers } = await import("../src/lib/find-answers-run");
 const { unsourcedArticles } = await import("../src/lib/unsourced");
 let pass = 0, fail = 0;
@@ -87,6 +89,24 @@ try {
   asks = []; replies = ['{"answers":[{"question":1,"source":1,"passage":"It took us six weeks to get used to the scale."}]}'];
   const l = await lookForAnswers(ws.id, post.id, user.id);
   check("a question the notes answer finds its words there, named as the notes", l?.ok === true && l.found[0]?.by === "your notes for this article" && /six weeks/.test(l.found[0]?.a ?? ""), [l, asks[0]?.slice(0, 900)]);
+
+  const fid = (await db.blogFinding.findFirstOrThrow({ where: { postId: post.id } })).id;
+  asks = []; replies = ['{"proposal":"<p>It took a colleague six weeks to get used to the scale.</p>","anchor":""}'];
+  const ans = await answerFindingCore(ws.id, fid, ["It took us six weeks to get used to the scale."], { id: user.id, name: "Ed", email: user.email });
+  check("⚠ saved, they stay with the article: no other article's writer reads them", ans.ok && ans.woven && (await db.smeProfile.count({ where: { workspaceId: ws.id } })) === 0 && !(await db.blogPost.findUniqueOrThrow({ where: { id: post.id } })).smeProfileId, ans);
+  check("…and the passage is written from them without a name", /from the author's private notes/.test(asks[0]) && /never name a person, customer or company/.test(asks[0]), asks[0]);
+  const again = await answerFindingCore(ws.id, fid, ["It took us six weeks to get used to that scale."], { id: user.id, name: "Ed", email: user.email });
+  check("settled meanwhile: nothing goes to the Experts profile either", !again.ok && !again.late && (await db.smeProfile.count({ where: { workspaceId: ws.id } })) === 0, again);
+
+  const talk = `${read}\nAda Baker: We sell most of it before noon.`;
+  await keepNotes(ws.id, post.id, talk, user.id);
+  const german = await db.blogPost.create({ data: { workspaceId: ws.id, title: "Mehl wiegen", language: "de", translationOfId: post.id, body: "<p>A bakery wastes 12% less flour since it weighs it each morning, Ada Baker says.</p>" } });
+  const holds = async (id: string) => { const p = await db.blogPost.findUniqueOrThrow({ where: { id } }); return runBlogChecks(p, 0, undefined, await loadEditorialContext(ws.id, p)).find((c) => c.id === "notes-names"); };
+  await db.blogPost.update({ where: { id: post.id }, data: { body: "<p>Ada Baker weighs it.</p>" } });
+  check("⚠ an article that names who speaks in the notes is held, and so is its translation", (await holds(post.id))?.pass === false && (await holds(german.id))?.pass === false);
+  check("…whose figures the same notes back", !(await unsourcedArticles(ws.id, german.id)).length, await unsourcedArticles(ws.id, german.id));
+  await keepNotes(ws.id, post.id, `${talk}\nYou may name Ada Baker.`, user.id);
+  check("…until the notes say the name may be used", (await holds(post.id)) === undefined && (await holds(german.id)) === undefined);
 
   check("an empty box takes them away", (await keepNotes(ws.id, post.id, "  \n ", user.id)).ok && (await db.blogPostNotes.count({ where: { postId: post.id } })) === 0 && (await db.auditLog.count({ where: { workspaceId: ws.id, action: "blog.notes_removed" } })) === 1);
   await keepNotes(ws.id, bare.id, "Some notes", user.id);

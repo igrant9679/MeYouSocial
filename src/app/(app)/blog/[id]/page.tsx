@@ -694,7 +694,7 @@ export default async function BlogPostPage({
             )}
           </div>
 
-          {editor && <NotesCard workspaceId={workspace.id} postId={post.id} body={post.body} status={post.status} asked={sp.notes === "1"} canWrite={!(post.status === "published" && post.wpPostId == null) && !post.protectedFromRewrite} />}
+          {editor && <NotesCard workspaceId={workspace.id} postId={post.id} title={post.title} body={post.body} status={post.status} asked={sp.notes === "1"} canWrite={!(post.status === "published" && post.wpPostId == null) && !post.protectedFromRewrite} />}
 
           {/* What Improve made: the outline, title ideas, sources to link, notes for the publisher. */}
           {outline.length > 0 && (

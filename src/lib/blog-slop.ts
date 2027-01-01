@@ -196,6 +196,8 @@ export type EditorialContext = {
   openClientComments?: number;
   /** The written brand rules articles are read against (lib/article-brand.ts); empty with none, or the check off. */
   brandRules?: string[];
+  /** Who speaks in the article's private notes and may not be named (lib/article-notes-text.ts). */
+  unnamed?: string[];
 };
 
 /** Resolve the rules this post is answerable to. */
@@ -204,15 +206,19 @@ export async function loadEditorialContext(
   post: { id?: string; smeProfileId?: string | null; title?: string; focusKeyword?: string | null; audience?: string | null },
 ): Promise<EditorialContext> {
   const { brandRulesFor } = await import("@/lib/social/brand-hold");
-  const [sme, brand, openComments, openClientComments, brandRules, guardrails] = await Promise.all([
+  const [sme, brand, openComments, openClientComments, brandRules, guardrails, notes] = await Promise.all([
     selectSmeProfile(workspaceId, post),
     db.brandKit.findUnique({ where: { workspaceId }, select: { blockOnOpenComments: true } }),
     post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false } }) : Promise.resolve(undefined),
     post.id ? db.blogComment.count({ where: { postId: post.id, resolved: false, client: { not: null } } }) : Promise.resolve(undefined),
     brandRulesFor(workspaceId).catch(() => [] as string[]),
     houseRules(workspaceId),
+    post.id ? import("@/lib/article-notes").then((m) => m.notesBehind(workspaceId, post.id!)) : "",
   ]);
+  const { unnamedIn } = await import("@/lib/article-notes-text");
+  const experts = notes ? await db.smeProfile.findMany({ where: { workspaceId, kind: "expert" }, select: { name: true } }) : [];
   return {
+    unnamed: notes ? unnamedIn(notes, experts.map((e) => e.name)) : [],
     smeName: sme?.name ?? null,
     neverSay: sme?.neverSay ?? null,
     guardrails,

@@ -1,6 +1,7 @@
 import { countWords, looksEnglish } from "@/lib/writing-language";
 import { trackLabel, trackWordTarget } from "@/lib/blog-templates";
 import { articleBrandCheck } from "@/lib/article-brand";
+import { namesCheck } from "@/lib/article-notes-text";
 import { countMarkers } from "@/lib/citations-extract";
 import { editorialChecks, type EditorialContext } from "@/lib/blog-slop";
 
@@ -223,6 +224,8 @@ export function runBlogChecks(
   if (editorial && body) checks.push(...editorialChecks(body, editorial));
   const brand = articleBrandCheck(post, editorial?.brandRules);
   if (brand) checks.push(brand);
+  const names = namesCheck(editorial?.unnamed, [post.title, body, post.metaTitle, post.metaDescription, post.ogTitle, post.ogDescription]);
+  if (names) checks.push(names);
 
   // --- Truthfulness (required — Spark hard constraint) ------------------------
   // Every spelling — [Needs Source], [NEEDS CITATION], [NEEDS SOURCE: …] (ART-20).

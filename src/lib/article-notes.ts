@@ -11,6 +11,12 @@ export async function notesOf(workspaceId: string, postId: string): Promise<stri
   return (await db.blogPostNotes.findFirst({ where: { postId, post: { workspaceId } }, select: { text: true } }))?.text ?? "";
 }
 
+/** With the notes of the article a translation was made from: what those state and whom they name holds for it too. */
+export async function notesBehind(workspaceId: string, postId: string): Promise<string> {
+  const rows = await db.blogPostNotes.findMany({ where: { post: { workspaceId, OR: [{ id: postId }, { translations: { some: { id: postId } } }] } }, select: { text: true } });
+  return rows.map((r) => r.text).join("\n\n");
+}
+
 /** Keep them, cleaned; an empty box takes them away. ⚠ An AI app has no way in here: what it wrote would vouch for itself. */
 export async function keepNotes(workspaceId: string, postId: string, typed: string, actorId: string): Promise<{ ok: true; notes: string } | { ok: false; why: string }> {
   const notes = cleanNotes(typed);

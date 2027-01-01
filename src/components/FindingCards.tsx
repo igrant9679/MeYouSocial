@@ -1,3 +1,4 @@
+import { NOTES_LABEL } from "@/lib/article-notes-text";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import {
@@ -192,7 +193,7 @@ export function FindingCards({
                     ))}
                     <div className="flex items-center gap-2 flex-wrap">
                       <SubmitButton className="btn primary sm" pendingText="Saving and writing…">Answer</SubmitButton>
-                      <span className="text-micro text-[var(--mute)]">Your answers are saved to the Experts profile, so you&apos;re asked once.</span>
+                      <span className="text-micro text-[var(--mute)]">Your answers are saved to the Experts profile, so you&apos;re asked once.{sent.some((s) => s?.found && s.by === NOTES_LABEL) ? " What comes from your notes stays with this article." : ""}</span>
                     </div>
                     </form>
                     <TakeOut kind="finding" id={f.id} takeOut={f.takeOut} />
@@ -208,13 +209,12 @@ export function FindingCards({
                     ) : (
                       <p className="text-xs mt-1" style={{ color: "var(--amber-on)" }}>{f.reason ?? "Answers saved."}</p>
                     )}
-                    {leftOut.length > 0 && (
+                    {canEdit && leftOut.length > 0 && (
                       <p className="text-xs mt-1 mb-0 break-words" style={{ color: "var(--amber-on)" }} data-left-out>
-                        {`This passage doesn't seem to use: ${leftOut.map((a) => `“${a.length > 160 ? `${a.slice(0, 160).trimEnd()}…` : a}”`).join(" · ")} ${leftOut.length === 1 ? "It is" : "They are"} kept in the Experts profile.${canEdit ? " Write the passage again, or add it to the text yourself." : ""}`}
+                        {`This passage doesn't seem to use: ${leftOut.map((a) => `“${a.length > 160 ? `${a.slice(0, 160).trimEnd()}…` : a}”`).join(" · ")} ${leftOut.length === 1 ? "It is" : "They are"} kept with the question. Write the passage again, or add it to the text yourself.`}
                       </p>
                     )}
-                    <NotSaved f={f} />
-                    <Mismatched f={f} />
+                    {canEdit && <><NotSaved f={f} /><Mismatched f={f} /></>}
                     {canEdit && (
                       <div className="flex items-center gap-2 flex-wrap mt-2">
                         {f.proposal ? (
