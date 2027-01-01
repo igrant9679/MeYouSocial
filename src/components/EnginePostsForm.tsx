@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlignLeft, Eye, Link2, Loader2, Sparkles, Users } from "lucide-react";
 import { savePostChoicesAction } from "@/app/actions/post-choices";
+import { KeptNotice } from "@/components/KeptNotice";
 import { PostPreviewPane } from "@/components/PostPreview";
 import type { Example, ExampleFrom, ExampleIdea } from "@/lib/social/example-post";
 import type { LeadOffer } from "@/lib/social/lead-to-data";
 import type { ChoicesForm } from "@/lib/social/post-choices";
+import { useKeptDraft } from "@/lib/use-kept-draft";
 
 type Topic = { id: string; name: string; url: string; gone: boolean };
 type Props = {
@@ -17,20 +19,27 @@ type Props = {
   fuller: { on: string[]; networks: { id: string; name: string; connected: boolean }[] };
   ideas: ExampleIdea[]; from: ExampleFrom; brandName: string; avatarUrl: string | null;
   notes: { about: ReactNode; lead: ReactNode; fuller: ReactNode };
+  /** Whose unsaved choices these are, and whether the page came back from a save (lib/use-kept-draft.ts). */
+  keepAs: string; justSaved: boolean;
 };
+/** What the page holds, for keeping it: in one order, so the same choices read the same. */
+type Draft = { every: number; also: string[]; on: boolean; x: boolean; rest: string; urls: Record<string, string>; long: string[] };
+const draftOf = (every: number, also: string[], on: boolean, x: boolean, rest: string, urls: Record<string, string>, long: string[]): Draft =>
+  ({ every, also: [...new Set(also)].sort(), on, x, rest, urls, long: [...long].sort() });
 type Reach = { text: string; none: boolean };
 
 const FIELD = "flex-1 basis-64 min-w-0 text-xs";
 const split = (s: string) => s.split(",").map((n) => n.trim()).filter(Boolean);
 const FROM: Record<ExampleFrom, string> = {
-  line: "The one the engine would take next", waiting: "The one that fits best of those waiting for your yes", posted: "The one behind your latest post", none: "",
+  line: "The one the engine would take next", waiting: "The one that fits best of those waiting for your yes", posted: "The one behind your latest post",
+  resting: "One that gave no usable post before", none: "",
 };
 
 /**
  * Settings → Automation → Automatic posts: the three choices, an example written with them before they are saved, one Save.
  * Everything is state, so a refused save, a suggestion and an example never lose what was chosen.
  */
-export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, avatarUrl, notes }: Props) {
+export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, avatarUrl, notes, keepAs, justSaved }: Props) {
   const [refused, save, saving] = useActionState(savePostChoicesAction, null);
   const [every, setEvery] = useState(about.every);
   const [also, setAlso] = useState<Set<string>>(() => new Set(about.also));
@@ -40,7 +49,8 @@ export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, a
   const [rest, setRest] = useState(lead.page);
   const [urls, setUrls] = useState<Record<string, string>>(() => Object.fromEntries(lead.topics.map((t) => [t.id, t.url])));
   const [pages, setPages] = useState<LeadOffer["pages"]>([]);
-  const [guessed, setGuessed] = useState<Set<string>>(new Set());
+  /** The page we suggested for a Topic, as long as it stands there unchanged. */
+  const [guessed, setGuessed] = useState<Record<string, string>>({});
   const [long, setLong] = useState<Set<string>>(() => new Set(fuller.on));
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -50,6 +60,10 @@ export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, a
   const box = useRef<HTMLDivElement>(null);
   const call = useRef<AbortController | null>(null);
   useEffect(() => () => call.current?.abort(), []);
+
+  // What stands in the boxes now: reading the website takes a while, and somebody may type meanwhile.
+  const here = useRef({ rest, urls });
+  useEffect(() => { here.current = { rest, urls }; }, [rest, urls]);
 
   const choices: ChoicesForm = { every, also: [...also, ...split(more)], lead: { on, x, page: rest, topics: urls }, fuller: [...long] };
   const now = JSON.stringify({ choices, ideaId });
@@ -73,11 +87,17 @@ export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, a
       else if (!r.home) site = "No website is known yet, so no pages are filled in. Type them here, or add Your website on Brand, under Company.";
       else {
         setPages(r.pages);
-        const fill = lead.topics.filter((t) => !urls[t.id]?.trim() && r.topics[t.id]);
-        setUrls((u) => ({ ...u, ...Object.fromEntries(fill.filter((t) => !u[t.id]?.trim()).map((t) => [t.id, r.topics[t.id]])) }));
-        if (fill.length) setGuessed(new Set(fill.map((t) => t.id)));
-        if (!rest.trim()) setRest(r.home);
-        if (fill.length || !rest.trim()) { if (!lead.reach.plain.none) setOn(true); did.push(`posts lead to ${r.site}${fill.length ? `, with a page for ${fill.length === 1 ? "one Topic" : `${fill.length} Topics`}` : ""}`); }
+        const typed = here.current, home = !typed.rest.trim();
+        const fill = Object.fromEntries(lead.topics.filter((t) => !typed.urls[t.id]?.trim() && r.topics[t.id]).map((t) => [t.id, r.topics[t.id]]));
+        const n = Object.keys(fill).length;
+        if (n) { setUrls((u) => ({ ...u, ...fill })); setGuessed((g) => ({ ...g, ...fill })); }
+        if (home) setRest(r.home);
+        if (n || home) {
+          const pages = n ? `, with a page for ${n === 1 ? "one Topic" : `${n} Topics`}` : "";
+          // None of the accounts can carry a link: the pages are there for later, and the switch stays off.
+          if (lead.reach.plain.none) did.push(`the pages on ${r.site}${pages}, but the link stays off, since no account of yours can carry it`);
+          else { setOn(true); did.push(`posts lead to ${r.site}${pages}`); }
+        }
       }
     } catch {
       site = "Your website couldn't be read just now, so no pages are filled in.";
@@ -86,6 +106,13 @@ export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, a
     }
     setSaid([did.length ? `Filled in: ${did.join("; ")}. Check each one. Nothing is saved yet.` : site ? "" : "Everything is chosen already, so nothing was filled in.", site].filter(Boolean).join(" "));
   };
+
+  // Choices made and not saved stay in this browser tab, so a look at Brand doesn't cost them.
+  const [back, setBack] = useState<string[]>([]);
+  const saved = useMemo<Draft>(() => draftOf(about.every, about.also, lead.on, lead.x, lead.page, Object.fromEntries(lead.topics.map((t) => [t.id, t.url])), fuller.on), [about, lead, fuller]);
+  const draft = draftOf(every, choices.also, on, x, rest, urls, [...long]);
+  const put = (d: Draft) => { setEvery(d.every); setAlso(new Set(d.also)); setBack(d.also); setMore(""); setOn(d.on); setX(d.x); setRest(d.rest); setUrls(d.urls); setLong(new Set(d.long)); };
+  const { kept, hide } = useKeptDraft({ slot: `posts:${keepAs}`, saved, draft, dirty: JSON.stringify(draft) !== JSON.stringify(saved), pending: saving, ok: justSaved, restore: put });
 
   const write = async () => {
     call.current?.abort();
@@ -107,12 +134,13 @@ export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, a
 
   const carries = x ? lead.reach.withX : lead.reach.plain;
   const set = Object.values(urls).filter((u) => u.trim()).length;
-  const names = [...new Set([...about.also, ...about.seen.map((s) => s.name)])];
+  const names = [...new Set([...about.also, ...about.seen.map((s) => s.name), ...back])];
   const posts = new Map(about.seen.map((s) => [s.name, s.posts]));
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,460px)] gap-4 items-start">
       {/* Not `action={save}`: React resets a form after its action, and a refused save must leave every box and tick as it was. */}
       <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(); fd.set("choices", JSON.stringify(choices)); startTransition(() => save(fd)); }} className="flex flex-col gap-4 min-w-0" data-engine-posts-form>
+        {kept && <KeptNotice {...kept} onHide={hide} onDiscard={() => { put(saved); hide(); }} />}
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn sm" onClick={suggest} disabled={busy} data-suggest-choices><Sparkles className="w-3.5 h-3.5" /> {busy ? "Reading your website…" : "Fill in suggestions"}</button>
           <span className="flex-1 basis-60 text-xs text-[var(--mute)]" role="status" data-suggested>{busy ? "This can take half a minute." : said ?? "Fills in what you haven't chosen yet. Nothing is kept until you save."}</span>
@@ -160,8 +188,8 @@ export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, a
               <div key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-lead-topic>
                 <label htmlFor={`lead-${t.id}`} className="basis-52 min-w-0 text-sm break-words">{t.name}</label>
                 <input id={`lead-${t.id}`} list="lead-pages" inputMode="url" autoComplete="off" value={urls[t.id] ?? ""} maxLength={500} placeholder="The page for every other post" className={FIELD}
-                  onChange={(e) => { const v = e.target.value; setUrls((u) => ({ ...u, [t.id]: v })); setGuessed((g) => { const n = new Set(g); n.delete(t.id); return n; }); }} />
-                {guessed.has(t.id) && urls[t.id] ? <span className="text-2xs" style={{ color: "var(--amber-on)" }}>Suggested, check it</span> : t.gone && urls[t.id] === t.url ? <Gone /> : null}
+                  onChange={(e) => { const v = e.target.value; setUrls((u) => ({ ...u, [t.id]: v })); }} />
+                {urls[t.id] && guessed[t.id] === urls[t.id] ? <span className="text-2xs" style={{ color: "var(--amber-on)" }}>Suggested, check it</span> : t.gone && urls[t.id] === t.url ? <Gone /> : null}
               </div>
             ))}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -191,7 +219,7 @@ export function EnginePostsForm({ about, lead, fuller, ideas, from, brandName, a
           {notes.fuller}
         </section>
 
-        {refused && <p className="text-sm m-0" style={{ color: "var(--rose-on)" }} role="alert" data-choices-refused>{refused}</p>}
+        {refused && refused.of === JSON.stringify(choices) && <p className="text-sm m-0" style={{ color: "var(--rose-on)" }} role="alert" data-choices-refused>{refused.message}</p>}
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="btn primary" disabled={saving} aria-busy={saving}>{saving ? "Saving…" : "Save"}</button>
           {from !== "none" && <button type="button" className="btn xl:!hidden" onClick={write} disabled={writing} data-example-first>See an example first</button>}

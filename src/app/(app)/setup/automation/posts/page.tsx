@@ -20,7 +20,8 @@ import { getPostingTimeZone } from "@/lib/social/slots";
 export const metadata: Metadata = { title: "Automatic posts" };
 
 /** Settings → Automation → Automatic posts (2027-01-01): what the engine's posts are about, where they lead and how long they are, with an example before anything is switched on. */
-export default async function AutomaticPosts() {
+export default async function AutomaticPosts({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+  const { saved } = await searchParams;
   const { workspace } = await requireRole("ADMIN");
   const [about, lead, topics, accounts, fuller, tz, changes, { from, ideas }, avatarUrl, autogen] = await Promise.all([
     aboutCard(workspace.id),
@@ -53,7 +54,7 @@ export default async function AutomaticPosts() {
           xAccount: accounts.includes("twitter"), prices: X_POST_PRICE, reach: { plain: reachLine(accounts, false), withX: reachLine(accounts, true) },
         }}
         fuller={{ on: fuller, networks: FULLER_NETWORKS.map((n) => ({ id: n, name: fullerLine([n]), connected: accounts.includes(n) })) }}
-        ideas={offered(ideas)} from={from} brandName={workspace.name} avatarUrl={avatarUrl}
+        ideas={offered(ideas)} from={from} brandName={workspace.name} avatarUrl={avatarUrl} keepAs={workspace.id} justSaved={saved === "1"}
         notes={{
           about: <DialNote change={changes.get(ABOUT_KEY)} timeZone={tz} fmt={(v) => aboutLine(readAbout(v))} />,
           lead: <DialNote change={changes.get(LEAD_TO_KEY)} timeZone={tz} fmt={leadWas} />,

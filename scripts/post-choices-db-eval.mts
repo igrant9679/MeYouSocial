@@ -41,6 +41,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const { db } = await import("../src/lib/db");
 const { getSetting, setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { draftSocialIdeaNow } = await import("../src/lib/social/drafting");
+const { recordTry } = await import("../src/lib/idea-tries-run");
 const { exampleIdeas, examplePost } = await import("../src/lib/social/example-post");
 const { readChoices } = await import("../src/lib/social/post-choices");
 
@@ -95,6 +96,7 @@ try {
   check("an idea picked by hand is used, and one about us says so by name", about.ok && about.idea === "What Loafly does for rye" && about.turn.includes("it names Loafly"), about);
 
   check("a page that is gone is refused before anything is written", await (async () => { const c = short.length; const g = await examplePost(ws.id, readChoices({ lead: { on: true, page: "example.com/gone" } }), null); return !g.ok && g.message.includes("isn't there") && !g.message.includes("Nothing was changed") && short.length === c; })());
+  check("with the link off, what stands in its boxes never stops an example", await examplePost(ws.id, readChoices({ lead: { on: false, page: "not an address at all", topics: { [bread.id]: "example.com/gone" } } }), reader.id).then((x) => x.ok));
   const theirs = await db.socialIdea.create({ data: { workspaceId: other.id, hook: "Theirs", status: "approved", source: "manual" } });
   check("⚠ another workspace's idea can't be used", await examplePost(ws.id, none, theirs.id).then((x) => !x.ok && x.message.includes("isn't there any more")));
 
@@ -109,6 +111,14 @@ try {
   mode = "down";
   check("⚠ no AI: no example, never the stand-in's text", await examplePost(ws.id, none, reader.id).then((x) => !x.ok && /No AI provider/.test(x.message)));
   mode = "good";
+
+  // As the engine does: one that gave no usable post rests, and the next one goes.
+  await recordTry(ws.id, "social", { id: own.id, title: own.hook, why: null }, "It states a figure.", null);
+  check("an idea that rests isn't the next one", await exampleIdeas(ws.id).then((x) => x.from === "line" && x.ideas.map((i) => i.id).join() === reader.id));
+  await recordTry(ws.id, "social", { id: reader.id, title: reader.hook, why: null }, "It states a figure.", null);
+  check("all resting: one waiting for a yes", await exampleIdeas(ws.id).then((x) => x.from === "waiting"));
+  await db.socialIdea.update({ where: { id: waiting.id }, data: { status: "rejected" } });
+  check("nothing else at all: a resting one, said as that", await exampleIdeas(ws.id).then((x) => x.from === "resting" && x.ideas.length === 2));
 
   // Only ideas that became posts are left.
   await db.socialIdea.deleteMany({ where: { id: { in: [waiting.id, reader.id] } } });

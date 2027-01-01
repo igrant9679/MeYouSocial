@@ -65,6 +65,7 @@ const EXCUSED: Record<string, string> = {
   "src/components/SocialComposer.tsx": "keeps its own (composer-keep.ts)",
   "src/components/BrandEditor.tsx": "use-kept-draft.ts",
   "src/components/ChannelEditor.tsx": "use-kept-draft.ts",
+  "src/components/EnginePostsForm.tsx": "use-kept-draft.ts",
   "src/components/RichTextEditor.tsx": "a hidden copy of the text",
   "src/components/AnswerBox.tsx": "its form is FindingCards'",
   "src/components/NotesBox.tsx": "its forms are ArticlesHead's and NotesCard's",

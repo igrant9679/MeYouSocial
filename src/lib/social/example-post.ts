@@ -1,12 +1,14 @@
 import type { PreviewPost } from "@/components/PostPreview";
 import { isNamed } from "@/lib/ai-answers";
 import { db } from "@/lib/db";
+import { notResting } from "@/lib/idea-tries-run";
 import { stop } from "@/lib/sentence";
 import { aboutUs, inTurn, readAbout } from "@/lib/social/about-us";
 import { ownNames, shareFor } from "@/lib/social/about-us-data";
 import { composePost, IDEA_INCLUDE } from "@/lib/social/drafting";
 import { FULLER_NETWORKS, fullerLine } from "@/lib/social/fuller";
 import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
+import { NO_LEAD } from "@/lib/social/lead-to";
 import { readLeadForm } from "@/lib/social/lead-to-data";
 import { turnLine, type ChoicesForm } from "@/lib/social/post-choices";
 import { previewPostsFor } from "@/lib/social/post-preview-data";
@@ -18,8 +20,8 @@ import type { CrawlDeps } from "@/lib/site-audit/crawl";
  */
 
 export type ExampleIdea = { id: string; title: string };
-/** Where the ideas on offer come from: the engine's line, those still waiting for a yes, or the ones already posted. */
-export type ExampleFrom = "line" | "waiting" | "posted" | "none";
+/** Where the ideas on offer come from: the engine's line, those still waiting for a yes, the ones already posted, or the ones that gave no usable post and rest. */
+export type ExampleFrom = "line" | "waiting" | "posted" | "resting" | "none";
 
 const SHOWN = 15;
 const WRITTEN = { status: "drafted", socialPostId: { not: null }, source: { not: "share" } } as const;
@@ -29,11 +31,14 @@ export async function exampleIdeas(workspaceId: string): Promise<{ from: Example
   const pick = { id: true, hook: true, angle: true } as const;
   const shown = (from: ExampleFrom, rows: { id: string; hook: string; angle: string | null }[]) => ({ from, ideas: rows.map((i) => ({ id: i.id, title: i.hook, about: `${i.hook}\n${i.angle ?? ""}` })) });
   const line = await db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE }, orderBy: SOCIAL_ORDER, take: 100, select: pick });
-  if (line.length) return shown("line", line);
+  // As the engine does: one that gave no usable post rests first (lib/idea-tries.ts).
+  const ready = await notResting(workspaceId, line, (i) => ({ id: i.id, title: i.hook, why: i.angle }));
+  if (ready.length) return shown("line", ready);
   const waiting = await db.socialIdea.findMany({ where: { workspaceId, ...SOCIAL_LINE, status: "discovered" }, orderBy: [{ priority: "desc" }, { createdAt: "desc" }], take: 100, select: pick });
   if (waiting.length) return shown("waiting", waiting);
   const posted = await db.socialIdea.findMany({ where: { workspaceId, ...WRITTEN }, orderBy: { updatedAt: "desc" }, take: SHOWN, select: pick });
-  return posted.length ? shown("posted", posted) : { from: "none", ideas: [] };
+  if (posted.length) return shown("posted", posted);
+  return line.length ? shown("resting", line) : { from: "none", ideas: [] };
 }
 /** For the page's list: no longer than a list somebody reads. */
 export const offered = (ideas: ExampleIdea[]): ExampleIdea[] => ideas.slice(0, SHOWN).map(({ id, title }) => ({ id, title }));
@@ -44,7 +49,8 @@ export type Example =
 
 /** Write one. `ideaId` null = the one the engine would take next with these choices. */
 export async function examplePost(workspaceId: string, form: ChoicesForm, ideaId: string | null, deps?: CrawlDeps): Promise<Example> {
-  const lead = await readLeadForm(workspaceId, form.lead, deps);
+  // With the link off its pages aren't used, so none is opened or checked.
+  const lead = form.lead.on ? await readLeadForm(workspaceId, form.lead, deps) : { ok: true as const, to: NO_LEAD };
   if (!lead.ok) return { ok: false, message: lead.message.replace(" Nothing was changed.", "") };
   const about = readAbout(JSON.stringify({ every: form.every, also: form.also }));
   const choices = { about, lead: lead.to, fuller: form.fuller };

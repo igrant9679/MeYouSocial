@@ -1194,6 +1194,8 @@ before changing code in that area.
   allowance, weekly cap, no site, not the publish day, not full autonomy, pause, AUTOPILOT=off). It only reads:
   `linkRefreshTargets(…, { write: false })` works the refresh links out without saving them. The time is the last
   check-in plus the interval, "due now" once passed.
+- **It names the social post too** (`socialNext`, 2027-01-01): read from `draftingBlockers` and `ideaLines`, the Ideas board's own line, never from a second copy.
+  Before, it said "no approved idea is waiting" with twelve post ideas in line.
 
 ## ⚠ Articles losing clicks become refresh ideas (2026-11-01, audit Phase 5, growth part z)
 - **E-MEA-15 — measured or silent** (`lib/content-decay.ts` `decayingPosts`): a published article whose clicks over the
@@ -7658,8 +7660,11 @@ the old cards' anchors.
 - ⚠ **It is the engine's own writer, never a copy of it.** What isn't saved is handed down instead (`Trial` → `shareFor`, `leadFor`, `fullerFor`), so a new
   check or a new choice is in the example by itself. A new choice about the engine's posts goes on this page and through `Trial`.
 - It says what the engine would do with the post: refuse it, keep it on Approvals for a broken rule, or send the short text where the longer one failed.
-- The idea is the one the engine would take next with these choices; none approved → one waiting for a yes → one behind an earlier post, which the new text
-  may then resemble (`insteadOf`).
+- The idea is the one the engine would take next with these choices, so one that rests after a failed try (`notResting`) is passed over here too; none ready →
+  one waiting for a yes → one behind an earlier post, which the new text may then resemble (`insteadOf`) → one that rests, said as that.
+- With the link switched off, what stands in its boxes is neither opened nor checked for an example.
 - **Fill in suggestions** fills only what nobody chose and saves nothing. **Save writes only what changed**: a stored choice, "as it comes" too, tells
   "Not in use yet" that somebody decided it. A page that can't be opened refuses the whole save, and everything chosen stays on the page.
+- Unsaved choices stay in the browser tab (`useKeptDraft`, slot `posts:<workspace>`); a name only typed comes back as a ticked one. Suggestions read the
+  website for a while, so they look at the boxes as they stand when the answer comes. A refusal shows only while the choices it refused are still there.
 - `lib/social/about-us.ts` reaches server code: a client component gets its choices as a prop.
