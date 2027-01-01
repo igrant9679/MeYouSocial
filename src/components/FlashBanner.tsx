@@ -56,11 +56,20 @@ export function FlashBanner() {
   const [away, setAway] = useState(false);
   const shown = !!message && !dismissed;
   useEffect(() => {
-    if (!shown || !place.current) return;
-    const o = new IntersectionObserver(([e]) => setAway(!e.isIntersecting));
-    o.observe(place.current);
-    return () => o.disconnect();
-  }, [shown]);
+    const el = place.current;
+    if (!shown || !el) return;
+    // ⚠ Measured, not left to an IntersectionObserver: that one stayed silent when the page was drawn and scrolled to its
+    // anchor in one go, and the message was never seen. Hence also the looks a moment later, when the page has settled.
+    const box = el.closest("main");
+    const look = () => {
+      const r = el.getBoundingClientRect(), m = box?.getBoundingClientRect();
+      setAway(r.bottom <= (m?.top ?? 0) + 8 || r.top >= (m?.bottom ?? window.innerHeight) - 8);
+    };
+    const later = [0, 150, 500, 1200, 2500].map((ms) => setTimeout(look, ms));
+    (box ?? window).addEventListener("scroll", look, { passive: true });
+    window.addEventListener("resize", look);
+    return () => { later.forEach(clearTimeout); (box ?? window).removeEventListener("scroll", look); window.removeEventListener("resize", look); };
+  }, [shown, message]);
 
   useEffect(() => {
     if (!message || isError) return;
