@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { MessagesSquare, ExternalLink, AlertTriangle, ChevronDown } from "lucide-react";
 import { requireRole, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
@@ -186,6 +187,13 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     lacks("post", postCopy) ? lists3.posts(true) : postCopy,
     lacks("review", reviewCopy) ? lists3.reviews(true) : reviewCopy,
   ]);
+
+  // A notice can name the post by another id than the list: find the comment itself, and open the post it stands on.
+  if (open?.kind === "post" && !err && !postList.rows.some((p) => p.id === open.id)) {
+    const { placeComments } = await import("@/lib/social/comment-place");
+    const id = (await placeComments(workspace.id).catch(() => new Map<string, string>())).get(open.id);
+    if (id) redirect(engageHref(state, { open: { ...open, id } }));
+  }
 
   // ⚠ Refused is not empty: a thread the network didn't send now says so, instead of looking like nobody wrote.
   const thread = threadRead ?? [], comments = commentsRead ?? [];

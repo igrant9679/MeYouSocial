@@ -6,6 +6,7 @@ globalThis.fetch = (async (u: string | URL | Request) => { out.push(String(u ins
 const { db } = await import("../src/lib/db");
 const { recordInbox } = await import("../src/lib/zernio/notices-apply");
 const { markAnswered, remindAboutMessages, tellAboutArrival } = await import("../src/lib/social/message-notices-run");
+const { placeComments } = await import("../src/lib/social/comment-place");
 const { watchReviews } = await import("../src/lib/social/review-watch");
 const { settleNotices } = await import("../src/lib/notice-settle-run");
 
@@ -98,6 +99,23 @@ try {
   await watchReviews(new Date(), read); await settleNotices(ws.id);
   check("answered on Google itself: its notice closes", !!(await about("g1"))[0].settled);
   check("a list that can't be read harms nothing", (await watchReviews(new Date(), (async () => { throw new Error("503"); }) as unknown as typeof read)) === 0);
+
+  {
+    // LinkedIn has several ids for one post: the notice used one, the list another.
+    await arrive({ kind: "comment", platform: "linkedin", accountId: "li", threadId: "urn:li:activity:1", authorName: "Kay", preview: "Good to  see\nthis" });
+    await arrive({ kind: "comment", platform: "linkedin", accountId: "li", threadId: "urn:li:activity:9", authorName: "Kay", preview: "Not there any more" });
+    const p = (id: string, accountId: string, commentCount = 1) => ({ id, accountId, commentCount }), read: string[] = [];
+    const deps = {
+      posts: async () => ({ rows: [p("urn:li:share:0", "li", 0), p("urn:li:share:7", "li"), p("urn:li:share:8", "li"), p("other", "theirs")], failed: [] }),
+      comments: async (q: { postId: string }) => { read.push(q.postId); return [{ authorName: q.postId.endsWith("7") ? "Someone else" : "Kay", authorUsername: null, message: "Good to see this", replies: [] }]; },
+    } as unknown as Parameters<typeof placeComments>[1];
+    const moved = await placeComments(ws.id, deps), of = async (id: string) => (await rows()).filter((r) => r.kind === "post_comment" && r.entityId === id);
+    const here = await of("urn:li:share:8");
+    check("⚠ a comment told under another id of its post is filed under the list's, by who wrote it and what", moved.get("urn:li:activity:1") === "urn:li:share:8" && moved.size === 1 && here.length > 0 && here.every((r) => r.url === "/social/engage?post=urn%3Ali%3Ashare%3A8&acct=li") && !(await of("urn:li:activity:1")).length, { moved: [...moved], here });
+    check("⚠ …one that stands nowhere stays as it was, and no other company's post is read", (await of("urn:li:activity:9")).length > 0 && !read.includes("other") && !read.includes("urn:li:share:0"), read);
+    await markAnswered(ws.id, "urn:li:share:8"); await markAnswered(ws.id, "urn:li:activity:9"); await settleNotices(ws.id);
+    check("…and its notice closes when it is dealt with", (await of("urn:li:share:8")).every((r) => r.settled));
+  }
 
   await db.engageAssignment.create({ data: { workspaceId: ws.id, kind: "comment", targetId: "post2", assigneeId: bob.id } });
   await Promise.all(Array.from({ length: 12 }, (_, i) => arrive({ kind: "comment", threadId: "post2", authorName: `P${i}` })));

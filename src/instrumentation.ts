@@ -168,6 +168,10 @@ export async function register() {
     const { watchReviews } = await import("@/lib/social/review-watch");
     const n = await watchReviews();
     if (n) console.log(`[reviews] told about ${n} new review(s)`);
+    // A comment whose notice named its post by another id than Engage's list does.
+    const { placeAllComments } = await import("@/lib/social/comment-place");
+    const c = await placeAllComments();
+    if (c) console.log(`[comments] filed ${c} under the post they stand on`);
   });
   setTimeout(reviewsSweep, 4 * 60 * 1000);
   globals.__reviewsTimer = setInterval(reviewsSweep, 60 * 60 * 1000);

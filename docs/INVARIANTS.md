@@ -6976,6 +6976,7 @@ throwaway database); the button is `components/ReplyDraft.tsx`, inside `InboxRep
 The owner's "Look for bugs, rough edges and missing cases". Checks: `npm run eval:engage`, `eval:message-notices-db`, `eval:reply-draft-db`.
 
 - A post's row carries its unread comments (`arrivedUnder`): the newest one's writer and words, its time, and the row moves up. It showed our own post's words, so a new comment looked like nothing.
+- ⚠ A notice may name a post by another id than the list (LinkedIn has several; Zernio's own was kept until 31 December): `placeComments` (`lib/social/comment-place.ts`, hourly, and when a notice opens a post the list hasn't got) finds the comment itself by its writer and words, and files it and its notice under the list's id. Never by guessing.
 - ⚠ A thread or comments that couldn't be read are `null`, and the page says so (`data-thread-unread`). An empty list means the network answered with nothing.
 - ⚠ An item opened from a notice that isn't in the list kept for speed makes the page read the list once more. A first-time sender's thread was "not found".
 - ⚠ Mark all seen, Read and Set aside go up to when the page was DRAWN (`drawnAt`): what arrived since was marked seen by a press that never showed it.
