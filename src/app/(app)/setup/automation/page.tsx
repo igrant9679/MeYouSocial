@@ -275,7 +275,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
             </span>
           )}
           {admin ? (
-            <form action={saveWeeklyArticleTargetAction} className="flex items-center gap-2">
+            <form action={saveWeeklyArticleTargetAction} className="flex flex-wrap items-center gap-2">
               <input type="number" name="weeklyArticles" min={0} max={50} defaultValue={weeklyArticles || ""} placeholder="∞" className="w-20 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono" aria-label="Articles per week" />
               {!held.has("articles") && <><select key={`publishDay:${publishDay}`} name="publishDay" defaultValue={publishDay} className="border border-[var(--line-2)] rounded-lg p-2 text-sm" aria-label="Publish day">
                 <option value="">Any day</option>
