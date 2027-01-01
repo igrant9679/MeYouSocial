@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-website-posts",
+    date: "2027-01-01",
+    title: "Make posts from the pages of your own website",
+    body: "Tick up to four pages, and Publisher suggests posts from what they say, each with the sentence of the page it rests on. Approve the ones you want: they are written in their turn and lead people to the page. You find it on Ideas, under the arrow beside **New idea**.",
+    href: "/ideas/website",
+    cta: "Pick pages",
+    on: ["/ideas"],
+  },
+  {
     id: "2027-01-01-topics-in-turn",
     date: "2027-01-01",
     title: "Your Topics take turns in the feed",

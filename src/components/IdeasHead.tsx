@@ -6,8 +6,8 @@ import { useFormStatus } from "react-dom";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { SubmitButton } from "@/components/SubmitButton";
 
-/** One way an idea arrives. `body` is the page's own server-rendered form. */
-export type IdeaWay = { key: string; label: string; hint: string; body: React.ReactNode };
+/** One way an idea arrives: the page's own server-rendered form (`body`), or a screen of its own (`href`). */
+export type IdeaWay = { key: string; label: string; hint: string; body?: React.ReactNode; href?: string };
 
 const CloseCtx = createContext<() => void>(() => {});
 
@@ -136,7 +136,12 @@ export function IdeasHead({ lead, ways, review, recompute, downloads, priorityId
                 </button>
                 {menu === "new" && (
                   <div role="menu" aria-label="Ways to add ideas" className={panel} style={{ background: "var(--bg)" }} data-new-idea-menu>
-                    {ways.map((w) => (
+                    {ways.map((w) => w.href ? (
+                      <Link key={w.key} href={w.href} role="menuitem" className={item} data-new-idea-way={w.key}>
+                        <span className="text-sm font-semibold">{w.label}</span>
+                        <span className="text-2xs text-[var(--mute)]">{w.hint}</span>
+                      </Link>
+                    ) : (
                       <button key={w.key} type="button" role="menuitem" className={item} onClick={() => { setOpen(w.key); setMenu(""); }} data-new-idea-way={w.key}>
                         <span className="text-sm font-semibold">{w.label}</span>
                         <span className="text-2xs text-[var(--mute)]">{w.hint}</span>

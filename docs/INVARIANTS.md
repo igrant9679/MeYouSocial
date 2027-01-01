@@ -7681,3 +7681,20 @@ one subject for two weeks, then on the next.
   from the Topic whose last post is longest ago, by the same posts the writer counts as the feed (`countsInFeed`). Within a Topic the order stays; ideas
   without a Topic take one turn together; a higher priority still goes first.
 - It changes which approved idea is next, never which ideas are approved or how many are written. An unscored idea sorts last (`nulls: "last"`).
+
+## Posts can be made from the company's own website (2027-01-01)
+
+Only a feed's new items and articles made here could become posts. Every customer has a website, though, and what stands on it is theirs to say.
+
+- **Ideas → the arrow beside New idea → Posts from your website** (`/ideas/website`, editors; `lib/site-posts.ts` pure, `npm run eval:site-posts`;
+  `lib/site-posts-run.ts`, `eval:site-posts-db` on a throwaway DB). Up to four ticked pages, one AI call on a press, at most three ideas a page.
+- ⚠ **An idea is offered only with a sentence that really stands on its page** (`standsIn`, whole sentences) and a line that states nothing the page doesn't
+  (`keptIdea`). Nothing is stored before a person approves; what they approve is an approved `SocialIdea`, `source` `website`, `sourceUrl` the page, the
+  sentence in its `angle`. It therefore vouches for itself (`KNOWN` in `lib/idea-claims.ts`).
+- **The page is read again when the post is written** (`pageForPost` in `composePost`): its text counts as given, and a page that answers 404 or 410 gives no
+  post and says why. A site that gives no answer isn't held against it: the sentence is enough to write from.
+- ⚠ **The link is placed by `withLead`, never by the writer**: the idea's `sourceUrl` is not the post's `link`, or X would carry it and charge for it. It goes
+  along although Where posts lead is off; X only where that is on and X is ticked.
+- Only addresses of the company's own site are read or stored (`ownPages`), whatever the browser sends. Articles Publisher published aren't listed: they have
+  their own share and angles.
+- `lib/site-posts.ts` reaches the database through its imports: the component takes types from it and its numbers as `limits`.

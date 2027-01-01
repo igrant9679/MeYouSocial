@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pageLabel } from "@/lib/find-answers";
 import { ArrowLeft, Check, ExternalLink, X } from "lucide-react";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -450,6 +451,7 @@ function Evidence({ c, dup, editor, mergeBack }: { c: BoardCard; dup: Match | un
       ? (c.row.source === "article" || c.row.source === "share") && c.row.sourceBlogPost ? { label: `${c.row.source === "share" ? "Shares the article" : "An angle from the article"}: ${c.row.sourceBlogPost.title}`, href: `/blog/${c.row.sourceBlogPost.id}` }
         : c.row.source === "research" && c.row.sourceVideo ? { label: `Made from the research video: ${c.row.sourceVideo.title}`, href: `/intel/videos/${c.row.sourceVideo.id}` }
         : c.row.source === "rss" && c.row.sourceUrl && /^https?:\/\//i.test(c.row.sourceUrl) ? { label: `From a feed: ${host(c.row.sourceUrl) || "link"}`, href: c.row.sourceUrl }
+        : c.row.source === "website" && c.row.sourceUrl ? { label: `From your website: ${pageLabel(c.row.sourceUrl)}`, href: c.row.sourceUrl }
         : null
       : c.row.sourceVideoId ? { label: "Made from a research video", href: `/intel/videos/${c.row.sourceVideoId}` }
       : null;

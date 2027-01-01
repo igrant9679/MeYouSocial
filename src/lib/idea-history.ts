@@ -71,6 +71,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   article: "an angle from a published article",
   share: "the share of a newly published article",
   rss: "from a feed",
+  website: "from a page of your website",
   import: "imported from a spreadsheet",
   elsie: "added through Elsie or a connected AI app",
   finding: "made from an article's finding",

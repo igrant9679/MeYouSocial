@@ -15,8 +15,8 @@ import { sentencesOf } from "@/lib/sentences";
 export type IdeaText = { title: string; why: string | null; source: string | null; /** Made from a researched video. */ fromVideo: boolean };
 export type IdeaSays = { /** The title states one. */ title: boolean; /** The sentences of the "why" that do. */ why: string[] };
 
-// A person's own words, another site's headline, or a live article's: whoever wrote the idea knew where it came from.
-const KNOWN = new Set(["manual", "import", "refresh", "rss", "share"]);
+// A person's own words, another site's headline, a live article's, or what our own page was read to say: whoever wrote the idea knew where it came from.
+const KNOWN = new Set(["manual", "import", "refresh", "rss", "share", "website"]);
 /** Whether an idea's own words count as told to whoever writes from it. ⚠ Not a research idea's: that figure is another channel's. */
 export const ideaVouches = (source: string) => KNOWN.has(source);
 /** Only discovery writes a "why" out of nothing; the others carry what Publisher measured. */

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { pageLabel } from "@/lib/find-answers";
+import { SITE_IDEAS_PATH } from "@/lib/site-posts";
 import { justRejected, REJECT_REASONS, isRejectReason } from "@/lib/reject-reasons";
 import { setRejectReasonAction, undoRejectAction } from "@/app/actions/idea-reject";
 import { Plus, Sparkles, Trash2, PenLine, Tags, ChevronRight } from "lucide-react";
@@ -283,6 +285,7 @@ export default async function IdeasBoard({ searchParams }: { searchParams: Promi
         </form>
       ),
     }] : []),
+    { key: "website", label: "Posts from your website", hint: "Pick pages; the AI suggests posts from what they say", href: SITE_IDEAS_PATH },
     {
       key: "import",
       label: "Import a spreadsheet",
@@ -991,6 +994,7 @@ function SocialCard({ idea, editor, topics, select, turn, dup, bare, failed, bac
     : idea.source === "share" && idea.sourceBlogPost ? { label: `shares the article: ${idea.sourceBlogPost.title}`, href: `/blog/${idea.sourceBlogPost.id}` }
     : idea.source === "research" && idea.sourceVideo ? { label: `from research: ${idea.sourceVideo.title}`, href: `/intel/videos/${idea.sourceVideo.id}` }
     : idea.source === "rss" && idea.sourceUrl ? { label: `from a feed: ${(() => { try { return new URL(idea.sourceUrl).hostname.replace(/^www\./, ""); } catch { return "link"; } })()}`, href: idea.sourceUrl }
+    : idea.source === "website" && idea.sourceUrl ? { label: `from your website: ${pageLabel(idea.sourceUrl)}`, href: idea.sourceUrl }
     : idea.source === "discovered" ? { label: "discovered", href: null }
     : idea.source === "elsie" ? { label: "via Elsie", href: null }
     : null;

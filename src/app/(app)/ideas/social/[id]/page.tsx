@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pageLabel } from "@/lib/find-answers";
 import { ArrowLeft } from "lucide-react";
 import { requireMembership, canEdit } from "@/lib/acl";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
@@ -63,7 +64,7 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
   const post = idea.socialPost;
   const from = idea.sourceBlogPost ? <> — <Link href={`/blog/${idea.sourceBlogPost.id}`} className="underline">{idea.sourceBlogPost.title}</Link></>
     : idea.sourceVideo ? <> — <Link href={`/intel/videos/${idea.sourceVideo.id}`} className="underline">{idea.sourceVideo.title}</Link></>
-    : idea.sourceUrl ? <> — <a href={idea.sourceUrl} target="_blank" rel="noreferrer" className="underline">{(() => { try { return new URL(idea.sourceUrl).hostname.replace(/^www\./, ""); } catch { return "the link"; } })()}</a></>
+    : idea.sourceUrl ? <> — <a href={idea.sourceUrl} target="_blank" rel="noreferrer" className="underline">{idea.source === "website" ? pageLabel(idea.sourceUrl) : (() => { try { return new URL(idea.sourceUrl).hostname.replace(/^www\./, ""); } catch { return "the link"; } })()}</a></>
     : null;
   const move = (status: string, label: string, title?: string) => (
     <form action={setSocialIdeaStatusAction}>

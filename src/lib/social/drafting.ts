@@ -25,6 +25,10 @@ import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, linesOf, settleInvented } from "@/lib/draft-claims";
 import { ideaVouches } from "@/lib/idea-claims";
 import { recordTry } from "@/lib/idea-tries-run";
+import { pageLabel } from "@/lib/find-answers";
+import { quoteForPrompt, QUOTED_MATERIAL_RULE } from "@/lib/reach/core";
+import { FROM_SITE, PAGE_CHARS } from "@/lib/site-posts";
+import { pageForPost } from "@/lib/site-posts-run";
 import { inLine, LINE_PICK } from "@/lib/social/idea-line";
 import { SOCIAL_LINE, SOCIAL_ORDER } from "@/lib/social/idea-order";
 import { postDateRule, saidDayLine, settleDay, wrongDay, type PostDates } from "@/lib/prompt-date";
@@ -178,6 +182,9 @@ export async function composePost(workspaceId: string, idea: IdeaToWrite, who: W
     feedMemory(workspaceId, idea.topicId, trial?.insteadOf),
     who.share ? null : shareFor(workspaceId, trial?.choices.about),
   ]);
+  // From a page of the company's own website (lib/site-posts.ts): the page is read again, and the post leads to it.
+  const site = idea.source === FROM_SITE && idea.sourceUrl ? await pageForPost(workspaceId, idea.sourceUrl) : null;
+  if (site?.gone) return unusable(`The page this idea came from is gone from your website (${pageLabel(idea.sourceUrl!)}).`, "Reject the idea, or make a new one from another page.");
   // An idea that is about us stays about us: somebody approved it, or nothing else was waiting.
   const reader = share?.readersTurn && !aboutUs(`${idea.hook}\n${idea.angle ?? ""}`, share.own) ? share.own : null;
   // Hashtags the way the composer suggests them (2026-11-21): the brand's saved ones first, the Topic's next, as many
@@ -196,8 +203,8 @@ export async function composePost(workspaceId: string, idea: IdeaToWrite, who: W
   };
 
   const phrases = idea.topic ? readJson<string[]>(idea.topic.keywords, []) : [];
-  // The post's one link: the promoted article's, else the RSS item's.
-  const link = idea.sourceBlogPost?.publishedUrl ?? idea.sourceUrl ?? null;
+  // The post's one link: the promoted article's, else the RSS item's. ⚠ Not a page of our own website: that one is placed per network, below.
+  const link = idea.sourceBlogPost?.publishedUrl ?? (site ? null : idea.sourceUrl) ?? null;
   const facts = [
     `Company: ${workspace.name}`,
     org?.industry ? `Industry: ${org.industry}` : "",
@@ -206,7 +213,8 @@ export async function composePost(workspaceId: string, idea: IdeaToWrite, who: W
     idea.topic ? `Topic: ${idea.topic.name}${phrases.length ? ` (related phrases: ${phrases.slice(0, 5).join(", ")})` : ""}` : "",
     `The post's idea: ${idea.hook}${idea.angle ? ` — ${idea.angle}` : ""}`,
     idea.sourceBlogPost ? `It promotes the article "${idea.sourceBlogPost.title}"${idea.sourceBlogPost.publishedUrl ? ` at ${idea.sourceBlogPost.publishedUrl} — put that link at the end of the text, before the hashtags` : ""}.` : "",
-    !idea.sourceBlogPost && idea.sourceUrl ? `It shares this link from a feed the company follows: ${idea.sourceUrl} — put that link at the end of the text, before the hashtags.` : "",
+    !idea.sourceBlogPost && link ? `It shares this link from a feed the company follows: ${link} — put that link at the end of the text, before the hashtags.` : "",
+    site ? `It is made from a page of the company's own website${site.page.title ? `, "${site.page.title}"` : ""}. The link to that page is added for you: write no link and don't send readers to one.` : "",
   ].filter(Boolean);
 
   const model = await resolveUsableModel("", workspaceId, "social.draft");
@@ -217,8 +225,9 @@ export async function composePost(workspaceId: string, idea: IdeaToWrite, who: W
     `${tagInstruction(tagCount, house)} ` +
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
     `${postDateRule(dates)} ` +
-    "Say the idea well, in the company's voice.";
-  const grounds = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", reader ? readerRule(reader) : ""];
+    `Say the idea well, in the company's voice.${site?.text ? ` ${QUOTED_MATERIAL_RULE}` : ""}`;
+  const pageText = site?.text ? quoteForPrompt("What that page says", site.text, PAGE_CHARS) : "";
+  const grounds = [`Context:\n${facts.join("\n")}`, pageText, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", reader ? readerRule(reader) : ""];
   const ask = [...grounds, feed.block, "Write the post."].filter(Boolean).join("\n\n");
   const res = await llm.complete({
     purpose: "social.draft",
@@ -258,7 +267,7 @@ export async function composePost(workspaceId: string, idea: IdeaToWrite, who: W
   const [company, fine, title] = await Promise.all([companyFacts(workspaceId), fineOnIdeas(workspaceId, [idea.id]), idea.sourceBlogPost ? backedTitle(workspaceId, idea.sourceBlogPost) : ""]);
   const given = [
     ...facts.filter((f) => (ideaVouches(idea.source) || !f.startsWith("The post's idea:")) && (title || !f.startsWith("It promotes the article"))),
-    guardrails ?? "", company, idea.topic?.description ?? "", ...(fine.get(idea.id) ?? []), backed,
+    guardrails ?? "", company, site?.text ?? "", idea.topic?.description ?? "", ...(fine.get(idea.id) ?? []), backed,
   ].join("\n");
   const madeUp = (said: string): Refused => {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept stating something nobody gave it — skipped`);
@@ -308,11 +317,11 @@ export async function composePost(workspaceId: string, idea: IdeaToWrite, who: W
     ? await db.campaign.findFirst({ where: { id: campaignRaw, workspaceId, status: "active" }, select: { id: true, utmCampaign: true } })
     : null;
   // A post with no link of its own carries the page of the website its Topic leads to (lib/social/lead-to.ts).
-  const lead = link ? null : await leadFor(workspaceId, idea.topicId, campaign?.utmCampaign, undefined, trial?.choices.lead);
+  const lead = link ? null : await leadFor(workspaceId, idea.topicId, campaign?.utmCampaign, undefined, trial?.choices.lead, site?.page);
   // A longer text for the networks an admin ticked (lib/social/fuller.ts). Not for a feed's item: the writer knows only its title.
-  const fuller = idea.sourceUrl && !idea.sourceBlogPost ? null : await fullerFor({
+  const fuller = idea.sourceUrl && !idea.sourceBlogPost && !site ? null : await fullerFor({
     workspaceId, model, language: idea.sourceBlogPost?.language, context: grounds.filter(Boolean).join("\n\n"), short: fitted.text,
-    article: backed ? linesOf(backed).replace(/\n{2,}/g, "\n").trim() : null, link, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house }, on: trial?.choices.fuller,
+    article: backed ? linesOf(backed).replace(/\n{2,}/g, "\n").trim() : site?.text ?? null, link, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house }, on: trial?.choices.fuller,
   });
   // A longer text that is about us after all isn't used: the short one goes there.
   if (reader && fuller && !aboutUs(fitted.text, reader) && fuller.legs(fitted.text, targetRows).some((l) => "text" in l && typeof l.text === "string" && aboutUs(l.text, reader))) fuller.drop();

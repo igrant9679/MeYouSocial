@@ -102,10 +102,10 @@ async function mark(workspaceId: string, url: string, gone: boolean): Promise<vo
  * For the engine's writers: what puts the page on a post's legs, given its text. The page is opened once first: one that is gone
  * is passed over and said on Settings, and a site that gives no answer isn't held against the page. It never stops a post.
  */
-export async function leadFor(workspaceId: string, topicId: string | null, campaignTag?: string | null, deps: CrawlDeps = liveDeps(), /** Instead of what is saved: an example. */ instead?: LeadTo): Promise<<T extends Leg>(text: string, legs: readonly T[]) => T[]> {
+export async function leadFor(workspaceId: string, topicId: string | null, campaignTag?: string | null, deps: CrawlDeps = liveDeps(), /** Instead of what is saved: an example. */ instead?: LeadTo, /** The page the post was made from, opened a moment ago: it goes first, also where posts lead nowhere. */ from?: LeadPage): Promise<<T extends Leg>(text: string, legs: readonly T[]) => T[]> {
   const to = instead ?? (await leadTo(workspaceId));
-  let page: LeadPage | null = null;
-  for (const p of pagesInTurn(to, topicId)) {
+  let page: LeadPage | null = from ?? null;
+  for (const p of from ? [] : pagesInTurn(to, topicId)) {
     const r = await fetchFollow(deps, p.url, { body: "none", timeoutMs: 8_000 }).catch(() => null);
     const gone = r !== null && GONE.includes(r.status);
     if (!instead && gone !== Boolean(p.gone) && r && r.status > 0) await mark(workspaceId, p.url, gone).catch(() => {});
@@ -114,7 +114,7 @@ export async function leadFor(workspaceId: string, topicId: string | null, campa
   if (!page) return (_text, legs) => [...legs];
   const utm = await getUtmConfig(workspaceId);
   const campaign = (campaignTag ?? "").trim();
-  return (text, legs) => withLead(text, legs, page, { x: to.x, tag: (t, provider) => applyUtm(t, campaign ? { ...utm, campaign } : utm, provider) });
+  return (text, legs) => withLead(text, legs, page, { x: to.on && to.x, tag: (t, provider) => applyUtm(t, campaign ? { ...utm, campaign } : utm, provider) });
 }
 
 /** The pages named, for Compose's "Add link". */
