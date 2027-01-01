@@ -7268,3 +7268,11 @@ company from nothing, its website could be typed only under a picture frame, and
 - ⚠ What a search found on Brand is kept outside the component (`useLook`): a save draws the page anew, and an answer that came during it was lost.
 - The writer of an article's social variants is given `backedTitle`, like every other writer: a title's open figure was quoted in each, and each thrown away.
 - `npm run eval:find-answers`, `eval:site-facts`, `eval:brand-summary`, `eval:shared-map`; on a throwaway database `eval:find-answers-db`, `eval:site-facts-db`.
+
+## A refused Draft now keeps the board as it was — 2026-12-31
+
+The owner: "Look for bugs, rough edges and missing cases in what you built lately, and fix them." A refusal landed on the bare board: the search, the chips and the idea itself were gone, and from an
+idea's own page so was the page.
+
+- `refusedDraft` (`lib/ideas-review.ts`, `npm run eval:ideas-review`) goes back to the form's `back`, the board's view or the idea's page and nothing else, with `flashErr` (drawn by the layout).
+- Delete on a board card returns to the same view. `revalidatePath` gets the path without its query, or it matches nothing.

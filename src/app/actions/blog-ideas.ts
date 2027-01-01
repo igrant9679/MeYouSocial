@@ -9,7 +9,7 @@ import { writeAudit } from "@/lib/governance";
 import { rescoreIdeas } from "@/lib/blog-idea-scoring";
 import { readMotifWeights, serializeMotifs } from "@/lib/motifs";
 import { cleanTitle } from "@/lib/list-marker";
-import { reviewReturn } from "@/lib/ideas-review";
+import { refusedDraft, reviewReturn } from "@/lib/ideas-review";
 
 /**
  * Blog idea engine (Spark FR-5 port): AI discovery grounded in the org profile,
@@ -215,7 +215,7 @@ export async function draftFromIdeaAction(formData: FormData) {
   if (review) redirect(review);
   if (r.ok) redirect(`/blog/${r.postId}`);
   if (r.postId && r.reason === "taken") redirect(`/blog/${r.postId}`);
-  redirect(`/ideas?err=${encodeURIComponent(r.message)}`);
+  redirect(refusedDraft(formData.get("back"), r.message));
 }
 
 /** Auto-draft up to 2 approved ideas per run (Spark's pipeline cap). */

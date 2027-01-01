@@ -97,6 +97,7 @@ export default async function ArticleIdeaPage({ params, searchParams }: { params
           {editor && (
             <form action={draftFromIdeaAction}>
               <input type="hidden" name="id" value={idea.id} />
+              <input type="hidden" name="back" value={`/ideas/article/${idea.id}`} />
               <SubmitButton className="btn sm" pendingText="Drafting…">Draft now</SubmitButton>
             </form>
           )}

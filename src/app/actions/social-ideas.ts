@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { cleanTitle } from "@/lib/list-marker";
 import { ownTopicId } from "@/lib/topics";
 import { writeAudit } from "@/lib/governance";
-import { reviewReturn } from "@/lib/ideas-review";
+import { refusedDraft, reviewReturn } from "@/lib/ideas-review";
 
 // Social ideas on the one Ideas board ("Topics as the spine", 2026-09-21).
 // Same verbs as an article idea — add, approve, reject, restore — and the
@@ -91,5 +91,5 @@ export async function draftSocialIdeaNowAction(formData: FormData) {
   const { redirect } = await import("next/navigation");
   const review = reviewReturn(formData.get("back"), r.ok ? "ok" : "err", r.ok ? "Drafted — the post is in Drafts." : r.message);
   if (review) redirect(review);
-  redirect(r.ok ? `/social/${r.postId}/edit` : `/ideas?err=${encodeURIComponent(r.message)}`);
+  redirect(r.ok ? `/social/${r.postId}/edit` : refusedDraft(formData.get("back"), r.message));
 }

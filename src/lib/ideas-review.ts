@@ -105,3 +105,18 @@ export function reviewReturn(raw: unknown, kind: "ok" | "err", msg: string): str
   u.searchParams.set(kind, msg.slice(0, 300));
   return u.pathname + u.search;
 }
+
+/**
+ * Where a refused Draft now lands: the board as the person had it (search, chips, Topic), or the idea's own page, with
+ * why. ⚠ Only the board or an idea's page; anything else is the plain board. The layout draws `flashErr`.
+ */
+export function refusedDraft(raw: unknown, why: string): string {
+  const plain = `/ideas?flashErr=${encodeURIComponent(why)}`;
+  if (typeof raw !== "string" || !raw.startsWith("/ideas")) return plain;
+  let u: URL;
+  try { u = new URL(raw, "http://board.local"); } catch { return plain; }
+  if (u.origin !== "http://board.local" || !/^\/ideas(\/(article|social)\/[\w-]+)?$/.test(u.pathname)) return plain;
+  for (const k of ["ok", "err", "flash", "flashErr"]) u.searchParams.delete(k);
+  u.searchParams.set("flashErr", why);
+  return u.pathname + u.search;
+}

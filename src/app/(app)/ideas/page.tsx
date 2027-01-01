@@ -889,6 +889,7 @@ function ArticleCard({ idea, editor, topics, select, turn, stop, dup, bare, fail
           {idea.status !== "rejected" && (
             <form action={draftFromIdeaAction}>
               <input type="hidden" name="id" value={idea.id} />
+              <input type="hidden" name="back" value={back} />
               <SubmitButton className="btn text-2xs" pendingText="Drafting…" title="Draft it now instead of waiting for the autopilot's allowance">Draft now</SubmitButton>
             </form>
           )}
@@ -970,7 +971,7 @@ function VideoCard({ idea, editor, topics, select, dup, bare, back }: { idea: Vi
           {script && (
             <Link href={script.workflow === "builder" ? `/scripts/${script.id}/builder` : `/scripts/${script.id}`} className="btn text-2xs">Open the script</Link>
           )}
-          <DeleteButton kind="idea" id={idea.id} name={idea.title} returnTo="/ideas" />
+          <DeleteButton kind="idea" id={idea.id} name={idea.title} returnTo={back} />
         </div>
       )}
       {!editor && script && (
@@ -1053,10 +1054,11 @@ function SocialCard({ idea, editor, topics, select, turn, dup, bare, failed, bac
           {(idea.status === "discovered" || idea.status === "approved") && (
             <form action={draftSocialIdeaNowAction}>
               <input type="hidden" name="id" value={idea.id} />
+              <input type="hidden" name="back" value={back} />
               <SubmitButton className="btn text-2xs" pendingText="Drafting…" title="Write the post now instead of waiting for the engine">Draft now</SubmitButton>
             </form>
           )}
-          <DeleteButton kind="socialIdea" id={idea.id} name={idea.hook.slice(0, 60)} returnTo="/ideas" />
+          <DeleteButton kind="socialIdea" id={idea.id} name={idea.hook.slice(0, 60)} returnTo={back} />
         </div>
       )}
 

@@ -55,6 +55,7 @@ export default async function SocialIdeaPage({ params }: { params: Promise<{ id:
   const draftNow = editor && open ? (
     <form action={draftSocialIdeaNowAction}>
       <input type="hidden" name="id" value={idea.id} />
+      <input type="hidden" name="back" value={`/ideas/social/${idea.id}`} />
       <SubmitButton className="btn sm" pendingText="Drafting…" title="Write the post now instead of waiting for the engine">Draft now</SubmitButton>
     </form>
   ) : null;

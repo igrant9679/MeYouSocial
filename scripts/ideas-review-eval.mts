@@ -8,7 +8,7 @@
 
 const {
   REVIEW_PATH, SKIP_MAX, QUEUE_SHOW, reviewKey, isReviewKey, parseSkip, withSkip, withoutSkip,
-  nextWaiting, currentKey, queueWindow, reviewHref, reviewReturn,
+  nextWaiting, currentKey, queueWindow, refusedDraft, reviewHref, reviewReturn,
 } = await import("../src/lib/ideas-review");
 
 let failed = 0;
@@ -87,6 +87,9 @@ check("nothing sent → null (the action keeps its own destination)", reviewRetu
 check("another site refused", reviewReturn("https://evil.test/ideas/review", "ok", "x") === null && reviewReturn("//evil.test/ideas/review", "ok", "x") === null);
 check("path tricks refused", reviewReturn("/ideas/review/../../admin", "ok", "x") === null && reviewReturn("/ideas/reviewer", "ok", "x") === null && reviewReturn("/ideas/review/x", "ok", "x") === null);
 check("a file is not a string", reviewReturn({ name: "f" }, "ok", "x") === null);
+check("a refused draft: the board as it was, old messages gone", refusedDraft("/ideas?q=rye&format=social&err=old&flash=x", "No.") === "/ideas?q=rye&format=social&flashErr=No.");
+check("a refused draft: the idea's own page", refusedDraft("/ideas/social/abc", "No.") === "/ideas/social/abc?flashErr=No.");
+check("⚠ a refused draft: nowhere else", ["https://evil.test/ideas", "//evil.test/ideas", "/ideas/../admin", "/ideas/review", "/ideasx", "", null, 3].every((x) => refusedDraft(x, "No.") === "/ideas?flashErr=No."));
 check("a long message is cut", (new URL(reviewReturn("/ideas/review", "err", "x".repeat(900))!, "http://x").searchParams.get("err") ?? "").length === 300);
 
 console.log(`${passed} passed, ${failed} failed`);

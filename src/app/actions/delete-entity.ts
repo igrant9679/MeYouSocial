@@ -73,7 +73,7 @@ export async function deleteEntityAction(formData: FormData) {
   }
 
   for (const path of spec.revalidate) revalidatePath(path);
-  if (returnTo) revalidatePath(returnTo);
+  if (returnTo) revalidatePath(returnTo.split("?")[0]);
 
   const dest = returnTo || spec.redirectTo?.(target!) || "/";
   const sep = dest.includes("?") ? "&" : "?";
