@@ -7619,7 +7619,11 @@ Every writer is told never to make up a customer's story, and nothing collected 
 - **Sentences are left out whole, never changed** (`keptFrom` over ticks). `answers` stays as sent; `kept` is what is left of it.
 - **One seam in**: `brandContextBlock` (the six newest) for what the writers read, `companyFacts` (fifty) for what counts as given, `writtenDown` for Look for
   the answers. Brand's "What the writer is told" shows the same text.
-- ⚠ **Nearly right is wrong** (`misquotes`, asked by `open()` in `lib/draft-claims.ts`): quoted words that are mostly a customer's and not verbatim count as
-  not given, so a draft marks them and a post is rewritten. It knows the customers' lines by "told us, word for word:", which both texts carry.
+- ⚠ **Nearly right is wrong** (`misquotes`, asked by `open()` in `lib/draft-claims.ts`): quoted words that are mostly a customer's and not verbatim, two
+  customers' words as one quotation, or their words under another name ("says Maria Lopez", or any description of one who isn't to be named) count as not given,
+  so a draft marks them and a post is rewritten. It knows the customers' lines by "told us, word for word:", which both texts carry, and where one customer
+  ends by the empty line in `storyFacts`.
+- ⚠ **One customer's result is theirs** (`creditsOne`): a figure that only a story gives, told as everybody's ("our customers save 40 hours"), counts as not given.
+- **Deleting a story deletes its links and its notice too**: both carry the customer's name.
 - **Stop using it changes nothing already written**; the page lists where the words stand (`usedIn`, also an article's notes, which its next draft is written from).
 - Publisher sends the customer nothing. Whoever asked is told when the story comes, while they are an admin, else all admins; the notice closes once it is decided.

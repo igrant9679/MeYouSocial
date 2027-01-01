@@ -50,6 +50,20 @@ check("without a story nothing is a misquote", wrong.every((s) => !S.misquotes(s
 const claims = (html: string) => claimsIn(partsOf({ title: "T", body: html, metaTitle: "", metaDescription: "", excerpt: "" } as never), { facts, brief: "" }).map((c) => c.sentence);
 check("⚠ the draft's check: a true quotation has its source, a changed one is listed", claims(`<p>${exact[0]}</p>`).length === 0 && claims(`<p>${wrong[0]}</p>`).length === 1, [claims(`<p>${exact[0]}</p>`), claims(`<p>${wrong[0]}</p>`)]);
 
+// ── Whose words, and whose result ──
+const three = S.storyFacts([named, row({ id: "s2", name: "Lee Moss", role: null, company: "Elm Fund", said: ["We moved our spring round online in two weeks."] }), row({ id: "s3", naming: "unnamed", name: "Kim Park", company: "Ash Bank", said: ["The pilot settled our board at once and saved us 40 hours."] })]);
+const flagged = (t: string, facts = three) => claimsIn(partsOf({ title: "T", body: `<p>${t}</p>`, metaTitle: "", metaDescription: "", excerpt: "" } as never), { facts, brief: "" }).length > 0;
+const Q = "“The pilot settled our board at once and saved us 40 hours,”";
+for (const t of [`${Q} one customer told us.`, `${Q} says one of our customers.`, `As one customer puts it: ${Q.replace(",”", ".”")}`, `${Q} a client told Acme.`, "“Reviews used to take us six weeks,” says Dana Whitfield, Programme lead at Oak Trust.",
+  "Dana Whitfield of Oak Trust says: “Reviews used to take us six weeks. We lost files.”", "“We moved our spring round online in two weeks.” — Lee Moss, Elm Fund", "“We moved our spring round online in two weeks,” Lee says.", "Now Dana says: “We lost files.”", "One customer saved 40 hours with the pilot.", "Oak Trust's reviews went from six weeks to nine days."])
+  check(`as they allowed it: ${t}`, !flagged(t));
+for (const t of [`${Q} says Maria Lopez, a director.`, `${Q} says a director in Ohio.`, `Kim Park of Ash Bank says: ${Q}`, `${Q} — Maria Lopez`, "“Reviews used to take us six weeks,” says Lee Moss.", "“We moved our spring round online in two weeks,” Dana Whitfield told us."])
+  check(`⚠ another's name on their words: ${t}`, flagged(t));
+check("⚠ two customers' words as one quotation", flagged("“We lost files. We moved our spring round online in two weeks,” says Dana Whitfield."));
+check("⚠ one customer's result told as everybody's", ["Our customers save 40 hours with the pilot.", "The pilot saved our customers 40 hours.", "You save 40 hours with the pilot, and the board settles at once."].every((t) => flagged(t)), ["Our customers save 40 hours with the pilot.", "The pilot saved our customers 40 hours.", "You save 40 hours with the pilot, and the board settles at once."].filter((t) => !flagged(t)));
+check("…but not what the company says of itself", !flagged("The pilot saves 40 hours for each board.", `${three}\nThe pilot saves each board 40 hours.`));
+check("the same in the prompt's own lines", !S.misquotes(`${Q} one customer told us.`, S.storiesBlock([unnamed, row({ id: "s3", naming: "unnamed", said: ["The pilot settled our board at once and saved us 40 hours."] })])!) && S.misquotes("“We lost files. We moved our spring round online in two weeks,” says Dana.", S.storiesBlock([named, row({ id: "s2", said: ["We moved our spring round online in two weeks."] })])!));
+
 // ── For a person ──
 check("a post starts with what they'd tell somebody, and who", S.storyPost(named) === "“Now they take nine days, and nobody asks me where a form is!”\n\nDana Whitfield, Programme lead at Oak Trust", S.storyPost(named));
 check("…short enough for every network", S.storyPost(row({ said: ["Ten words stand in this sentence and that is enough. ".repeat(20)] })).length < 280);

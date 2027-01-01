@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MessageSquareQuote } from "lucide-react";
 import { canAdmin, canEdit, requireMembership } from "@/lib/acl";
-import { sentences, storyMessage, storyNotes, STORIES_AT, STORY_DAYS, STORY_MAX, tellsWho, tick, usable, whoSaid } from "@/lib/customer-stories";
+import { aboutFor, sentences, storyMessage, storyNotes, STORIES_AT, STORY_DAYS, STORY_MAX, tellsWho, tick, usable, whoSaid } from "@/lib/customer-stories";
 import { storiesPage, usedCount, usedIn } from "@/lib/customer-stories-run";
 import { getPublicUrl } from "@/lib/public-url";
 import { shareToken } from "@/lib/share-links";
@@ -76,6 +76,7 @@ export default async function CustomerStoriesPage({ searchParams }: { searchPara
 
   /** Who it is, for an admin; for everybody else only what may be said outside. */
   const title = (r: Row) => (admin ? [r.name, r.role, r.company].filter(Boolean).join(", ") : r.naming === "named" ? whoSaid(r) : "One customer");
+  const about = (r: Row) => (admin ? r.about : aboutFor(r));
   const meta = (r: Row) => [
     r.naming === "named" ? "may be named" : "⚠ not to be named",
     r.agreedAt ? `${r.typed ? "written down" : "sent"} ${day(r.agreedAt)}` : "",
@@ -85,7 +86,7 @@ export default async function CustomerStoriesPage({ searchParams }: { searchPara
   const head = (r: Row) => (
     <>
       <h3 className="text-sm font-bold m-0 break-words">{title(r)}</h3>
-      {r.about && <p className="text-xs m-0 mt-0.5 break-words">{r.about}</p>}
+      {about(r) && <p className="text-xs m-0 mt-0.5 break-words">{about(r)}</p>}
       <p className={`${LINE} mt-0.5`}>{meta(r)}</p>
     </>
   );

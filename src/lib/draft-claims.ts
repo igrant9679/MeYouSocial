@@ -1,6 +1,6 @@
 import { plain } from "@/lib/find-source";
 import { decodeEntities } from "@/lib/html-safety";
-import { misquotes } from "@/lib/customer-stories";
+import { creditsOne, misquotes, withoutStories } from "@/lib/customer-stories";
 import { jsonList } from "@/lib/find-answers";
 import { sentencesOf } from "@/lib/sentences";
 import { claimKey, endsWithClaim, hasMarker, hasRow, NEEDS_SOURCE } from "@/lib/citations-extract";
@@ -131,11 +131,16 @@ const SMALL = new Set("the and for our you are was has had how who why can not a
 const shortToo = (s: string) => new Set((plain(s).match(/\p{L}{3,}/gu) ?? []).filter((x) => !SMALL.has(x)));
 /** Text pasted from a PDF or an email breaks its lines in mid-sentence ("…has\nprocessed over 165 million…"): one sentence again. A list keeps its lines. */
 export const unwrap = (s: string) => s.replace(/\r\n?/g, "\n").replace(/(?<![.!?:;])[ \t]*\n[ \t]*(?=\p{Ll})|(?<=(?:,|\b(?:and|or|of|the|a|an|for|to|in|on|by|with|from|than|over)))[ \t]*\n[ \t]*(?=[\p{L}\d$€£])/gu, " ");
-// The last source, read into passages: a list of articles asks the same one hundreds of times.
-let lastRead: { source: string; passages: { has: string[]; w: Set<string>; text: string }[] } | null = null;
-const passagesOf = (source: string) => {
-  if (lastRead?.source !== source) lastRead = { source, passages: unwrap(source).split(/(?<=[.!?])\s+|\n+/).filter((p) => p.trim()).map((p) => ({ has: [...new Set([...amountsIn(p), ...amountsIn(spokenDigits(p))])], w: words(p), text: p })) };
-  return lastRead.passages;
+// The last sources, read into passages: a list of articles asks the same one hundreds of times.
+type Passage = { has: string[]; w: Set<string>; text: string };
+let lastRead: { source: string; passages: Passage[] }[] = [];
+const passagesOf = (source: string): Passage[] => {
+  const had = lastRead.find((r) => r.source === source);
+  if (had) return had.passages;
+  const passages = unwrap(source).split(/(?<=[.!?])\s+|\n+/).filter((p) => p.trim()).map((p) => ({ has: [...new Set([...amountsIn(p), ...amountsIn(spokenDigits(p))])], w: words(p), text: p }));
+  // Two: everything given, and the same without the customers' stories.
+  lastRead = [{ source, passages }, ...lastRead].slice(0, 2);
+  return passages;
 };
 /**
  * Whether `source` says it: a passage for each of the sentence's figures that shares enough of its words, else one passage with most of its words.
@@ -162,13 +167,16 @@ export const claimIn = (t: string) => hardIn(t) || SOFT.some((re) => re.test(t))
 const open = (html: string, given: Given) => {
   const t = text(html);
   if (hasMarker(html)) return false;
-  // A customer quoted in words they didn't use: nearly right is wrong.
+  // A customer quoted in words they didn't use, or under another name: nearly right is wrong.
   if (misquotes(t, given.facts)) return true;
-  if (!claimIn(t)) return false;
+  // One customer's result told as everybody's: nobody gave that. Any figure of theirs, also one the patterns above don't know ("40 hours").
+  const ours = withoutStories(given.facts);
+  const borrowed = ours !== given.facts && !creditsOne(t, given.facts) && says(given.facts, t) && !says(ours, t);
+  if (!claimIn(t)) return borrowed && amountsIn(t).some((f) => !isYear(f));
   // ⚠ The writer has no web: an address nobody gave it is from memory, and proves nothing.
   const links = linksIn(html);
   if (links.length) { const sources = sourcesIn(given.facts); if (links.some((u) => sources.has(address(u)))) return false; }
-  return !says(given.facts, t);
+  return borrowed || !says(given.facts, t);
 };
 
 export function claimsIn(parts: Part[], given: Given): Claim[] {
