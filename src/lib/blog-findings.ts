@@ -10,6 +10,7 @@ import { INTAKE_IDS, parseAnswers, selectSmeProfile } from "@/lib/sme";
 import { cleanTitle } from "@/lib/list-marker";
 import { cleanAnswer, readSuggested, sameAs, saidBy } from "@/lib/ask-expert";
 import { fromNotes } from "@/lib/find-answers";
+import { fromWeb, withSources } from "@/lib/web-answers";
 
 /**
  * Optimize → "Address these" (One-Loop redesign, step 1).
@@ -368,7 +369,7 @@ export async function answerFindingCore(
     .map((q, i) => {
       const a = cleanAnswer(answers[i]);
       const same = sameAs(sent[i], a);
-      return { ...q, a, by: saidBy(sent[i], a), from: same?.found && !same.who ? same.by : null, private: fromNotes(sent[i], a) };
+      return { ...q, a, by: saidBy(sent[i], a), from: same?.found && !same.who ? same.by : null, notes: fromNotes(sent[i], a), web: fromWeb(sent[i], a) };
     })
     .filter((p) => p.a.length > 0);
   if (pairs.length === 0) return { ok: false, reason: "the answer boxes were empty" };
@@ -385,8 +386,8 @@ export async function answerFindingCore(
       answers: now,
     },
   });
-  // ⚠ What came from the article's notes stays with the article (`fromNotes`).
-  const banked = pairs.filter((p) => !p.private);
+  // ⚠ What came from the article's notes, or from somebody else's page, stays with the article (`fromNotes`, `fromWeb`): the profile is the company's own knowledge.
+  const banked = pairs.filter((p) => !p.notes && !p.web);
   const late = claimed.count === 0 && banked.length > 0;
   if (claimed.count === 0 && !late) return { ok: false, reason: "somebody had already answered or dismissed the question" };
 
@@ -467,6 +468,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
       "An answer marked as a colleague's is that person's experience, not the author's: tell it as the team's or a colleague's, never as the author's own \"I\". " +
       "An answer marked as from the author's private notes may come from a private conversation: use its facts, and never name a person, customer or company it speaks of; say \"a colleague\" or \"one customer\". " +
       "An answer marked as from the company's own page is a fact the company states, not anyone's experience: say it plainly, in your own words. " +
+      "An answer marked as from a public web page is somebody else's finding, figure or rule: say in your own words what it says and whose it is, link their name to the address given with <a href>, and never tell it as the company's own work or experience. " +
       "Use something from every answer; leave one out only when it says nothing a reader can use. " +
       'Respond ONLY with JSON: {"proposal": string, "anchor": string} — anchor is the exact text of the existing h2 the passage belongs after, or "" for the end.',
     messages: [{
@@ -475,7 +477,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
         `Article: "${post.title}"`,
         `Finding: ${finding.title}${finding.detail ? ` — ${finding.detail}` : ""}`,
         headings.length ? `Existing h2 headings: ${headings.join(" | ")}` : null,
-        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${fromNotes(sent[i], answers[i]) ? " (from the author's private notes)" : saidBy(sent[i], answers[i]) ? " (a colleague's)" : sameAs(sent[i], answers[i])?.found ? " (from the company's own page)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
+        `Author's answers:\n${questions.flatMap((q, i) => answers[i] ? [`Q: ${q.q}\nA${fromNotes(sent[i], answers[i]) ? " (from the author's private notes)" : fromWeb(sent[i], answers[i]) ? ` (from a public web page: ${sent[i]!.by}, ${sent[i]!.url})` : saidBy(sent[i], answers[i]) ? " (a colleague's)" : sameAs(sent[i], answers[i])?.found ? " (from the company's own page)" : ""}: ${answers[i]}`] : []).join("\n\n")}`,
         `Article text:\n${stripTags(post.body).slice(0, 2500)}`,
       ].filter(Boolean).join("\n\n"),
     }],
@@ -490,7 +492,9 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
     const m = res.content.match(/\{[\s\S]*\}/);
     parsed = m ? JSON.parse(m[0]) : {};
   } catch { parsed = {}; }
-  const proposal = cleanProposal(parsed.proposal);
+  const passage = cleanProposal(parsed.proposal);
+  // A public page's words never stand in the article without the page.
+  const proposal = passage && withSources(passage, post.title, questions.flatMap((q, i) => (answers[i] ? [{ q: q.q, a: answers[i], web: fromWeb(sent[i], answers[i]) ? sent[i] : null }] : [])));
   if (!proposal) return failed("The AI answered, but not with a passage that can be used. Try again.");
   await db.blogFinding.update({
     where: { id: finding.id },

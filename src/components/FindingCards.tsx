@@ -15,6 +15,7 @@ import { TakeOutAll } from "@/components/TakeOutAll";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { leftOutOf } from "@/lib/find-answers";
+import { foundWaiting, webAsks } from "@/lib/web-answers";
 import { answeredBy, lastSent, notSaved, parseQuestions, readSuggested, wasAsked, type Asked } from "@/lib/ask-expert";
 
 /**
@@ -152,7 +153,8 @@ export function FindingCards({
         <div className="mb-2 flex flex-col gap-2">
           {waiting.length > 0 && (
             <LookForAnswers postId={postId} looked={waiting.map((f) => f.looked)} timeZone={ask.timeZone}
-              waiting={waiting.some((f) => readSuggested(f.suggested, parseQuestions(f.questions).length).some((s) => s?.found))}
+              waiting={foundWaiting(waiting.flatMap((f) => readSuggested(f.suggested, parseQuestions(f.questions).length)))}
+              web={webAsks(waiting.map((f) => { const questions = parseQuestions(f.questions); return { questions, suggested: readSuggested(f.suggested, questions.length), looked: f.looked }; }))}
               left={waiting.reduce((n, f) => { const qs = parseQuestions(f.questions).length; return n + qs - readSuggested(f.suggested, qs).filter(Boolean).length; }, 0)} />
           )}
           <TakeOutAll postId={postId} questions={waiting.map((f) => ({ id: f.id, title: f.title, takeOut: f.takeOut, waiting: readSuggested(f.suggested, parseQuestions(f.questions).length).some(Boolean) }))}
@@ -193,7 +195,7 @@ export function FindingCards({
                     ))}
                     <div className="flex items-center gap-2 flex-wrap">
                       <SubmitButton className="btn primary sm" pendingText="Saving and writing…">Answer</SubmitButton>
-                      <span className="text-micro text-[var(--mute)]">Your answers are saved to the Experts profile, so you&apos;re asked once.{sent.some((s) => s?.found && s.by === NOTES_LABEL) ? " What comes from your notes stays with this article." : ""}</span>
+                      <span className="text-micro text-[var(--mute)]">Your answers are saved to the Experts profile, so you&apos;re asked once.{sent.some((s) => s?.found && s.by === NOTES_LABEL) ? " What comes from your notes stays with this article." : ""}{sent.some((s) => s?.web) ? " What a public page says stays with this article, with a link to the page." : ""}</span>
                     </div>
                     </form>
                     <TakeOut kind="finding" id={f.id} takeOut={f.takeOut} />

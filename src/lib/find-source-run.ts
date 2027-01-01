@@ -19,7 +19,7 @@ const dayOf = (raw: string | null | undefined): string | null => {
 };
 
 /** One search. A paid provider that refuses falls back to the free one; when nothing answers, the reason is thrown. */
-async function searchFor(workspaceId: string, query: string): Promise<Array<{ url: string; title: string }>> {
+export async function searchFor(workspaceId: string, query: string): Promise<Array<{ url: string; title: string }>> {
   const [{ getSearchProvider }, { webSearch }] = await Promise.all([import("@/lib/search"), import("@/lib/reach/web")]);
   const { provider, vendor } = await getSearchProvider(workspaceId);
   if (vendor === "tavily" || vendor === "serper") {
@@ -35,11 +35,30 @@ async function searchFor(workspaceId: string, query: string): Promise<Array<{ ur
   return items.filter((i) => i.url).map((i) => ({ url: i.url!, title: i.title ?? i.url! }));
 }
 
+/** The pages' words, as far as they could be read, and the sites that couldn't be. */
+export async function readPages(workspaceId: string, picked: Array<{ url: string; title: string }>): Promise<{ pages: PageRead[]; unread: string[] }> {
+  const [{ webRead }, { tidyPost }] = await Promise.all([import("@/lib/reach/web"), import("@/lib/reach")]);
+  const reads = await Promise.allSettled(picked.map((p) => within(webRead(workspaceId, p.url, { maxChars: 60_000 }), PAGE_MS)));
+  const pages: PageRead[] = [];
+  const unread: string[] = [];
+  reads.forEach((r, i) => {
+    const host = new URL(picked[i].url).hostname.replace(/^www\./, "");
+    const text = r.status === "fulfilled" ? tidyPost(r.value.item.text) : "";
+    if (text.length >= 200) pages.push({ url: picked[i].url, title: (r.status === "fulfilled" && r.value.item.title) || picked[i].title, text, published: dayOf(r.status === "fulfilled" ? r.value.item.publishedAt : null) });
+    else if (!unread.includes(host)) unread.push(host);
+  });
+  return { pages, unread };
+}
+
+/** The company's own addresses, which can't back what it says: all of them, also where no website is connected. */
+export const ownHosts = async (workspaceId: string): Promise<string[]> =>
+  (await (await import("@/lib/find-answers-run")).ownSites(workspaceId).catch((): string[] => [])).map((u) => new URL(u).hostname.toLowerCase().replace(/^www\./, ""));
+
 async function look(workspaceId: string, claim: string): Promise<Found> {
   const at = new Date().toISOString();
   const none = (problem: string): Found => ({ at, read: 0, unread: [], candidates: [], problem });
-  const [{ getSearchProvider }, { llm, resolveUsableModel }, { webRead }, { tidyPost, quoteForPrompt, QUOTED_MATERIAL_RULE, reasonOf, ReachError }] = await Promise.all([
-    import("@/lib/search"), import("@/lib/llm"), import("@/lib/reach/web"), import("@/lib/reach"),
+  const [{ getSearchProvider }, { llm, resolveUsableModel }, { quoteForPrompt, QUOTED_MATERIAL_RULE, reasonOf, ReachError }] = await Promise.all([
+    import("@/lib/search"), import("@/lib/llm"), import("@/lib/reach"),
   ]);
   // Placeholder results carry made-up addresses: never searched with, as in auto-review.
   if (!(await getSearchProvider(workspaceId)).real) return none("Web search is off here, so no source was looked for. An admin turns it on under Settings → Keys.");
@@ -57,20 +76,10 @@ async function look(workspaceId: string, claim: string): Promise<Found> {
     const refused = results.find((r): r is PromiseRejectedResult => r.status === "rejected" && !(r.reason instanceof ReachError && r.reason.code === "NOT_FOUND"));
     return none(refused ? `The web search didn't answer (${reasonOf(refused.reason)}), so no source was looked for. Try again in a few minutes.` : "The web search found no page about this claim.");
   }
-  const own = await db.wordPressConnection.findMany({ where: { workspaceId }, select: { baseUrl: true } }).catch(() => []);
-  const hosts = own.map((o) => { try { return new URL(o.baseUrl).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } });
-  const picked = pagesToRead(lists, hosts);
+  const picked = pagesToRead(lists, await ownHosts(workspaceId));
   if (!picked.length) return none("The web search found only forum, social and your own pages, and none of those can back a claim.");
 
-  const reads = await Promise.allSettled(picked.map((p) => within(webRead(workspaceId, p.url, { maxChars: 60_000 }), PAGE_MS)));
-  const pages: PageRead[] = [];
-  const unread: string[] = [];
-  reads.forEach((r, i) => {
-    const host = new URL(picked[i].url).hostname.replace(/^www\./, "");
-    const text = r.status === "fulfilled" ? tidyPost(r.value.item.text) : "";
-    if (text.length >= 200) pages.push({ url: picked[i].url, title: (r.status === "fulfilled" && r.value.item.title) || picked[i].title, text, published: dayOf(r.status === "fulfilled" ? r.value.item.publishedAt : null) });
-    else if (!unread.includes(host)) unread.push(host);
-  });
+  const { pages, unread } = await readPages(workspaceId, picked);
   if (!pages.length) return { at, read: 0, unread, candidates: [], problem: null };
 
   const answer = await ask(

@@ -55,6 +55,8 @@
     "eval:web-handoff-db": "tsx scripts/web-handoff-db-eval.mts",
     "eval:shared-map": "tsx scripts/shared-map-eval.mts",
     "eval:find-answers": "tsx scripts/find-answers-eval.mts",
+    "eval:web-answers": "tsx scripts/web-answers-eval.mts",
+    "eval:web-answers-db": "tsx scripts/web-answers-db-eval.mts",
     "eval:find-answers-db": "tsx scripts/find-answers-db-eval.mts",
     "eval:take-out": "tsx scripts/take-out-eval.mts",
     "eval:draft-claims": "tsx scripts/draft-claims-eval.mts",

@@ -6665,6 +6665,25 @@ database with stand-ins for the web and the AI).
 - An answered card with fewer answers than questions was saved before 31 Dec 2026, when a blank box was dropped and the next answer moved
   onto its question: the card asks for its passage to be read against the answers (`Mismatched`).
 
+## ⚠ What is published is looked up on the web, and keeps its page (2027-01-01, the owner's "Fix what you find, then take the next step")
+
+Under an article's open questions, in the Inbox and in Improve it: **Look on the web** (`LookForAnswers.tsx`), shown only while a question with an
+empty box asks for something published (`asksForSource`). `lib/web-answers.ts` is the pure half (`npm run eval:web-answers`),
+`lib/web-answers-run.ts` the rest (`eval:web-answers-db`, a throwaway database). About a fifth of the questions waiting on real articles asked for a
+study, a regulation or a figure's source, and waited for a colleague who had no reason to know.
+
+- ⚠ **A box gets a public page's own words**, one whole passage that stands on a page that was read (`candidatesFrom` + `standsIn`), and only when the page
+  gives the answer itself: "partly" and "contradicts" are not offered, and a figure in the question has to stand in the passage.
+- ⚠ **They are somebody else's words.** Marked `web` in `BlogFinding.suggested`, they never go into the Experts profile (every other article reads it as the
+  company's own knowledge), even when a person changed them a little (`fromWeb`: half the words are still the page's).
+- ⚠ **The passage carries the page's address.** The writer is asked to link it; `withSources` puts the link in when it didn't. In `unsourcedArticles`
+  such an answer backs nothing by itself: the link in the article does.
+- The company's own addresses (`ownHosts`, all of `ownSites`), forums and social posts are never read as a source; Find a source follows the same list.
+- A page's date isn't shown, here or under Find a source: the reader service dated a paper of 2023 to 2026.
+- On an editor's press only, `MAX_ASKS` questions at a time, those not looked up yet first (`tried`; a look that failed doesn't count). A question
+  the AI says only the company can answer (`inside`) isn't offered again. It is refused before anything is searched when the workspace is paused, lacks its own key, or has no real web search. No tool of Elsie's or of an AI app does it.
+- `BlogFinding.looked` holds both looks side by side: write it through `keepLook`, or one erases the other's line.
+
 ## ⚠ What nobody can back comes out of the article (2026-12-31, the owner's "Fix what you find, then take the next step")
 
 Under an open question and under an unverified claim, in the Inbox and on the article: **Nobody can back this up** (`TakeOut.tsx`). `lib/take-out.ts` is

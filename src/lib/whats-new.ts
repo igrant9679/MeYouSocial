@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-look-on-the-web",
+    date: "2027-01-01",
+    title: "Publisher finds the published answer to an article's question",
+    body: "Some of an article's questions ask for a study, a rule or where a figure comes from. Press Look on the web under them: Publisher searches, reads the pages and puts the words that answer a question in its box, with a link to the page. You check and save, and the article links to the source.",
+    href: "/inbox?only=questions",
+    cta: "Open the questions",
+    on: ["/blog"],
+  },
+  {
     id: "2027-01-01-article-notes",
     date: "2027-01-01",
     title: "Have an article written from a call or your own notes",

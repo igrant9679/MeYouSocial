@@ -15,7 +15,7 @@ import { normalizeUrl } from "@/lib/link-inventory";
  */
 
 export type Source = { label: string; url: string | null; text: string; /** Whose words these are, when a person said them. */ who?: string; /** Characters of it the model may see, when it is more than the others'. */ room?: number };
-export type Looked = { at: string; pages: number; docs: number; /** Pages that couldn't be read. */ unread: number; asked: number; found: number; problem: string | null };
+export type Looked = { at: string; pages: number; docs: number; /** Pages that couldn't be read. */ unread: number; asked: number; found: number; problem: string | null; /** The questions of this card looked up on the web (lib/web-answers.ts), and those the AI says only the company can answer: not offered again. */ tried?: number[]; inside?: number[] };
 /** `kind`: what the site's own sitemap files it under ("post-sitemap.xml"). Many sites keep their posts at the top level, where the address says nothing. */
 export type PageRow = { url: string; title: string | null; topic?: string | null; kind?: "post" | "page" };
 
@@ -32,7 +32,8 @@ export function sitemapKind(url: string): PageRow["kind"] {
 const named = (path: string): number => 3 - Math.max(0, (path.split("/").filter(Boolean).pop() ?? "").split("-").filter(Boolean).length - 4) * 0.75;
 /** One question: its card and its place there. */
 export type Ask = { findingId: string; n: number; q: string };
-export type FoundAnswer = { a: string; by: string; url: string | null; who?: string };
+/** `web`: a public page's words, not the company's (lib/web-answers.ts); `why` says whose page it is. */
+export type FoundAnswer = { a: string; by: string; url: string | null; who?: string; web?: true; why?: string };
 
 /** Pages read, and the ones whose text fits the questions best, which the model sees. */
 export const MAX_PAGES = 12;
@@ -182,7 +183,11 @@ export function answersFrom(raw: string, questions: number, sources: Source[]): 
 
 /** Is this saved answer what the article's own notes say? ⚠ Such words stay with the article: notes may be a private conversation, and the Experts profile is read for every other one. */
 export function fromNotes(waiting: Suggested | null, saved: string): boolean {
-  if (!waiting?.found || waiting.by !== NOTES_LABEL) return false;
+  return !!waiting?.found && waiting.by === NOTES_LABEL && stillWaiting(waiting, saved);
+}
+
+/** Are the saved words still the waiting ones? They are while half of them stand there, whatever a person changed. */
+export function stillWaiting(waiting: Suggested, saved: string): boolean {
   const said = wordSet(waiting.a), mine = wordsOf(saved);
   return !mine.length || mine.filter((w) => said.has(w)).length * 2 >= mine.length;
 }
@@ -209,16 +214,18 @@ export function fillEmpty(raw: string | null, found: (FoundAnswer | null)[], at:
     const f = found[i];
     if (s || !f) return s;
     any = true;
-    return { a: f.a, by: f.by, at, found: true, ...(f.url ? { url: f.url } : {}), ...(f.who ? { who: f.who } : {}) };
+    return { a: f.a, by: f.by, at, found: true, ...(f.url ? { url: f.url } : {}), ...(f.who ? { who: f.who } : {}), ...(f.web ? { web: true as const } : {}), ...(f.why ? { why: f.why } : {}) };
   });
   return any ? JSON.stringify(out) : null;
 }
+
+const places = (key: "tried" | "inside", v: unknown): { tried?: number[]; inside?: number[] } => (Array.isArray(v) ? { [key]: v.filter((x): x is number => typeof x === "number") } : {});
 
 export function readLooked(raw: string | null | undefined): Looked | null {
   try {
     const v = JSON.parse(raw ?? "") as Partial<Looked> | null;
     const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
-    return v && typeof v.at === "string" ? { at: v.at, pages: n(v.pages), docs: n(v.docs), unread: n(v.unread), asked: n(v.asked), found: n(v.found), problem: typeof v.problem === "string" ? v.problem : null } : null;
+    return v && typeof v.at === "string" ? { at: v.at, pages: n(v.pages), docs: n(v.docs), unread: n(v.unread), asked: n(v.asked), found: n(v.found), problem: typeof v.problem === "string" ? v.problem : null, ...places("tried", v.tried), ...places("inside", v.inside) } : null;
   } catch { return null; }
 }
 

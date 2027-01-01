@@ -81,6 +81,19 @@ export async function lookForAnswersAction(formData: FormData) {
   if (back) redirect(back);
 }
 
+/** Look on the web for the questions that ask for something published. Fills empty boxes only; saves nothing. */
+export async function lookOnWebAction(formData: FormData) {
+  const { workspace, user } = await requireRole("EDITOR");
+  const postId = String(formData.get("postId") ?? "");
+  const { lookOnWeb } = await import("@/lib/web-answers-run");
+  const r = await lookOnWeb(workspace.id, postId, user.id);
+  if (r) revalidatePath(`/blog/${postId}`);
+  revalidatePath("/inbox");
+  // What it read and found is drawn beside the button, so the page only has to stay where it is.
+  const back = r ? inboxReturn(formData.get("back")) : inboxReturn(formData.get("back"), "err", "That article isn't here any more.");
+  if (back) redirect(back);
+}
+
 /** Answers that came in while someone was writing their own. Said as `flashErr`: a success message fades in 6 seconds, and this one asks for a look. */
 const unreadLine = (by: string) => `${by} answered after you opened the page, and that wasn't used: read it under Improve it on the article.`;
 

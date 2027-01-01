@@ -17,7 +17,7 @@ export const NAME_MAX = 80;
 export const ANSWER_MAX = 2_000;
 
 /** `found`: words from the company's own page or document (lib/find-answers.ts), `by` naming it, not a person's answer. */
-type Said = { a: string; by: string; found?: true; url?: string; /** Found in what this person answered before: their words, saved as theirs. */ who?: string };
+type Said = { a: string; by: string; found?: true; url?: string; /** Found in what this person answered before: their words, saved as theirs. */ who?: string; /** A public page's words (lib/web-answers.ts): never the company's own. */ web?: true; why?: string };
 /** `before`: what was there earlier for the same question, kept so that asking a second person loses nothing. */
 export type Suggested = Said & { at: string; before?: Said[] };
 const BEFORE_MAX = 3;
@@ -36,7 +36,8 @@ export function parseQuestions(raw: string): FindingQuestion[] {
   }
 }
 
-const said = (s: Said): Said => ({ a: s.a, by: s.by, ...(s.found === true ? { found: true as const } : {}), ...(s.found === true && typeof s.url === "string" && /^https?:\/\//i.test(s.url) ? { url: s.url } : {}), ...(s.found === true && typeof s.who === "string" && s.who ? { who: s.who } : {}) });
+const said = (s: Said): Said => ({ a: s.a, by: s.by, ...(s.found === true ? { found: true as const } : {}), ...(s.found === true && typeof s.url === "string" && /^https?:\/\//i.test(s.url) ? { url: s.url } : {}), ...(s.found === true && typeof s.who === "string" && s.who ? { who: s.who } : {}),
+  ...(s.found === true && s.web === true ? { web: true as const, ...(typeof s.why === "string" ? { why: s.why } : {}) } : {}) });
 
 /** One entry per question, null where nothing was sent. */
 export function readSuggested(raw: string | null | undefined, questions: number): (Suggested | null)[] {

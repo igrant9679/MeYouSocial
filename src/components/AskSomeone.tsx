@@ -91,12 +91,15 @@ export function SentBy({ sent, timeZone }: { sent: Suggested; timeZone: string }
   const when = new Date(sent.at);
   const day = Number.isNaN(when.getTime()) ? "" : ` on ${formatDay(when, timeZone)}`;
   return (
-    <span className="text-2xs flex flex-col gap-0.5" data-sent-by={sent.found ? "found" : "person"}>
+    <span className="text-2xs flex flex-col gap-0.5" data-sent-by={sent.web ? "web" : sent.found ? "found" : "person"}>
       <span className="break-words" style={{ color: "var(--amber-on)" }}>
-        {sent.found
+        {sent.web && sent.url
+          ? <>From a public page: <a href={sent.url} target="_blank" rel="noopener noreferrer" className="underline">{sent.by}</a>. Open it and check that it answers the question. Saved, it goes into the passage with a link to that page.</>
+          : sent.found
           ? <>Copied from {sent.url ? <a href={sent.url} target="_blank" rel="noopener noreferrer" className="underline">{sent.by}</a> : sent.by}{day}. Check that it answers the question and is still true; you can change it.</>
           : <>{sent.by} sent this{day}. Read it before you save; you can change it.</>}
       </span>
+      {sent.web && sent.why && <span className="text-[var(--mute)] break-words" data-web-why>{sent.why}</span>}
       {sent.before?.map((b, i) => <span key={i} className="text-[var(--mute)] whitespace-pre-wrap break-words" data-sent-before>{b.found ? `From ${b.by}` : `${b.by} wrote before`}: “{b.a}”</span>)}
     </span>
   );

@@ -6,6 +6,7 @@ import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
 import { TakeOutAll } from "@/components/TakeOutAll";
 import { LookForAnswers } from "@/components/LookForAnswers";
+import { foundWaiting, webAsks } from "@/lib/web-answers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { UnsourcedNote } from "@/components/Unsourced";
 import { LookOnWebsite, SeenOnWebsite, SendToWebsite } from "@/components/SendToWebsite";
@@ -555,7 +556,7 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
         </div>
       ))}
       {editor && (
-        <LookForAnswers postId={findings[0].postId} looked={findings.map((f) => f.looked)} left={findings.flatMap((f) => f.suggested).filter((s) => !s).length} waiting={findings.some((f) => f.suggested.some((s) => s?.found))} back={stayBack} timeZone={timeZone} />
+        <LookForAnswers postId={findings[0].postId} looked={findings.map((f) => f.looked)} left={findings.flatMap((f) => f.suggested).filter((s) => !s).length} web={webAsks(findings)} waiting={foundWaiting(findings.flatMap((f) => f.suggested))} back={stayBack} timeZone={timeZone} />
       )}
       {editor && (
         <AskSomeone postId={findings[0].postId} title={findings[0].postTitle} questions={findings.map((f) => ({ createdAt: f.createdAt, n: f.questions.length }))}

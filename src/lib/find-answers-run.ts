@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { parseQuestions, readSuggested } from "@/lib/ask-expert";
 import { ANSWER_SYSTEM, answersFrom, BEST_PAGES, expertSources, fillEmpty, listsPosts, lookedLine, MAX_DOCS, pageLabel, pagesFor, sitemapKind, wordsShared, type Ask, type FoundAnswer, type Looked, type PageRow, type Source } from "@/lib/find-answers";
+import { keepLook } from "@/lib/web-answers";
 import { excerptFor, plain } from "@/lib/find-source";
 import { FRAME_WEBSITE_KEY, websiteLabel } from "@/lib/social/frame";
 import { normalizeUrl } from "@/lib/link-inventory";
@@ -175,7 +176,7 @@ export type LookResult = { line: string; ok: boolean; found: { q: string; a: str
 export async function lookForAnswers(workspaceId: string, postId: string, actorId: string | null): Promise<LookResult | null> {
   const post = await db.blogPost.findFirst({ where: { id: postId, workspaceId }, select: { id: true } });
   if (!post) return null;
-  const findings = await db.blogFinding.findMany({ where: { workspaceId, postId, kind: "knowledge", status: "open" }, orderBy: { createdAt: "asc" }, select: { id: true, questions: true, suggested: true } });
+  const findings = await db.blogFinding.findMany({ where: { workspaceId, postId, kind: "knowledge", status: "open" }, orderBy: { createdAt: "asc" }, select: { id: true, questions: true, suggested: true, looked: true } });
   const asks: Ask[] = findings.flatMap((f) => {
     const qs = parseQuestions(f.questions).slice(0, 3);
     const has = readSuggested(f.suggested, qs.length);
@@ -198,7 +199,7 @@ export async function lookForAnswers(workspaceId: string, postId: string, actorI
     if (count) asks.forEach((a, i) => { if (a.findingId === id && found[i] && !had[a.n]) kept.add(i); });
   }
   const result: Looked = { ...looked, found: kept.size };
-  await db.blogFinding.updateMany({ where: { id: { in: findings.map((f) => f.id) } }, data: { looked: JSON.stringify(result) } });
+  for (const f of findings) await db.blogFinding.updateMany({ where: { id: f.id }, data: { looked: keepLook(f.looked, "own", result) } });
   await writeAudit({
     workspaceId, actorId, action: "blog.answers_looked_up", entityType: "blog_post", entityId: postId,
     meta: { asked: asks.length, found: kept.size, pages: looked.pages, documents: looked.docs, from: [...new Set([...kept].map((i) => found[i]!.by))], ...(looked.problem ? { problem: looked.problem.slice(0, 200) } : {}) },

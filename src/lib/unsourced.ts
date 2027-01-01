@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { hasRow } from "@/lib/citations-extract";
 import { articleCompanyLine } from "@/lib/brand-context-text";
+import { readSuggested } from "@/lib/ask-expert";
+import { fromWeb } from "@/lib/web-answers";
 import { ownSites } from "@/lib/find-answers-run";
 import { takenOutOf, unsourcedFields, unsourcedIn, withoutClaims } from "@/lib/draft-claims";
 import type { Field } from "@/lib/take-out";
@@ -71,7 +73,7 @@ export async function unsourcedArticles(workspaceId: string, of?: string | strin
   const posts = await db.blogPost.findMany({
     where: { workspaceId, body: { not: null }, ...(of ? { id: typeof of === "string" ? of : { in: of } } : { status: { in: STEPS } }) },
     orderBy: { updatedAt: "desc" }, take: READ_AT_MOST,
-    select: { id: true, title: true, metaTitle: true, metaDescription: true, ogTitle: true, ogDescription: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true } }, notes: { select: { text: true } }, translationOf: { select: { notes: { select: { text: true } } } } },
+    select: { id: true, title: true, metaTitle: true, metaDescription: true, ogTitle: true, ogDescription: true, status: true, body: true, citations: { select: { claim: true } }, findings: { where: { answers: { not: null } }, select: { answers: true, suggested: true } }, notes: { select: { text: true } }, translationOf: { select: { notes: { select: { text: true } } } } },
   });
   if (!posts.length) return [];
   const [facts, own, onIdeas, fine] = await Promise.all([
@@ -81,8 +83,9 @@ export async function unsourcedArticles(workspaceId: string, of?: string | strin
     fineOnArticles(workspaceId, posts.map((p) => p.id)),
   ]);
   return posts.map((p) => {
+    // ⚠ A public page's words back nothing by standing in an answer: the link to that page does, in the article itself.
     // An answer somebody gave to this article's own questions backs this article, and so do the notes it was written from and what they called fine on its idea.
-    const told = [...[p.notes, p.translationOf?.notes].flatMap((n) => n?.text ?? []), ...(onIdeas.get(p.id) ?? []), ...p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })];
+    const told = [...[p.notes, p.translationOf?.notes].flatMap((n) => n?.text ?? []), ...(onIdeas.get(p.id) ?? []), ...p.findings.flatMap((f) => { try { const a: unknown = JSON.parse(f.answers!); if (!Array.isArray(a)) return []; const sent = readSuggested(f.suggested, a.length); return a.filter((x, i): x is string => typeof x === "string" && !fromWeb(sent[i], x)); } catch { return []; } })];
     const settled = [...p.citations, ...(fine.get(p.id) ?? [])];
     const all = unsourcedIn(p.body!, facts, settled, own);
     const fields = unsourcedFields({ ...p, body: p.body! }, [facts, told.join("\n")], settled);
