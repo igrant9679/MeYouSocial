@@ -54,6 +54,15 @@ try {
   check("an assistant with a key, and the two best posts", (await facts()).assistants.join() === "Gemini" && (await facts()).best === 2, await facts());
   check("the whole list, in order", (await ids()) === "facts rules leads alerts sort answers team longer evergreen", await ids());
 
+  await db.workspace.update({ where: { id: ws.id }, data: { trialEndsAt: new Date(Date.now() + 9 * day) } });
+  check("⚠ on a free trial nobody is sent to a page that refuses", !(await ids()).includes("answers"), await ids());
+  await db.workspace.update({ where: { id: ws.id }, data: { trialEndsAt: null } });
+  await db.zernioAccount.updateMany({ where: { workspaceId: ws.id, platform: "linkedin" }, data: { platform: "instagram" } });
+  check("only on Instagram: no link could stand there", !(await ids()).includes("leads"), await ids());
+  await db.zernioAccount.updateMany({ where: { workspaceId: ws.id, accountId: "a1" }, data: { platform: "linkedin" } });
+  await set("social:brand_check", "off");
+  check("the check is off: read", (await facts()).checked === false);
+
   // ── In use, or switched off again: gone ──
   await db.brandFact.create({ data: { workspaceId: ws.id, kind: "feature", title: "Not a difference" } });
   check("a feature isn't a figure of theirs", (await ids()).startsWith("facts"));
@@ -70,6 +79,13 @@ try {
   check("a team link made and turned off again was decided too", (await ids()) === "evergreen", await ids());
   await db.alertDevice.updateMany({ where: { userId: user.id }, data: { stoppedAt: new Date() } });
   check("a device that stopped no longer counts", (await ids("EDITOR")) === "alerts evergreen", await ids("EDITOR"));
+
+  const off = (action: string, entityType: string) => db.auditLog.create({ data: { workspaceId: ws.id, actorId: user.id, action, entityType, entityId: "x", meta: "{}" } });
+  const had = await facts();
+  const offs = [await off("social.evergreen_off", "social_post"), await off("entity.deleted", "reportSchedule")];
+  const has = await facts();
+  check("recycling stopped and a schedule deleted were decided too", !had.evergreen && has.evergreen && had.reports === 0 && has.reports === 1, [had, has]);
+  await db.auditLog.deleteMany({ where: { id: { in: offs.map((o) => o.id) } } });
 
   // ── Put away: this person, this workspace ──
   await db.elsieDismissal.create({ data: { workspaceId: ws.id, userId: user.id, key: unusedKey("evergreen") } });

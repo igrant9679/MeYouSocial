@@ -18,11 +18,17 @@ export type InUseFacts = {
   facts: number;
   /** Written rules that count here, its own or shared ones. */
   rules: number;
+  /** Posts and articles are read against them. */
+  checked: boolean;
+  /** Its AI can be asked: not while a membership has no key of its own. */
+  ai: boolean;
   /** The engine writes social posts. */
   engineWrites: boolean;
   /** Posts that went out in the last 30 days, and the engine's own ones among them with no link anywhere. */
   sent: number;
   noLink: number;
+  /** Networks it posts to where a link can stand, X left out. */
+  linkNetworks: number;
   /** Where posts lead was set, on or off: off again is a decision. */
   leads: boolean;
   /** Connected networks that take a longer text, by name; and whether anybody ever chose. */
@@ -33,13 +39,13 @@ export type InUseFacts = {
   /** Ideas waiting for a yes or no, and whether they were ever sorted in one look. */
   ideas: number;
   sorted: boolean;
-  /** AI assistants there is a key for, by name; and whether a buyer's question was ever asked. */
+  /** AI assistants it may ask, by name: those with a key, and none on a free trial; and whether a buyer's question was ever asked. */
   assistants: string[];
   asked: boolean;
-  /** Posts among the best of the last 90 days; and whether any post is set to go out again. */
+  /** Posts among the best of the last 90 days; and whether any post was ever set to go out again. */
   best: number;
   evergreen: boolean;
-  /** Notices and reports can be emailed from here; and how many report schedules were made. */
+  /** Notices and reports can be emailed from here; and whether a report was ever scheduled, a deleted one included. */
   mail: boolean;
   reports: number;
 };
@@ -63,10 +69,10 @@ export function unusedHere(f: InUseFacts): Unused[] {
       why: `Brand lists nothing that makes you different, so articles and posts have no figure of yours to use.${f.site ? ` Publisher can look for them on ${f.site}; you pick what is true.` : ""}`,
     },
     f.rules === 0 && {
-      id: "rules", who: "ADMIN", title: "Write down what must never be said", href: "/blog/brand?show=kit", cta: "Write your rules", cost: AI,
-      why: "Words to avoid, claims not to make. Posts and articles are then read against your rules, and one that breaks them waits for you.",
+      id: "rules", who: "ADMIN", title: "Write down what must never be said", href: "/blog/brand?show=kit", cta: "Write your rules", cost: f.checked ? AI : FREE,
+      why: `Words to avoid, claims not to make. ${f.checked ? "Posts and articles are then read against your rules, and one that breaks them waits for you." : "The AI is then told to keep to them in all it writes."}`,
     },
-    f.engineWrites && !f.leads && !!f.site && f.noLink > 0 && {
+    f.engineWrites && !f.leads && !!f.site && f.noLink > 0 && f.linkNetworks > 0 && {
       id: "leads", who: "ADMIN", title: "Lead readers to your website", href: "/setup/automation#posts-lead-to", cta: "Choose the pages", cost: "Costs nothing; X charges for links, so it is left out unless you tick it.",
       why: `${f.noLink === 1 ? "One of the engine's posts" : `${f.noLink} of the engine's posts`} in the last 30 days had no link at all. Name a page for each Topic and new posts lead there, except on Instagram, where links don't work.`,
     },
@@ -74,7 +80,7 @@ export function unusedHere(f: InUseFacts): Unused[] {
       id: "alerts", who: "VIEWER", title: "Hear about it on your phone", href: "/notifications#alerts", cta: "Turn on alerts", cost: FREE,
       why: "A message from a customer or a post that failed reaches you at once, also with Publisher closed. Turn it on from the phone or computer that should get them.",
     },
-    f.ideas >= ENOUGH.ideas && !f.sorted && {
+    f.ai && f.ideas >= ENOUGH.ideas && !f.sorted && {
       id: "sort", who: "EDITOR", title: `Sort ${f.ideas} waiting ideas in one look`, href: "/ideas/review/all", cta: "Open the list", cost: AI,
       why: "Publisher suggests a yes or a no for each, with its reason. You change what you like and decide them all with one press.",
     },
@@ -86,7 +92,7 @@ export function unusedHere(f: InUseFacts): Unused[] {
       id: "team", who: "ADMIN", title: "Let your colleagues pass your posts on", href: "/social/team", cta: "Open Team sharing", cost: FREE,
       why: `${f.sent} posts went out in the last 30 days. One link shows your people the newest ones with a way to like and share each, without an account.`,
     },
-    f.engineWrites && f.longNetworks.length > 0 && !f.longer && {
+    f.ai && f.engineWrites && f.longNetworks.length > 0 && !f.longer && {
       id: "longer", who: "ADMIN", title: `Write longer posts for ${names(f.longNetworks)}`, href: "/setup/automation#longer-posts", cta: "Choose the networks", cost: "One or two more AI calls a post.",
       why: "The engine writes one short text that fits every network. Where people read more, it can write a fuller one from the same facts.",
     },

@@ -19,6 +19,7 @@ function check(name: string, ok: boolean, detail?: unknown) {
 }
 
 const none: Facts = {
+  checked: true, ai: true, linkNetworks: 2,
   devices: 0, site: "acme.example", facts: 0, rules: 0, engineWrites: true, sent: 9, noLink: 8, leads: false, longNetworks: ["LinkedIn", "Facebook"],
   longer: false, teamLink: false, ideas: 33, sorted: false, assistants: ["Gemini", "Claude"], asked: false, best: 7, evergreen: false, mail: true, reports: 0,
 };
@@ -32,11 +33,13 @@ const ends: [string, Partial<Facts>][] = [
   ["facts", { facts: 1 }], ["rules", { rules: 1 }], ["leads", { leads: true }], ["alerts", { devices: 1 }], ["sort", { sorted: true }], ["answers", { asked: true }],
   ["team", { teamLink: true }], ["longer", { longer: true }], ["evergreen", { evergreen: true }], ["reports", { reports: 1 }],
   // What it would work on isn't there: nothing to gain yet.
-  ["leads", { site: null }], ["leads", { noLink: 0 }], ["sort", { ideas: 7 }], ["answers", { assistants: [] }], ["longer", { longNetworks: [] }], ["evergreen", { best: 1 }], ["reports", { mail: false }],
+  ["leads", { site: null }], ["leads", { noLink: 0 }], ["leads", { linkNetworks: 0 }], ["sort", { ideas: 7 }], ["answers", { assistants: [] }], ["longer", { longNetworks: [] }], ["evergreen", { best: 1 }], ["reports", { mail: false }],
   ["team", { sent: 2 }],
 ];
 for (const [id, change] of ends) check(`${id} goes with ${JSON.stringify(change)}, alone`, ids({ ...none, ...change }) === ALL.split(" ").filter((x) => x !== id).join(" "), ids({ ...none, ...change }));
 check("an engine that writes no posts needs no pages and no longer texts", ids({ ...none, engineWrites: false }) === "facts rules alerts sort answers team evergreen reports");
+check("⚠ a membership without a key of its own: nothing that asks an AI", ids({ ...none, ai: false, assistants: [] }) === "facts rules leads alerts team evergreen reports");
+check("with the check switched off, rules aren't said to hold anything", !/waits for you/.test(row({ ...none, checked: false }, "rules")!.why) && /nothing/i.test(row({ ...none, checked: false }, "rules")!.cost) && /waits for you/.test(row(none, "rules")!.why));
 check("all in use: nothing", unusedHere(Object.assign({}, none, ...ends.slice(0, 10).map(([, c]) => c))).length === 0);
 
 // ── It says what was counted ──
