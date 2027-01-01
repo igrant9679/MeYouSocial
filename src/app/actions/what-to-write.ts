@@ -91,10 +91,10 @@ export async function saveLookupCapsAction(formData: FormData) {
   const raw = { questions: typed("questions"), difficulty: typed("difficulty") };
   const caps = parseCaps(JSON.stringify(raw));
   const bad = (["questions", "difficulty"] as const).filter((k) => caps[k] !== raw[k]);
-  if (bad.length) redirect(`/admin/api-keys?err=${encodeURIComponent("Each cap is a whole number from 0 to 100,000 (0 turns that lookup off).")}#search-data-caps`);
+  if (bad.length) redirect(`/admin/api-keys?flashErr=${encodeURIComponent("Each cap is a whole number from 0 to 100,000 (0 turns that lookup off).")}#search-data-caps`);
   const { caps: was } = await readLookups(workspace.id);
   await setWorkspaceSetting(workspace.id, LOOKUP_CAP_KEY, JSON.stringify(caps));
   await writeAudit({ workspaceId: workspace.id, actorId: user.id, action: "search_data.caps_changed", entityType: "setting", entityId: LOOKUP_CAP_KEY, meta: { was, now: caps } });
   revalidatePath("/admin/api-keys");
-  redirect(`/admin/api-keys?ok=${encodeURIComponent(`Search-data caps saved: ${caps.questions} question lookups and ${caps.difficulty.toLocaleString("en-US")} difficulty lookups a month.`)}#search-data-caps`);
+  redirect(`/admin/api-keys?flash=${encodeURIComponent(`Search-data caps saved: ${caps.questions} question lookups and ${caps.difficulty.toLocaleString("en-US")} difficulty lookups a month.`)}#search-data-caps`);
 }

@@ -17,7 +17,7 @@ export function AddAiKey({ paid }: { paid: boolean }) {
         <p className="m-0 mt-1 text-sm">
           {paid
             ? "Your membership is paid, so Publisher writes on your own key. Until you add one, nothing new is written."
-            : "During the free trial Publisher writes on our AI. From your first payment it needs your own key, so add one before then. Once it is here, Publisher uses it right away."}{" "}
+            : "During the free trial Publisher writes on our AI. From your first payment it needs your own key, so add one before then and it is ready."}{" "}
           A key is a long password an AI company gives you, and that company bills you for what you use. One is enough to start.
         </p>
       </div>

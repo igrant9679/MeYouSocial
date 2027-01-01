@@ -184,6 +184,38 @@ try {
   await db.keyShare.deleteMany({ where: { toWorkspaceId: paid } }); await setWorkspaceSetting(mine, "api_key:anthropic", ""); fresh();
   check("and stops when the share does", await own.ownKeyMissing(paid));
 
+  // ── 8b. What a key means for the writing (lib/add-key-run.ts) ───────────────
+  {
+    const { keyTrouble, writesAfter, writesNow, writingLeft } = await import("../src/lib/add-key-run");
+    const { recordProviderRefusal, clearProviderRefusal, providerRefusals } = await import("../src/lib/llm/provider-health");
+    const model = async (id: string) => (await db.workspace.findUniqueOrThrow({ where: { id }, select: { defaultModel: true } })).defaultModel;
+    const NO_CREDIT = "400 Your credit balance is too low to access the Anthropic API.";
+    check("writing: a trial writes on the platform's key, a paid workspace without one doesn't", (await writesNow(memberTrial)) && !(await writesNow(paid)));
+    await setWorkspaceSetting(paid, "api_key:anthropic", `OWN-${tag}-0123456789`); fresh();
+    check("writing: an own key writes", await writesNow(paid));
+    await recordProviderRefusal(paid, "anthropic", NO_CREDIT); fresh();
+    check("⚠ writing: one without credit doesn't, and the first-day step says why", !(await writesNow(paid)) && /Anthropic.*no credit/.test((await keyTrouble(paid, true)) ?? ""));
+    await setWorkspaceSetting(paid, "api_key:google", `GOOGLE-${tag}-0123456789`); fresh();
+    check("⚠ a second good key writes nothing while the first is asked, and the step stays open", !!(await keyTrouble(paid, true)) && !(await writesNow(paid)));
+    const looked = await writesAfter(paid, "google", null);
+    check("⚠ checking that key only looks: the model stays", looked?.state === "stuck" && looked.by === "Anthropic" && (await model(paid)) === null, looked);
+    const took = await writesAfter(paid, "google", "nobody"); fresh();
+    check("saving it takes the writing over, and the step closes", took?.state === "moved" && (await model(paid))!.startsWith("gemini") && (await writesNow(paid)) && (await keyTrouble(paid, true)) === null, took);
+    check("⚠ and the Inbox stops naming the company nothing asks any more", (await providerRefusals(paid)).length === 0);
+    await db.workspace.update({ where: { id: paid }, data: { defaultModel: "claude-sonnet" } });
+    await recordProviderRefusal(paid, "anthropic", NO_CREDIT); fresh(); await writingLeft(paid, "anthropic"); fresh();
+    check("⚠ a company that still writes here keeps its refusal", (await providerRefusals(paid)).length === 1);
+    check("⚠ a model somebody chose is never changed", (await writesAfter(paid, "google", "nobody"))?.state === "stuck" && (await model(paid)) === "claude-sonnet");
+    await clearProviderRefusal(paid, "anthropic"); fresh();
+    check("a working writer stays", (await writesAfter(paid, "google", "nobody"))?.state === "other" && (await writesAfter(paid, "anthropic", "nobody"))?.state === "here");
+    await setWorkspaceSetting(memberTrial, "api_key:google", `GOOGLE-${tag}-0123456789`); fresh();
+    check("a member's trial goes on with our AI and says so", (await writesAfter(memberTrial, "google", "nobody"))?.state === "trial" && (await keyTrouble(memberTrial, false)) === null);
+    await recordProviderRefusal(memberTrial, "google", "429 quota"); fresh();
+    check("over a limit is no trouble to fix", (await keyTrouble(memberTrial, false)) === null);
+    for (const id of [paid, memberTrial]) for (const p of ["anthropic", "google"]) await setWorkspaceSetting(id, `api_key:${p}`, "");
+    await db.workspace.update({ where: { id: paid }, data: { defaultModel: null } }); fresh();
+  }
+
   // ── 9. The first payment is the moment, through the real front door ────────
   const secret = `mys_whsec_eval_${randomBytes(16).toString("hex")}`;
   await setPlatformSetting(SECRET_KEY, secret);

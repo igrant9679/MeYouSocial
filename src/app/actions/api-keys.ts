@@ -6,8 +6,8 @@ import { requireRole, isPlatformOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { KEY_PROVIDERS, isUsedKeyProvider, type KeyProvider } from "@/lib/llm/keys";
 import { llm } from "@/lib/llm";
-import { checkKeyFormat, keyFormatMessage } from "@/lib/key-format";
-import { OPENAI_CANT_WRITE, UNKNOWN_KEY, answerOf, checkSays, isTried, plainWhy, whoseKey, type KeyAnswer, type TriedId } from "@/lib/add-key";
+import { checkKeyFormat, keyFormatMessage, keyLabel } from "@/lib/key-format";
+import { OPENAI_CANT_WRITE, UNKNOWN_KEY, answerOf, checkSays, isTried, plainWhy, whoseKey, wrongBox, type KeyAnswer, type TriedId, type Writes } from "@/lib/add-key";
 import { writeAudit } from "@/lib/governance";
 import { createHash } from "node:crypto";
 
@@ -50,7 +50,8 @@ export async function saveMediaSettingAction(formData: FormData) {
   const { setWorkspaceSetting } = await import("@/lib/settings");
   await setWorkspaceSetting(workspace.id, setting, value);
   revalidatePath("/admin/api-keys");
-  redirect(`/admin/api-keys?ok=${encodeURIComponent(setting)}`);
+  const [what, at] = { "image:provider": ["who makes the pictures", "images"], "video:provider": ["who makes the videos", "videos"], "tts:provider": ["who speaks the voiceovers", "voice"] }[setting]!;
+  redirect(`/admin/api-keys?flash=${encodeURIComponent(`Saved ${what}.`)}#${at}`);
 }
 
 // Web search (tavily, serper — lib/search) and search data / keyword volume
@@ -94,9 +95,11 @@ export async function saveSearchKeyAction(formData: FormData) {
   if (!(SEARCH_VENDORS as readonly string[]).includes(vendor)) return;
   const value = String(formData.get("value") ?? "").trim();
   const removing = keyIntent(formData, vendor, value) === "remove";
+  const wrong = removing ? null : wrongBox(vendor, value);
+  if (wrong) redirect(`/admin/api-keys?flashErr=${encodeURIComponent(wrong)}#key-${vendor}`);
   const problem = removing ? null : checkKeyFormat(vendor, value);
   if (problem) {
-    redirect(`/admin/api-keys?err=${encodeURIComponent(keyFormatMessage(vendor, problem))}`);
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent(keyFormatMessage(vendor, problem))}#key-${vendor}`);
   }
   const { setWorkspaceSetting } = await import("@/lib/settings");
   await setWorkspaceSetting(workspace.id, `api_key:${vendor}`, removing ? "" : value);
@@ -104,7 +107,7 @@ export async function saveSearchKeyAction(formData: FormData) {
   const ended = removing ? await endShares(workspace.id, `api_key:${vendor}`, user.id) : 0;
   revalidatePath("/admin/api-keys");
   if (removing) redirect(removedRedirect(vendor, ended));
-  redirect(`/admin/api-keys?ok=${vendor}`);
+  redirect(savedRedirect(vendor));
 }
 
 /**
@@ -139,14 +142,14 @@ export async function saveStorageSettingAction(formData: FormData) {
   // tenant) — only the platform operator may change it.
   const { user } = await requireRole("ADMIN");
   if (!isPlatformOperator(user.email)) {
-    redirect("/admin/api-keys?err=" + encodeURIComponent("Storage is managed by the platform operator."));
+    redirect("/admin/api-keys?flashErr=" + encodeURIComponent("Storage is managed by the platform operator."));
   }
   const setting = String(formData.get("setting") ?? "");
   const value = String(formData.get("value") ?? "").trim();
   const { invalidateStorageCache } = await import("@/lib/storage");
   const { invalidateGdriveCache, parseServiceAccount, extractFolderId, getGdriveConfig, gdriveProbeWrite } = await import("@/lib/storage/gdrive");
 
-  const fail = (msg: string) => redirect(`/admin/api-keys?err=${encodeURIComponent(msg)}#storage`);
+  const fail = (msg: string) => redirect(`/admin/api-keys?flashErr=${encodeURIComponent(msg)}#storage`);
 
   if (setting === "storage:backend") {
     if (value !== "local" && value !== "gdrive") return;
@@ -208,7 +211,7 @@ export async function saveStorageSettingAction(formData: FormData) {
   invalidateGdriveCache();
   invalidateStorageCache();
   revalidatePath("/admin/api-keys");
-  redirect(`/admin/api-keys?ok=${encodeURIComponent(setting)}#storage`);
+  redirect(`/admin/api-keys?flash=${encodeURIComponent("Storage setting saved.")}#storage`);
 }
 
 // ── Drive user-OAuth (platform storage) ──────────────────────────────────────
@@ -221,7 +224,7 @@ export async function saveStorageSettingAction(formData: FormData) {
 async function requireStorageOperator() {
   const { user } = await requireRole("ADMIN");
   if (!isPlatformOperator(user.email)) {
-    redirect("/admin/api-keys?err=" + encodeURIComponent("Storage is managed by the platform operator.") + "#storage");
+    redirect("/admin/api-keys?flashErr=" + encodeURIComponent("Storage is managed by the platform operator.") + "#storage");
   }
 }
 
@@ -234,7 +237,7 @@ export async function saveGdriveOauthClientAction(formData: FormData) {
   // Keep an existing secret when the field is left blank (it renders masked).
   if (clientSecret) await setPlatformSetting("gdrive_oauth:client_secret", clientSecret);
   revalidatePath("/admin/api-keys");
-  redirect("/admin/api-keys?ok=" + encodeURIComponent("Drive OAuth client saved — now hit Connect.") + "#storage");
+  redirect("/admin/api-keys?flash=" + encodeURIComponent("Drive OAuth client saved — now hit Connect.") + "#storage");
 }
 
 /** Kick off the consent flow (redirects to Google). */
@@ -244,7 +247,7 @@ export async function connectGdriveAction() {
   const { getPublicUrl } = await import("@/lib/public-url");
   const url = await buildGdriveAuthUrl(await getPublicUrl());
   if (!url) {
-    redirect("/admin/api-keys?err=" + encodeURIComponent("Save an OAuth client ID and secret first.") + "#storage");
+    redirect("/admin/api-keys?flashErr=" + encodeURIComponent("Save an OAuth client ID and secret first.") + "#storage");
   }
   redirect(url!);
 }
@@ -260,7 +263,7 @@ export async function disconnectGdriveAction() {
   // fail loudly with "not connected" — which is correct. Silently reverting to
   // local disk would scatter new files onto a disk that gets wiped on redeploy,
   // and nothing would say so.
-  redirect("/admin/api-keys?ok=" + encodeURIComponent("Google account disconnected. Files already in Drive keep working.") + "#storage");
+  redirect("/admin/api-keys?flash=" + encodeURIComponent("Google account disconnected. Files already in Drive keep working.") + "#storage");
 }
 
 export async function saveApiKeyAction(formData: FormData) {
@@ -281,15 +284,17 @@ export async function saveApiKeyAction(formData: FormData) {
   // Nothing calls these providers yet (SET-04): a key saved for one would read
   // as working and do nothing. Removing an old one is still allowed.
   if (!removing && KEY_PROVIDERS.includes(provider) && !isUsedKeyProvider(provider)) {
-    redirect(`/admin/api-keys?err=${encodeURIComponent(`Nothing in the app calls ${provider} yet, so a key for it would do nothing. It wasn't saved.`)}`);
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent(`Nothing in the app calls ${provider} yet, so a key for it would do nothing. It wasn't saved.`)}#key-${provider}`);
   }
 
   // Refuse here, not three screens later. A key field that accepts anything is
   // how a URL ended up stored as an ElevenLabs key with tts:provider pointed at
   // it — invisible until a render failed for an unrelated-looking reason.
+  const wrong = removing ? null : wrongBox(provider, value);
+  if (wrong) redirect(`/admin/api-keys?flashErr=${encodeURIComponent(wrong)}#key-${provider}`);
   const problem = removing ? null : checkKeyFormat(provider, value);
   if (problem) {
-    redirect(`/admin/api-keys?err=${encodeURIComponent(keyFormatMessage(provider, problem))}`);
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent(keyFormatMessage(provider, problem))}#key-${String(formData.get("provider"))}`);
   }
   const stored = removing ? "" : value;
 
@@ -303,13 +308,18 @@ export async function saveApiKeyAction(formData: FormData) {
     const replaces = Boolean(await getOwnSetting(workspace.id, settingKey));
     redirect(`/admin/api-keys?flashErr=${encodeURIComponent(checkSays(provider, "rejected", { saving: true, replaces }).text)}#key-${replaces ? provider : String(formData.get("provider"))}`);
   }
+  // ⚠ A key that can't write never takes the place of what writes: the workspace's own key goes first, so saving one without
+  // credit stopped a workspace that wrote on its old key, on another company's, or on ours during a trial.
+  if (isTried(provider) && provider !== "openai" && (tried?.answer === "credits" || tried?.answer === "away") && (await (await import("@/lib/add-key-run")).writesNow(workspace.id))) {
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent(checkSays(provider, tried.answer, { saving: true, kept: true, why: plainWhy(tried.why) }).text)}#key-${String(formData.get("provider"))}`);
+  }
 
   if (isPlatformManagedKey(settingKey)) {
     // Shared across every tenant, so only the operator may touch it. Workspace
     // admins don't get a field for this at all — this is the server-side half,
     // because a hidden input is not a permission check.
     if (!isPlatformOperator(user.email)) {
-      redirect("/admin/api-keys?err=" + encodeURIComponent(`The ${provider} key is shared across all workspaces and is managed by the platform operator.`));
+      redirect("/admin/api-keys?flashErr=" + encodeURIComponent(`The ${provider} key is shared across all workspaces and is managed by the platform operator.`) + `#key-${provider}`);
     }
     await setPlatformSetting(settingKey, stored);
     // Clear anything left from before the key became shared. Without this the
@@ -327,13 +337,13 @@ export async function saveApiKeyAction(formData: FormData) {
   await forgetRefusal(workspace.id, provider);
   revalidatePath("/admin/api-keys");
   if (removing) redirect(removedRedirect(provider, ended));
-  if (isTried(provider) && tried) await saidOfKey(workspace.id, provider, tried, true);
-  redirect(`/admin/api-keys?ok=${provider}`);
+  if (isTried(provider) && tried) await saidOfKey(workspace.id, user.id, provider, tried, true);
+  redirect(savedRedirect(provider));
 }
 
 /** Try the key this workspace uses for a company, its own or one shared with it, and say what came back. */
 export async function checkKeyAction(formData: FormData) {
-  const { workspace } = await requireRole("ADMIN");
+  const { workspace, user } = await requireRole("ADMIN");
   const provider = String(formData.get("provider") ?? "");
   if (!isTried(provider)) return;
   const { getOwnApiKey } = await import("@/lib/llm/keys");
@@ -342,7 +352,7 @@ export async function checkKeyAction(formData: FormData) {
   const tried = await tryKey(provider, key, workspace.id);
   if (tried.answer === "works") await forgetRefusal(workspace.id, provider);
   revalidatePath("/admin/api-keys");
-  await saidOfKey(workspace.id, provider, tried, false);
+  await saidOfKey(workspace.id, user.id, provider, tried, false);
 }
 
 type Tried = { answer: KeyAnswer; why: string; model?: string };
@@ -373,12 +383,10 @@ async function forgetRefusal(workspaceId: string, provider: string): Promise<voi
 }
 
 /** Note a refusal for the Inbox, and end the press with the sentence. */
-async function saidOfKey(workspaceId: string, provider: TriedId, t: Tried, saving: boolean): Promise<never> {
-  let writes: { label: string; here: boolean } | null = null;
+async function saidOfKey(workspaceId: string, actorId: string, provider: TriedId, t: Tried, saving: boolean): Promise<never> {
+  let writes: Writes | null = null;
   if (t.answer === "works" && provider !== "openai") {
-    const [{ resolveUsableModel }, { getModel }] = await Promise.all([import("@/lib/llm"), import("@/lib/llm/models")]);
-    const m = getModel(await resolveUsableModel("", workspaceId));
-    if (m) writes = { label: m.label, here: m.provider === provider };
+    writes = await (await import("@/lib/add-key-run")).writesAfter(workspaceId, provider, saving ? actorId : null);
   } else if (provider !== "openai" && t.answer !== "model") {
     const { recordProviderRefusal } = await import("@/lib/llm/provider-health");
     await recordProviderRefusal(workspaceId, provider, t.why);
@@ -409,7 +417,7 @@ async function openRouterKeyCheck(value: string, anchor: string): Promise<string
     if ((e as { status?: number }).status === 401) refused = message.replace(/^openrouter 401: /, "");
     else said = `Saved, but OpenRouter's check didn't pass: ${message.replace(/^openrouter /, "")}`;
   }
-  if (refused) redirect(`/admin/api-keys?err=${encodeURIComponent(`Not saved: ${refused}`)}#${anchor}`);
+  if (refused) redirect(`/admin/api-keys?flashErr=${encodeURIComponent(`Not saved: ${refused}`)}#${anchor}`);
   return said;
 }
 
@@ -424,15 +432,15 @@ export async function savePlatformOpenRouterKeyAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
   const back = "#platform-openrouter";
   if (!isPlatformOperator(user.email)) {
-    redirect(`/admin/api-keys?err=${encodeURIComponent("The shared OpenRouter key is managed by the platform operator.")}${back}`);
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent("The shared OpenRouter key is managed by the platform operator.")}${back}`);
   }
   const intent = String(formData.get("intent") ?? "");
   if (intent === "remove") redirect(`/admin/api-keys?confirmRemove=platform-openrouter${back}`);
   const removing = intent === "remove-confirmed";
   const value = String(formData.get("value") ?? "").trim();
-  if (!removing && !value) redirect(`/admin/api-keys?err=${encodeURIComponent("The key field was empty, so nothing was saved. To take the shared key away, use Remove.")}${back}`);
+  if (!removing && !value) redirect(`/admin/api-keys?flashErr=${encodeURIComponent("The key field was empty, so nothing was saved. To take the shared key away, use Remove.")}${back}`);
   const problem = removing ? null : checkKeyFormat("openrouter", value);
-  if (problem) redirect(`/admin/api-keys?err=${encodeURIComponent(keyFormatMessage("openrouter", problem))}${back}`);
+  if (problem) redirect(`/admin/api-keys?flashErr=${encodeURIComponent(keyFormatMessage("openrouter", problem))}${back}`);
   const checked = removing ? "" : await openRouterKeyCheck(value, "platform-openrouter");
 
   const { setPlatformSetting, getSetting } = await import("@/lib/settings");
@@ -465,14 +473,14 @@ export async function savePlatformDefaultModelAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
   const back = "#platform-openrouter";
   if (!isPlatformOperator(user.email)) {
-    redirect(`/admin/api-keys?err=${encodeURIComponent("The platform default is managed by the platform operator.")}${back}`);
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent("The platform default is managed by the platform operator.")}${back}`);
   }
   const value = String(formData.get("model") ?? "").trim();
   const { getSetting, setPlatformSetting } = await import("@/lib/settings");
   const { env } = await import("@/lib/env");
   const { PLATFORM_DEFAULT_MODEL_KEY, getModel } = await import("@/lib/llm/models");
   const { isOpenRouterModel, openrouterSlug, canAnswerStructured } = await import("@/lib/llm/openrouter-catalog");
-  const fail = (msg: string) => redirect(`/admin/api-keys?err=${encodeURIComponent(msg)}${back}`);
+  const fail = (msg: string) => redirect(`/admin/api-keys?flashErr=${encodeURIComponent(msg)}${back}`);
   if (value) {
     if (!isOpenRouterModel(value)) fail("The platform default is today's default or one of OpenRouter's models.");
     const shared = (await getSetting("api_key:openrouter").catch(() => "")) || env.OPENROUTER_API_KEY;
@@ -506,7 +514,7 @@ function keyIntent(formData: FormData, id: string, value: string): "save" | "rem
   if (intent === "remove") redirect(`/admin/api-keys?confirmRemove=${encodeURIComponent(id)}#key-${id}`);
   if (intent === "remove-confirmed") return "remove";
   if (!value) {
-    redirect(`/admin/api-keys?err=${encodeURIComponent("The key field was empty, so nothing was saved. To take a key away, use Remove key next to it.")}#key-${id}`);
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent("The key field was empty, so nothing was saved. To take a key away, use Remove key next to it.")}#key-${id}`);
   }
   return "save";
 }
@@ -521,9 +529,12 @@ async function endShares(workspaceId: string, settingKey: string, actorId: strin
   return endSharesOfKey(workspaceId, settingKey, actorId).catch(() => 0);
 }
 
+/** ⚠ Every answer on this long page is a floating message at the key it is about: one at the top was never seen from down there. */
+const savedRedirect = (id: string) => `/admin/api-keys?flash=${encodeURIComponent(`Saved the ${keyLabel(id)} key. It is used within half a minute.`)}#key-${id}`;
+
 function removedRedirect(id: string, sharesEnded = 0): string {
   const shared = sharesEnded > 0
     ? ` It was shared with ${sharesEnded} other workspace${sharesEnded === 1 ? "" : "s"}; ${sharesEnded === 1 ? "that share has" : "those shares have"} ended and ${sharesEnded === 1 ? "its" : "their"} admins were told.`
     : "";
-  return `/admin/api-keys?flash=${encodeURIComponent(`Removed the ${id} key. Anything that used it falls back to the platform's key if there is one, or stops until a key is added.${shared}`)}#key-${id}`;
+  return `/admin/api-keys?flash=${encodeURIComponent(`Removed the ${keyLabel(id)} key. Anything that used it falls back to the platform's key if there is one, or stops until a key is added.${shared}`)}#key-${id}`;
 }

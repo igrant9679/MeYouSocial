@@ -50,6 +50,15 @@ export function whoseKey(value: string): TriedId | null {
   return /^sk-(proj|svcacct|admin)-/.test(v) ? "openai" : null;
 }
 
+const an = (name: string) => `${/^[AEIO]/.test(name) ? "an" : "a"} ${name}`;
+/** A key pasted in another company's box, said so. ⚠ Google's form is also that of its YouTube key. Null when nothing is clearly wrong. */
+export function wrongBox(provider: string, value: string): string | null {
+  const whose = whoseKey(value);
+  if (!whose || whose === provider || (whose === "google" && provider === "youtube")) return null;
+  const name = KEY_NAME[whose];
+  return `Not saved: this is ${an(name)} key. Paste it in the ${name} box${whose === "openai" ? ", which is for pictures" : ""}.`;
+}
+
 export const UNKNOWN_KEY = "Not saved: it isn't clear whose key this is. Google's usually start with AIza or AQ., Anthropic's with sk-ant- and OpenRouter's with sk-or-. Copy the whole key again, or paste it in its company's own box further down.";
 export const OPENAI_CANT_WRITE = "Not saved: this is an OpenAI key, which makes pictures here but can't write. Paste it in the OpenAI box further down, and add a Google, Anthropic or OpenRouter key for writing.";
 
@@ -71,19 +80,33 @@ export function plainWhy(why: string): string {
 }
 
 /**
- * The sentence after a key was tried. `was` = it is being saved now, over another one (`replaces`) or not; or it was here already.
- * `writes` = the model Publisher writes with in this workspace now, and whether it runs on this company's key.
+ * What writes in the workspace once a key has answered: a model on this key (`here`), one on another company's (`other`), on
+ * our own AI until the first payment (`trial`), one its company (`by`) turns away (`stuck`), or this key's model, which took
+ * over from that one just now (`moved`).
  */
-export function checkSays(p: TriedId, answer: KeyAnswer, opt: { saving: boolean; replaces?: boolean; why?: string; writes?: { label: string; here: boolean } | null }): { ok: boolean; text: string } {
+export type Writes = { label: string; state: "here" | "other" | "trial" | "stuck" | "moved"; by?: string };
+const WRITES: Record<Writes["state"], (w: Writes) => string> = {
+  here: (w) => `Publisher writes with ${w.label} here.`,
+  other: (w) => `Publisher still writes with ${w.label} here. To change that, pick a model under Settings → Workspace.`,
+  trial: (w) => `During the free trial Publisher goes on writing with ${w.label}, on our AI. From your first payment it writes on your own key.`,
+  stuck: (w) => `But this workspace is set to ${w.label}, and ${w.by} turns its key away, so nothing is written yet. Pick another model under Settings → Workspace.`,
+  moved: (w) => `Publisher now writes with ${w.label} here, because ${w.by} turns its key away. You can change that under Settings → Workspace.`,
+};
+
+/**
+ * The sentence after a key was tried: `saving` = it is being saved now, over another one (`replaces`) or not; else it was here already.
+ * `kept` = it wasn't saved, because it can't write and something here does.
+ */
+export function checkSays(p: TriedId, answer: KeyAnswer, opt: { saving: boolean; replaces?: boolean; why?: string; writes?: Writes | null; kept?: boolean }): { ok: boolean; text: string } {
   const name = KEY_NAME[p];
-  const saved = opt.saving ? "Saved, but " : "";
-  const then = `Then press Check it beside the key.`;
+  const saved = opt.kept ? "Not saved: " : opt.saving ? "Saved, but " : "";
+  const then = opt.kept ? "Then paste the key again. Until then Publisher goes on writing as it did." : "Then press Check it beside the key.";
   const says = opt.why ? ` ${name} says: ${opt.why.replace(/[.\s]+$/, "")}.` : "";
   switch (answer) {
     case "works": {
       const head = `${opt.saving ? "Saved, and it works" : "It works"}: ${name} ${p === "openai" ? "accepts this key" : "answered on this key"}.`;
       if (p === "openai" || !opt.writes) return { ok: true, text: head };
-      return { ok: true, text: `${head} ${opt.writes.here ? `Publisher writes with ${opt.writes.label} here.` : `Publisher still writes with ${opt.writes.label} here. To change that, pick a model under Settings → Workspace.`}` };
+      return { ok: opt.writes.state !== "stuck", text: `${head} ${WRITES[opt.writes.state](opt.writes)}` };
     }
     case "rejected":
       return { ok: false, text: opt.saving
@@ -94,7 +117,7 @@ export function checkSays(p: TriedId, answer: KeyAnswer, opt: { saving: boolean;
     case "quota":
       return { ok: false, text: `${saved}${name} says ${opt.saving ? "its" : "this key's"} account is over its limit right now. Wait a little, or raise the limit at ${CREDIT[p]}. ${then}` };
     case "away":
-      return { ok: false, text: `${saved}${name} turned the test away.${says}` };
+      return { ok: false, text: `${saved}${name} turned the test away.${says}${opt.kept ? " Publisher goes on writing as it did." : ""}` };
     case "model":
       return { ok: false, text: `${saved}${name} doesn't offer this key the model Publisher tried.${says}` };
     case "silent":

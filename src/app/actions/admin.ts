@@ -32,6 +32,8 @@ export async function updateWorkspaceSettingsAction(formData: FormData) {
   // Only a model that can write here (audit SET-01); the stored one may stay.
   const problem = await modelChoiceProblem(parsed.data.defaultModel, workspace.id, workspace.defaultModel);
   if (problem) redirect(`/admin/settings?flashErr=${encodeURIComponent(`Nothing was saved. ${problem}`)}`);
+  const { writingCompany, writingLeft } = await import("@/lib/add-key-run");
+  const wrote = await writingCompany(workspace.id);
   await db.workspace.update({
     where: { id: workspace.id },
     data: {
@@ -42,6 +44,7 @@ export async function updateWorkspaceSettingsAction(formData: FormData) {
     },
   });
   forgetWritingLanguage(workspace.id);
+  await writingLeft(workspace.id, wrote);
   // Who may start channels (E-SET-09): empty = editors and admins, as before.
   await setWorkspaceSetting(workspace.id, CHANNEL_CREATORS_SETTING, formData.get("channelCreators") === "admins" ? "admins" : "");
   revalidatePath("/admin/settings");

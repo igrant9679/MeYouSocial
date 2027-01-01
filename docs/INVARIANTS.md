@@ -7354,6 +7354,15 @@ worth. The usual trap is an Anthropic account without credit: the key is real an
   `model.check`), OpenAI's by reading its model list. The adapter is called directly: the router would answer a failure with the placeholder.
 - ⚠ **Only `rejected` is not saved**, and it takes a plain "I don't know this key" (`answerOf`: 401, "not valid"). A 403, no credit, a limit, a missing
   model or silence is saved and said: refusing a good key is worse than keeping a bad one. A rejected key never replaces the one that is there.
+- ⚠ **A key that can't write never takes the place of what writes** (`writesNow`, `lib/add-key-run.ts`, the same day): the workspace's own key always goes
+  first, so saving one without credit, or turned away, stopped a workspace that wrote on its old key, on another company's or on ours during a trial. It
+  is then not saved, and said (`kept`). Where nothing writes, it is saved, so that it starts as soon as the credit is there.
+- ⚠ **A good key beside a refused one writes nothing** while the default model is the refused company's. Saving it moves the workspace's default model to
+  the key's company, only where nobody chose one (`writesAfter`, audit `ai.default_moved`); a chosen model stays and the sentence says what to do. **Check
+  it only looks** and never moves anything. Once the writing has left a company, by this or by another model picked under Settings → Workspace, its
+  refusal is ended (`writingLeft`): nothing asks it any more, so no success would ever clear it. The first-day step follows the company that writes (`keyTrouble`), not "some key works".
+- A key in another company's box is named (`wrongBox`), before anything is stored or asked. Every answer on Settings → Keys is a `flash` / `flashErr` at the
+  key's own anchor: the page's own line at the top was out of sight from most of its boxes.
 - A saved or removed key ends the refusal recorded for the one before (`forgetRefusal`), which nothing else would have cleared once no call was made on
   it; what the test found is recorded anew, so the Inbox and the key's own row say it.
 - **Check it** (`checkKeyAction`) tries the key the workspace uses, its own or a shared one, never the platform's.

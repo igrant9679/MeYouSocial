@@ -93,10 +93,15 @@ export function checkKeyFormat(provider: string, value: string): KeyFormatProble
   return null;
 }
 
-/** Message for the banner. ⚠ `err` on /admin/api-keys renders VERBATIM (unlike
- *  `ok`, which carries a token the page wraps in its own copy), so this must be
- *  a complete, readable sentence. */
+/** A key's name as people know it. */
+const LABEL: Record<string, string> = {
+  openai: "OpenAI", deepseek: "DeepSeek", openrouter: "OpenRouter", xai: "xAI", minimax: "MiniMax", youtube: "YouTube", elevenlabs: "ElevenLabs", heygen: "HeyGen",
+  dataforseo: "DataForSEO", keywordseverywhere: "Keywords Everywhere", serpapi: "SerpApi", github: "GitHub",
+};
+export const keyLabel = (provider: string): string => LABEL[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1);
+
+/** Message for the banner: a complete, readable sentence. */
 export function keyFormatMessage(provider: string, problem: KeyFormatProblem): string {
-  const label = provider.charAt(0).toUpperCase() + provider.slice(1);
+  const label = keyLabel(provider);
   return `${label} key not saved. ${problem.reason}${problem.hint ? ` ${problem.hint}` : ""}`;
 }

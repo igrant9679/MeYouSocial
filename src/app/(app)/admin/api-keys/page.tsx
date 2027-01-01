@@ -632,7 +632,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <div className="card mb-3">
+      <div id="images" className="card mb-3 scroll-mt-20">
         <div className="font-mono font-bold text-sm mb-1">Image generation</div>
         <p className="text-2xs text-[var(--mute)] mb-2">
           <b>Auto</b> uses OpenAI when its key is set, else Google, else the mock — it prefers OpenAI only because
@@ -657,7 +657,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <div className="card mb-3">
+      <div id="videos" className="card mb-3 scroll-mt-20">
         <div className="font-mono font-bold text-sm mb-1">Video renderer</div>
         <p className="text-2xs text-[var(--mute)] mb-2">
           <b>Auto</b>{" "}uses Google video (Gemini Omni Flash, the model behind Google&apos;s Flow) when a Google key is
@@ -680,7 +680,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <div className="card mb-3">
+      <div id="voice" className="card mb-3 scroll-mt-20">
         <div className="font-mono font-bold text-sm mb-1">Voiceover (TTS)</div>
         <p className="text-2xs text-[var(--mute)] mb-2">
           Mock stores the narration script as text (clearly labeled, no fake audio). ElevenLabs produces real audio
