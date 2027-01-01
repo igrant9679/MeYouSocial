@@ -9,7 +9,7 @@ import type { InboxArticle, InboxCitation, InboxData, InboxImage, InboxInvitatio
  * The queue owns no data: it is lib/inbox.ts `getInboxData`'s lists put in one
  * order. What the screen remembers is the address — `at` (the item shown),
  * `did` (the one just decided or set aside), `only` (one kind) and `view`
- * (the second tab, "How things are").
+ * (the other tabs: "How things are", and "All workspaces" for someone in several).
  */
 
 export const INBOX_PATH = "/inbox";
@@ -205,12 +205,12 @@ export function snoozeChoices(now: number = Date.now()): { value: string; label:
   return SNOOZE.map(([value, label, days]) => ({ value, label, back: new Date(now + days * 86_400_000) }));
 }
 
-export type InboxView = "queue" | "status";
+export type InboxView = "queue" | "status" | "all";
 
 /** An address on the Inbox. Empty and null values are left out; the queue is the bare path. */
 export function inboxHref(o: { view?: InboxView; only?: InboxGroup | null; at?: string | null; did?: string | null } = {}): string {
   const q = new URLSearchParams();
-  if (o.view === "status") q.set("view", "status");
+  if (o.view && o.view !== "queue") q.set("view", o.view);
   if (o.only) q.set("only", o.only);
   if (o.at) q.set("at", o.at);
   if (o.did) q.set("did", o.did);

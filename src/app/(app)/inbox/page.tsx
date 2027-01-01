@@ -14,10 +14,14 @@ import { db } from "@/lib/db";
 import { getInboxData, type InboxData } from "@/lib/inbox";
 import {
   behindLists, behindWords, buildQueue, currentKey, inboxHref, inKind, isInboxGroup, isInboxKey, nextKey, waitingOnYou, GROUP_LABEL, INBOX_GROUPS,
-  type InboxGroup, type Lane, type QueueItem,
+  type InboxGroup, type InboxView, type Lane, type QueueItem,
 } from "@/lib/inbox-queue";
 import { isGloballyPaused } from "@/lib/governance";
 import { isFullyAutonomous } from "@/lib/autonomy";
+import { InboxEverywhere } from "@/components/InboxEverywhere";
+import { inboxEverywhere } from "@/lib/inbox-everywhere-data";
+import { everywhereLine } from "@/lib/inbox-everywhere";
+import { workspaceBadges } from "@/lib/workspace-badges";
 import { getSetting } from "@/lib/settings";
 import type { HomeDecision, PipelineStage } from "@/lib/home";
 import { autopilotFeed, hasSeriesData, homeStats, postPerformance, weeklySeries } from "@/lib/dashboard-data";
@@ -70,8 +74,21 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const editor = canEdit(membership.role);
   const sp = await searchParams;
   const status = sp.view === "status";
+  // Someone in several workspaces gets a third tab: what waits on them in all of them.
+  const spaces = user.memberships.filter((m) => m.status === "active");
+  const several = spaces.length > 1;
+  if (several && sp.view === "all") {
+    const all = await inboxEverywhere(user);
+    return (
+      <div data-inbox-page="all">
+        <InboxHead clear={all.total === 0} line={everywhereLine(all)} />
+        <InboxTabs on="all" several waiting={all.busy.find((s) => s.id === workspace.id)?.waiting ?? 0} />
+        <InboxEverywhere all={all} here={workspace.id} now={new Date().getTime()} />
+      </div>
+    );
+  }
 
-  const [read, paused, firstDays] = await Promise.all([
+  const [read, paused, firstDays, elsewhere] = await Promise.all([
     getInboxData(workspace.id, { admin, editor, userId: user.id }),
     // ⚠ An empty engine feed is not evidence that autonomy is off. The global
     // pause short-circuits every generation path, so a fully autonomous
@@ -80,6 +97,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     isGloballyPaused(workspace.id),
     // What a workspace that just signed up still needs (lib/first-day.ts); null for every other.
     firstDayFor(workspace, { userId: user.id, admin }).catch(() => null),
+    // What waits in their other workspaces: the menu's own counts (kept 30 s, so the shell and this page read them once).
+    several
+      ? workspaceBadges(user.id, spaces.filter((m) => m.workspaceId !== workspace.id).map((m) => ({ id: m.workspaceId, admin: canAdmin(m.role), editor: canEdit(m.role) })))
+          .then((b) => [...b.values()].reduce((n, x) => n + x.needsYou, 0), () => 0)
+      : 0,
   ]);
   // While the list shows, it says what it covers and the conditions beside the queue leave it out.
   const setUp = firstDays && !firstDays.hidden ? firstDays : null;
@@ -101,55 +123,66 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   // SHL-12: say what's true — "The engine is running" showed while paused.
   const engineLine = paused ? " Everything is paused." : process.env.AUTOPILOT === "off" ? "" : " The engine is running.";
 
-  // The stage strip's size (14 px on 44 px) — the owner's "smaller font than the rest of the page", 2026-12-10.
-  const tab = "text-sm font-semibold px-3.5 h-11 border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5 whitespace-nowrap hover:text-[var(--ink)]";
-  const lit = { borderColor: "var(--accent)", color: "var(--accent-on)" };
-  const dim = { borderColor: "transparent", color: "var(--mute)" };
-
   return (
     <div data-inbox-page={status ? "status" : "queue"}>
-      {/* ── Header — a sentence, not a hero ─────────────────────────────── */}
-      <div className="flex items-baseline gap-3 mb-2 flex-wrap" data-page-head>
-        <h1 className="font-mono text-2xl font-bold m-0 flex items-center gap-2">
-          <InboxIcon className="w-5 h-5" style={{ color: nothing ? "var(--green-on)" : "var(--amber-on)" }} /> Inbox
-        </h1>
-        <p className="text-sm text-[var(--mute)] m-0" data-inbox-summary>
-          {setUp && nothing
-            ? `${workspace.name} is new here. The list below is what to set up first.`
-            : nothing && others > 0
-            ? `Nothing needs you in ${workspace.name}${stop(workspace.name)} ${others === 1 ? "One thing waits" : `${others} things wait`} on ${editor ? "an admin" : "an editor or an admin"}.`
-            : nothing
-            ? `Nothing needs you in ${workspace.name}${stop(workspace.name)}${engineLine}${warn.length ? ` ${warn.length === 1 ? "One thing is" : `${warn.length} things are`} for an admin.` : ""}`
-            : waiting === 0
-              ? `Nothing in the queue needs you in ${workspace.name}; see what also needs attention.`
-            : `${waiting} thing${waiting === 1 ? "" : "s"} need${waiting === 1 ? "s" : ""} you in ${workspace.name}${warn.length ? `${stop(workspace.name)} Further down is what else needs attention.` : " — everything else is running."}`}
-        </p>
-      </div>
-
-      {/* One row of tabs: the work, and what is only for reading. */}
-      <nav aria-label="Inbox pages" className="flex items-center gap-1 flex-wrap border-b border-[var(--line)] mb-4" data-inbox-tabs>
-        <Link href={inboxHref()} aria-current={status ? undefined : "page"} className={tab} style={status ? dim : lit}>
-          Needs you
-          {waiting > 0 && (
-            <span className="font-mono text-micro font-bold px-1.5 py-px rounded-full leading-4 tabular-nums" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title={`${waiting} waiting on you`} data-inbox-waiting={waiting}>
-              {waiting}
-            </span>
-          )}
-        </Link>
-        <Link href={inboxHref({ view: "status" })} aria-current={status ? "page" : undefined} className={tab} style={status ? lit : dim}>
-          How things are
-        </Link>
-      </nav>
+      <InboxHead
+        clear={nothing}
+        line={setUp && nothing
+          ? `${workspace.name} is new here. The list below is what to set up first.`
+          : nothing && others > 0
+          ? `Nothing needs you in ${workspace.name}${stop(workspace.name)} ${others === 1 ? "One thing waits" : `${others} things wait`} on ${editor ? "an admin" : "an editor or an admin"}.`
+          : nothing
+          ? `Nothing needs you in ${workspace.name}${stop(workspace.name)}${engineLine}${warn.length ? ` ${warn.length === 1 ? "One thing is" : `${warn.length} things are`} for an admin.` : ""}`
+          : waiting === 0
+            ? `Nothing in the queue needs you in ${workspace.name}; see what also needs attention.`
+          : `${waiting} thing${waiting === 1 ? "" : "s"} need${waiting === 1 ? "s" : ""} you in ${workspace.name}${warn.length ? `${stop(workspace.name)} Further down is what else needs attention.` : " — everything else is running."}`}
+      />
+      <InboxTabs on={status ? "status" : "queue"} waiting={waiting} several={several} />
 
       {status ? (
         <HowThingsAre inbox={inbox} workspaceId={workspace.id} role={membership.role} editor={editor} paused={paused} canShowFirstDay={Boolean(firstDays?.hidden)} />
       ) : (
         <NeedsYou
           inbox={inbox} all={queue} left={behind} sp={sp} workspace={workspace} role={membership.role} joinedAt={membership.createdAt}
-          userId={user.id} admin={admin} editor={editor} nothing={nothing} warn={warn} firstDays={setUp}
+          userId={user.id} admin={admin} editor={editor} nothing={nothing} warn={warn} firstDays={setUp} elsewhere={elsewhere}
         />
       )}
     </div>
+  );
+}
+
+/** The heading and its one sentence: a line, not a hero. */
+function InboxHead({ clear, line }: { clear: boolean; line: string }) {
+  return (
+    <div className="flex items-baseline gap-3 mb-2 flex-wrap" data-page-head>
+      <h1 className="font-mono text-2xl font-bold m-0 flex items-center gap-2">
+        <InboxIcon className="w-5 h-5" style={{ color: clear ? "var(--green-on)" : "var(--amber-on)" }} /> Inbox
+      </h1>
+      <p className="text-sm text-[var(--mute)] m-0" data-inbox-summary>{line}</p>
+    </div>
+  );
+}
+
+/** One row of tabs: the work here, the work in every workspace (for someone in several), and what is only for reading. */
+function InboxTabs({ on, waiting, several }: { on: InboxView; waiting: number; several: boolean }) {
+  // The stage strip's size (14 px on 44 px) — the owner's "smaller font than the rest of the page", 2026-12-10.
+  const tab = "text-sm font-semibold px-3.5 h-11 border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5 whitespace-nowrap hover:text-[var(--ink)]";
+  const lit = { borderColor: "var(--accent)", color: "var(--accent-on)" };
+  const dim = { borderColor: "transparent", color: "var(--mute)" };
+  const at = (v: InboxView) => ({ "aria-current": on === v ? ("page" as const) : undefined, className: tab, style: on === v ? lit : dim });
+  return (
+    <nav aria-label="Inbox pages" className="flex items-center gap-1 flex-wrap border-b border-[var(--line)] mb-4" data-inbox-tabs>
+      <Link href={inboxHref()} {...at("queue")}>
+        Needs you
+        {waiting > 0 && (
+          <span className="font-mono text-micro font-bold px-1.5 py-px rounded-full leading-4 tabular-nums" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title={`${waiting} waiting on you`} data-inbox-waiting={waiting}>
+            {waiting}
+          </span>
+        )}
+      </Link>
+      {several && <Link href={inboxHref({ view: "all" })} prefetch={false} {...at("all")}>All workspaces</Link>}
+      <Link href={inboxHref({ view: "status" })} {...at("status")}>How things are</Link>
+    </nav>
   );
 }
 
@@ -162,10 +195,10 @@ const LANE_HEAD: Record<Lane, (editor: boolean) => string> = {
 };
 
 async function NeedsYou({
-  inbox, all, left, sp, workspace, role, joinedAt, userId, admin, editor, nothing, warn, firstDays,
+  inbox, all, left, sp, workspace, role, joinedAt, userId, admin, editor, nothing, warn, firstDays, elsewhere,
 }: {
   inbox: InboxData; all: QueueItem[]; left: [InboxGroup, number][]; sp: SP; workspace: { id: string; name: string }; role: Role; joinedAt: Date;
-  userId: string; admin: boolean; editor: boolean; nothing: boolean; warn: HomeDecision[]; firstDays: FirstDayView | null;
+  userId: string; admin: boolean; editor: boolean; nothing: boolean; warn: HomeDecision[]; firstDays: FirstDayView | null; elsewhere: number;
 }) {
   const [origin, auditOpen, hasMailbox, autoqueue, askedMap] = await Promise.all([
     getPublicUrl(),
@@ -317,6 +350,14 @@ async function NeedsYou({
             action={editor && !firstDays ? { label: "Find something to write", href: "/ideas" } : null}
           />
         </div>
+      )}
+
+      {/* Done here, not everywhere: the way to the rest, said only once this list has nothing left to open. */}
+      {!item && !only && elsewhere > 0 && (
+        <p className="card !py-2 text-sm mb-3 flex flex-wrap items-center gap-2" data-inbox-elsewhere={elsewhere}>
+          <span className="flex-1 min-w-48">{elsewhere} thing{elsewhere === 1 ? " needs" : "s need"} you in your other workspaces.</span>
+          <Link href={inboxHref({ view: "all" })} className="btn sm">See what waits there</Link>
+        </p>
       )}
 
       {item ? (

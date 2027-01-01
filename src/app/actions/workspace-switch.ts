@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/governance";
 import { requireUser, isPlatformOperator, ACTIVE_WS_COOKIE } from "@/lib/acl";
 import { forgetBadges, switchLanding } from "@/lib/workspace-badges";
 import { locateRecord } from "@/lib/record-elsewhere";
+import { inboxHref, isInboxKey } from "@/lib/inbox-queue";
 
 /**
  * Multi-company users: switch the active workspace. Validated against the
@@ -50,6 +51,22 @@ export async function openRecordInWorkspaceAction(formData: FormData) {
   await setActive(workspaceId);
   forgetBadges(user.id);
   redirect(hit.to);
+}
+
+/**
+ * Open a workspace's Inbox, on one item when `at` names one (the Inbox's "All
+ * workspaces" tab, 2026-12-31). The membership is checked like every switch; the
+ * item isn't: that workspace's Inbox shows it only if it waits there, and its
+ * first item if somebody settled it meanwhile.
+ */
+export async function openInboxInWorkspaceAction(formData: FormData) {
+  const user = await requireUser();
+  const workspaceId = String(formData.get("workspaceId") ?? "");
+  if (!user.memberships.some((m) => m.workspaceId === workspaceId && m.status === "active")) redirect("/forbidden?why=member");
+  const at = formData.get("at");
+  await setActive(workspaceId);
+  forgetBadges(user.id);
+  redirect(inboxHref({ at: isInboxKey(at) ? at : null }));
 }
 
 /** Set the active-workspace cookie without the membership re-check — only for

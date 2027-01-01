@@ -7192,3 +7192,17 @@ comments, and could open a thread by its address. Reviews named the profile alre
 - ⚠ `lib/zernio/inbox-scope.ts` is the one gate: every list names the workspace's own profile AND drops rows of accounts it didn't
   connect itself; `mustBeOwn` runs before a thread's messages or comments are read. A new inbox read goes through it.
 - A workspace with no account of its own asks Zernio for nothing.
+
+## The Inbox lists what waits in every workspace — 2026-12-31
+
+The owner's "What's the next enhancement? Choose it yourself and build it". Someone in several workspaces saw "4 elsewhere" and had to
+switch into each one to find out what it was. The Inbox's third tab, **All workspaces** (`?view=all`, only for a person with two or more),
+lists it: `lib/inbox-everywhere.ts` (pure, `npm run eval:inbox-everywhere`), `lib/inbox-everywhere-data.ts`, `components/InboxEverywhere.tsx`.
+
+- ⚠ It counts nothing of its own: the rows are each workspace's `buildQueue`, lane `you`, and its number is `waitingOnYou`, with the person's role there and what they set aside there.
+- ⚠ It stands behind the same doors as `requireMembership`: a workspace on hold, or one that asks two-factor of an admin who hasn't set it up, is named with the reason and **not read**. A new door there is a door in `readSpace` too.
+- A workspace that couldn't be read is said (`unread`), and the sentence on top then never claims "any of your workspaces".
+- It decides nothing. A row switches (`openInboxInWorkspaceAction`, membership checked) and opens the item in that workspace's own Inbox.
+- The red "N elsewhere" beside the workspace menu opens it, and an Inbox with nothing left to open says how much waits elsewhere.
+- ⚠ The workspace menu is keyed by the active workspace: it keeps its own value, and after a switch made from a page it still named the old one.
+- ⚠ Each row is a `<form>`: never put one inside a `<p>`, the browser closes the paragraph and React draws the page again.

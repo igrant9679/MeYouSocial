@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 
@@ -40,7 +41,10 @@ export function WorkspaceSwitcher({
     <span className="inline-flex items-center gap-1.5">
       <input type="hidden" name="back" value={pathname ?? ""} />
       <span className="relative inline-flex items-center" title="Switch workspace">
+        {/* ⚠ The key: the box keeps its own value, and a switch made elsewhere (the Inbox's All workspaces, a record in
+            another workspace) left the old workspace's name standing at the top of the new one. */}
         <select
+          key={activeId}
           name="workspaceId"
           defaultValue={activeId}
           onChange={(e) => {
@@ -70,9 +74,9 @@ export function WorkspaceSwitcher({
         <ChevronDown className="w-3.5 h-3.5 text-[var(--mute)] pointer-events-none absolute right-0" aria-hidden />
       </span>
       {elsewhere > 0 && (
-        <span className="font-mono text-micro px-1.5 py-0.5 rounded-full shrink-0" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title={`${elsewhere} thing${elsewhere === 1 ? " needs" : "s need"} you in your other workspaces — open the list to see where`} data-elsewhere>
+        <Link href="/inbox?view=all" prefetch={false} className="font-mono text-2xs px-2 py-1 rounded-full shrink-0 hover:underline" style={{ background: "var(--rose-soft)", color: "var(--rose-on)" }} title={`${elsewhere} thing${elsewhere === 1 ? " needs" : "s need"} you in your other workspaces — press to see ${elsewhere === 1 ? "it" : "them all"}`} data-elsewhere>
           {elsewhere} elsewhere
-        </span>
+        </Link>
       )}
       {elsewhere === 0 && news > 0 && (
         <span className="font-mono text-micro px-1.5 py-0.5 rounded-full shrink-0 bg-[var(--panel)] text-[var(--mute)]" title={`${news} unread notice${news === 1 ? "" : "s"} in your other workspaces — open the list to see where`} data-news-elsewhere>

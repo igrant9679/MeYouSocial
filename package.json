@@ -94,6 +94,7 @@
     "eval:site-audit": "tsx scripts/site-audit-eval.mts",
     "eval:ticked-posts": "tsx scripts/ticked-posts-eval.mts",
     "eval:ideas-review": "tsx scripts/ideas-review-eval.mts",
+    "eval:inbox-everywhere": "tsx scripts/inbox-everywhere-eval.mts",
     "eval:inbox-queue": "tsx scripts/inbox-queue-eval.mts",
     "eval:whats-new": "tsx scripts/whats-new-eval.mts",
     "eval:help": "tsx scripts/help-search-eval.mts",

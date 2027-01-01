@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-31-inbox-everywhere",
+    date: "2026-12-31",
+    title: "One list for all your workspaces",
+    body: "If you work in more than one workspace, the Inbox has a new tab, All workspaces. It lists what waits on you in each of them, the one that waited longest first. Press a line and Publisher switches to that workspace and opens it. The red number beside the workspace's name opens the same list.",
+    href: "/inbox?view=all",
+    cta: "Open All workspaces",
+  },
+  {
     id: "2026-12-31-settings-shares",
     on: ["/admin/settings"],
     date: "2026-12-31",
