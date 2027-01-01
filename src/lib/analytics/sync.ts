@@ -1,5 +1,6 @@
+import { accessOf, historyMissing, type Access } from "@/lib/search-access";
 import { db } from "@/lib/db";
-import { gscQueryAll, getGscConfig } from "@/lib/analytics/gsc";
+import { gscQueryAll, getGscConfig, otherProperty } from "@/lib/analytics/gsc";
 import { ga4KeyEventNames, ga4RunReportAll, getGa4Config } from "@/lib/analytics/ga4";
 import { keySessionsOf, marksNone, metricNum, rateScale, readKeyEventSetup, refreshKeyEventSetup, type KeyEventSetup } from "@/lib/key-events";
 import { explainGoogleError } from "@/lib/google/service-account";
@@ -64,6 +65,7 @@ export async function runAnalyticsBackfill(
 ): Promise<{ rows: number; windows: number; failed: string[] }> {
   const windows = backfillWindows(now);
   let rows = 0;
+  let searchRead = false;
   const failed: string[] = [];
   for (let i = 0; i < windows.length; i++) {
     const w = windows[i];
@@ -71,6 +73,7 @@ export async function runAnalyticsBackfill(
     try {
       const out = await syncWorkspaceAnalytics(workspaceId, undefined, w);
       rows += out.rowsWritten;
+      searchRead ||= !!out.gscOk;
       if (!out.ok && out.rowsWritten === 0 && !/returned no data/.test(out.message)) failed.push(`${span}: ${out.message.slice(0, 120)}`);
       hooks.log?.(`${span}: ${out.rowsWritten} rows`);
     } catch (e) {
@@ -83,6 +86,7 @@ export async function runAnalyticsBackfill(
   // Recorded only when some window worked: a run where every window failed
   // (a dead key) mustn't stop the automatic one from trying again.
   if (failed.length < windows.length) await setWorkspaceSetting(workspaceId, BACKFILL_SETTING, now.toISOString());
+  if (searchRead) await setWorkspaceSetting(workspaceId, GSC_HISTORY_KEY, now.toISOString());
   await writeAudit({ workspaceId, action: "analytics.backfilled", entityType: "workspace", entityId: workspaceId, meta: { rows, windows: windows.length, failed } });
   return { rows, windows: windows.length, failed };
 }
@@ -105,6 +109,16 @@ export async function queueAnalyticsBackfill(workspaceId: string, opts: { onlyIf
   return "queued";
 }
 
+/** When Search Console's history was last pulled. Its own mark: BACKFILL_SETTING is also set by a pull in which only GA4 answered. */
+export const GSC_HISTORY_KEY = "analytics:gsc_history_at";
+
+/** Pull the history when Search Console begins to answer, or answers again after a silence longer than the sync looks back. */
+export async function queueMissingSearchHistory(workspaceId: string, lastOkAt: string | null | undefined): Promise<boolean> {
+  const { getSetting } = await import("@/lib/settings");
+  if (!historyMissing(lastOkAt, await getSetting(GSC_HISTORY_KEY, workspaceId))) return false;
+  return (await queueAnalyticsBackfill(workspaceId)) === "queued";
+}
+
 export type SyncOutcome = {
   ok: boolean;
   message: string;
@@ -113,6 +127,8 @@ export type SyncOutcome = {
   /** Pages the APIs returned that matched no post — usually non-blog URLs. */
   unmatchedPages: number;
   sources: string[];
+  /** Search Console answered. */
+  gscOk?: boolean;
 };
 
 function ymd(d: Date): string {
@@ -290,6 +306,10 @@ export async function syncWorkspaceAnalytics(
       outcome.gsc = { ok: true, message: `${rows.length} page-day row${rows.length === 1 ? "" : "s"}, ${matched} matched a post${queries}`, rows: matched };
     } catch (e) {
       outcome.gsc = { ok: false, message: sourceError(e, gsc.cred.kind === "oauth" ? `The connected Google account (${gsc.identity}) needs access to this property in Search Console.` : `Add ${gsc.identity} as a user on this property in Search Console → Settings → Users and permissions.`), rows: 0 };
+      if (!range && accessOf(true, { ...outcome.gsc, failures: 1, lastOkAt: null }) === "refused") {
+        const offer = await otherProperty(workspaceId).catch(() => null);
+        if (offer) outcome.gsc.offer = offer;
+      }
     }
   }
 
@@ -450,7 +470,9 @@ export async function syncWorkspaceAnalytics(
   // A backfill window (range set) is history, not the latest read: its status and unmatched pages would replace
   // the regular sync's until the next one — "0 matched a post" from a window 16 months back (2026-12-17).
   if (!range) {
+    const before = (await readSyncStatus(workspaceId)).gsc?.lastOkAt;
     await recordSyncStatus(workspaceId, outcome);
+    if (gscOk) await queueMissingSearchHistory(workspaceId, before).catch((e) => console.error(`[analytics] history not queued for ${workspaceId}:`, e));
     if (gscOk || ga4Ok) await recordUnmatched(workspaceId, unmatched).catch(() => undefined);
   }
   const failed = (Object.entries(outcome) as Array<[Source, SourceOutcome]>).filter(([, o]) => !o.ok);
@@ -475,6 +497,7 @@ export async function syncWorkspaceAnalytics(
     rowsWritten,
     unmatchedPages: unmatched.size,
     sources,
+    gscOk,
   };
 }
 
@@ -485,7 +508,8 @@ export async function syncWorkspaceAnalytics(
 // Insights and the Inbox.
 
 type Source = "gsc" | "ga4";
-export type SourceOutcome = { ok: boolean; message: string; rows: number };
+/** `offer`: the same website under another name that the account CAN read, when Google refused the one typed. */
+export type SourceOutcome = { ok: boolean; message: string; rows: number; offer?: string };
 export type SourceStatus = SourceOutcome & { at: string; failures: number; lastOkAt: string | null };
 export type SyncStatus = Partial<Record<Source, SourceStatus>>;
 
@@ -613,4 +637,10 @@ export async function syncAllWorkspaces(): Promise<{ workspaces: number; rowsWri
     }
   }
   return { workspaces: touched, rowsWritten };
+}
+
+/** What a page may say about the workspace's Search Console: read, refused, failing, or not set up. */
+export async function searchAccess(workspaceId: string): Promise<Access> {
+  const [cfg, status] = await Promise.all([getGscConfig(workspaceId).catch(() => null), readSyncStatus(workspaceId).catch((): SyncStatus => ({}))]);
+  return accessOf(!!cfg, status.gsc);
 }

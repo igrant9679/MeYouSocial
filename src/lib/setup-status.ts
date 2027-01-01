@@ -1,3 +1,4 @@
+import { ACCESS_MARK, accessOf } from "@/lib/search-access";
 import { TEXT_PROVIDERS } from "@/lib/llm/models";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -77,6 +78,10 @@ export async function connectionRows(workspaceId: string): Promise<ConnRow[]> {
     db.channel.count({ where: { workspaceId } }),
     db.channel.count({ where: { workspaceId, linkedYoutubeHandle: { not: null } } }),
   ]);
+
+  // ⚠ Set up is not read: Google can refuse a connection for weeks (2027-01-01).
+  const synced = await import("@/lib/analytics/sync").then((m) => m.readSyncStatus(workspaceId)).catch((): import("@/lib/analytics/sync").SyncStatus => ({}));
+  const gscA = accessOf(gscSite, synced.gsc), gaA = accessOf(gaToken, synced.ga4);
 
   // Reach (the Agent-Reach port): Exa's key, the free public services dial,
   // and what each live source last did — the "doctor" (2026-11-09).
@@ -187,8 +192,8 @@ export async function connectionRows(workspaceId: string): Promise<ConnRow[]> {
     },
     {
       key: "analytics", label: "Analytics (Search Console + GA4)", href: "/admin/analytics",
-      state: gscSite && gaToken ? "ok" : gscSite || gaToken ? "partial" : "missing",
-      detail: [gscSite && "Search Console connected", gaToken && "GA4 connected"].filter(Boolean).join(" · ") || "nothing connected — Measure shows dashes",
+      state: gscA === "none" && gaA === "none" ? "missing" : [gscA, gaA].every((a) => a === "ok" || a === "waiting") ? "ok" : "partial",
+      detail: [gscA !== "none" && `Search Console ${ACCESS_MARK[gscA].text}`, gaA !== "none" && `GA4 ${ACCESS_MARK[gaA].text}`].filter(Boolean).join(" · ") || "nothing connected — Measure shows dashes",
     },
     {
       key: "storage", label: "Storage", href: "/admin/api-keys",

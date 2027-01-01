@@ -7388,3 +7388,18 @@ them all with a suggestion and a reason. `lib/idea-sort.ts` (pure), `lib/idea-so
 - A press moves only ideas still waiting (`moveIdeas(…, waitingOnly)`), and says how many were decided meanwhile. The ground
   shown goes into `rejectReason`, which steers discovery. Taking it back is the presser's own, for a day, and skips what was made.
 - `moveIdeas` is the one place where many ideas are approved or rejected, for the board's bar too.
+
+## Google refusing the search figures is said, and a way in is given (2027-01-01)
+
+A connection that Google had refused hundreds of times in a row still said "connected". `lib/search-access.ts` (pure,
+`npm run eval:search-access`), `npm run eval:search-access-db` (throwaway DB only).
+
+- **"connected" only while the last read worked** (`accessOf`, `ACCESS_MARK`). A page that explains a missing search figure asks
+  `searchAccess` and uses `searchNote`; `gscConfigured` only says that something was typed.
+- An API that is switched off or a lost sign-in is a failed read, never "no access": adding an address wouldn't help.
+- **The same website under another name is offered, never taken by itself** (`sameWebsite`): a person presses Use this one, and the
+  server asks Google again. Never a part of the site, another site, or what the shared service account sees.
+- Google lists properties the account was never confirmed on (`siteUnverifiedUser`); those read nothing (`canRead`).
+- Publisher sends the message to nobody. Without a known email address there is no message.
+- **The history has its own mark for Search Console** (`GSC_HISTORY_KEY`): `BACKFILL_SETTING` is also set by a pull in which only GA4
+  answered. It is pulled when Google first answers, or after a silence longer than the sync looks back (`historyMissing`).

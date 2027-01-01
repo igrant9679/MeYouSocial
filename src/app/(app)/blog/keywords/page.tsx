@@ -1,3 +1,5 @@
+import { searchNote } from "@/lib/search-access";
+import { searchAccess } from "@/lib/analytics/sync";
 import { Fragment } from "react";
 import Link from "next/link";
 import { Check, Lightbulb, Plus, RefreshCw, Search, Sparkles, Tags, Trash2, Wand2, X } from "lucide-react";
@@ -195,7 +197,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
   };
   const rankReason = qWindow
     ? `No impressions in Google for this phrase in ${formatDay(qWindow.start, "UTC")} – ${formatDay(qWindow.end, "UTC")}.`
-    : "Search Console isn't synced yet — connect it under Settings → Analytics.";
+    : searchNote(await searchAccess(workspace.id)) ?? "Search Console isn't connected. Connect it under Settings → Analytics.";
 
   // The chips count what the search finds; the list is the search and the chip.
   const searched = keywords.filter((k) => keywordMatches(k, { q: view.q, only: "all" }));

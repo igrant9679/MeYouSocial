@@ -46,10 +46,46 @@ export async function saveGscAction(formData: FormData) {
   // E-MEA-11: verified access says nothing about WHICH site — compare it with ours.
   const { gscSiteWarning } = await import("@/lib/analytics/site-check");
   const warn = result.ok ? await gscSiteWarning(workspace.id, siteUrl).catch(() => null) : null;
-  // E-MEA-09: the first working connection pulls the site's history too.
-  const history = result.ok ? await queueBackfillQuietly(workspace.id) : "";
+  // E-MEA-09: the first working connection pulls the site's history too. ⚠ Asked of Search Console's own history: GA4's pull
+  // may have run while Google refused the searches.
+  const { queueMissingSearchHistory, readSyncStatus } = await import("@/lib/analytics/sync");
+  const history = result.ok && (await queueMissingSearchHistory(workspace.id, (await readSyncStatus(workspace.id)).gsc?.lastOkAt).catch(() => false)) ? HISTORY_SAYS : "";
   revalidatePath("/admin/analytics");
   back(`${warn ? `${result.message} ⚠ ${warn}` : result.message}${history}`, result.ok && !warn);
+}
+
+/** Ask Google again, by the sync itself, and say what it answered about Search Console alone. */
+async function readAgain(workspaceId: string): Promise<never> {
+  const { readSyncStatus, syncWorkspaceAnalytics } = await import("@/lib/analytics/sync");
+  let problem = "";
+  try {
+    const out = await syncWorkspaceAnalytics(workspaceId);
+    if (out.gscOk === undefined) problem = out.message;
+  } catch (e) {
+    problem = `The check couldn't run: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  const st = (await readSyncStatus(workspaceId)).gsc;
+  revalidatePath("/admin/analytics");
+  if (problem) return back(problem);
+  if (st?.ok) return back("Google lets Publisher read this site now. The last ten days are in, and the history follows in the background.", true);
+  return back(st?.offer ? `Google still refuses the site as it is entered, but the account can read it as ${st.offer}. Press Use this one below.` : "Google still refuses this site. If somebody has just added the address, give it a few minutes and check again.");
+}
+
+export async function checkSearchAccessAction() {
+  const { workspace } = await requireRole("ADMIN");
+  return readAgain(workspace.id);
+}
+
+/** Read the same website under the name the account can see. ⚠ Only what Google lists for this workspace's own account now. */
+export async function usePropertyAction() {
+  const { workspace, membership } = await requireRole("ADMIN");
+  const { getGscConfig, otherProperty } = await import("@/lib/analytics/gsc");
+  const was = (await getGscConfig(workspace.id))?.siteUrl;
+  const site = await otherProperty(workspace.id).catch(() => null);
+  if (!was || !site) return back("The account can't read this website under another name any more. Nothing was changed.");
+  await setWorkspaceSetting(workspace.id, "gsc:site_url", site);
+  await writeAudit({ workspaceId: workspace.id, actorId: membership.userId, action: "analytics.property_changed", entityType: "workspace", entityId: workspace.id, meta: { was, site } });
+  return readAgain(workspace.id);
 }
 
 export async function clearGscAction() {
@@ -148,11 +184,13 @@ export async function linkUnmatchedPageAction(formData: FormData) {
   back(`Linked ${url} to “${post.title}”. The next sync (or Sync now) attaches its numbers.`, true);
 }
 
+const HISTORY_SAYS = " Pulling the last 16 months of history in the background.";
+
 /** The automatic backfill on a first working connection; its words for the banner, or "" (E-MEA-09). */
 async function queueBackfillQuietly(workspaceId: string): Promise<string> {
   const { queueAnalyticsBackfill } = await import("@/lib/analytics/sync");
   const r = await queueAnalyticsBackfill(workspaceId, { onlyIfNever: true }).catch(() => null);
-  return r === "queued" ? " Pulling the last 16 months of history in the background." : "";
+  return r === "queued" ? HISTORY_SAYS : "";
 }
 
 /** "Pull 16 months of history" — for a site connected before the backfill existed, or to fill gaps. */

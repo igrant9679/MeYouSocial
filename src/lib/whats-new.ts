@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-search-access",
+    date: "2027-01-01",
+    title: "See why your Google search figures are missing, and how to get them",
+    body: "If Google won't show Publisher your site's searches, Settings → Analytics now says no access yet instead of connected, and gives you a message to send to whoever looks after your website. Once you are let in, the last 16 months are fetched by themselves.",
+    href: "/admin/analytics",
+    cta: "Open Analytics",
+    admin: true,
+  },
+  {
     id: "2027-01-01-sort-ideas",
     date: "2027-01-01",
     title: "Decide all your waiting ideas in one go",

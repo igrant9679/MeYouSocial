@@ -283,8 +283,14 @@ export const HELP_CATEGORIES: FaqCategory[] = [
         tags: ["difficulty", "keyword difficulty", "people also ask", "paa", "questions", "dataforseo", "serpapi", "keywords everywhere", "cap", "lookups", "idea score", "priority"],
       },
       {
+        q: "Why are my search figures missing?",
+        a: "Most often because Google hasn't let Publisher read your site. Search Console only shows a site's figures to the people its owner has added. Settings → **Analytics** then says **no access yet** beside Google Search Console, and the Inbox says so too.\n\nUnder **Get access to your search figures** you find a message, ready to copy, for whoever looks after your website. It names the address to add and the four steps; **Restricted** permission is enough, and Publisher can only read. Publisher sends nothing itself.\n\nIf your Google account can already read the site under another name (Google lists https://www.example.com and example.com separately), press **Use this one**. If another Google account of yours has access, connect that one instead.\n\nPublisher tries every few hours by itself, or at once with **Check again**. The first time Google answers, it also pulls the last 16 months.",
+        links: [{ label: "Analytics settings →", href: "/admin/analytics#search-access" }],
+        tags: ["search console", "no access", "permission", "restricted", "403", "refused", "clicks", "impressions", "dash", "missing", "property", "owner"],
+      },
+      {
         q: "Is GA4 measuring the right website?",
-        a: "Each sync reads which websites your GA4 property measures (its web data streams) and how many visits it recorded over 28 days. The Inbox warns when none of them is the website Publisher publishes to, when the property measures no website, or when it recorded under 10 visits a week and fewer than Google search alone sent. Settings → Analytics shows the answer, with **Check now**, and lists the events your site records, the ones that look like leads first, and how to mark one as a key event in GA4.\n\nWhen Search Console refuses Publisher, the Inbox names the exact fix: which email to add, to which property, and that **Restricted** permission is enough.",
+        a: "Each sync reads which websites your GA4 property measures (its web data streams) and how many visits it recorded over 28 days. The Inbox warns when none of them is the website Publisher publishes to, when the property measures no website, or when it recorded under 10 visits a week and fewer than Google search alone sent. Settings → Analytics shows the answer, with **Check now**, and lists the events your site records, the ones that look like leads first, and how to mark one as a key event in GA4.\n\nWhen Google refuses Publisher your search figures, see \"Why are my search figures missing?\"",
         links: [{ label: "Analytics settings →", href: "/admin/analytics#ga4-site" }],
         tags: ["ga4", "property", "data stream", "wrong site", "visits", "sessions", "key events", "leads", "events", "search console", "permission", "restricted", "403"],
       },

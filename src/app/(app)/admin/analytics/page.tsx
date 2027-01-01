@@ -23,6 +23,8 @@ import {
   backfillAnalyticsAction,
   linkUnmatchedPageAction,
   checkGa4SiteAction,
+  checkSearchAccessAction,
+  usePropertyAction,
 } from "@/app/actions/analytics-connections";
 import { readSyncStatus, readUnmatched, SOURCE_LABEL, BACKFILL_SETTING } from "@/lib/analytics/sync";
 import { connectedSiteHost, ga4EventCounts, readGa4SiteCheck } from "@/lib/analytics/ga4-site";
@@ -30,6 +32,8 @@ import { ga4SiteVerdict, ga4VerdictLine, looksLikeLead, orderEvents } from "@/li
 import { keyEventSetupLine, readKeyEventSetup } from "@/lib/key-events";
 import { readAiSearchStatus } from "@/lib/ai-search";
 import { getSetting } from "@/lib/settings";
+import { ACCESS_MARK, accessOf, askForAccess, refusedSays, type Access } from "@/lib/search-access";
+import { AskMessage } from "@/components/AskMessage";
 import { formatZonedMoment, formatDay } from "@/lib/zoned-dates";
 import { getPostingTimeZone } from "@/lib/social/slots";
 
@@ -90,6 +94,8 @@ export default async function AnalyticsConnectionsPage({
     ])
     : [null, null, null];
   const ga4V = ga4 ? ga4SiteVerdict(ga4Check, siteHostNow) : null;
+  const gscAccess = accessOf(Boolean(gsc), syncStatus.gsc);
+  const ask = gsc ? askForAccess({ identity: gsc.identity, site: gsc.siteUrl, company: workspace.name }) : null;
   const keyNames = new Set(keySetup?.names ?? []);
   const orderedEvents = events ? orderEvents(events.rows, keyNames) : [];
   const sharedSaEmail = (() => {
@@ -235,7 +241,7 @@ export default async function AnalyticsConnectionsPage({
         <div className="flex items-center gap-2 mb-1">
           <Search className="w-4 h-4" style={{ color: "var(--blue-on)" }} />
           <h2 className="font-mono font-bold text-sm flex-1">Google Search Console</h2>
-          <Status on={Boolean(gsc)} label="not connected" />
+          <AccessMark access={gscAccess} />
         </div>
         <p className="text-2xs text-[var(--mute)] mb-2 leading-relaxed">
           Queries, clicks, impressions and average position for your site. Runs on the connected Google account above when
@@ -265,12 +271,41 @@ export default async function AnalyticsConnectionsPage({
         </div>
       </form>
 
+      {gsc && gscAccess === "refused" && syncStatus.gsc && (
+        <section id="search-access" className="card mb-3 scroll-mt-20 flex flex-col gap-2" style={{ borderColor: "var(--rose)" }} data-search-access>
+          <div className="flex flex-wrap items-center gap-2">
+            <Search className="w-4 h-4 shrink-0" style={{ color: "var(--rose-on)" }} />
+            <h2 className="font-mono font-bold text-sm flex-1 min-w-48 m-0">Get access to your search figures</h2>
+            <form action={checkSearchAccessAction}>
+              <SubmitButton className="btn sm" pendingText="Asking Google…">Check again</SubmitButton>
+            </form>
+          </div>
+          <p className="text-sm m-0">{refusedSays(syncStatus.gsc, gsc.siteUrl)}</p>
+          {syncStatus.gsc.offer ? (
+            <form action={usePropertyAction} className="flex flex-wrap items-center gap-2" data-search-offer>
+              <p className="text-sm m-0 flex-1 min-w-52">{`The connected account can read the same website as ${syncStatus.gsc.offer}.`}</p>
+              <SubmitButton className="btn primary" pendingText="Reading it…">Use this one</SubmitButton>
+            </form>
+          ) : ask ? (
+            <>
+              <p className="text-sm m-0">{`Send this to whoever looks after the website. It takes them two minutes. Publisher sends nothing itself, and notices within six hours that it was let in.`}</p>
+              <AskMessage message={ask} url={gsc.identity} what="email address" />
+              {gsc.cred.kind === "oauth" && (
+                <p className="text-xs text-[var(--mute)] m-0">{`Does another Google account of yours already open this site in Search Console? Then disconnect ${gsc.identity} above and connect that one.`}</p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm m-0">Publisher doesn&apos;t know the connected account&apos;s email address. Disconnect it above and connect it again, then come back here.</p>
+          )}
+        </section>
+      )}
+
       {/* ── GA4 ────────────────────────────────────────────────────────── */}
       <form action={saveGa4Action} className="card mb-3">
         <div className="flex items-center gap-2 mb-1">
           <BarChart3 className="w-4 h-4" style={{ color: "var(--amber-on)" }} />
           <h2 className="font-mono font-bold text-sm flex-1">Google Analytics 4</h2>
-          <Status on={Boolean(ga4)} label="not connected" />
+          <AccessMark access={accessOf(Boolean(ga4), syncStatus.ga4)} />
         </div>
         <p className="text-2xs text-[var(--mute)] mb-2 leading-relaxed">
           Sessions, users and conversions per page. Runs on the connected Google account above when there is one; a pasted
@@ -504,6 +539,16 @@ const Status = ({ on, label }: { on: boolean; label: string }) => (
     {on ? "connected" : label}
   </span>
 );
+
+const AccessMark = ({ access }: { access: Access }) => {
+  const { text, tone } = ACCESS_MARK[access];
+  return (
+    <span className="font-mono text-micro font-bold px-2 py-0.5 rounded-full shrink-0" data-access={access}
+      style={tone === "mute" ? { background: "var(--zebra)", color: "var(--mute)" } : { background: `var(--${tone}-soft)`, color: `var(--${tone}-on)` }}>
+      {text}
+    </span>
+  );
+};
 
 // Name the credential a connector actually runs on, so "connected" never
 // hides WHOSE access is being used.

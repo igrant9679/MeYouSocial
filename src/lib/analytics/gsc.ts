@@ -1,5 +1,6 @@
 import { getSetting } from "@/lib/settings";
 import { explainGoogleError, googleApi } from "@/lib/google/service-account";
+import { canRead, sameWebsite, type Property } from "@/lib/search-access";
 import {
   analyticsCredentialToken,
   resolveAnalyticsCredential,
@@ -54,6 +55,21 @@ export async function gscConfigured(workspaceId?: string | null): Promise<boolea
   return (await getGscConfig(workspaceId)) !== null;
 }
 
+/** Every property Google lists for the credential in use. */
+async function properties(workspaceId: string | null | undefined, cfg: GscConfig): Promise<Property[]> {
+  const token = await analyticsCredentialToken(workspaceId, cfg.cred, SCOPE);
+  return (await googleApi<{ siteEntry?: Property[] }>("https://www.googleapis.com/webmasters/v3/sites", token)).siteEntry ?? [];
+}
+
+/**
+ * The same website under another name that this workspace's own account can read, when Google refuses the one that was typed.
+ * ⚠ Null for the shared credential: what that sees belongs to other companies.
+ */
+export async function otherProperty(workspaceId: string): Promise<string | null> {
+  const cfg = await getGscConfig(workspaceId);
+  return cfg && cfg.cred.kind !== "platform_sa" ? sameWebsite(await properties(workspaceId, cfg), cfg.siteUrl) : null;
+}
+
 /**
  * Live probe: list the properties this service account can actually see, and
  * confirm the configured site is among them. Returns an actionable message —
@@ -63,12 +79,9 @@ export async function gscVerify(workspaceId?: string | null): Promise<{ ok: bool
   const cfg = await getGscConfig(workspaceId);
   if (!cfg) return { ok: false, message: "Connect a Google account (or paste a service account) and set a site URL first." };
   try {
-    const token = await analyticsCredentialToken(workspaceId, cfg.cred, SCOPE);
-    const data = await googleApi<{ siteEntry?: Array<{ siteUrl: string; permissionLevel: string }> }>(
-      "https://www.googleapis.com/webmasters/v3/sites",
-      token,
-    );
-    const sites = (data.siteEntry ?? []).map((s) => s.siteUrl);
+    const listed = await properties(workspaceId, cfg);
+    // ⚠ One the account was never confirmed on is listed too, and reads nothing.
+    const sites = listed.filter(canRead).map((s) => s.siteUrl);
     if (!sites.length) {
       return {
         ok: false,
@@ -83,6 +96,8 @@ export async function gscVerify(workspaceId?: string | null): Promise<{ ok: bool
       // Name the visible properties only when the credential is this
       // workspace's own — a shared credential's list belongs to other tenants.
       const own = cfg.cred.kind !== "platform_sa";
+      const other = own ? sameWebsite(listed, cfg.siteUrl) : null;
+      if (other) return { ok: false, message: `${cfg.identity} can't read "${cfg.siteUrl}", but can read "${other}", which is the same website. Enter that as the site.`, sites };
       return {
         ok: false,
         message: own

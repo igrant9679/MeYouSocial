@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { stuckIdeas } from "@/lib/idea-turns-run";
+import { accessOf } from "@/lib/search-access";
 import { SORT_FROM } from "@/lib/idea-sort";
 import { REVIEW_PATH, SORT_PATH } from "@/lib/ideas-review";
 import { repliesWaiting } from "@/lib/social/replies-waiting";
@@ -385,7 +386,9 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
       // Get found, part D: a refused Search Console names the exact fix — who to add, to which property, with what
       // permission — unless Google said the API itself is off (a different fix, already in the message).
       let fix = "";
-      if (src === "gsc" && /403|permission|not shared|access/i.test(st.message) && !/disabled|has not been used|enable it/i.test(st.message)) {
+      const refused = src === "gsc" && accessOf(true, st) === "refused";
+      if (refused && st.offer) fix = ` The connected account can read the same website as ${st.offer}: press Use this one.`;
+      else if (refused) {
         const { getGscConfig } = await import("@/lib/analytics/gsc");
         const { gscGrantLine } = await import("@/lib/get-found");
         const cfg = await getGscConfig(workspaceId).catch(() => null);
@@ -395,12 +398,12 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
         module: "Setup",
         kind: `analytics-sync-failing-${src}`,
         severity: "warn",
-        title: `${SOURCE_LABEL[src]} sync is failing`,
+        title: refused ? "Google won't show Publisher your search figures" : `${SOURCE_LABEL[src]} sync is failing`,
         detail: fix
           ? `${st.failures} attempts in a row${st.lastOkAt ? `, last good ${formatDay(new Date(st.lastOkAt), homeTz)}` : ", never succeeded"}.${fix}`.slice(0, 400)
           : `${st.failures} attempts in a row${st.lastOkAt ? `, last good ${formatDay(new Date(st.lastOkAt), homeTz)}` : ", never succeeded"}: ${st.message}`.slice(0, 300),
-        href: "/admin/analytics",
-        cta: "See why",
+        href: refused ? "/admin/analytics#search-access" : "/admin/analytics",
+        cta: refused ? "Get access" : "See why",
       });
     }
   }

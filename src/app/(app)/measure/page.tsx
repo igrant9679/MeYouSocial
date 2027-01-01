@@ -1,3 +1,5 @@
+import { searchNote } from "@/lib/search-access";
+import { searchAccess } from "@/lib/analytics/sync";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireMembership, canAdmin, canEdit } from "@/lib/acl";
@@ -91,9 +93,10 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
   const engagement = soc.more.find((m) => m.label === "engagements") ?? { value: null, previous: null };
   const impressions = search.more.find((m) => m.label === "impressions") ?? { value: null, previous: null };
   const ytReason = ytStored.state === "not_connected" ? "No YouTube channel connected" : `Not read yet for ${ytDays} days`;
+  const noSearch = searchNote(await searchAccess(workspace.id));
   const input: Record<MetricKey, FigureInput> = {
-    impressions: { value: impressions.value, previous: impressions.previous, note: "No Search Console readings in this period" },
-    clicks: { value: search.headline.value, previous: search.headline.previous, note: "No Search Console readings in this period" },
+    impressions: { value: impressions.value, previous: impressions.previous, note: noSearch ?? "No Search Console readings in this period" },
+    clicks: { value: search.headline.value, previous: search.headline.previous, note: noSearch ?? "No Search Console readings in this period" },
     keyEvents: marksNone(keySetup)
       ? { value: null, previous: null, note: "This site marks no key events in GA4" }
       : { value: keyTotals.value, previous: keyTotals.previous, note: keyEventsReason({ ga4: !!ga4, setup: keySetup, measured: keyTotals.value != null }) || null },

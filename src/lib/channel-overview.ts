@@ -1,3 +1,5 @@
+import { searchNote } from "@/lib/search-access";
+import { searchAccess } from "@/lib/analytics/sync";
 import { db } from "@/lib/db";
 import { collectPerformance, collectSocialPerformance, within, type MetricsRange } from "@/lib/metrics";
 import { AUDIT_WINDOWS, cachedYoutubeAudit, type AuditWindow } from "@/lib/youtube/analytics";
@@ -73,7 +75,7 @@ export async function channelOverview(workspaceId: string, range: MetricsRange &
         { label: "impressions", value: val(search, "search_impressions"), previous: val(searchPrev, "search_impressions") },
         { label: "click-through", value: val(search, "search_ctr"), previous: val(searchPrev, "search_ctr"), unit: "percent" },
       ],
-      note: clicks === null ? "No Search Console readings in this range — connect it under Settings → Analytics, or enter numbers by hand." : null,
+      note: clicks === null ? searchNote(await searchAccess(workspaceId)) ?? "No Search Console readings in this range — connect it under Settings → Analytics, or enter numbers by hand." : null,
     },
     {
       key: "social",

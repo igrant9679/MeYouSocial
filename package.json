@@ -134,6 +134,8 @@
     "eval:seo-detect": "tsx scripts/seo-detect-eval.mts",
     "eval:seo-write": "tsx scripts/seo-write-eval.mts",
     "eval:get-found": "tsx scripts/get-found-eval.mts",
+    "eval:search-access": "tsx scripts/search-access-eval.mts",
+    "eval:search-access-db": "tsx scripts/search-access-db-eval.mts",
     "eval:what-to-write": "tsx scripts/what-to-write-eval.mts",
     "eval:post-extras": "tsx scripts/post-extras-eval.mts",
     "eval:full-post": "tsx scripts/full-post-eval.mts",
