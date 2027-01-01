@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { TrendingUp, Info, Lightbulb, RefreshCw } from "lucide-react";
+import { searchNote } from "@/lib/search-access";
+import { searchAccess } from "@/lib/analytics/sync";
+import { wrongVisitsHere } from "@/lib/analytics/ga4-site";
+import { VisitsNotice } from "@/components/VisitsNotice";
 import { Banner } from "@/components/SocialPostCard";
 import { INSIGHT_SECTIONS, insightsHref, insightsShow, openRec, readInsightsState, recControls, type InsightSection } from "@/lib/measure-tabs-view";
 import { requireMembership, canEdit, canAdmin } from "@/lib/acl";
@@ -169,6 +173,7 @@ export default async function InsightsPage({
   const socialReason = sharedReason(social);
 
   const show = insightsShow(view.show, recs.length);
+  const [noSearch, wrong] = show === "search" ? await Promise.all([searchAccess(workspace.id).then(searchNote), wrongVisitsHere(workspace.id)]) : [null, null];
   const opened = openRec(recs, view.open);
   const counts: Partial<Record<InsightSection, number>> = { recommendations: recs.length, topics: data.topics.length };
 
@@ -470,11 +475,12 @@ export default async function InsightsPage({
       {show === "search" && (
         <div data-insights-section="search">
       {/* Performance */}
+      {wrong && <VisitsNotice why={`${hasPerformance ? "The sessions below aren't the website's: " : ""}${wrong}`} admin={admin} className="mb-3" />}
       {!hasPerformance && (
         <EmptyState
           tone="attention"
           icon={<Info className="w-5 h-5" style={{ color: "var(--amber-on)" }} />}
-          line={performanceReason ?? "No search performance has been recorded yet, so the tiles below stay blank rather than showing zeros."}
+          line={(noSearch && `${noSearch}.`) || performanceReason || "No search performance has been recorded yet, so the tiles below stay blank rather than showing zeros."}
           note={admin ? "The tiles stay blank rather than showing zeros. Connecting Search Console and GA4 also needs someone to grant access on Google's side." : "The tiles stay blank rather than showing zeros. An admin connects Search Console and GA4."}
           action={admin ? { label: "Connect analytics", href: "/admin/analytics" } : null}
         />

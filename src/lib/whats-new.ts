@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "2027-01-01-ga4-tag",
     date: "2027-01-01",
     title: "Publisher checks that your website sends its visits to the Analytics it reads",
-    body: "It reads the Google Analytics tag on your home page and compares it with the connected property. If the website sends its visits elsewhere, the Inbox says so, and you can switch to the right property in one press when your Google account can see it.",
+    body: "It reads the Google Analytics tag on your home page and compares it with the connected property. If the website sends its visits elsewhere, the Inbox says so, and you can switch to the right property in one press when your Google account can see it. Until then Measure, Insights and an article's Results say beside the visits that they aren't the website's.",
     href: "/admin/analytics",
     cta: "Open Analytics",
     admin: true,

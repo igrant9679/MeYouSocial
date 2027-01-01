@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Megaphone } from "lucide-react";
-import { requireMembership } from "@/lib/acl";
+import { canAdmin, requireMembership } from "@/lib/acl";
 import { elsewhereOr404 } from "@/lib/record-elsewhere";
 import { db } from "@/lib/db";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { byNetwork, latestPerTarget } from "@/lib/social/performance";
 import { compact, resultsForPosts } from "@/lib/social/post-results";
+import { wrongVisitsHere } from "@/lib/analytics/ga4-site";
+import { VisitsNotice } from "@/components/VisitsNotice";
 import { visitLabel, visitsForCampaign } from "@/lib/social-visits";
 import { networkFor } from "@/lib/social/networks";
 import { formatDay, formatZonedMoment } from "@/lib/zoned-dates";
@@ -27,7 +29,7 @@ const CHIP: Record<string, string> = { draft: "var(--slate)", scheduled: "var(--
 
 export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { workspace } = await requireMembership();
+  const { workspace, membership } = await requireMembership();
   const campaign = await db.campaign.findFirst({ where: { id, workspaceId: workspace.id } });
   if (!campaign) return elsewhereOr404(`/social/campaigns/${id}`);
   const [tz, posts, snaps] = await Promise.all([
@@ -44,7 +46,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   ]);
   const networks = byNetwork(latestPerTarget(snaps));
   // E-MEA-07: the sessions its tagged links brought, by where they landed.
-  const visits = await visitsForCampaign(campaign.id);
+  const [visits, wrong] = await Promise.all([visitsForCampaign(campaign.id), wrongVisitsHere(workspace.id)]);
   const visitTotal = visits.pages.reduce((a, p) => a + p.sessions, 0);
   const results = await resultsForPosts(posts.map((p) => p.id));
   const total = (pick: (n: (typeof networks)[number]) => number | null) => {
@@ -161,7 +163,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
 
       <section className="card mb-4" data-campaign-visits>
         <h2 className="text-sm font-semibold mb-0.5">Visits it brought</h2>
-        {visits.pages.length === 0 ? (
+        {wrong && <VisitsNotice why={`${visits.pages.length ? "These aren't the website's visits: " : ""}${wrong}`} admin={canAdmin(membership.role)} className="my-2" />}
+        {visits.pages.length === 0 ? wrong ? null : (
           <p className="text-xs text-[var(--mute)] m-0">
             {campaign.utmCampaign
               ? `No sessions tagged “${campaign.utmCampaign}” in GA4's last 28 days yet — they arrive with the GA4 sync.`

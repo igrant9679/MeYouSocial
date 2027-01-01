@@ -1,5 +1,6 @@
 import { LanguageVersions, TranslationNotice } from "./LanguageVersions";
 import { NewsletterCard } from "./NewsletterCard";
+import { wrongVisitsHere } from "@/lib/analytics/ga4-site";
 import { emailSentence, emailVisitsForPost } from "@/lib/email-visits";
 import { inkOn, normHex } from "@/lib/images/social-frame";
 import { EMAIL_COLOR, readNewsletter } from "@/lib/newsletter-text";
@@ -475,7 +476,7 @@ export default async function BlogPostPage({
   const newsletter = readNewsletter(post.newsletter);
   const slides = readSlides(post.slides);
   const slidesPost = slides ? await postOfSlides(workspace.id, post) : null;
-  const fromEmail = newsletter && post.publishedUrl ? emailSentence(await emailVisitsForPost(post.id, workspace.id)) : null;
+  const fromEmail = newsletter && post.publishedUrl ? (await wrongVisitsHere(workspace.id)) ?? emailSentence(await emailVisitsForPost(post.id, workspace.id)) : null;
   const emailColor = normHex(brand.primaryColor) ?? EMAIL_COLOR;
   // Download HTML in Going out at final approval, unless the head already offers it with the by-hand publish.
   const downloadInGoing = post.status === "final_approval" && !buttons.byHand;
@@ -1879,7 +1880,7 @@ export default async function BlogPostPage({
             {hasLivePage({ status: post.status, url: post.publishedUrl }) ? (
               open === "results" ? (
                 // E-MEA-06: how it is doing — search by day, and the social posts that pointed here.
-                <ArticlePerformance postId={post.id} workspaceId={workspace.id} publishedUrl={post.publishedUrl} timeZone={tz} />
+                <ArticlePerformance postId={post.id} workspaceId={workspace.id} publishedUrl={post.publishedUrl} timeZone={tz} admin={admin} />
               ) : (
                 <Link href={articleHref(post.id, "results")} className="text-xs underline" data-results-link>Show search by day and the social posts that pointed here</Link>
               )

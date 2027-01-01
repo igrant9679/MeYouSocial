@@ -29,7 +29,7 @@ import {
 } from "@/app/actions/analytics-connections";
 import { readSyncStatus, readUnmatched, SOURCE_LABEL, BACKFILL_SETTING } from "@/lib/analytics/sync";
 import { connectedSiteHost, ga4EventCounts, readGa4SiteCheck } from "@/lib/analytics/ga4-site";
-import { ga4SiteVerdict, ga4VerdictLine, looksLikeLead, orderEvents } from "@/lib/get-found";
+import { ga4SiteVerdict, ga4VerdictLine, wrongVisits, looksLikeLead, orderEvents } from "@/lib/get-found";
 import { keyEventSetupLine, readKeyEventSetup } from "@/lib/key-events";
 import { readAiSearchStatus } from "@/lib/ai-search";
 import { getSetting } from "@/lib/settings";
@@ -96,7 +96,7 @@ export default async function AnalyticsConnectionsPage({
     ])
     : [null, null, null];
   const ga4V = ga4 ? ga4SiteVerdict(ga4Check, siteHostNow) : null;
-  const gscAccess = accessOf(Boolean(gsc), syncStatus.gsc);
+  const gscAccess = accessOf(Boolean(gsc), syncStatus.gsc), gaAccess = accessOf(Boolean(ga4), syncStatus.ga4);
   const ask = gsc ? askForAccess({ identity: gsc.identity, site: gsc.siteUrl, company: workspace.name }) : null;
   const askViewer = ga4 && ga4V?.kind === "other-tag" ? askForViewer({ identity: ga4.identity, site: ga4V.site, tag: ga4V.sends[0], company: workspace.name }) : null;
   const keyNames = new Set(keySetup?.names ?? []);
@@ -308,7 +308,7 @@ export default async function AnalyticsConnectionsPage({
         <div className="flex items-center gap-2 mb-1">
           <BarChart3 className="w-4 h-4" style={{ color: "var(--amber-on)" }} />
           <h2 className="font-mono font-bold text-sm flex-1">Google Analytics 4</h2>
-          <AccessMark access={accessOf(Boolean(ga4), syncStatus.ga4)} />
+          <AccessMark access={gaAccess === "ok" && ga4V && wrongVisits(ga4V) ? "elsewhere" : gaAccess} />
         </div>
         <p className="text-2xs text-[var(--mute)] mb-2 leading-relaxed">
           Sessions, users and conversions per page. Runs on the connected Google account above when there is one; a pasted

@@ -3,7 +3,7 @@ import { getSetting, setWorkspaceSetting } from "@/lib/settings";
 import { explainGoogleError } from "@/lib/google/service-account";
 import { matchTags, tagScript, tagsIn } from "@/lib/ga4-tag";
 import { ga4PropertyOf, ga4RunReport, ga4WebStreams, getGa4Config } from "@/lib/analytics/ga4";
-import { siteHost, type Ga4SiteCheck } from "@/lib/get-found";
+import { ga4SiteVerdict, siteHost, wrongVisits, type Ga4SiteCheck } from "@/lib/get-found";
 
 /**
  * Get found, part D (2026-12-19): is analytics measuring the right site?
@@ -100,6 +100,17 @@ export async function refreshGa4SiteCheck(workspaceId: string, now = false): Pro
   }
   await setWorkspaceSetting(workspaceId, GA4_SITE_KEY, JSON.stringify(check));
   return check;
+}
+
+/**
+ * Why this workspace's GA4 figures aren't its website's, from the last check; null = nothing known against them. ⚠ The figures
+ * are labelled with it, never hidden: what was read before the website changed its tag can be right.
+ */
+export async function wrongVisitsHere(workspaceId: string): Promise<string | null> {
+  const [cfg, check, site] = await Promise.all([getGa4Config(workspaceId).catch(() => null), readGa4SiteCheck(workspaceId), connectedSiteHost(workspaceId).catch(() => null)]);
+  // A check of the property that was connected before says nothing about this one.
+  if (!cfg || !check || (check.propertyId && check.propertyId !== cfg.propertyId)) return null;
+  return wrongVisits(ga4SiteVerdict(check, site));
 }
 
 /** The events the site recorded over 28 days, with their counts — for Settings → Analytics. Throws when GA4 refuses. */

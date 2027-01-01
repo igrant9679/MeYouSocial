@@ -18,6 +18,8 @@ import {
   articleResults, auditForChart, engagementSeries, keyEventTotals, networkEngagement, searchSeries, socialResults, videoResults, viewsSeries,
 } from "@/lib/measure-data";
 import { getGa4Config } from "@/lib/analytics/ga4";
+import { wrongVisitsHere } from "@/lib/analytics/ga4-site";
+import { VisitsNotice } from "@/components/VisitsNotice";
 import { keyEventsReason, marksNone, readKeyEventSetup } from "@/lib/key-events";
 import { keywordMovers, posText } from "@/lib/keyword-positions";
 import { readIndexStatus } from "@/lib/analytics/url-inspection";
@@ -94,12 +96,13 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
   const impressions = search.more.find((m) => m.label === "impressions") ?? { value: null, previous: null };
   const ytReason = ytStored.state === "not_connected" ? "No YouTube channel connected" : `Not read yet for ${ytDays} days`;
   const noSearch = searchNote(await searchAccess(workspace.id));
+  const wrong = await wrongVisitsHere(workspace.id);
   const input: Record<MetricKey, FigureInput> = {
     impressions: { value: impressions.value, previous: impressions.previous, note: noSearch ?? "No Search Console readings in this period" },
     clicks: { value: search.headline.value, previous: search.headline.previous, note: noSearch ?? "No Search Console readings in this period" },
-    keyEvents: marksNone(keySetup)
+    keyEvents: marksNone(keySetup) && !wrong
       ? { value: null, previous: null, note: "This site marks no key events in GA4" }
-      : { value: keyTotals.value, previous: keyTotals.previous, note: keyEventsReason({ ga4: !!ga4, setup: keySetup, measured: keyTotals.value != null }) || null },
+      : { value: keyTotals.value, previous: keyTotals.previous, note: keyEventsReason({ ga4: !!ga4, setup: keySetup, measured: keyTotals.value != null, wrong }) || null, source: wrong ? `Not the website's visits. ${wrong}` : undefined },
     engagement: { value: engagement.value, previous: engagement.previous, note: sentInRange > 0 ? "Sent, but nothing pulled back from the networks yet" : "Nothing sent from here in this period" },
     followers: {
       value: followers.value, previous: null, chip: growthChip(followers),
@@ -162,6 +165,8 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
         ? {
             line: !ga4
               ? "GA4 isn't connected, so there are no key events to draw."
+              : wrong
+                ? `${wrong} So there are no key events of the website to draw.`
               : marksNone(keySetup)
                 ? "This site marks no key events in GA4, so there are none to draw. Mark one in GA4 → Admin → Events (a sign-up, a form sent, a purchase) and the next sync counts it."
                 : `No key events have been read for visits that began on an article in these ${plan.count} ${unit}.`,
@@ -236,6 +241,7 @@ export default async function MeasureStage({ searchParams }: { searchParams: Pro
               <h2 className="m-0 text-base font-bold">{METRICS[view.show].label}, over time</h2>
               {measured && <span className="text-2xs text-[var(--mute)]">{chartNote(view.show, plan, end, tz)}</span>}
             </div>
+            {view.show === "keyEvents" && measured && wrong && <VisitsNotice why={`These aren't the website's visits: ${wrong}`} admin={admin} />}
             {measured ? (
               <>
                 <BarChart bars={bars} alt={chartAlt(view.show, bars, plan)} />

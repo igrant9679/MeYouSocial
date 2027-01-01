@@ -21,7 +21,8 @@ globalThis.fetch = (async (input: RequestInfo | URL) => answer(String(input inst
 const { db } = await import("../src/lib/db");
 const { encryptSecret } = await import("../src/lib/blog-crypto");
 const { setWorkspaceSetting } = await import("../src/lib/settings");
-const { connectedSiteHost, readGa4SiteCheck, readSiteTags, refreshGa4SiteCheck } = await import("../src/lib/analytics/ga4-site");
+const { keyEventsReason } = await import("../src/lib/key-events");
+const { wrongVisitsHere, connectedSiteHost, readGa4SiteCheck, readSiteTags, refreshGa4SiteCheck } = await import("../src/lib/analytics/ga4-site");
 const { ga4SiteVerdict } = await import("../src/lib/get-found");
 
 let bad = 0, n = 0;
@@ -48,6 +49,9 @@ try {
   check("the property the website sends to is found and offered, with its visits", c?.offer?.id === "1000002" && c.offer.sessions28 === 4210 && c.offer.name === "Bakery site", c?.offer);
   check("the verdict names both tags", await verdict().then((v) => v.kind === "other-tag" && v.sends[0] === LIVE && v.measures[0] === OLD));
   check("⚠ and nothing was changed by itself", (await db.workspaceSetting.findUnique({ where: { workspaceId_key: { workspaceId: ws.id, key: "ga4:property_id" } } }))?.value === "1000001");
+  const why = await wrongVisitsHere(ws.id);
+  check("the pages with visits are told why they aren't the website's", !!why && why.includes("another GA4 property"), why);
+  check("a dash gives that reason, not the property's own set-up", keyEventsReason({ ga4: true, setup: { at: "", names: [], error: null }, measured: false, wrong: why }).startsWith("bakery.example sends its visits"));
   const before = [siteReads, lists].join();
   await refreshGa4SiteCheck(ws.id);
   check("the next sync asks neither the website nor for the list again", [siteReads, lists].join() === before);
@@ -62,8 +66,9 @@ try {
   check("one the account can't see isn't offered", none?.offer === null && (await verdict()).kind === "other-tag", none?.offer);
 
   await setWorkspaceSetting(ws.id, "ga4:property_id", "1000002");
+  check("⚠ a check of the old property says nothing about the new one", (await wrongVisitsHere(ws.id)) === null);
   const right = await refreshGa4SiteCheck(ws.id);
-  check("with the right property it is fine, and the offer is gone", (await verdict()).kind === "ok" && right?.offer === undefined, await verdict());
+  check("with the right property it is fine, and the offer is gone", (await verdict()).kind === "ok" && right?.offer === undefined && (await wrongVisitsHere(ws.id)) === null, await verdict());
 } finally {
   await db.workspace.delete({ where: { id: ws.id } });
 }

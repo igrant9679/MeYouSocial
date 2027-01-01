@@ -81,7 +81,9 @@ export async function connectionRows(workspaceId: string): Promise<ConnRow[]> {
 
   // ⚠ Set up is not read: Google can refuse a connection for weeks (2027-01-01).
   const synced = await import("@/lib/analytics/sync").then((m) => m.readSyncStatus(workspaceId)).catch((): import("@/lib/analytics/sync").SyncStatus => ({}));
-  const gscA = accessOf(gscSite, synced.gsc), gaA = accessOf(gaToken, synced.ga4);
+  const gscA = accessOf(gscSite, synced.gsc);
+  const gaRead = accessOf(gaToken, synced.ga4);
+  const gaA = gaRead === "ok" && (await import("@/lib/analytics/ga4-site").then((m) => m.wrongVisitsHere(workspaceId)).catch(() => null)) ? "elsewhere" : gaRead;
 
   // Reach (the Agent-Reach port): Exa's key, the free public services dial,
   // and what each live source last did — the "doctor" (2026-11-09).

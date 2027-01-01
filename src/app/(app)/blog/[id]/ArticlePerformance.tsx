@@ -14,6 +14,8 @@ import { visitLabel, visitsForPost, visitWindow } from "@/lib/social-visits";
 import { getGa4Config } from "@/lib/analytics/ga4";
 import { keyEventsReason, marksNone, readKeyEventSetup, shareText } from "@/lib/key-events";
 import { aiForPost, ASSISTANT_LABEL } from "@/lib/ai-search";
+import { wrongVisitsHere } from "@/lib/analytics/ga4-site";
+import { VisitsNotice } from "@/components/VisitsNotice";
 import { emailVisitsForPost, sourceLabel } from "@/lib/email-visits";
 
 /**
@@ -34,7 +36,7 @@ const CHART_DAYS = 90;
 type Snap = { capturedAt: Date; clicks: number | null; impressions: number | null; position: number | null; landings: number | null; conversions: number | null; keySessions: number | null };
 const sum = (rows: Snap[], pick: (r: Snap) => number | null) => (rows.some((r) => pick(r) != null) ? rows.reduce((a, r) => a + (pick(r) ?? 0), 0) : null);
 
-export async function ArticlePerformance({ postId, workspaceId, publishedUrl, timeZone }: { postId: string; workspaceId: string; publishedUrl: string | null; timeZone: string }) {
+export async function ArticlePerformance({ postId, workspaceId, publishedUrl, timeZone, admin }: { postId: string; workspaceId: string; publishedUrl: string | null; timeZone: string; admin: boolean }) {
   const [snaps, fromIdeas, byLink] = await Promise.all([
     db.blogSnapshot.findMany({
       where: { postId, capturedAt: { gte: new Date(requestNow() - (CHART_DAYS + 2 * WINDOW_DAYS) * DAY) } },
@@ -54,7 +56,8 @@ export async function ArticlePerformance({ postId, workspaceId, publishedUrl, ti
     topQueriesForPost(postId, focus), queryWindow(workspaceId), visitsForPost(postId), visitWindow(workspaceId),
     getGa4Config(workspaceId).catch(() => null), readKeyEventSetup(workspaceId), aiForPost(postId, workspaceId), emailVisitsForPost(postId, workspaceId),
   ]);
-  const noKeyEvents = marksNone(setup);
+  const wrong = await wrongVisitsHere(workspaceId);
+  const noKeyEvents = marksNone(setup) && !wrong;
   const visitTotal = visits.reduce((a, v) => a + v.sessions, 0);
   const [posts, results] = await Promise.all([
     postIds.length
@@ -105,10 +108,11 @@ export async function ArticlePerformance({ postId, workspaceId, publishedUrl, ti
   const keyNow = sum(gaRecent, (s) => s.conversions), keyBefore = sum(gaPrior, (s) => s.conversions);
   const keySessNow = sum(gaRecent, (s) => s.keySessions), keySessBefore = sum(gaPrior, (s) => s.keySessions);
   const shareOf = (k: number | null, l: number | null) => (k != null && l ? (k / l) * 100 : null);
-  const keyReason = keyEventsReason({ ga4: !!ga4, setup, measured: keyNow != null });
+  const keyReason = keyEventsReason({ ga4: !!ga4, setup, measured: keyNow != null, wrong });
 
   return (
     <div className="flex flex-col gap-4" data-article-performance>
+      {wrong && <VisitsNotice why={`${wrong} So what stands here about visits (what they led to, and what social posts, email and AI assistants brought) isn't the website's own count.`} admin={admin} />}
       <section className="card" data-perf-earned>
         <h2 className="text-sm font-semibold mb-0.5">What it led to</h2>
         {!ga4 ? (

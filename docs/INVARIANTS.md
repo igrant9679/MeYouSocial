@@ -7416,4 +7416,8 @@ A property can name the right website and still be one nothing is sent to: 1 vis
 - **The right property is offered, never taken by itself**, and only from the workspace's own Google account (`ga4PropertyOf`).
   "The account can't see it" is said only after every property was looked at (`offer: null`; absent = the look missed some).
   The press asks Google again, then pulls the history anew, so the old property's visits don't stay.
+- **Figures of a wrong property say so where they stand** (`wrongVisitsHere`, `VisitsNotice`): Measure's Key events, Insights'
+  Sessions, an article's Results, a campaign's visits, Elsie's brief, the connection's mark. They are labelled, never hidden:
+  what was read before the website changed its tag can be right. Only for a proven verdict (`wrongVisits`), never for few
+  visits. A new place that shows GA4 figures asks `wrongVisitsHere`. Reports carry none.
 - Under `QUIET_SESSIONS` visits in 28 days is never called fine. It isn't an Inbox item: a new website has few.

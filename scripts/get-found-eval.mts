@@ -166,6 +166,8 @@ check("B parse: junk is null", G.parseIndexStatus("[]") === null && G.parseIndex
   check("D it sends here too → ok", v({ ...tagged, siteTags: ["G-BBBBBBBBB2", "G-AAAAAAAAA1"] }).kind === "ok");
   check("⚠ D nothing is said from half an answer", v({ ...tagged, siteTags: null }).kind === "ok" && v({ ...tagged, siteTags: [] }).kind === "ok" && v({ siteTags: ["G-BBBBBBBBB2"] }).kind === "ok");
   check("D another website comes first", v({ streams: [{ name: "W", uri: "https://other.com", tag: "G-AAAAAAAAA1" }], siteTags: ["G-BBBBBBBBB2"] }).kind === "wrong-site");
+  const w = (x: ReturnType<typeof v>) => G.wrongVisits(x);
+  check("⚠ D figures are doubted only where it is proven", !!w(v({ ...tagged, siteTags: ["G-BBBBBBBBB2"] })) && !!w(v({ streams: [{ name: "W", uri: "https://other.com" }] })) && !!w(v({ streams: [] })) && w(v({})) === null && w(v({ sessions28: 0, searchClicks28: null })) === null && w(v({ sessions28: 3, searchClicks28: 25 })) === null && w(v({}, null)) === null);
   check("D the lines say which", G.ga4VerdictLine(v({ ...tagged, siteTags: ["G-BBBBBBBBB2"] })).includes("G-BBBBBBBBB2") && /no Google Analytics tag/.test(G.ga4VerdictLine(v({ ...tagged, siteTags: [], sessions28: 1, searchClicks28: null }))) && /does carry/.test(G.ga4VerdictLine(v({ ...tagged, siteTags: ["G-AAAAAAAAA1"], sessions28: 1, searchClicks28: null }))));
   check("D streams unreadable, visits fine → unknown with the reason", (() => { const r = v({ streams: null, streamsError: "API disabled." }); return r.kind === "unknown" && G.ga4VerdictLine(r) === "Not known yet: API disabled."; })());
   check("D streams unreadable but thin → thin still said", v({ streams: null, sessions28: 1, searchClicks28: 30 }).kind === "thin");

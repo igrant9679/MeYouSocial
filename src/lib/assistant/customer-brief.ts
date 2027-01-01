@@ -397,7 +397,10 @@ async function respondedSection(workspaceId: string, now: Date, day: Day): Promi
   }
 
   const visits = byVisitNetwork.filter((v) => (v._sum.sessions ?? 0) > 0);
-  if (visitWindow && visits.length) {
+  // Visits counted for another website would be read as what these customers do (2027-01-01).
+  const wrong = await import("@/lib/analytics/ga4-site").then((m) => m.wrongVisitsHere(workspaceId)).catch(() => null);
+  if (wrong) missing.push({ text: `Visits to the website: ${wrong}`, href: "/measure" });
+  else if (visitWindow && visits.length) {
     lines.push({
       text: `Visits to the website from social posts: ${visits.map((v) => `${netLabel(v.network.toLowerCase())} ${n(v._sum.sessions!)} session${v._sum.sessions === 1 ? "" : "s"}, ${n(v._sum.engaged ?? 0)} engaged`).join("; ")}`,
       basis: "measured", when: `${calendarDay(visitWindow.windowStart)} to ${calendarDay(visitWindow.windowEnd)}`, href: "/measure", always: false,

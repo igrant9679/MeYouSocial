@@ -330,6 +330,19 @@ export function ga4SiteVerdict(check: Ga4SiteCheck | null, site: string | null):
   return { kind: "ok" };
 }
 
+/**
+ * Why the visits GA4 gives aren't the website's, for the pages that show them; null = nothing known against them.
+ * ⚠ Only where it is proven: few visits (`thin`, `quiet`) may still all be the website's own.
+ */
+export function wrongVisits(v: Ga4Verdict): string | null {
+  switch (v.kind) {
+    case "other-tag": return `${v.site} sends its visits to another GA4 property than the one Publisher reads.`;
+    case "wrong-site": return `The connected GA4 property measures ${v.measures.join(", ")}, not ${v.site}.`;
+    case "no-web-stream": return `The connected GA4 property measures no website, so nothing from ${v.site} reaches it.`;
+    default: return null;
+  }
+}
+
 /** The verdict in one sentence, for Settings → Analytics. */
 export function ga4VerdictLine(v: Ga4Verdict): string {
   switch (v.kind) {

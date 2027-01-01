@@ -79,8 +79,10 @@ export function shareText(keySessions: number | null, landings: number | null): 
  * Why a key-event figure is a dash, in a person's words — the reason is always one of these, never a bare "—".
  * `measured` = some reading in the window had a key-event figure.
  */
-export function keyEventsReason(input: { ga4: boolean; setup: KeyEventSetup | null; measured: boolean }): string {
+export function keyEventsReason(input: { ga4: boolean; setup: KeyEventSetup | null; measured: boolean; wrong?: string | null }): string {
   if (!input.ga4) return "GA4 isn't connected";
+  // The property's own set-up says nothing about a website it doesn't count.
+  if (input.wrong && !input.measured) return `${input.wrong.replace(/\.$/, "")} (Settings → Analytics)`;
   if (marksNone(input.setup)) return "This site marks no key events in GA4";
   if (!input.measured) return "No GA4 readings in this period";
   return "";

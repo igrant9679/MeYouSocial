@@ -29,7 +29,8 @@ export function sameWebsite(list: Property[], wanted: string): string | null {
 }
 
 type Read = { ok: boolean; message: string; failures: number; lastOkAt: string | null; offer?: string };
-export type Access = "none" | "waiting" | "ok" | "refused" | "failed";
+/** `elsewhere`: GA4 answers, but its property isn't the one the website sends to (`wrongVisitsHere`). */
+export type Access = "none" | "waiting" | "ok" | "refused" | "failed" | "elsewhere";
 
 /** What the last read says. `refused` = Google answered that the account may not see it; an API that is switched off is a `failed` read. */
 export function accessOf(on: boolean, st: Read | undefined): Access {
@@ -46,6 +47,7 @@ export const ACCESS_MARK: Record<Access, { text: string; tone: "green" | "rose" 
   ok: { text: "connected", tone: "green" },
   refused: { text: "no access yet", tone: "rose" },
   failed: { text: "last read failed", tone: "rose" },
+  elsewhere: { text: "not the website's property", tone: "rose" },
 };
 
 /** Why a search figure is a dash, in the words of a page that shows it; null = nothing to add to what the page says. */
