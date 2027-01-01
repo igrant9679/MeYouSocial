@@ -99,6 +99,27 @@ export function amountsIn(s: string): string[] {
   const spelled = [...s.matchAll(new RegExp(`\\b(${TENS})(?:[- ](${ONES.slice(1).join("|")}))?(?=[- ]per ?cent\\b)`, "gi"))].map((m) => String((TENS.split("|").indexOf(m[1].toLowerCase()) + 1) * 10 + Math.max(0, ONES.indexOf((m[2] ?? "").toLowerCase()))) + "%");
   return [...new Set([...digits, ...spelled, ...PARTS.flatMap(([re, v]) => (re.test(s) ? [v] : []))])];
 }
+const TEENS = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const COUNT = new Map<string, number>([...ONES.slice(1).map((w, i) => [w, i + 1] as const), ...TEENS.map((w, i) => [w, i + 10] as const), ...TENS.split("|").slice(1).map((w, i) => [w, (i + 2) * 10] as const)]);
+const SCALE: Record<string, number> = { thousand: 1e3, million: 1e6, billion: 1e9 };
+const COUNTED = [...COUNT.keys()].join("|");
+const SPOKEN = new RegExp(`\\b(?:${COUNTED}|an?(?= (?:hundred|thousand|million|billion)\\b))(?:(?:[- ]| and (?=a half\\b)|(?<=hundred|thousand|million) and )(?:${COUNTED}|hundred|thousand|million|billion|point|a half))*\\b`, "gi");
+/** "Twelve percent" as somebody says it in a call, in digits: 12 percent. What can't be read as one number stays as it is. */
+export const spokenDigits = (s: string): string => s.replace(SPOKEN, (run) => {
+  let total = 0, cur = 0, tenth = 0;
+  for (const w of run.toLowerCase().replace(/ and /g, " ").replace("a half", "ahalf").split(/[- ]/)) {
+    const v = COUNT.get(w);
+    if (w === "point") { if (tenth) return run; tenth = 0.1; }
+    else if (v !== undefined && tenth) { if (v > 9) return run; cur += v * tenth; tenth /= 10; }
+    else if (v !== undefined && v < 10) { if (cur % 10 || (cur % 100 > 9 && cur % 100 < 20)) return run; cur += v; }
+    else if (v !== undefined) { if (cur === 19 || (cur === 20 && !total)) cur *= 100; else if (cur % 100) return run; cur += v; }
+    else if (w === "ahalf") cur += 0.5;
+    else if (w === "hundred") { if (cur >= 100) return run; cur = (cur || 1) * 100; }
+    else if (SCALE[w]) { total += (cur || 1) * SCALE[w]; cur = 0; tenth = 0; }
+    else if (w !== "a" && w !== "an") return run;
+  }
+  return String(Math.round((total + cur) * 100) / 100);
+});
 /** Big enough to be about one thing only: 165,000,000 is, 200 and a year aren't. */
 export const telling = (amount: string) => parseFloat(amount) >= 10_000;
 const isYear = (amount: string) => /^(?:19|20)\d\d$/.test(amount);
@@ -112,7 +133,7 @@ export const unwrap = (s: string) => s.replace(/\r\n?/g, "\n").replace(/(?<![.!?
 // The last source, read into passages: a list of articles asks the same one hundreds of times.
 let lastRead: { source: string; passages: { has: string[]; w: Set<string>; text: string }[] } | null = null;
 const passagesOf = (source: string) => {
-  if (lastRead?.source !== source) lastRead = { source, passages: unwrap(source).split(/(?<=[.!?])\s+|\n+/).filter((p) => p.trim()).map((p) => ({ has: amountsIn(p), w: words(p), text: p })) };
+  if (lastRead?.source !== source) lastRead = { source, passages: unwrap(source).split(/(?<=[.!?])\s+|\n+/).filter((p) => p.trim()).map((p) => ({ has: [...new Set([...amountsIn(p), ...amountsIn(spokenDigits(p))])], w: words(p), text: p })) };
   return lastRead.passages;
 };
 /**
