@@ -65,6 +65,9 @@ try {
   check("and the next sync looks again", (await refreshGa4SiteCheck(ws.id))?.offer === null);
   check("one the account can't see isn't offered", none?.offer === null && (await verdict()).kind === "other-tag", none?.offer);
 
+  canSee = true;
+  check("⚠ let in since: the next sync offers it", (await refreshGa4SiteCheck(ws.id))?.offer?.id === "1000002");
+
   await setWorkspaceSetting(ws.id, "ga4:property_id", "1000002");
   check("⚠ a check of the old property says nothing about the new one", (await wrongVisitsHere(ws.id)) === null);
   const right = await refreshGa4SiteCheck(ws.id);

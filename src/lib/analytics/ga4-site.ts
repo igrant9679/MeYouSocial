@@ -96,7 +96,8 @@ export async function refreshGa4SiteCheck(workspaceId: string, now = false): Pro
   const keep = !now && !!was?.siteTags && was.tagsOf === host && Date.now() - (Date.parse(was.tagsAt ?? "") || 0) < TAGS_FOR_MS;
   if (host) Object.assign(check, keep ? { siteTags: was!.siteTags, tagsAt: was!.tagsAt, tagsOf: host } : { siteTags: await readSiteTags(host).catch(() => null), tagsAt: check.at, tagsOf: host });
   if (matchTags(check.siteTags, streams?.map((s) => s.tag) ?? null) === "other") {
-    check.offer = keep && was!.propertyId === cfg.propertyId && was!.offer !== undefined ? was!.offer : await ga4PropertyOf(workspaceId, check.siteTags!).catch(() => undefined);
+    // "Not there" is asked again at every sync: the address may have been added since, and the message promises six hours.
+    check.offer = keep && was!.propertyId === cfg.propertyId && was!.offer ? was!.offer : await ga4PropertyOf(workspaceId, check.siteTags!).catch(() => undefined);
   }
   await setWorkspaceSetting(workspaceId, GA4_SITE_KEY, JSON.stringify(check));
   return check;
