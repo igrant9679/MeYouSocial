@@ -122,6 +122,10 @@ const nest = "<ul><li>About 40% of forms are late<ul><li>Plan early</li></ul></l
 check("words before a list inside an item, and a bare block's, are read", old(nest).length === 2, old(nest));
 check("⚠ taking them out leaves the list whole", withoutClaims(nest, old(nest).map((claim) => ({ claim }))) === "<ul><li><ul><li>Plan early</li></ul></li></ul>", withoutClaims(nest, old(nest).map((claim) => ({ claim }))));
 check("marking them does too", settleDraft(nest, none, null, id).body === "<ul><li>About 40% of forms are late [NEEDS SOURCE]<ul><li>Plan early</li></ul></li></ul><div>About 30% of forms are lost. [NEEDS SOURCE]</div>", settleDraft(nest, none, null, id).body);
+const short = "How 64% of Loaves Dry Out";
+for (const s of ["In our kitchen 64% of loaves dry out in a day.", "Did you know 64% of all loaves end up dry?", "64% of loaves dry out."]) check(`a short headline a person vouched for is said: ${s}`, !inventedIn(s, short).length);
+check("…nor does a third word in the headline change that", !inventedIn("In our kitchen 64% of loaves dry out in two days.", "How 64% of Loaves Dry Out Early").length && inventedIn("Bakers waste 64% of loaves.", "How 64% of Loaves Dry Out Early").length === 1);
+for (const s of ["64% of bakers quit.", "About 64% of our loaves win a prize.", "74% of loaves dry out."]) check(`⚠ …but not by its number, or by one word: ${s}`, inventedIn(s, short).length === 1);
 const f = (a: object, given: string[] = [], settled: string[] = []) => unsourcedFields({ body: "<p>Plan early.</p>", ...a }, given, settled.map((claim) => ({ claim }))).map((x) => `${x.where}: ${x.claim}`).join("|");
 const T = "Why 60% of Forms Come Late";
 check("a headline's figure the text doesn't say is found", f({ title: T }) === `title: ${T}`, f({ title: T }));

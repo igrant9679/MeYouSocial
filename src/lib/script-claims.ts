@@ -14,8 +14,9 @@ import { decodeEntities } from "@/lib/html-safety";
 export type Said = { /** With the bullet or label it stands behind. */ start: number; from: number; to: number; /** As a person reads it: no markup. */ shown: string };
 
 const HEADING = /^\s*(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)/;
-/** "- ", "> ", "2. " and "**Narrator:** ": the script's own, never part of what is said. */
-const LEAD = /^\s*(?:(?:[-*•>]|\d+[.)])\s+)*(?:\*\*[^*\n]{1,40}(?::\*\*|\*\*:)\s*(?=\S))?/;
+/** "- ", "> ", "2. ", "**Narrator:** ", "Host: " and "DR LEE (V.O.): ": the script's own, never part of what is said. A label without bold is one of these roles, or in capitals. */
+const ROLE = "(?:[Hh]ost|[Nn]arrator|[Ss]peaker|[Pp]resenter|[Gg]uest|[Vv]oice-? ?over|[Ii]nterviewer|[Ii]nterviewee)(?: ?\\d{1,2})?|\\p{Lu}[\\p{Lu}\\d .'’&/-]{1,30}";
+const LEAD = new RegExp(`^\\s*(?:(?:[-*•>]|\\d+[.)])\\s+)*(?:(?:\\*\\*[^*\\n]{1,40}(?::\\*\\*|\\*\\*:)|(?:${ROLE})(?: ?\\([^()\\n]{1,30}\\))?:)\\s*(?=\\S))?`, "u");
 const plain = (s: string) => decodeEntities(s).replace(/\*\*|__|`/g, "").replace(/^\s*(?:[-*•>]\s+|\d+[.)]\s+)+/, "").replace(/\s+/g, " ").trim();
 
 /** A script's sentences and where each stands. Markdown, or the paragraphs a Short is stored as; stage cues count (a viewer reads what is on screen), headings don't. */

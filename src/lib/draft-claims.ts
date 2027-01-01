@@ -104,25 +104,30 @@ export const telling = (amount: string) => parseFloat(amount) >= 10_000;
 const isYear = (amount: string) => /^(?:19|20)\d\d$/.test(amount);
 
 const words = (s: string) => new Set(plain(s).match(/\p{L}{4,}/gu) ?? []);
+const SMALL = new Set("the and for our you are was has had how who why can not all its but get got any two did per".split(" "));
+/** With the three-letter words that mean something. */
+const shortToo = (s: string) => new Set((plain(s).match(/\p{L}{3,}/gu) ?? []).filter((x) => !SMALL.has(x)));
 /** Text pasted from a PDF or an email breaks its lines in mid-sentence ("…has\nprocessed over 165 million…"): one sentence again. A list keeps its lines. */
 export const unwrap = (s: string) => s.replace(/\r\n?/g, "\n").replace(/(?<![.!?:;])[ \t]*\n[ \t]*(?=\p{Ll})|(?<=(?:,|\b(?:and|or|of|the|a|an|for|to|in|on|by|with|from|than|over)))[ \t]*\n[ \t]*(?=[\p{L}\d$€£])/gu, " ");
 // The last source, read into passages: a list of articles asks the same one hundreds of times.
-let lastRead: { source: string; passages: { has: string[]; w: Set<string> }[] } | null = null;
+let lastRead: { source: string; passages: { has: string[]; w: Set<string>; text: string }[] } | null = null;
 const passagesOf = (source: string) => {
-  if (lastRead?.source !== source) lastRead = { source, passages: unwrap(source).split(/(?<=[.!?])\s+|\n+/).filter((p) => p.trim()).map((p) => ({ has: amountsIn(p), w: words(p) })) };
+  if (lastRead?.source !== source) lastRead = { source, passages: unwrap(source).split(/(?<=[.!?])\s+|\n+/).filter((p) => p.trim()).map((p) => ({ has: amountsIn(p), w: words(p), text: p })) };
   return lastRead.passages;
 };
 /**
  * Whether `source` says it: a passage for each of the sentence's figures that shares enough of its words, else one passage with most of its words.
+ * ⚠ Short words count too ("How 64% of Loaves Dry Out" has one long one): three in common with them, or two where the passage has only one long word. A person had said that title was fine, and its own article was still asked for a source.
  * A writer joins two facts in one sentence. A year beside a figure only has to be a year the source names, or one of these years ("In 2026, our 52,000 members …").
  */
 export function says(source: string, sentence: string): boolean {
   const all = amountsIn(sentence), want = [...words(sentence)], passages = passagesOf(source);
   const shares = (w: Set<string>, need: number) => want.filter((x) => w.has(x)).length >= need;
   if (!all.length) return passages.some(({ w }) => shares(w, Math.max(3, Math.ceil(want.length * 0.6))));
+  const mine = shortToo(sentence), few = (p: { w: Set<string>; text: string }) => [...shortToo(p.text)].filter((x) => mine.has(x)).length >= (p.w.size < 2 ? 2 : 3);
   const others = all.filter((f) => !isYear(f)), figures = others.length ? others : all, now = new Date().getUTCFullYear();
   if (others.length && all.some((f) => isYear(f) && Math.abs(Number(f) - now) > 1 && !passages.some(({ has }) => has.includes(f)))) return false;
-  return figures.every((f) => passages.some(({ has, w }) => has.includes(f) && shares(w, Math.min(telling(f) ? 1 : 2, want.length))));
+  return figures.every((f) => passages.some((p) => p.has.includes(f) && (shares(p.w, Math.min(telling(f) ? 1 : 2, want.length)) || few(p))));
 }
 /** The addresses the writer was given as sources. ⚠ Not a home page, and not the page a figure on Brand came from: that proves its figure, never the sentence beside the link. */
 const sourcesIn = (facts: string) => new Set([...facts.replace(/\bStated on \S+/g, " ").matchAll(/https?:\/\/[^\s"'<>)\]]+/gi)].map((m) => address(m[0])).filter((u) => /^https?:\/\/[^/]+\/./i.test(u)));
