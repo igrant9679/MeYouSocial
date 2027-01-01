@@ -8,6 +8,8 @@ const W = "https://www.bakery.example/";
 
 check("the whole domain is offered first", sameWebsite(own("https://bakery.example/", "sc-domain:bakery.example"), W) === "sc-domain:bakery.example");
 check("else the same host, https before http", sameWebsite(own("http://bakery.example/", "https://bakery.example/"), W) === "https://bakery.example/");
+check("⚠ the http:// address alone isn't an https site's figures", sameWebsite(own("http://bakery.example/", "http://www.bakery.example/"), W) === null && sameWebsite(own("http://bakery.example/"), "sc-domain:bakery.example") === null);
+check("it is for a site entered with http://", sameWebsite(own("http://bakery.example/"), "http://www.bakery.example/") === "http://bakery.example/");
 check("a domain covers a site under it", sameWebsite(own("sc-domain:bakery.example"), "https://shop.bakery.example/") === "sc-domain:bakery.example");
 check("⚠ but a part of the site isn't the site", sameWebsite(own("https://shop.bakery.example/", "sc-domain:shop.bakery.example", "https://www.bakery.example/blog/"), W) === null);
 check("⚠ another site is never offered", sameWebsite(own("sc-domain:mybakery.example", "https://cakes.example/"), W) === null);

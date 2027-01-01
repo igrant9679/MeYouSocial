@@ -7397,6 +7397,7 @@ A connection that Google had refused hundreds of times in a row still said "conn
 - **"connected" only while the last read worked** (`accessOf`, `ACCESS_MARK`). A page that explains a missing search figure asks
   `searchAccess` and uses `searchNote`; `gscConfigured` only says that something was typed.
 - An API that is switched off or a lost sign-in is a failed read, never "no access": adding an address wouldn't help.
+- ⚠ An `http://` property never stands in for an https site: it counts only the old addresses, so "connected" would show nothing.
 - **The same website under another name is offered, never taken by itself** (`sameWebsite`): a person presses Use this one, and the
   server asks Google again. Never a part of the site, another site, or what the shared service account sees.
 - Google lists properties the account was never confirmed on (`siteUnverifiedUser`); those read nothing (`canRead`).

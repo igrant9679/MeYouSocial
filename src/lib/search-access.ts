@@ -14,7 +14,8 @@ export const canRead = (p: Property) => p.permissionLevel !== "siteUnverifiedUse
 
 /**
  * The property to read in place of `wanted`: the same website under another name, or null. A domain property covers every
- * address under it; one that starts with https:// only its own. ⚠ Never a page of another site, nor only a part of this one.
+ * address under it; one that starts with https:// only its own. ⚠ Never a page of another site, nor only a part of this one: an http:// property counts only
+ * the old addresses, which send visitors on to https, so it would read as connected and hold next to nothing.
  */
 export function sameWebsite(list: Property[], wanted: string): string | null {
   const host = siteHost(wanted);
@@ -24,7 +25,7 @@ export function sameWebsite(list: Property[], wanted: string): string | null {
     if (!h || url === wanted) return 0;
     if (url.startsWith("sc-domain:")) return h === host ? 4 : host.endsWith(`.${h}`) ? 3 : 0;
     if (h !== host || !/^https?:\/\/[^/]+\/?$/i.test(url)) return 0;
-    return url.startsWith("https:") ? 2 : 1;
+    return url.startsWith("https:") ? 2 : /^http:/i.test(wanted) ? 1 : 0;
   };
   return list.filter(canRead).map((p) => ({ url: p.siteUrl, n: score(p.siteUrl) })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]?.url ?? null;
 }
