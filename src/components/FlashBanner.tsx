@@ -2,7 +2,7 @@
 
 import { pressWaiting, watchPresses } from "@/lib/press-pending";
 import { WENT } from "@/lib/typed-keep";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { CheckCircle2, AlertTriangle, X } from "lucide-react";
 
@@ -20,6 +20,9 @@ import { CheckCircle2, AlertTriangle, X } from "lucide-react";
  * This exists because a refused delete used to be SILENT: the last-admin guard
  * returned its reason in the query string and no page displayed it, so a
  * deliberately blocked destructive action looked like a dead button.
+ *
+ * ⚠ It stands at the top of the page. A press that comes back to an anchor further down (`/blog/x#video-script`) left it
+ * out of sight until 2027-01-01, so a refused press looked like a dead button; it floats while its place is out of view.
  *
  * Errors persist until dismissed; successes clear themselves after a few
  * seconds. Both strip the param from the URL on dismissal, so a refresh or a
@@ -46,6 +49,18 @@ export function FlashBanner() {
   if (message === null && dismissedFor !== null) setDismissedFor(null);
 
   useEffect(() => watchPresses(), []);
+
+  // A press far down a page comes back to where it was pressed, and the message at the top is out of sight: it is then
+  // shown at the foot of the window as well, until the top is scrolled into view.
+  const place = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
+  const shown = !!message && !dismissed;
+  useEffect(() => {
+    if (!shown || !place.current) return;
+    const o = new IntersectionObserver(([e]) => setAway(!e.isIntersecting));
+    o.observe(place.current);
+    return () => o.disconnect();
+  }, [shown]);
 
   useEffect(() => {
     if (!message || isError) return;
@@ -75,10 +90,12 @@ export function FlashBanner() {
 
   if (!message || dismissed) return null;
 
-  return (
+  const box = (floats: boolean) => (
     <div
-      role={isError ? "alert" : "status"}
-      className="card mb-4 flex items-start gap-2"
+      role={floats === away ? (isError ? "alert" : "status") : undefined}
+      aria-hidden={floats === away ? undefined : true}
+      className={floats ? "card flex items-start gap-2 !fixed z-50 bottom-24 left-4 right-4 md:bottom-6 md:left-auto md:right-6 md:w-96 shadow-lg" : "card mb-4 flex items-start gap-2"}
+      data-flash-floats={floats || undefined}
       style={{
         background: isError ? "var(--rose-soft)" : "var(--green-soft)",
         borderColor: isError ? "var(--rose)" : "var(--green)",
@@ -100,5 +117,11 @@ export function FlashBanner() {
         <X className="w-3.5 h-3.5" />
       </button>
     </div>
+  );
+  return (
+    <>
+      <div ref={place}>{box(false)}</div>
+      {away && box(true)}
+    </>
   );
 }
