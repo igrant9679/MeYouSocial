@@ -131,6 +131,9 @@ const news = fresh({ count: 2, at: "2026-12-08T18:00:00Z", who: "Lee", text: "Ar
 check("⚠ a new comment under an old post puts it on top, marked, with its words", news[0].kind === "comment" && news.slice(0, 2).every((r) => r.unread === 2 && r.last === "Lee: Are you open on Sunday?" && r.at === "2026-12-08T18:00:00Z"), news[0]);
 check("…also where the kept list still counts none", news.some((r) => r.id === "p2") && !rows.some((r) => r.id === "p2"));
 check("an arrival with no words, older than the post: counted, not moved", fresh({ count: 1, at: "2026-11-01T00:00:00Z", who: null, text: null }).find((r) => r.id === "p3")!.last === "3 comments" && fresh({ count: 1, at: "2026-11-01T00:00:00Z", who: null, text: null }).find((r) => r.id === "p3")!.at === "2026-12-01T10:00:00Z");
+const wrote = (at: string, text: string | null) => buildRows(src, { ...facts, wroteIn: (id) => (id === "c2" ? { at, text } : null) });
+check("⚠ a message that came after the list was read puts its row on top, with its own words", wrote("2026-12-09T18:00:00Z", "Still there?")[0].id === "c2" && wrote("2026-12-09T18:00:00Z", "Still there?")[0].last === "Still there?");
+check("…one the list already has changes nothing, and one with no words keeps the old ones", wrote("2020-01-01T00:00:00Z", "Old").find((r) => r.id === "c2")!.last === "—" && wrote("2026-12-09T18:00:00Z", null)[0].last === "—");
 const keys = rows.map((r) => `${r.kind}:${r.id}`).join();
 check("one list, newest first; a tie by kind (message, comments, review); no date last", keys === "dm:c1,review:r1,comment:p1,dm:c2,comment:p3,review:r2,dm:c3", keys);
 check("a post with no comment isn't a row", !rows.some((r) => r.id === "p2"));

@@ -237,8 +237,14 @@ export default async function EngagePage({ searchParams }: { searchParams: Promi
     else under.set(e.threadId!, { count: 1, at: e.receivedAt.toISOString(), who: e.authorName, text: e.preview });
   }
 
+  const wrote = new Map<string, { at: string; text: string | null }>();
+  for (const e of await db.socialInboxEvent.findMany({ where: { workspaceId: workspace.id, kind: "message", readAt: null, threadId: { in: conversations.map((c) => c.id) } }, orderBy: { receivedAt: "desc" }, take: 500, select: { threadId: true, receivedAt: true, preview: true } })) {
+    if (!wrote.has(e.threadId!)) wrote.set(e.threadId!, { at: e.receivedAt.toISOString(), text: e.preview });
+  }
+
   const rows = buildRows({ conversations, posts, reviews }, {
     arrivedUnder: (id) => under.get(id) ?? null,
+    wroteIn: (id) => wrote.get(id) ?? null,
     stateOf: itemState,
     againOn,
     assigneeOf,

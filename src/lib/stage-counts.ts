@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { isFullyAutonomous } from "@/lib/autonomy";
+import { stripCache } from "@/lib/strip-cache";
 
 /**
  * Count badges for the stage strip. Keyed by the tab's href (or a stage's
@@ -20,7 +21,6 @@ export type StripCounts = Record<string, StripCount>;
 // SHL-20: the strip's ~11 counts ran on every page render. Ten seconds is
 // short enough that a badge catches up by the next click or two.
 const STRIP_TTL_MS = 10_000;
-const stripCache = new Map<string, { at: number; value: StripCounts }>();
 
 export async function stripCounts(workspaceId: string): Promise<StripCounts> {
   const hit = stripCache.get(workspaceId);

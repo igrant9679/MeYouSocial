@@ -6984,6 +6984,8 @@ The owner's "Look for bugs, rough edges and missing cases". Checks: `npm run eva
 - ⚠ Mark all seen, Read and Set aside go up to when the page was DRAWN (`drawnAt`): what arrived since was marked seen by a press that never showed it.
 - ⚠ Approving or declining a waiting reply is refused when its words changed after the page was drawn (`changedSince`), and the correction stays aimed at the person it answers.
 - What a person typed as guidance, or in the box, is not something the company wrote down: `toCheck` still names it.
+- A conversation whose list is older than its newest arrival shows that arrival's words and time (`wroteIn`), as a post does. It showed what the person wrote before.
+- The strip's numbers are kept 10 s (`lib/strip-cache.ts`), and every audited action forgets its workspace's (`writeAudit`): the Engage tab said 2 beside a reply that left 1.
 - Deleting a comment, or answering it, settles its arrival. A second reply under the same post waiting for approval is its own notice (`again` in `notify`).
 
 ## The fonts are the app's own files — 2026-12-31

@@ -135,6 +135,8 @@ export type Facts = {
   pendingPosts: ReadonlySet<string>;
   /** Comments nobody has looked at yet under this post, as they arrived, and the newest one's words. */
   arrivedUnder?: (postId: string) => { count: number; at: string; who: string | null; text: string | null } | null;
+  /** The newest message nobody has looked at yet in this conversation, as it arrived. */
+  wroteIn?: (conversationId: string) => { at: string; text: string | null } | null;
   /** Marked read or set aside, and written to since. */
   againOn?: (kind: "conversation" | "comment" | "review", id: string) => boolean;
   /** Reviews with a saved, unsent answer. */
@@ -162,9 +164,10 @@ const time = (iso: string | null) => {
  */
 export function buildRows(src: Sources, f: Facts): EngageRow[] {
   const rows: EngageRow[] = [
-    ...src.conversations.map((c): EngageRow => ({
+    // ⚠ The list may have been read before the message arrived: its row stood where it was, with the words of the message before.
+    ...src.conversations.map((c) => ({ c, fresh: f.wroteIn?.(c.id) ?? null })).map(({ c, fresh }) => ({ c, fresh: fresh && (time(fresh.at) ?? 0) > (time(c.updatedTime) ?? 0) ? fresh : null })).map(({ c, fresh }): EngageRow => ({
       kind: "dm", id: c.id, acct: c.accountId, net: c.platform.toLowerCase(),
-      who: c.participantName ?? "Unknown sender", last: c.lastMessage ?? "—", at: c.updatedTime,
+      who: c.participantName ?? "Unknown sender", last: fresh?.text || (c.lastMessage ?? "—"), at: fresh?.at ?? c.updatedTime,
       // Zernio goes on counting what a person has marked read here.
       unread: f.stateOf("conversation", c.id) === "read" ? 0 : Math.max(0, c.unreadCount || 0), again: f.againOn?.("conversation", c.id) ?? false, state: f.stateOf("conversation", c.id), assigneeId: f.assigneeOf("conversation", c.id),
       pending: false, drafted: false, replied: false, rating: null,

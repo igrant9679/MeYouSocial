@@ -1,5 +1,6 @@
 import { PAUSED_DIGEST } from "@/lib/own-key-words";
 import { db } from "@/lib/db";
+import { forgetStripCounts } from "@/lib/strip-cache";
 
 /**
  * MeYouSocial governance core: the three-mode autonomy dial + global kill
@@ -129,6 +130,7 @@ export async function writeAudit(params: {
   } catch {
     // Auditing must never break the action it records.
   }
+  forgetStripCounts(params.workspaceId);
   // The changes that decide who can do what reach every admin (E-SEC-12).
   try {
     const { sendSecurityNotice } = await import("@/lib/security-notices");
