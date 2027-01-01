@@ -67,8 +67,8 @@ export function unusedHere(f: InUseFacts): Unused[] {
       why: "Words to avoid, claims not to make. Posts and articles are then read against your rules, and one that breaks them waits for you.",
     },
     f.engineWrites && !f.leads && !!f.site && f.noLink > 0 && {
-      id: "leads", who: "ADMIN", title: "Lead readers to your website", href: "/setup/automation#posts-lead-to", cta: "Choose the pages", cost: "Costs nothing, except on X, which charges for links and is off unless you tick it.",
-      why: `${f.noLink === 1 ? "One of the engine's posts" : `${f.noLink} of the engine's posts`} in the last 30 days had no link at all. Name a page for each Topic and every new post gets one.`,
+      id: "leads", who: "ADMIN", title: "Lead readers to your website", href: "/setup/automation#posts-lead-to", cta: "Choose the pages", cost: "Costs nothing; X charges for links, so it is left out unless you tick it.",
+      why: `${f.noLink === 1 ? "One of the engine's posts" : `${f.noLink} of the engine's posts`} in the last 30 days had no link at all. Name a page for each Topic and new posts lead there, except on Instagram, where links don't work.`,
     },
     f.devices === 0 && {
       id: "alerts", who: "VIEWER", title: "Hear about it on your phone", href: "/notifications#alerts", cta: "Turn on alerts", cost: FREE,

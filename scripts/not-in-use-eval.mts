@@ -41,6 +41,7 @@ check("all in use: nothing", unusedHere(Object.assign({}, none, ...ends.slice(0,
 
 // ── It says what was counted ──
 check("the posts without a link are counted", row(none, "leads")!.why.startsWith("8 of the engine's posts in the last 30 days"));
+check("it doesn't promise a link where none can be", row(none, "leads")!.why.includes("except on Instagram") && /X charges/.test(row(none, "leads")!.cost));
 check("one of them reads as one", row({ ...none, noLink: 1 }, "leads")!.why.startsWith("One of the engine's posts"));
 check("the site is named where it is known", row(none, "facts")!.why.includes("acme.example") && !row({ ...none, site: null }, "facts")!.why.includes("null"));
 check("the ideas are counted", row(none, "sort")!.title === "Sort 33 waiting ideas in one look");
