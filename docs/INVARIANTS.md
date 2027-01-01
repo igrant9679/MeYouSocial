@@ -7265,7 +7265,15 @@ company from nothing, its website could be typed only under a picture frame, and
   the top level, and all twelve pages read on lsi-media.com were posts. The home page is never one. A long slug counts as a headline (`named`).
 - ⚠ A cache that a save must empty lives in `sharedMap` (`lib/shared-map.ts`), on `globalThis`: a page's action and an address under /api are separate bundles,
   and a route answered from the old setting for up to 30 seconds. `npm run eval:shared-map` names the files.
-- ⚠ What a search found on Brand is kept outside the component (`useLook`): a save draws the page anew, and an answer that came during it was lost.
+- ⚠ What a search found on Brand is kept outside the component (`useHeld`, `lib/use-held.ts`): a save draws the page anew, and an answer that came during it was lost.
+  Since 1 January 2027 the website draft is held the same way (`AiAssist keepAs`) and asked through `/api/assist`: a server action made Save wait for the whole
+  reading, and opening another group threw the draft away after it was paid for. The draft itself is `draftField` (`lib/assist/draft.ts`), for both ways in.
+- ⚠ WordPress names every type's sitemap `wp-sitemap-posts-<type>`: read as "posts", services, products and case studies were never opened. At most six files of a
+  sitemap are read, so the ones that list pages go first (`pagesFirst`). `LIKELY` and `ASIDE` know the words of German, French, Spanish, Portuguese, Italian and Dutch sites.
+- ⚠ An address that sends everybody elsewhere (acme.com to acme.org) is read where it ends up (`settledSite`); its sitemap's addresses were all thrown away before.
+- ⚠ `ownSites` is every address of the company's: a link to its own blog on another address is no source for a figure (`unsourcedIn`). A page of links
+  (linktr.ee) or a profile comes last, and an address emptied in the box doesn't count.
+- A draft says so when no page could be read, and a figure that stands on the pages it read isn't called made up. Articles published from here are never read for it (`ownArticles`).
 - The writer of an article's social variants is given `backedTitle`, like every other writer: a title's open figure was quoted in each, and each thrown away.
 - `npm run eval:find-answers`, `eval:site-facts`, `eval:brand-summary`, `eval:shared-map`; on a throwaway database `eval:find-answers-db`, `eval:site-facts-db`.
 

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { HeldNote } from "@/components/HeldNote";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { KeptNotice } from "@/components/KeptNotice";
 import { AiAssist } from "@/components/AiAssist";
+import { useHeld, type SetHeld } from "@/lib/use-held";
 import { useKeptDraft } from "@/lib/use-kept-draft";
 import { richTextToPlainText } from "@/lib/richtext";
 import { IMAGE_STYLES } from "@/lib/social/image-styles";
@@ -282,7 +283,7 @@ export function BrandEditor({
               {c.key === "colours" && <Colours draft={draft} set={set} can={admin} />}
               {c.key === "logo" && <Logo draft={draft} set={set} can={admin} facts={facts} />}
               {c.key === "images" && <Images draft={draft} set={set} can={admin} from={lookFrom} facts={facts} />}
-              {c.key === "company" && <Company key={seed.n} draft={draft} saved={seed.from} set={set} setDraft={setDraft} can={editor} admin={admin} found={facts.foundWebsite} />}
+              {c.key === "company" && <Company key={seed.n} draft={draft} saved={seed.from} set={set} setDraft={setDraft} can={editor} admin={admin} found={facts.foundWebsite} keepAs={keepAs} />}
               {(c.key === "diffs" || c.key === "products") && <Facts list={c.key} draft={draft} setDraft={setDraft} can={admin} />}
               {c.key === "diffs" && admin && <SiteFacts look={look} setLook={setLook} listed={draft.diffs} full={draft.diffs.length >= FACT_LIMITS.perList} onAdd={(f) => setDraft((d) => ({ ...d, diffs: [...d.diffs, { id: null, key: newKey(), subject: "", title: f.text, detail: factSource(f).slice(0, FACT_LIMITS.detail) }] }))} />}
               {c.key === "docs" && <Documents draft={draft} setDraft={setDraft} can={admin} fileRef={fileRef} accept={docAccept} maxBytes={docMaxBytes} />}
@@ -522,7 +523,7 @@ function Images({ draft, set, can, from, facts }: { draft: BrandDraft; set: SetF
 
 // ── Company ───────────────────────────────────────────────────────────────────
 
-function Company({ draft, saved, set, setDraft, can, admin, found }: { draft: BrandDraft; saved: BrandDraft; set: SetField; setDraft: SetDraft; can: boolean; admin: boolean; found: string | null }) {
+function Company({ draft, saved, set, setDraft, can, admin, found, keepAs }: { keepAs: string; draft: BrandDraft; saved: BrandDraft; set: SetField; setDraft: SetDraft; can: boolean; admin: boolean; found: string | null }) {
   const onHtml = useCallback((html: string) => setDraft((d) => ({ ...d, descriptionHtml: html, description: richTextToPlainText(html) })), [setDraft]);
   const site = draft.website.trim() || found;
   return (
@@ -541,7 +542,7 @@ function Company({ draft, saved, set, setDraft, can, admin, found }: { draft: Br
             placeholder="e.g. LSI Media is a digital agency helping nonprofits grow through content-led SEO…" />
         </div>
       </div>
-      {can && <AiAssist field="workspace.description" target="description" siblings={{ industry: "Industry", audience: "Primary audience" }} extra={{ "Your website": draft.website }}
+      {can && <AiAssist keepAs={keepAs} field="workspace.description" target="description" siblings={{ industry: "Industry", audience: "Primary audience" }} extra={{ "Your website": draft.website }}
         label={site ? "Draft from your website" : "Draft with AI"} busyLabel={site ? "Reading your website…" : undefined} />}
       <div className="flex flex-wrap gap-3">
         <label className={`${LABEL} flex-1 basis-52`}>
@@ -652,21 +653,14 @@ function Facts({ list, draft, setDraft, can }: { list: ListKey; draft: BrandDraf
 
 type Look = { busy: boolean; line: string | null; ok: boolean; facts: SiteFact[]; added: number };
 const NO_LOOK: Look = { busy: false, line: null, ok: true, facts: [], added: 0 };
-type SetLook = (next: Look | ((was: Look) => Look)) => void;
+type SetLook = SetHeld<Look>;
 
-// ⚠ Outside the component: a save draws the page anew, and the search somebody started just before or during it lost its answer.
-const looks = new Map<string, Look>();
-const watchers = new Set<() => void>();
-function setLookOf(workspace: string, next: Look | ((was: Look) => Look)) {
-  looks.set(workspace, typeof next === "function" ? next(looks.get(workspace) ?? NO_LOOK) : next);
-  for (const w of watchers) w();
-}
-const watchLooks = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+// ⚠ Held outside the component: a save draws the page anew, and the search somebody started just before or during it lost its answer.
 function useLook(workspace: string): [Look, SetLook] {
-  const look = useSyncExternalStore(watchLooks, () => looks.get(workspace) ?? NO_LOOK, () => NO_LOOK);
+  const [look, setLook] = useHeld(`look:${workspace}`, NO_LOOK);
   // "2 added, press Save changes" belongs to the page it was said on.
-  useEffect(() => setLookOf(workspace, (l) => (l.added ? { ...l, added: 0 } : l)), [workspace]);
-  return [look, useCallback((next) => setLookOf(workspace, next), [workspace])];
+  useEffect(() => setLook((l) => (l.added ? { ...l, added: 0 } : l)), [setLook]);
+  return [look, setLook];
 }
 
 /** Reads the website on a press and offers the figures on it in the site's own words. Each one is added by a person, then saved with the rest. */

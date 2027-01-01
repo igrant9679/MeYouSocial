@@ -3,6 +3,11 @@
 import { useState, useRef } from "react";
 import { Sparkles, Check, X, Loader2 } from "lucide-react";
 import { draftFieldAction } from "@/app/actions/assist";
+import type { AssistResult } from "@/lib/assist/draft";
+import { useHeld } from "@/lib/use-held";
+
+type Proposal = { busy: boolean; draft: string | null; mock: boolean; thin: boolean; adds: string[]; from: string | null; error: string | null };
+const NOTHING: Proposal = { busy: false, draft: null, mock: false, thin: false, adds: [], from: null, error: null };
 
 /**
  * AI assistance for one description field.
@@ -30,6 +35,7 @@ export function AiAssist({
   label = "Draft with AI",
   busyLabel = "Drafting…",
   className = "",
+  keepAs,
 }: {
   /** Key from ASSIST_FIELDS. */
   field: string;
@@ -49,14 +55,11 @@ export function AiAssist({
   /** What the button says while it works, for a draft that takes longer. */
   busyLabel?: string;
   className?: string;
+  /** For a draft that takes a while: it is asked through a route, so that Save doesn't wait for it, and stays under this name when its
+   *  part of the page is folded up or drawn anew. Name the workspace in it. */
+  keepAs?: string;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [isMock, setIsMock] = useState(false);
-  const [isThin, setIsThin] = useState(false);
-  const [adds, setAdds] = useState<string[]>([]);
-  const [from, setFrom] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [{ busy, draft, mock: isMock, thin: isThin, adds, from, error }, setProposal] = useHeld<Proposal>(keepAs && `draft:${keepAs}:${field}`, NOTHING);
   const [guidance, setGuidance] = useState("");
   const anchorRef = useRef<HTMLButtonElement>(null);
 
@@ -67,9 +70,8 @@ export function AiAssist({
   }
 
   async function run() {
-    setBusy(true);
-    setError(null);
-    setDraft(null);
+    if (busy) return;
+    setProposal({ ...NOTHING, busy: true });
     try {
       const form = anchorRef.current?.closest("form");
       const collected: Record<string, string> = { ...(extra ?? {}) };
@@ -78,22 +80,17 @@ export function AiAssist({
         if (el?.value?.trim()) collected[labelText] = el.value;
       }
 
-      const res = await draftFieldAction({
+      const input = {
         field,
         current: fieldEl()?.value ?? "",
         channelId,
         siblings: collected,
         guidance: guidance.trim() || undefined,
-      });
-      if (res.ok) {
-        setDraft(res.text);
-        setIsMock(res.mock);
-        setIsThin(res.thin);
-        setAdds(res.adds);
-        setFrom(res.from);
-      } else {
-        setError(res.error);
-      }
+      };
+      const res: AssistResult = keepAs
+        ? await (await fetch("/api/assist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) })).json()
+        : await draftFieldAction(input);
+      setProposal(res.ok ? { ...NOTHING, draft: res.text, mock: res.mock, thin: res.thin, adds: res.adds, from: res.from } : { ...NOTHING, error: res.error });
     } catch (e) {
       // A "Failed to find Server Action … from an older or newer deployment"
       // error means this PAGE is stale — it was loaded before a deploy and its
@@ -101,12 +98,10 @@ export function AiAssist({
       // and no retry fixes it; a reload does. Detect it and say so.
       const msg = e instanceof Error ? e.message : "";
       if (/server action|older or newer deployment/i.test(msg)) {
-        setError("This page is out of date after an update — reload it, then try again.");
+        setProposal({ ...NOTHING, error: "This page is out of date after an update — reload it, then try again." });
       } else {
-        setError("Couldn't reach the model. Try again.");
+        setProposal({ ...NOTHING, error: "Couldn't reach the model. Try again." });
       }
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -126,7 +121,7 @@ export function AiAssist({
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.focus();
     }
-    setDraft(null);
+    setProposal(NOTHING);
   }
 
   return (
@@ -210,7 +205,7 @@ export function AiAssist({
             <button type="button" onClick={accept} className="btn primary sm">
               <Check className="w-3.5 h-3.5" /> Use it
             </button>
-            <button type="button" onClick={() => setDraft(null)} className="btn sm">
+            <button type="button" onClick={() => setProposal(NOTHING)} className="btn sm">
               <X className="w-3.5 h-3.5" /> Discard
             </button>
             <button type="button" onClick={run} disabled={busy} className="btn sm">

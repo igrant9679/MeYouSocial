@@ -3,10 +3,11 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) { con
 process.env.AUTH_SECRET ||= "eval-only-secret";
 
 const read: string[] = [];
-let ai = 0, down = false, many = false;
+let ai = 0, down = false, many = false, draft = "";
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const u = String(input instanceof Request ? input.url : input);
   if (/anthropic|googleapis/.test(u)) ai++;
+  if (u.startsWith("https://api.anthropic.com/") && draft) return Response.json({ id: "m", type: "message", role: "assistant", model: "x", stop_reason: "end_turn", usage: { input_tokens: 5, output_tokens: 5 }, content: [{ type: "text", text: draft }] });
   if (down) return new Response("down", { status: 503 });
   if (u === "https://example.org/") return new Response(null, { status: 301, headers: { location: "https://www.example.com/" } });
   if (many && u.endsWith("/sitemap.xml")) return new Response(`<sitemapindex>${[...Array.from({ length: 8 }, (_, i) => `post-sitemap${i + 1}`), "page-sitemap"].map((f) => `<sitemap><loc>https://www.example.com/${f}.xml</loc></sitemap>`).join("")}</sitemapindex>`, { headers: { "content-type": "application/xml" } });
@@ -26,6 +27,7 @@ const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/li
 const { findSiteFacts } = await import("../src/lib/site-facts-run");
 const { siteSays } = await import("../src/lib/site-says");
 const { ownSite, ownSites } = await import("../src/lib/find-answers-run");
+const { draftField } = await import("../src/lib/assist/draft");
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
 const ws = await db.workspace.create({ data: { name: "Example Inc." } });
@@ -68,6 +70,18 @@ try {
   check("the typed address comes first, and the connected one is the company's too", (await ownSites(ws.id)).join() === "https://old.example.net/,https://www.example.com/", await ownSites(ws.id));
   check("⚠ an address emptied in the box no longer counts", (await ownSite(ws.id, "")) === "https://www.example.com/");
   check("a page of links isn't the website while another is known", (await ownSite(ws.id, "linktr.ee/example")) === "https://www.example.com/");
+  await setWorkspaceSetting(ws.id, "api_key:anthropic", "sk-ant-test-0000000000000000000000000000");
+  invalidateSettingsCache();
+  draft = "Example has paid out more than $569 million in awards. It serves 4,812 cities every year.";
+  const field = (site: string) => draftField(ws, { field: "workspace.description", siblings: { "Your website": site } });
+  const d = await field("www.example.com");
+  check("⚠ what the website states was given; what it doesn't is named", d.ok && d.adds.length === 1 && d.adds[0].includes("4,812") && /^Written from 3 pages of example\.com\./.test(d.from ?? ""), d);
+  const before = ai;
+  const wrong = await field("acme");
+  check("⚠ something that is no address: said, and nothing is asked", !wrong.ok && /isn't a web address/.test(wrong.error) && ai === before, wrong);
+  await db.orgProfile.create({ data: { workspaceId: ws.id, industry: "Baking" } });
+  const blind = await field("blocked.example.net");
+  check("⚠ a site that can't be read: the draft says it wasn't written from it", blind.ok && /^None of the pages of blocked\.example\.net could be read/.test(blind.from ?? ""), blind);
   down = true;
   const off = await findSiteFacts(ws.id, ws.name, null);
   check("a site that can't be read: said", !off.ok && /could be read/.test(off.line) && !off.facts.length, off);
