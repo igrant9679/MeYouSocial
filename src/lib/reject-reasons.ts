@@ -1,19 +1,8 @@
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/db/json";
+import { REJECT_REASONS, isRejectReason, type RejectReason } from "@/lib/idea-words";
 
-/**
- * Why an idea was rejected (E-IDE-18): one click after rejecting, kept on the
- * idea, and fed back into discovery so the same KIND of idea isn't proposed
- * again — "the team rejected these" with the reason beside each title.
- */
-export const REJECT_REASONS = {
-  off_brand: "Off-brand",
-  duplicate: "Already covered",
-  too_broad: "Too broad",
-  wrong_audience: "Wrong audience",
-} as const;
-export type RejectReason = keyof typeof REJECT_REASONS;
-export const isRejectReason = (v: unknown): v is RejectReason => typeof v === "string" && Object.prototype.hasOwnProperty.call(REJECT_REASONS, v);
+export { REJECT_REASONS, isRejectReason, type RejectReason };
 
 /** The discovery prompt's line about rejected ideas, newest first — or null when there are none. */
 export function rejectedLine(rows: Array<{ title: string; rejectReason: string | null }>): string | null {

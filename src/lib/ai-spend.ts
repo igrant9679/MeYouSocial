@@ -31,6 +31,7 @@ export const PURPOSE_LABEL: Record<string, string> = {
   assist: "Draft buttons on fields",
   "ideas.discover": "Discovering ideas",
   "ideas.remix": "Reworded idea titles",
+  "ideas.sort": "Suggesting a yes or no for waiting ideas",
   "article.outline": "Article outlines",
   "article.draft": "Article drafts",
   "article.variants": "Social angles from articles",

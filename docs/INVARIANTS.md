@@ -7369,3 +7369,20 @@ worth. The usual trap is an Anthropic account without credit: the key is real an
 - The box (`AddAiKey.tsx`) shows only to a workspace that needs a key of its own, or will, and has none that writes. `whoseKey` goes by how a key
   starts; null is "can't tell", never "not a key", since Google's forms aren't fixed. No prices in the guides: they change.
 - The first-day step ticks for a key that can write: one without credit, or turned away, leaves it open with the reason (`keyTrouble`).
+
+## All the waiting ideas are sorted in one look (2027-01-01)
+
+33 ideas had waited for a yes or no since September: each needed its own look and its own press. `/ideas/review/all` shows
+them all with a suggestion and a reason. `lib/idea-sort.ts` (pure), `lib/idea-sort-run.ts`, `lib/idea-decide.ts`, `lib/idea-words.ts`.
+
+- **It suggests; a person decides.** Reading writes only the `ideas:sorted` row. Opening the page asks no AI. Never let a sweep,
+  Elsie or `/api/mcp` press the button.
+- **Only a plain ground makes a no** (the four reject reasons, or "past"). A no without one, or a "same as" that names nothing,
+  is the person's call. Of two alike, never both out and never both suggested (`readSort`).
+- **A title with a blank in it** ("How [Industry Leader] does it", `hasBlank`) or a claim nobody has a source for is never
+  suggested, and discovery, onboarding and remixed titles keep none with a blank.
+- **An entry belongs to the title that was read**: an idea worded anew is read again (`lineUp`).
+- **What a person left stays left** (`startsAs`): a suggestion they passed over must not stand ready to be approved next time.
+- A press moves only ideas still waiting (`moveIdeas(…, waitingOnly)`), and says how many were decided meanwhile. The ground
+  shown goes into `rejectReason`, which steers discovery. Taking it back is the presser's own, for a day, and skips what was made.
+- `moveIdeas` is the one place where many ideas are approved or rejected, for the board's bar too.

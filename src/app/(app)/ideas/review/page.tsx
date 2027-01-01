@@ -10,6 +10,7 @@ import { IdeaReviewKeys } from "@/components/IdeaReviewKeys";
 import { IDEA_TIPS } from "@/lib/help-tips";
 import { loadIdeasBoard, cardTitle, isIdeaFormat, STATES, type BoardCard } from "@/lib/ideas-board";
 import { duplicatesAmong, openWorkIndex, KIND_LABEL, type Match } from "@/lib/idea-duplicates";
+import { SORT_FROM } from "@/lib/idea-sort";
 import { ideasSay, rowOf } from "@/lib/idea-claims-run";
 import { parseEvidence } from "@/lib/idea-evidence";
 import { sourceLabel } from "@/lib/reach";
@@ -24,7 +25,7 @@ import { updateIdeaStatusAction, writeIdeaToCanvasAction } from "@/app/actions/i
 import { setRejectReasonAction, undoRejectAction } from "@/app/actions/idea-reject";
 import { mergeDuplicateIdeaAction } from "@/app/actions/idea-merge";
 import {
-  currentKey, isReviewKey, nextWaiting, parseSkip, queueWindow, reviewHref, reviewKey, withoutSkip, withSkip, QUEUE_SHOW,
+  currentKey, isReviewKey, nextWaiting, parseSkip, queueWindow, reviewHref, reviewKey, withoutSkip, withSkip, QUEUE_SHOW, SORT_PATH,
 } from "@/lib/ideas-review";
 
 // Ideas review (2026-12-05, the owner's "Ideas review" after the mock-up): the
@@ -131,6 +132,9 @@ export default async function IdeasReview({ searchParams }: { searchParams: Prom
               ? <Link href={href({ at: keys[idx + 1] })} className="btn sm" data-review-key="j">Next</Link>
               : <span className="btn sm opacity-40" aria-disabled="true">Next</span>}
           </span>
+        )}
+        {editor && keys.length >= SORT_FROM && (
+          <Link href={SORT_PATH} className="btn sm" title="Publisher suggests a yes or a no for each waiting idea; you decide them together" data-sort-all>Sort them all at once</Link>
         )}
         <span className="flex-1" />
         {card && (

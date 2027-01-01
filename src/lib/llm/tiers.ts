@@ -63,6 +63,7 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   // Standard
   assistant: "standard",
   "ideas.discover": "standard",
+  "ideas.sort": "standard",
   "article.outline": "standard",
   "article.variants": "standard",
   "article.findings": "standard",

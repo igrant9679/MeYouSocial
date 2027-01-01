@@ -70,6 +70,7 @@ export const FOR_READERS: Record<string, boolean> = {
   templates: false,
   onboarding: false,
   // A channel's own language.
+  "ideas.sort": false, // its reasons are for the team, on an English page
   "ideas.remix": false,
   thumbnails: false,
   voice: false,

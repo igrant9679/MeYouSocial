@@ -1,4 +1,5 @@
 import { inventedIn } from "@/lib/draft-claims";
+import { hasBlank } from "@/lib/idea-words";
 import { jobs } from "@/lib/jobs";
 import { keptReply } from "@/lib/jobs/kept-reply";
 import { db } from "@/lib/db";
@@ -427,7 +428,7 @@ export function registerOnboardingJobs() {
         }))
         .filter((x) => x.title)
         // A title that states a figure nobody gave would become the script's.
-        .filter((x) => !inventedIn(x.title, given).length)
+        .filter((x) => !hasBlank(x.title) && !inventedIn(x.title, given).length)
         .map((x) => (x.strategy && inventedIn(x.strategy, given).length ? { ...x, strategy: null } : x))
         .slice(0, 10);
       if (!lines.length) throw new Error("the model's answer held no ideas in the JSON asked for, or only ones that state a figure nobody gave it");

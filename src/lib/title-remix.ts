@@ -2,6 +2,7 @@ import { llm } from "@/lib/llm";
 import { placeholderProblem } from "@/lib/studio-ai";
 import { cleanTitle } from "@/lib/list-marker";
 import { inventedIn } from "@/lib/draft-claims";
+import { hasBlank } from "@/lib/idea-words";
 
 /**
  * Titles that keep a competitor's hook but change the subject (E-IDE-21).
@@ -39,6 +40,6 @@ export async function remixTitles(input: { title: string; subject: string; works
   const problem = await placeholderProblem(res, "No titles were suggested.", input.workspaceId);
   if (problem) return { error: problem };
   // The other channel's own figure isn't ours to state; only what the Topic itself says may stay.
-  const titles = parseRemixes(res.content, input.title).filter((t) => !inventedIn(t, input.subject).length);
+  const titles = parseRemixes(res.content, input.title).filter((t) => !hasBlank(t) && !inventedIn(t, input.subject).length);
   return titles.length ? { titles } : { error: "The AI's answer had no usable titles: none, or only ones that state a figure nobody gave it. Write your own, or try again." };
 }

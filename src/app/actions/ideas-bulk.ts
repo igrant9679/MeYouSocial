@@ -6,23 +6,15 @@ import { requireRole } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/governance";
 import { ownTopicId } from "@/lib/topics";
+import { moveIdeas, RULES } from "@/lib/idea-decide";
 import { isIdeaFormat, type IdeaFormat } from "@/lib/ideas-board";
 
 // E-IDE-01: one round trip for many cards. Weekly triage of forty ideas was
-// forty page loads. Each table keeps its own rules — the open states its card's
-// buttons allow — so a bulk press can't do what no single button could (approve
-// a drafted idea into a second article, reject a video that has a script).
+// forty page loads. Which states a press may move from is lib/idea-decide.ts.
 
 const MAX = 200;
 const OPS = ["approve", "reject", "topic", "delete"] as const;
 type Op = (typeof OPS)[number];
-
-// Which statuses each op may move FROM, per table, and what it writes.
-const RULES: Record<IdeaFormat, { approve: { from: string[]; to: string }; reject: { from: string[]; to: string }; open: string[] }> = {
-  article: { approve: { from: ["discovered", "rejected"], to: "approved" }, reject: { from: ["discovered", "approved"], to: "rejected" }, open: ["discovered", "approved", "rejected"] },
-  video: { approve: { from: ["new", "archived"], to: "approved" }, reject: { from: ["new", "approved"], to: "archived" }, open: ["new", "approved", "archived"] },
-  social: { approve: { from: ["discovered", "rejected"], to: "approved" }, reject: { from: ["discovered", "approved"], to: "rejected" }, open: ["discovered", "approved", "rejected"] },
-};
 
 /** Back to the board view the person was on (its filters kept), with a message. Held to /ideas. */
 function backWith(back: string, kind: "ok" | "err", msg: string): never {
@@ -101,47 +93,9 @@ export async function bulkIdeasAction(formData: FormData) {
     backWith(back, "ok", `${plural(n, "idea")} deleted.${kept ? ` ${plural(kept, "idea was", "ideas were")} already made and kept.` : ""}`);
   }
 
-  // Approve or reject: only rows in a state the op may move from, claimed in
-  // the same conditional update, each recorded like its card's button.
   const which = op as "approve" | "reject";
-  let changed = 0;
-
-  if (sel.article.length) {
-    const { from, to } = RULES.article[which];
-    const rows = await db.blogIdea.findMany({ where: { id: { in: sel.article }, workspaceId: ws, status: { in: from } }, select: { id: true, status: true, title: true } });
-    if (rows.length) {
-      changed += (await db.blogIdea.updateMany({ where: { id: { in: rows.map((r) => r.id) }, workspaceId: ws, status: { in: from } }, data: { status: to } })).count;
-      for (const r of rows) {
-        await writeAudit({ workspaceId: ws, actorId: user.id, action: to === "approved" ? "ideas.approved" : "ideas.rejected", entityType: "blog_idea", entityId: r.id, meta: { from: r.status, title: r.title, bulk: true } });
-      }
-    }
-  }
-
-  if (sel.video.length) {
-    const { from, to } = RULES.video[which];
-    const rows = await db.idea.findMany({ where: { id: { in: sel.video }, channel: { workspaceId: ws }, status: { in: from } }, select: { id: true, status: true, title: true, channelId: true } });
-    if (rows.length) {
-      changed += (await db.idea.updateMany({ where: { id: { in: rows.map((r) => r.id) }, status: { in: from } }, data: { status: to } })).count;
-      for (const r of rows) {
-        await writeAudit({ workspaceId: ws, actorId: user.id, action: to === "approved" ? "ideas.approved" : "ideas.rejected", entityType: "video_idea", entityId: r.id, meta: { from: r.status, to, title: r.title, bulk: true } });
-      }
-      for (const channelId of new Set(rows.map((r) => r.channelId))) revalidatePath(`/channels/${channelId}`);
-    }
-  }
-
-  if (sel.social.length) {
-    const { from, to } = RULES.social[which];
-    const rows = await db.socialIdea.findMany({ where: { id: { in: sel.social }, workspaceId: ws, status: { in: from } }, select: { id: true, status: true } });
-    if (rows.length) {
-      changed += (await db.socialIdea.updateMany({
-        where: { id: { in: rows.map((r) => r.id) }, workspaceId: ws, status: { in: from } },
-        data: { status: to, ...(to === "approved" ? { approvedAt: new Date() } : {}) },
-      })).count;
-      for (const r of rows) {
-        await writeAudit({ workspaceId: ws, actorId: user.id, action: to === "approved" ? "social.idea_approved" : "social.idea_rejected", entityType: "social_idea", entityId: r.id, meta: { from: r.status, bulk: true } });
-      }
-    }
-  }
+  const { changed, channels } = await moveIdeas(ws, user.id, which, sel);
+  for (const id of channels) revalidatePath(`/channels/${id}`);
 
   revalidatePath("/ideas", "layout");
   revalidatePath("/blog");

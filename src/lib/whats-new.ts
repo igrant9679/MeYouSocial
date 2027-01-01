@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-sort-ideas",
+    date: "2027-01-01",
+    title: "Decide all your waiting ideas in one go",
+    body: "On Ideas → Review, press Sort them all at once. Publisher suggests a yes or a no for every waiting idea, with the reason. Change what you see differently, then press once. Nothing is decided before that, and you can take the press back for a day.",
+    href: "/ideas/review/all",
+    cta: "Sort the ideas",
+    on: ["/ideas/review"],
+  },
+  {
     id: "2027-01-01-key-tried",
     date: "2027-01-01",
     title: "Publisher tries your AI key when you save it",

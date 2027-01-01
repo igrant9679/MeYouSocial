@@ -11,6 +11,8 @@
  */
 
 export const REVIEW_PATH = "/ideas/review";
+/** All the waiting ideas with a suggested yes or no (lib/idea-sort.ts). */
+export const SORT_PATH = "/ideas/review/all";
 /** The board's filters the review keeps; a link built on the screen carries all of these. */
 export const REVIEW_KEPT = ["format", "channel", "topic", "q"] as const;
 /** "Not yet" lives in the address, so it is bounded: the newest this many are remembered. */

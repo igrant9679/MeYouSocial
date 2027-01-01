@@ -1,5 +1,6 @@
 import { hasRow } from "@/lib/citations-extract";
 import { inventedIn, titleSubject } from "@/lib/draft-claims";
+import { hasBlank } from "@/lib/idea-words";
 import { sentencesOf } from "@/lib/sentences";
 
 /**
@@ -40,9 +41,9 @@ export const saysAny = (s: IdeaSays | undefined): s is IdeaSays => !!s && (s.tit
 export const whyWithout = (why: string | null, said: string[]): string | null =>
   (why ? lines(why).map((l) => l.filter((s) => !said.includes(s)).join(" ")).filter(Boolean).join("\n") : "") || null;
 
-/** A freshly proposed idea as it is stored: null when its title rests on something made up, and never with a "why" that does. */
+/** A freshly proposed idea as it is stored: null when its title rests on something made up or has a blank in it, and never with a "why" that does. */
 export function keptIdea<T extends { title: string; why: string | null }>(i: T, given: string): T | null {
-  if (inventedIn(titleSubject(i.title), given).length) return null;
+  if (hasBlank(i.title) || inventedIn(titleSubject(i.title), given).length) return null;
   return i.why && inventedIn(i.why, given).length ? { ...i, why: whyWithout(i.why, lines(i.why).flat().filter((s) => inventedIn(s, given).length > 0)) } : i;
 }
 
