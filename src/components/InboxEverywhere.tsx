@@ -58,7 +58,7 @@ export function InboxEverywhere({ all, here, now }: { all: Everywhere<ReadSpace>
                         </span>
                         <span className="text-sm font-semibold leading-snug break-words">{itemTitle(i)}</span>
                       </span>
-                      <span className="text-xs text-[var(--mute)] shrink-0 whitespace-nowrap" title="How long it has waited">{waited(i.since, now)}</span>
+                      <span className="text-xs text-[var(--mute)] shrink-0 whitespace-nowrap" title={i.kind === "article" || i.kind === "website" ? "When the article last changed" : "How long it has waited"}>{waited(i, now)}</span>
                       <ArrowRight className="w-4 h-4 shrink-0 text-[var(--mute)]" aria-hidden />
                     </Open>
                   </li>

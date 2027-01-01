@@ -38,7 +38,9 @@ check("nothing in the ones that could be read never claims all of them", !/any o
 check("five rows, then how many more", SPACE_ROWS === 5 && behindRows(space("A", items(1, 2, 3, 4, 5, 6, 7))) === 2);
 check("…including what the Inbox's own lists left out", behindRows(space("A", items(1, 2, 3, 4, 5, 6, 7), { waiting: 12 })) === 7 && behindRows(space("A", items(1), { waiting: 4 })) === 3);
 check("no more, no line", behindRows(space("A", items(1, 2))) === 0);
-check("how long it waited", waited(now - 3_600_000, now) === "since today" && waited(now - DAY, now) === "1 day" && waited(now - 12.5 * DAY, now) === "12 days" && waited(now + DAY, now) === "since today");
+const at = (kind: "post" | "article" | "website", ms: number) => waited({ kind, since: now - ms }, now);
+check("how long it waited", at("post", 3_600_000) === "since today" && at("post", DAY) === "1 day" && at("post", 12.5 * DAY) === "12 days" && at("post", -DAY) === "since today");
+check("an article's date is its last change, and is called that", at("website", 3_600_000) === "changed today" && at("article", DAY) === "changed 1 day ago" && at("website", 116 * DAY) === "changed 116 days ago");
 check("each reason for a shut one reads after its name", Object.values(SHUT_SAYS).every((s) => /^[a-z]/.test(s) && s.endsWith(".")));
 check("the tab has an address, and an action may come back to it", inboxHref({ view: "all" }) === "/inbox?view=all" && inboxReturn("/inbox?view=all") === "/inbox?view=all");
 

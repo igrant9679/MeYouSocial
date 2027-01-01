@@ -53,10 +53,15 @@ export function everywhereLine(e: Everywhere): string {
 export const behindRows = (s: Space): number => Math.max(0, s.waiting - Math.min(s.items.length, SPACE_ROWS));
 
 const DAY = 86_400_000;
-/** How long something has waited, in whole days. */
-export function waited(since: number, now: number): string {
-  const days = Math.floor(Math.max(0, now - since) / DAY);
-  return days === 0 ? "since today" : days === 1 ? "1 day" : `${days} days`;
+/**
+ * How long something has waited, in whole days. ⚠ An article's date is its last change (`buildQueue`), so an article
+ * edited today after months of waiting must not read "since today": for those the words say what is known.
+ */
+export function waited(item: Pick<QueueItem, "kind" | "since">, now: number): string {
+  const days = Math.floor(Math.max(0, now - item.since) / DAY);
+  const n = days === 1 ? "1 day" : `${days} days`;
+  if (item.kind === "article" || item.kind === "website") return days === 0 ? "changed today" : `changed ${n} ago`;
+  return days === 0 ? "since today" : n;
 }
 
 export const SHUT_SAYS: Record<Shut, string> = {

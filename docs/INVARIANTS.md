@@ -7202,6 +7202,7 @@ lists it: `lib/inbox-everywhere.ts` (pure, `npm run eval:inbox-everywhere`), `li
 - ⚠ It counts nothing of its own: the rows are each workspace's `buildQueue`, lane `you`, and its number is `waitingOnYou`, with the person's role there and what they set aside there.
 - ⚠ It stands behind the same doors as `requireMembership`: a workspace on hold, or one that asks two-factor of an admin who hasn't set it up, is named with the reason and **not read**. A new door there is a door in `readSpace` too.
 - A workspace that couldn't be read is said (`unread`), and the sentence on top then never claims "any of your workspaces".
+- ⚠ An article is dated by its last change, so its row says "changed today", never "since today": five finished articles edited that day looked as if they had just arrived.
 - It decides nothing. A row switches (`openInboxInWorkspaceAction`, membership checked) and opens the item in that workspace's own Inbox.
 - The red "N elsewhere" beside the workspace menu opens it, and an Inbox with nothing left to open says how much waits elsewhere.
 - ⚠ The workspace menu is keyed by the active workspace: it keeps its own value, and after a switch made from a page it still named the old one.
