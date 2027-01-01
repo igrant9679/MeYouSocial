@@ -12,6 +12,7 @@ import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
 import { LookForAnswers } from "@/components/LookForAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
+import { leftOutOf } from "@/lib/find-answers";
 import { lastSent, notSaved, parseQuestions, readSuggested, type Asked } from "@/lib/ask-expert";
 
 /**
@@ -162,6 +163,7 @@ export function FindingCards({
             const style = KIND_STYLE[f.kind] ?? KIND_STYLE.mechanical;
             const questions = parseQuestions(f.questions);
             const sent = readSuggested(f.suggested, questions.length);
+            const leftOut = f.kind === "knowledge" && f.status === "answered" && f.proposal ? leftOutOf(f.proposal, ask.title, questions.map((q) => q.q), savedAnswers(f.answers)) : [];
             return (
               <li key={f.id} className="rounded-xl border border-[var(--line)] p-3">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -203,6 +205,11 @@ export function FindingCards({
                     ) : (
                       <p className="text-xs mt-1" style={{ color: "var(--amber-on)" }}>{f.reason ?? "Answers saved."}</p>
                     )}
+                    {leftOut.length > 0 && (
+                      <p className="text-xs mt-1 mb-0 break-words" style={{ color: "var(--amber-on)" }} data-left-out>
+                        {`This passage doesn't seem to use: ${leftOut.map((a) => `“${a.length > 160 ? `${a.slice(0, 160).trimEnd()}…` : a}”`).join(" · ")} ${leftOut.length === 1 ? "It is" : "They are"} kept in the Experts profile.${canEdit ? " Write the passage again, or add it to the text yourself." : ""}`}
+                      </p>
+                    )}
                     <NotSaved f={f} />
                     <Mismatched f={f} />
                     {canEdit && (
@@ -216,6 +223,12 @@ export function FindingCards({
                           <form action={weaveFindingAction}>
                             <input type="hidden" name="id" value={f.id} />
                             <SubmitButton className="btn sm" pendingText="Writing…">Weave again</SubmitButton>
+                          </form>
+                        )}
+                        {leftOut.length > 0 && (
+                          <form action={weaveFindingAction}>
+                            <input type="hidden" name="id" value={f.id} />
+                            <SubmitButton className="btn sm" pendingText="Writing…">Write it again</SubmitButton>
                           </form>
                         )}
                         <span className="flex-1" />

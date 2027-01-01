@@ -456,6 +456,7 @@ export async function weaveFindingCore(workspaceId: string, findingId: string): 
       "Use ONLY facts in the answers; no numbers, names, tools or outcomes that are not in them. " +
       "An answer marked as a colleague's is that person's experience, not the author's: tell it as the team's or a colleague's, never as the author's own \"I\". " +
       "An answer marked as from the company's own page is a fact the company states, not anyone's experience: say it plainly, in your own words. " +
+      "Use something from every answer; leave one out only when it says nothing a reader can use. " +
       'Respond ONLY with JSON: {"proposal": string, "anchor": string} — anchor is the exact text of the existing h2 the passage belongs after, or "" for the end.',
     messages: [{
       role: "user",

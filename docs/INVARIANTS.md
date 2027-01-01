@@ -6631,6 +6631,8 @@ is the pure half (`npm run eval:ask-expert`), `lib/ask-expert-data.ts` the rest 
 - ⚠ A link asks only what was open when it was made (`wasAsked`). While it is open the panel to turn it off stays, with no question left too.
 - ⚠ `BlogFinding.answers` has one place per question, "" for a blank: the passage is written from question i and answer i. A colleague's words
   are marked as theirs in that prompt and in the expert's block, never told as the author's "I".
+- ⚠ A passage that leaves an answer out says so (`leftOutOf`, `lib/find-answers.ts`; the card's "Write it again"): the model dropped a person's own third answer without a
+  word. Judged by the answer's own words only: what the title, the question or another answer says too proves nothing, and "Yes." isn't judged.
 - ⚠ **A** in the Inbox asks first when boxes hold someone else's words (`data-inbox-confirm`).
 - The link counts as opened when the page runs in a browser (`openedLinkAction`): a chat's preview fetches it and isn't a person.
 - ⚠ A card's Dismiss is never inside its answer form (`FindingCards.tsx`): a nested form is dropped, and Dismiss then sent the answers.

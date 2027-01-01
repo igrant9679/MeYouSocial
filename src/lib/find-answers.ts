@@ -94,6 +94,19 @@ export function wordsShared(questions: string, text: string): number {
   return wordsOf(questions).filter((w) => has.has(w)).length;
 }
 
+/**
+ * The saved answers a passage seems to leave out: none of the words that are that answer's own stand in it. What the question, the article's title or
+ * another answer says too proves nothing, and an answer with no words of its own ("Yes.") isn't judged.
+ */
+export function leftOutOf(passage: string, title: string, questions: string[], answers: string[]): string[] {
+  const has = wordSet(passage.replace(/<[^>]+>/g, " "));
+  return answers.filter((a, i) => {
+    const known = wordSet([title, questions[i] ?? "", ...answers.filter((_, n) => n !== i)].join(" "));
+    const own = wordsOf(a ?? "").filter((w) => !known.has(w));
+    return own.length > 0 && !own.some((w) => has.has(w));
+  });
+}
+
 /** How a page is named over a box: its site and path, as a person would say it. */
 export function pageLabel(url: string): string {
   try {
