@@ -47,6 +47,8 @@ export const LIMITS = {
   // Opening /connect makes this server read the app's own document: not endlessly, for one person.
   // Turning alerts on for a device and sending it a test (2026-12-30).
   alertsPerUser: { limit: 20, windowSec: 600 },
+  /** An example post is written by the AI, up to four calls each, and kept nowhere. */
+  examplesPerUser: { limit: 20, windowSec: 3600 },
   appAsksPerUser: { limit: 60, windowSec: 600 },
 } as const;
 export type LimitName = keyof typeof LIMITS;

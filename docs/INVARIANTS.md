@@ -7521,7 +7521,7 @@ Inbox, under Improve it and on `/q/<token>`. The pieces and the lines back are `
 ## The engine's posts lead somewhere (2027-01-01)
 
 A post the engine wrote from a Topic had no link, so somebody who liked it had nowhere to go. `lib/social/lead-to.ts` (pure)
-and `lead-to-data.ts`; the setting is `social:lead_to`, set on Settings → Automation, **Where posts lead**.
+and `lead-to-data.ts`; the setting is `social:lead_to`, set on Settings → Automation → Automatic posts, **Where posts lead**.
 
 - **Off until an admin turns it on.** It changes what goes out in public. Never give it a default page.
 - **The person names the pages.** "Suggest pages" matches words of a Topic's name with the site's own pages, fills only EMPTY
@@ -7552,7 +7552,7 @@ long output. A new pure check joins by itself. Never add a way around it; the `-
 
 Given the company's own description as its facts, the writer ended nearly every post on the product: eight of ten in a month on a real
 workspace. `lib/social/about-us.ts` (pure), `about-us-data.ts`; the setting is `social:about_us` (`{every: 0|2|3, also: [names]}`), on
-Settings → Automation, **How often posts are about you**.
+Settings → Automation → Automatic posts, **How often posts are about you**.
 
 - **Off until an admin chooses.** It changes what goes out in public. Saving "As it comes" is a decision too: the row stays.
 - **About us = named in the words** (`aboutUs`: `isNamed` over `bare`), never a model's opinion: the company, the products on Brand, the names of
@@ -7567,7 +7567,7 @@ Settings → Automation, **How often posts are about you**.
 ## A fuller text where there is room (2027-01-01)
 
 The engine's text has to fit X, so every network got 240 characters. `lib/social/fuller.ts` (pure) and `fuller-run.ts`; the setting is
-`social:fuller_on` ("linkedin,facebook,instagram", blank = off), set on Settings → Automation, **Longer posts**.
+`social:fuller_on` ("linkedin,facebook,instagram", blank = off), set on Settings → Automation → Automatic posts, **Longer posts**.
 
 - **Off until an admin ticks a network.** It changes what goes out in public.
 - **It is the leg's own text** (`SocialPostTarget.text`), stored as the post is written, so the preview, Approvals, the editor, the brand check and
@@ -7645,3 +7645,21 @@ Every writer is told never to make up a customer's story, and nothing collected 
 - **Deleting a story deletes its links and its notice too**: both carry the customer's name.
 - **Stop using it changes nothing already written**; the page lists where the words stand (`usedIn`, also an article's notes, which its next draft is written from).
 - Publisher sends the customer nothing. Whoever asked is told when the story comes, while they are an admin, else all admins; the notice closes once it is decided.
+
+## The engine's posts are seen before they are switched on (2027-01-01)
+
+How often posts are about us, where they lead and which networks get a longer text stood on three cards with three Saves, and the first example of any of
+them was a real post. They are one page now, `/setup/automation/posts` (`components/EnginePostsForm.tsx`; `lib/social/post-choices.ts` pure,
+`npm run eval:post-choices`; `lib/social/example-post.ts`, `eval:post-choices-db` on a throwaway DB); Automation shows what is set and links there, and keeps
+the old cards' anchors.
+
+- ⚠ **An example stores nothing**: no post, setting, audit line, job or notice, and its idea isn't claimed. `composePost` (`lib/social/drafting.ts`) is the
+  writer's first half, up to the last check; `writePostFromIdea` stores. Nothing that writes to the database goes into `composePost`: the eval reads its code.
+- ⚠ **It is the engine's own writer, never a copy of it.** What isn't saved is handed down instead (`Trial` → `shareFor`, `leadFor`, `fullerFor`), so a new
+  check or a new choice is in the example by itself. A new choice about the engine's posts goes on this page and through `Trial`.
+- It says what the engine would do with the post: refuse it, keep it on Approvals for a broken rule, or send the short text where the longer one failed.
+- The idea is the one the engine would take next with these choices; none approved → one waiting for a yes → one behind an earlier post, which the new text
+  may then resemble (`insteadOf`).
+- **Fill in suggestions** fills only what nobody chose and saves nothing. **Save writes only what changed**: a stored choice, "as it comes" too, tells
+  "Not in use yet" that somebody decided it. A page that can't be opened refuses the whole save, and everything chosen stays on the page.
+- `lib/social/about-us.ts` reaches server code: a client component gets its choices as a prop.

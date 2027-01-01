@@ -69,7 +69,7 @@ for (const r of unusedHere(none)) {
   const [path, hash] = r.href.split("#");
   const page = new URL(`../src/app/(app)${path.split("?")[0]}/page.tsx`, import.meta.url);
   check(`${r.id}: ${path} exists and a ${r.who} can open it`, existsSync(page) && canFollow(r.href, r.who));
-  const src = hash ? ["BrandEditor.tsx", "DeviceAlerts.tsx"].map((f) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), "utf8")).join("") + readFileSync(page, "utf8") + readFileSync(new URL("../src/lib/brand-summary.ts", import.meta.url), "utf8") : "";
+  const src = hash ? ["BrandEditor.tsx", "DeviceAlerts.tsx", "EnginePostsForm.tsx"].map((f) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), "utf8")).join("") + readFileSync(page, "utf8") + readFileSync(new URL("../src/lib/brand-summary.ts", import.meta.url), "utf8") : "";
   if (hash) check(`${r.id}: #${hash} is on it`, src.includes(`id="${hash}"`) || src.includes(`anchor: "${hash}"`));
 }
 check("a made-up key is refused", !UNUSED_KEY.test("start:first-day") && !UNUSED_KEY.test(unusedKey("x'--")) && !UNUSED_KEY.test(unusedKey("")));

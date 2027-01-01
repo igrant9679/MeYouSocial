@@ -4,24 +4,20 @@ import { groupOfKey } from "@/lib/settings-groups";
 import { HeldNote } from "@/components/HeldNote";
 import { formatZonedMoment, zoneLabel } from "@/lib/zoned-dates";
 import { readHeartbeat, heartbeatNote, isSilent } from "@/lib/engine-heartbeat";
-import { LeadToForm } from "@/components/LeadToForm";
-import { saveFullerAction } from "@/app/actions/fuller";
-import { saveAboutUsAction } from "@/app/actions/about-us";
-import { ABOUT_CHOICES, ABOUT_KEY, aboutLine, readAbout } from "@/lib/social/about-us";
-import { aboutCard } from "@/lib/social/about-us-data";
-import { FULLER_KEY, FULLER_NETWORKS, fullerLine, readFuller } from "@/lib/social/fuller";
-import { LEAD_TO_KEY, X_POST_PRICE, leadLine, reachLine, readLeadTo } from "@/lib/social/lead-to";
+import { ABOUT_KEY, aboutLine, readAbout } from "@/lib/social/about-us";
+import { FULLER_KEY, fullerLine, readFuller } from "@/lib/social/fuller";
+import { LEAD_TO_KEY, leadLine, readLeadTo } from "@/lib/social/lead-to";
+import { CHOICES_PAGE } from "@/lib/social/post-choices";
 import { requestNow } from "@/lib/request-time";
+import { Fragment } from "react";
 import Link from "next/link";
-import { AlignLeft, Bot, Link2, OctagonPause, Play, Search, Sparkles, Users } from "lucide-react";
+import { Bot, OctagonPause, PenLine, Play, Search, Sparkles } from "lucide-react";
 import { requireMembership, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { GOVERNED_FUNCTIONS, FUNCTION_LABELS, MODES, getModes, isPauseSwitchOn } from "@/lib/governance";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Banner } from "@/components/SocialPostCard";
 import { runAutopilotNowAction, setFunctionModeAction, toggleGlobalPauseAction, unscheduleAllSocialAction, saveWeeklyArticleTargetAction, toggleAutoSeoAction, toggleFullAutonomyAction } from "@/app/actions/blog-governance";
-import { PICKABLE } from "@/lib/social/account-shares";
-import { engineTargets } from "@/lib/social/picture-networks";
 import { ARTICLE_SHARE_KEY, AUTO_SHARE_WINDOW_DAYS, SHARE_MODES, parseShareMode, shareModeLabel } from "@/lib/social/article-share-options";
 import { saveSocialWorkflowSettingsAction } from "@/app/actions/social-workflow";
 import { pauseSocialQueueAction, resumeSocialQueueAction } from "@/app/actions/social-queue-pause";
@@ -45,6 +41,8 @@ import { AI_LABEL_NETWORKS, MADE_WITH_AI_KEY, MADE_WITH_AI_MODES, readMadeWithAi
 // reads, on one page. (Was Blog → Automation + the workflow half of Social →
 // Settings; both redirect here.)
 
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const MODE_HELP: Record<(typeof MODES)[number], string> = {
   manual: "Human drives — AI acts only on explicit clicks",
   assisted: "AI runs the work, queues at a human checkpoint",
@@ -55,7 +53,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const { workspace, membership } = await requireMembership();
   const { ok, err, confirmUnschedule } = await searchParams;
   const admin = canAdmin(membership.role);
-  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi, lead, topics, engineAccounts, fuller] = await Promise.all([
+  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi, lead, topics, about, fuller] = await Promise.all([
     getModes(workspace.id),
     isPauseSwitchOn(workspace.id),
     db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: { in: ["autopilot.cycle", "autopilot.manual_run"] } }, orderBy: { createdAt: "desc" } }),
@@ -79,7 +77,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     getSetting(MADE_WITH_AI_KEY, workspace.id).catch(() => "").then(readMadeWithAi),
     getSetting(LEAD_TO_KEY, workspace.id).catch(() => "").then(readLeadTo),
     db.topic.findMany({ where: { workspaceId: workspace.id, status: "active" }, orderBy: [{ priority: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
-    db.zernioAccount.findMany({ where: { workspaceId: workspace.id, status: "connected", ...PICKABLE }, select: { platform: true } }).then((a) => engineTargets(a, true).map((x) => x.platform)),
+    getSetting(ABOUT_KEY, workspace.id).catch(() => "").then(readAbout),
     getSetting(FULLER_KEY, workspace.id).catch(() => "").then(readFuller),
   ]);
   // Roadmap step 3a: the publish day's hours, the unset default spelled out (08:00–17:00 with a day, any time without).
@@ -91,7 +89,6 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const queuePause = await socialQueuePause(workspace.id);
   // What the autonomy switch will change, or put back (E-SET-06).
   const preview = await autonomyPreview(workspace.id);
-  const about = admin ? await aboutCard(workspace.id).catch(() => null) : null;
   const missedCount = queuePause ? (await missedWhilePaused(workspace.id)).length : 0;
   // E-ENG-03 / E-ENG-06: the last check-in, and today's allowance against its limit.
   const { generationsToday, DAILY_AI_BUDGET } = await import("@/lib/blog-autopilot");
@@ -103,7 +100,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     // E-ENG-04: the week's cycles, newest first.
     db.engineCycle.findMany({ where: { workspaceId: workspace.id, at: { gte: new Date(requestNow() - KEEP_DAYS * 86_400_000) } }, orderBy: { at: "desc" }, take: 3000, select: { at: true, skipped: true, budgetReached: true, activity: true, failed: true, report: true } }).catch(() => []),
     // E-SET-05: who last changed each dial here, and from what.
-    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY, LEAD_TO_KEY, FULLER_KEY, ABOUT_KEY]).catch(() => new Map()),
+    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY]).catch(() => new Map()),
     lastModeChanges(workspace.id).catch(() => new Map()),
   ]);
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -112,8 +109,6 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const onOff = (v: string | null) => (v === "true" ? "on" : "off");
   const held = await groupsHeld(workspace.id);
   const note = (key: string, fmt?: (v: string | null) => string) => held.has(groupOfKey(key)!) ? null : <DialNote change={dialChanges.get(key)} timeZone={queue.timeZone} fmt={fmt} />;
-  // The history cuts a long value, and half a list of pages reads as none.
-  const leadWas = (v: string | null) => { if (v?.endsWith("…")) return "other pages"; const l = leadLine(readLeadTo(v), topics.map((t) => t.id)); return l.charAt(0).toLowerCase() + l.slice(1); };
   const nextSweepAt = heartbeat ? nextSweepFrom(new Date(heartbeat.at), intervalMin, requestNow()) : null;
   const nextFreeLabel = queue.free[0] ? formatInZone(queue.free[0].at, queue.timeZone) : null;
 
@@ -421,78 +416,19 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
         </div>
       )}
 
-      {/* Where posts lead (2027-01-01): the page of the website each Topic's posts carry. A form of its own, so Save here touches nothing above. */}
+      {/* Automatic posts (2027-01-01): three choices, made on a page of their own beside an example. The old cards' addresses stand here. */}
       {admin && (
-        <div id="posts-lead-to" className="card mb-4 scroll-mt-28" data-lead-to={lead.on ? "on" : "off"}>
-          <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><Link2 className="w-4 h-4" style={{ color: "var(--blue-on)" }} /> Where posts lead</h2>
-          <p className="text-xs text-[var(--mute)] mb-3 max-w-prose">
-            {`A post the engine writes from a Topic has no link, so a reader who likes it has nowhere to go. Name a page of your website for each Topic, and the post carries it: in the first comment on LinkedIn and Facebook, at the end of the text on Threads and Bluesky, as the pin's link on Pinterest. Instagram has no links to tap, so nothing is added there. A post that shares an article or a feed item keeps its own link.`}
-          </p>
-          <LeadToForm
-            key={dialChanges.get(LEAD_TO_KEY)?.at?.toString() ?? "unset"}
-            on={lead.on} x={lead.x} page={lead.page?.url ?? ""} pageGone={Boolean(lead.page?.gone)}
-            topics={topics.map((t) => ({ id: t.id, name: t.name, url: lead.topics[t.id]?.url ?? "", gone: Boolean(lead.topics[t.id]?.gone) }))}
-            xAccount={engineAccounts.includes("twitter")} prices={X_POST_PRICE}
-            reach={{ plain: reachLine(engineAccounts, false), withX: reachLine(engineAccounts, true) }}
-          />
-          {note(LEAD_TO_KEY, leadWas)}
-        </div>
-      )}
-
-      {/* How often posts are about you (2027-01-01): a share of the feed for the reader, and which names count as the company's. */}
-      {admin && about && (
-        <div id="about-you" className="card mb-4 scroll-mt-28" data-about-us={about.about.every}>
-          <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><Users className="w-4 h-4" style={{ color: "var(--teal-on)" }} /> How often posts are about you</h2>
-          <p className="text-xs text-[var(--mute)] mb-3 max-w-prose">
-            {`Left to itself the engine writes about what you sell, and people stop reading a feed that only does that. Set a share, and the posts between are for the reader: something to use, without your company or a product in it. The engine counts every post that goes out, also the ones you write; yours are never changed or held back.`}
-          </p>
-          {about.share && <p className="text-sm mb-1" data-about-share>{about.share}</p>}
-          {about.compare && <p className="text-xs text-[var(--mute)] mb-1">{about.compare}</p>}
-          <form action={saveAboutUsAction} className="flex flex-col gap-3 mt-3" key={`about:${JSON.stringify(about.about)}`}>
-            <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
-              <legend className="sr-only">How often posts are about you</legend>
-              {ABOUT_CHOICES.map((c) => (
-                <label key={c.every} className="inline-flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" name="every" value={c.every} defaultChecked={about.about.every === c.every} />
-                  <span>{c.label}</span>
-                </label>
-              ))}
-            </fieldset>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-xs mb-1"><b>Names that count as you.</b> {about.given.join(", ")} {about.given.length === 1 ? "does" : "do"} already; a product listed on <Link href="/brand#products" className="underline">Brand</Link> does too.</legend>
-              {(about.about.also.length > 0 || about.seen.length > 0) && (
-                <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  {about.about.also.map((n) => <label key={n} className="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" name="also" value={n} defaultChecked /> <span>{n}</span></label>)}
-                  {about.seen.map((s) => <label key={s.name} className="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" name="also" value={s.name} /> <span>{s.name} <span className="text-xs text-[var(--mute)]">in {s.posts} posts of the last 90 days: tick it if it&apos;s yours</span></span></label>)}
-                </div>
-              )}
-              <label className="text-xs flex flex-col gap-1 max-w-sm">Another product or name of yours <input name="also" maxLength={200} placeholder="Separate several with commas" /></label>
-            </fieldset>
-            <div><SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton></div>
-          </form>
-          {note(ABOUT_KEY, (v) => aboutLine(readAbout(v)))}
-        </div>
-      )}
-
-      {/* Longer posts (2027-01-01): which networks get a fuller text than the one that has to fit X. */}
-      {admin && (
-        <div id="longer-posts" className="card mb-4 scroll-mt-28" data-longer-posts={fuller.join(",")}>
-          <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><AlignLeft className="w-4 h-4" style={{ color: "var(--violet-on)" }} /> Longer posts</h2>
-          <p className="text-xs text-[var(--mute)] mb-3 max-w-prose">
-            {`The engine writes one short text, up to 240 characters so that it fits X, and sends it to every network. Tick a network and it gets its own text instead: the same point carried further, in 600 to 1,100 characters, from the same facts and with the same checks. You see it in the post's preview and on Approvals. If it doesn't pass, the short text goes out there too. Each longer text takes one or two more AI calls.`}
-          </p>
-          <form action={saveFullerAction} className="flex flex-col gap-3" key={`fuller:${fuller.join(",")}`}>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {FULLER_NETWORKS.map((n) => (
-                <label key={n} className="inline-flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="checkbox" name="network" value={n} defaultChecked={fuller.includes(n)} />
-                  <span>{fullerLine([n])}{engineAccounts.includes(n) ? null : <span className="text-xs text-[var(--mute)]"> (no account connected)</span>}</span>
-                </label>
-              ))}
-            </div>
-            <div><SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton></div>
-          </form>
-          {note(FULLER_KEY, (v) => (readFuller(v).length ? fullerLine(readFuller(v)) : "the same text everywhere"))}
+        <div id="posts-lead-to" className="card mb-4 scroll-mt-28" data-automatic-posts>
+          <span id="about-you" className="scroll-mt-28" /><span id="longer-posts" className="scroll-mt-28" />
+          <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><PenLine className="w-4 h-4" style={{ color: "var(--teal-on)" }} /> What its posts are like</h2>
+          <dl className="m-0 mb-3 grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+            {([
+              ["How often they are about you", upper(aboutLine(about))],
+              ["Where they lead", leadLine(lead, topics.map((t) => t.id))],
+              ["Longer posts", fuller.length ? fullerLine(fuller) : "The same short text everywhere"],
+            ] as const).map(([k, v]) => <Fragment key={k}><dt className="text-[var(--mute)]">{k}</dt><dd className="m-0 mb-1 sm:mb-0">{v}</dd></Fragment>)}
+          </dl>
+          <Link href={CHOICES_PAGE} className="btn sm">Change these, and see an example</Link>
         </div>
       )}
 

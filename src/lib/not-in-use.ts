@@ -83,12 +83,12 @@ export function unusedHere(f: InUseFacts): Unused[] {
       why: `Words to avoid, claims not to make. ${f.checked ? "Posts and articles are then read against your rules, and one that breaks them waits for you." : "The AI is then told to keep to them in all it writes."}`,
     },
     f.engineWrites && !f.leads && !!f.site && f.noLink > 0 && f.linkNetworks > 0 && {
-      id: "leads", who: "ADMIN", title: "Lead readers to your website", href: "/setup/automation#posts-lead-to", cta: "Choose the pages", cost: "Costs nothing; X charges for links, so it is left out unless you tick it.",
+      id: "leads", who: "ADMIN", title: "Lead readers to your website", href: "/setup/automation/posts#posts-lead-to", cta: "Choose the pages", cost: "Costs nothing; X charges for links, so it is left out unless you tick it.",
       why: `${f.noLink === 1 ? "One of the engine's posts" : `${f.noLink} of the engine's posts`} in the last 30 days had no link at all. Name a page for each Topic and new posts lead there, except on Instagram, where links don't work.`,
     },
     // Two posts in three or more: less than that is a feed somebody already balances.
     f.engineWrites && !f.shared && f.sent >= ENOUGH.mix && f.named * 3 >= f.sent * 2 && {
-      id: "about", who: "ADMIN", title: "Post for your readers too, not only about you", href: "/setup/automation#about-you", cta: "Set the share", cost: "Costs nothing extra, or now and then one more AI call.",
+      id: "about", who: "ADMIN", title: "Post for your readers too, not only about you", href: "/setup/automation/posts#about-you", cta: "Set the share", cost: "Costs nothing extra, or now and then one more AI call.",
       why: `${f.named === f.sent ? "All" : `${f.named} of the`} ${f.sent} posts of the last 30 days name ${f.looksOurs.length ? `your company or ${either(f.looksOurs)}` : "your company or a product"}. Choose how often the engine's posts are about you, and the ones between give readers something to use.`,
     },
     f.devices === 0 && {
@@ -108,7 +108,7 @@ export function unusedHere(f: InUseFacts): Unused[] {
       why: `${f.sent} posts went out in the last 30 days. One link shows your people the newest ones with a way to like and share each, without an account.`,
     },
     f.ai && f.engineWrites && f.longNetworks.length > 0 && !f.longer && {
-      id: "longer", who: "ADMIN", title: `Write longer posts for ${names(f.longNetworks)}`, href: "/setup/automation#longer-posts", cta: "Choose the networks", cost: "One or two more AI calls a post.",
+      id: "longer", who: "ADMIN", title: `Write longer posts for ${names(f.longNetworks)}`, href: "/setup/automation/posts#longer-posts", cta: "Choose the networks", cost: "One or two more AI calls a post.",
       why: "The engine writes one short text that fits every network. Where people read more, it can write a fuller one from the same facts.",
     },
     f.best >= ENOUGH.best && !f.evergreen && {

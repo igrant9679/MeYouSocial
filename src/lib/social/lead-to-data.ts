@@ -47,10 +47,10 @@ async function openPage(url: string, deps: CrawlDeps): Promise<{ page: LeadPage 
 export type LeadForm = { on: boolean; x: boolean; page: string; topics: Record<string, string> };
 
 /**
- * Save what an admin named. All or nothing: every new address is opened first, and one that can't be used changes nothing.
- * ⚠ A page that was already saved in that box never refuses a save, even when it is gone: somebody must always be able to turn this off.
+ * What an admin named, read and checked, and nothing stored: every new address is opened first, and one that can't be used refuses the whole.
+ * ⚠ A page that was already saved in that box never refuses, even when it is gone: somebody must always be able to turn this off.
  */
-export async function saveLeadTo(workspaceId: string, form: LeadForm, deps: CrawlDeps = liveDeps()): Promise<{ ok: true; to: LeadTo } | { ok: false; message: string }> {
+export async function readLeadForm(workspaceId: string, form: LeadForm, deps: CrawlDeps = liveDeps()): Promise<{ ok: true; to: LeadTo } | { ok: false; message: string }> {
   const was = await leadTo(workspaceId);
   const known = new Map([was.page, ...Object.values(was.topics)].flatMap((p) => (p && !p.gone ? [[p.url, p] as const] : [])));
   const active = await topicsOf(workspaceId);
@@ -78,9 +78,16 @@ export async function saveLeadTo(workspaceId: string, form: LeadForm, deps: Craw
     on: form.on, x: form.x, page: rest ? known.get(rest.url!)! : null,
     topics: Object.fromEntries([...away, ...named.flatMap((t) => (t.topic ? [[t.topic, known.get(t.url!)!] as const] : []))]),
   };
-  const empty = JSON.stringify(to) === JSON.stringify(NO_LEAD);
-  await setWorkspaceSetting(workspaceId, LEAD_TO_KEY, empty ? "" : JSON.stringify(to));
   return { ok: true, to };
+}
+
+export const leadValue = (to: LeadTo): string => (JSON.stringify(to) === JSON.stringify(NO_LEAD) ? "" : JSON.stringify(to));
+
+/** Save what an admin named: all or nothing. */
+export async function saveLeadTo(workspaceId: string, form: LeadForm, deps: CrawlDeps = liveDeps()): ReturnType<typeof readLeadForm> {
+  const r = await readLeadForm(workspaceId, form, deps);
+  if (r.ok) await setWorkspaceSetting(workspaceId, LEAD_TO_KEY, leadValue(r.to));
+  return r;
 }
 
 /** Keep on the setting that a page is gone, or is back. */
@@ -95,13 +102,13 @@ async function mark(workspaceId: string, url: string, gone: boolean): Promise<vo
  * For the engine's writers: what puts the page on a post's legs, given its text. The page is opened once first: one that is gone
  * is passed over and said on Settings, and a site that gives no answer isn't held against the page. It never stops a post.
  */
-export async function leadFor(workspaceId: string, topicId: string | null, campaignTag?: string | null, deps: CrawlDeps = liveDeps()): Promise<<T extends Leg>(text: string, legs: readonly T[]) => T[]> {
-  const to = await leadTo(workspaceId);
+export async function leadFor(workspaceId: string, topicId: string | null, campaignTag?: string | null, deps: CrawlDeps = liveDeps(), /** Instead of what is saved: an example. */ instead?: LeadTo): Promise<<T extends Leg>(text: string, legs: readonly T[]) => T[]> {
+  const to = instead ?? (await leadTo(workspaceId));
   let page: LeadPage | null = null;
   for (const p of pagesInTurn(to, topicId)) {
     const r = await fetchFollow(deps, p.url, { body: "none", timeoutMs: 8_000 }).catch(() => null);
     const gone = r !== null && GONE.includes(r.status);
-    if (gone !== Boolean(p.gone) && r && r.status > 0) await mark(workspaceId, p.url, gone).catch(() => {});
+    if (!instead && gone !== Boolean(p.gone) && r && r.status > 0) await mark(workspaceId, p.url, gone).catch(() => {});
     if (!gone) { page = p; break; }
   }
   if (!page) return (_text, legs) => [...legs];

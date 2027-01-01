@@ -11,7 +11,7 @@ import { postLength } from "@/lib/social/text-length";
  */
 export const LEAD_TO_KEY = "social:lead_to";
 /** The card that sets it. */
-export const LEAD_TO_CARD = "/setup/automation#posts-lead-to";
+export const LEAD_TO_CARD = "/setup/automation/posts#posts-lead-to";
 
 export type LeadPage = { url: string; /** The page's own name, for the line above the link. */ title: string | null; /** When it was found to be gone (404 or 410). */ gone?: string };
 export type LeadTo = { on: boolean; /** X too: a post with a link costs more there. */ x: boolean; page: LeadPage | null; topics: Record<string, LeadPage> };

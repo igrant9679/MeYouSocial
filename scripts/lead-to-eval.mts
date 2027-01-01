@@ -78,9 +78,9 @@ check("which accounts carry it", reachLine(["linkedin", "facebook", "facebook", 
 check("a page that is gone is said", leadLine({ ...to, page: { ...home, gone: "2027-01-01" } }, FOUR).endsWith("One page is gone"));
 
 // ── Wired in ──
-check("both writers put it on, and the rules are read with it", ["drafting", "autogen"].every((f) => { const s = src(`lib/social/${f}.ts`); return s.includes("leadFor(") && s.includes("targets: legs,") && s.includes("create: legs(text),"); }));
+check("both writers put it on, and the rules are read with it", ["drafting", "autogen"].every((f) => { const s = src(`lib/social/${f}.ts`); return s.includes("leadFor(") && s.includes("targets: legs,") && (s.includes("create: legs(text),") || (s.includes("legs: legs(text)") && s.includes("create: legs,"))); }));
 check("an article's share and a feed's item keep their own link", /const lead = link \? null : await leadFor/.test(src("lib/social/drafting.ts")));
-check("only an admin sets it, or reads the site for it", /requireRole\("ADMIN"\)/.test(src("app/actions/lead-to.ts")) && /requireRole\("ADMIN"\)/.test(src("app/api/social/lead-pages/route.ts")));
+check("only an admin sets it, or reads the site for it", /requireRole\("ADMIN"\)/.test(src("app/actions/post-choices.ts")) && /requireRole\("ADMIN"\)/.test(src("app/api/social/lead-pages/route.ts")));
 
 console.log(`lead-to: ${bad ? `${bad} of ${n} FAILED` : `all ${n} passed`}`);
 process.exit(bad ? 1 : 0);

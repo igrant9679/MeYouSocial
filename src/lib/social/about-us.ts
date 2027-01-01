@@ -11,7 +11,7 @@ import { bare } from "@/lib/social/feed-memory";
  * ⚠ "About us" is what can be read: the company, a product or its website is named in the words (hashtags and links left out).
  */
 export const ABOUT_KEY = "social:about_us";
-export const ABOUT_CARD = "/setup/automation#about-you";
+export const ABOUT_CARD = "/setup/automation/posts#about-you";
 
 /** One post in `every` may be about us. 0 = nobody counts. */
 export const ABOUT_CHOICES = [

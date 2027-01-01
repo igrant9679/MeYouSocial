@@ -24,9 +24,9 @@ export async function ownNames(workspaceId: string, about?: About): Promise<Own 
 
 export type Share = { every: number; own: Own; /** The latest posts, newest first: whether each is about us. */ recent: boolean[]; readersTurn: boolean };
 /** For a writer, and for whoever says whose turn it is. Null: nobody counts here, or the read failed, and the post is written as it comes. */
-export async function shareFor(workspaceId: string): Promise<Share | null> {
+export async function shareFor(workspaceId: string, instead?: About): Promise<Share | null> {
   try {
-    const about = readAbout(await getSetting(ABOUT_KEY, workspaceId));
+    const about = instead ?? readAbout(await getSetting(ABOUT_KEY, workspaceId));
     if (!about.every) return null;
     const [own, posts] = await Promise.all([ownNames(workspaceId, about), recentPosts(workspaceId, { engineDrafts: true })]);
     const recent = posts.map((t) => aboutUs(t, own));

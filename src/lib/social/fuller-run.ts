@@ -31,11 +31,13 @@ export async function fullerFor(input: {
   context: string; short: string; article?: string | null; link?: string | null;
   providers: string[]; dates: PostDates; /** Everything the writer may lean on. */ given: string;
   tags: { count: number; house: string[] };
+  /** Instead of the networks that are saved: an example before anything is. */
+  on?: string[];
 }): Promise<{ legs: <T extends Leg>(text: string, legs: readonly T[]) => T[]; drop: () => boolean; written: () => boolean }> {
   const none = { legs: <T extends Leg>(_text: string, legs: readonly T[]) => [...legs], drop: () => false, written: () => false };
   try {
     const here = new Set(input.providers.map((p) => p.trim().toLowerCase()));
-    const on = readFuller(await getSetting(FULLER_KEY, input.workspaceId).catch(() => "")).filter((p) => here.has(p));
+    const on = (input.on ?? readFuller(await getSetting(FULLER_KEY, input.workspaceId).catch(() => ""))).filter((p) => here.has(p));
     if (!on.length) return none;
     const before = await lastFuller(input.workspaceId);
     // The link goes back on in code: a model asked to keep one sometimes shortens it.

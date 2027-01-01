@@ -45,9 +45,10 @@ export async function recentPosts(workspaceId: string, opts: { engineDrafts?: bo
 }
 
 /** What a post or idea writer is told about the feed. A read that fails costs the writer this, never the post. */
-export async function feedMemory(workspaceId: string, topicId: string | null): Promise<{ block: string; recent: string[]; examples: number }> {
+export async function feedMemory(workspaceId: string, topicId: string | null, without?: string | null): Promise<{ block: string; recent: string[]; examples: number }> {
   try {
-    const [worked, recent] = await Promise.all([workedPosts(workspaceId), recentPosts(workspaceId)]);
+    const [worked, all] = await Promise.all([workedPosts(workspaceId), recentPosts(workspaceId)]);
+    const recent = without ? all.filter((t) => t !== without) : all;
     const shown = examplesFor(worked.examples, topicId);
     // One that did well and is recent is listed once, as the example; the new post is still read against it.
     const told = new Set(shown.map((e) => e.text));

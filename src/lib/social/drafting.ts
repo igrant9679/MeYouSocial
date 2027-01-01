@@ -19,6 +19,7 @@ import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
 import { aboutUs, inTurn, readerRule, settleReader } from "@/lib/social/about-us";
 import { shareFor } from "@/lib/social/about-us-data";
+import type { PostChoices } from "@/lib/social/post-choices";
 import { settleRepeats } from "@/lib/social/feed-memory";
 import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, linesOf, settleInvented } from "@/lib/draft-claims";
@@ -131,39 +132,41 @@ export async function writeArticleShare(
   }
 }
 
-const IDEA_INCLUDE = {
+export const IDEA_INCLUDE = {
   topic: { select: { id: true, name: true, description: true, keywords: true } },
   sourceBlogPost: { select: { id: true, title: true, publishedUrl: true, language: true, body: true } },
 } satisfies Prisma.SocialIdeaInclude;
 
 type DraftResult = { ok: true; postId: string } | { ok: false; message: string; /** The text came back but couldn't be stored: why, in one sentence. */ unusable?: string };
 const tryOf = (i: { id: string; hook: string; angle: string | null }) => ({ id: i.id, title: i.hook, why: i.angle });
-const unusable = (why: string, advice: string): DraftResult => ({ ok: false, unusable: why, message: `${why} Nothing was saved. ${advice}` });
+type Refused = Extract<DraftResult, { ok: false }>;
+const unusable = (why: string, advice: string): Refused => ({ ok: false, unusable: why, message: `${why} Nothing was saved. ${advice}` });
 
-/** Write the post for one idea and claim the idea for it. `actorId` null = the engine. */
-async function writePostFromIdea(
-  workspaceId: string,
-  idea: Prisma.SocialIdeaGetPayload<{ include: typeof IDEA_INCLUDE }>,
-  who: {
-    actorId: string | null;
-    role: string | null;
-    /**
-     * Article Social Share (lib/social/article-share.ts): where the post goes — a draft, the next free slot, or out in a
-     * couple of minutes (time for its picture). Absent = the old rule: the engine queues, a person gets a draft.
-     */
-    placement?: "draft" | "queue" | "now";
-    /** The frame's headline for the post's auto-image (a share's is the article's title). */
-    headline?: string | null;
-    /** A share: its own audit action, so it never counts against the weekly autogen quota, and no autogen campaign. */
-    share?: boolean;
-  },
-): Promise<DraftResult> {
+export type IdeaToWrite = Prisma.SocialIdeaGetPayload<{ include: typeof IDEA_INCLUDE }>;
+type Who = {
+  actorId: string | null;
+  role: string | null;
+  /**
+   * Article Social Share (lib/social/article-share.ts): where the post goes — a draft, the next free slot, or out in a
+   * couple of minutes (time for its picture). Absent = the old rule: the engine queues, a person gets a draft.
+   */
+  placement?: "draft" | "queue" | "now";
+  /** The frame's headline for the post's auto-image (a share's is the article's title). */
+  headline?: string | null;
+  /** A share: its own audit action, so it never counts against the weekly autogen quota, and no autogen campaign. */
+  share?: boolean;
+};
+/** An example before anything is switched on (lib/social/example-post.ts): written with these choices instead of the saved ones. */
+type Trial = { choices: PostChoices; /** The post this idea already became: the new text is not held to differ from it. */ insteadOf?: string | null };
+
+/** The words of a post, checked and ready to store. ⚠ It stores nothing and claims nothing: an example is written by it too. */
+export async function composePost(workspaceId: string, idea: IdeaToWrite, who: Who, trial?: Trial) {
   const accounts = await db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE } });
   // Text-capable accounts, plus Instagram and Pinterest when the auto-image job will attach a picture
   // (lib/social/picture-networks.ts) — the sweep holds the send until it has.
   const targets = engineTargets(accounts, await pictureWillCome(workspaceId));
   if (targets.length === 0) {
-    return { ok: false, message: "No connected account can take this post: the others need a picture, and no picture will be made (auto-image is off or no image provider is set up). Connect another account, or set up images under Settings → Keys." };
+    return { ok: false as const, message: "No connected account can take this post: the others need a picture, and no picture will be made (auto-image is off or no image provider is set up). Connect another account, or set up images under Settings → Keys." };
   }
 
   const [org, motifs, guardrails, workspace, house, timeZone, feed, share] = await Promise.all([
@@ -173,15 +176,15 @@ async function writePostFromIdea(
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     houseTags(workspaceId).catch(() => [] as string[]),
     getPostingTimeZone(workspaceId),
-    feedMemory(workspaceId, idea.topicId),
-    who.share ? null : shareFor(workspaceId),
+    feedMemory(workspaceId, idea.topicId, trial?.insteadOf),
+    who.share ? null : shareFor(workspaceId, trial?.choices.about),
   ]);
   // An idea that is about us stays about us: somebody approved it, or nothing else was waiting.
   const reader = share?.readersTurn && !aboutUs(`${idea.hook}\n${idea.angle ?? ""}`, share.own) ? share.own : null;
   // Hashtags the way the composer suggests them (2026-11-21): the brand's saved ones first, the Topic's next, as many
   // as the networks it goes to read well (the tightest wins), on one closing line.
   const tagCount = howManyTags(targets.map((a) => a.platform)).count;
-  if (!workspace) return { ok: false, message: "Workspace not found." };
+  if (!workspace) return { ok: false as const, message: "Workspace not found." };
 
   // The date, and the day it is likely to go out (lib/prompt-date.ts): the next free slot for a post the engine queues
   // or sends for approval, now for a share that goes straight out, none for a draft a person will place.
@@ -231,7 +234,7 @@ async function writePostFromIdea(
   // and leave the idea approved for the next sweep.
   if (res.provider === "mock" || !res.content?.trim()) {
     console.warn(`[social-drafting] ${workspaceId}: no real provider resolved (got ${res.provider}) — skipped`);
-    return { ok: false, message: "No AI provider could write it — it would have been placeholder text. Check the key under Settings → Keys." };
+    return { ok: false as const, message: "No AI provider could write it — it would have been placeholder text. Check the key under Settings → Keys." };
   }
   /** One more version from the same writer, or null when no real reply came. */
   const again = async (post: string, request: string): Promise<string | null> => {
@@ -258,11 +261,11 @@ async function writePostFromIdea(
     ...facts.filter((f) => (ideaVouches(idea.source) || !f.startsWith("The post's idea:")) && (title || !f.startsWith("It promotes the article"))),
     guardrails ?? "", company, idea.topic?.description ?? "", ...(fine.get(idea.id) ?? []), backed,
   ].join("\n");
-  const madeUp = (said: string): DraftResult => {
+  const madeUp = (said: string): Refused => {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept stating something nobody gave it — skipped`);
     return unusable(`The post kept stating something nobody gave the writer: "${said.slice(0, 140).replace(/[.\s]+$/, "")}".`, `Try again, ${idea.sourceBlogPost ? "give the article its source" : "say it's fine on the idea, or put the fact on Brand,"} if it is true, or write it in Compose.`);
   };
-  const wrong = (text: string): DraftResult | null => {
+  const wrong = (text: string): Refused | null => {
     const day = wrongDay(text, dates);
     if (!day) { const [said] = inventedIn(text, given); return said ? madeUp(said) : null; }
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} kept saying it is ${day.name} — skipped`);
@@ -306,11 +309,11 @@ async function writePostFromIdea(
     ? await db.campaign.findFirst({ where: { id: campaignRaw, workspaceId, status: "active" }, select: { id: true, utmCampaign: true } })
     : null;
   // A post with no link of its own carries the page of the website its Topic leads to (lib/social/lead-to.ts).
-  const lead = link ? null : await leadFor(workspaceId, idea.topicId, campaign?.utmCampaign);
+  const lead = link ? null : await leadFor(workspaceId, idea.topicId, campaign?.utmCampaign, undefined, trial?.choices.lead);
   // A longer text for the networks an admin ticked (lib/social/fuller.ts). Not for a feed's item: the writer knows only its title.
   const fuller = idea.sourceUrl && !idea.sourceBlogPost ? null : await fullerFor({
     workspaceId, model, language: idea.sourceBlogPost?.language, context: grounds.filter(Boolean).join("\n\n"), short: fitted.text,
-    article: backed ? linesOf(backed).replace(/\n{2,}/g, "\n").trim() : null, link, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house },
+    article: backed ? linesOf(backed).replace(/\n{2,}/g, "\n").trim() : null, link, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house }, on: trial?.choices.fuller,
   });
   // A longer text that is about us after all isn't used: the short one goes there.
   if (reader && fuller && !aboutUs(fitted.text, reader) && fuller.legs(fitted.text, targetRows).some((l) => "text" in l && typeof l.text === "string" && aboutUs(l.text, reader))) fuller.drop();
@@ -333,6 +336,18 @@ async function writePostFromIdea(
   const text = branded.text;
   const stillWrong = wrong(text);
   if (stillWrong) return stillWrong;
+  const fullerWritten = Boolean(fuller?.written() && !branded.rewritten);
+  return { ok: true as const, text, legs: legs(text), targets, campaign, check: branded.check, fullerWritten, meta: {
+    provider: res.provider, ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}),
+    ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}),
+  } };
+}
+
+/** Write the post for one idea and claim the idea for it. `actorId` null = the engine. */
+async function writePostFromIdea(workspaceId: string, idea: IdeaToWrite, who: Who): Promise<DraftResult> {
+  const made = await composePost(workspaceId, idea, who);
+  if (!made.ok) return made;
+  const { text, legs, targets, campaign } = made;
 
   const requireApproval = (await getSetting("social:require_approval", workspaceId).catch(() => "")) === "true";
   // An admin's own Draft now is their approval; anyone else's (and the
@@ -370,9 +385,9 @@ async function writePostFromIdea(
       timeChosen,
       status,
       approval,
-      brandCheck: branded.check ? JSON.stringify(branded.check) : null,
+      brandCheck: made.check ? JSON.stringify(made.check) : null,
       targets: {
-        create: legs(text),
+        create: legs,
       },
     },
   });
@@ -397,7 +412,7 @@ async function writePostFromIdea(
     action: who.share ? "social.article_shared" : "social.post_generated",
     entityType: "social_post",
     entityId: post.id,
-    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, provider: res.provider, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(fitted.fit !== "whole" || fitted.rewritten ? { fit: fitted.fit, rewritten: fitted.rewritten } : {}), ...(who.placement ? { placement: who.placement, status } : {}), ...(branded.rewritten ? { rewrittenForRules: true } : {}), ...(feed.examples ? { examples: feed.examples } : {}), ...(fresh !== res.content ? { rewrittenForRepeats: true } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(fuller?.written() && !branded.rewritten ? { fuller: true } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
+    meta: { topic: idea.topic?.name ?? null, ideaId: idea.id, source: idea.source, ...made.meta, scheduled: Boolean(scheduledAt), via: who.share ? (who.actorId ? "share now" : "article share") : who.actorId ? "draft now" : "sweep", ...(who.placement ? { placement: who.placement, status } : {}), ...(brandHeld ? { brandHeld: true } : {}), ...(made.fullerWritten ? { fuller: true } : {}), ...(idea.sourceBlogPost ? { article: idea.sourceBlogPost.id } : {}) },
   });
   if (approval === "pending") {
     await notify({

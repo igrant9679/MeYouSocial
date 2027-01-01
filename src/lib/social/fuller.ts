@@ -8,7 +8,7 @@ import { postDateRule, type PostDates } from "@/lib/prompt-date";
  * names the networks; the fuller text is stored as those legs' own. Pure; lib/social/fuller-run.ts asks the AI.
  */
 export const FULLER_KEY = "social:fuller_on";
-export const FULLER_CARD = "/setup/automation#longer-posts";
+export const FULLER_CARD = "/setup/automation/posts#longer-posts";
 /** Where people read a longer post. On the rest the short one is the right one. */
 export const FULLER_NETWORKS = ["linkedin", "facebook", "instagram"] as const;
 /** Characters, hashtags included. Every one of these networks takes more; readers mostly don't. */
