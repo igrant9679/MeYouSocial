@@ -226,6 +226,7 @@ function ComposerForm({
   utm,
   defaultAccountIds = [],
   articles = [],
+  pages = [],
   unlinkedArticles = 0,
   avatarUrl = null,
   brandName = "",
@@ -248,6 +249,8 @@ function ComposerForm({
   imageStyle?: ImageStyleSetting;
   /** The workspace's branded frame ("off" = none); the AI image button can leave it off one image. */
   frameLayout?: FrameLayout;
+  /** The website's pages posts lead to (lib/social/lead-to.ts), for "Add link"; `title` is empty when the page has no name. */
+  pages?: ComposerArticle[];
   /** The workspace's published articles, newest first, for "Add link". */
   articles?: ComposerArticle[];
   /** With no article to offer: how many published articles have no live web address (the panel says why). */
@@ -1013,6 +1016,18 @@ function ComposerForm({
               <button type="button" className="text-2xs underline" onClick={() => setLinkOpen(false)}>Cancel</button>
             </div>
             {linkError && <p className="text-2xs m-0" style={{ color: "var(--rose-on)" }} role="alert">{linkError}</p>}
+            {pages.length > 0 && (
+              <div data-add-link-pages>
+                <span className="text-micro font-mono uppercase tracking-wider text-[var(--mute)]">Or a page of your website</span>
+                <div className="flex flex-col gap-0.5 max-h-40 overflow-y-auto mt-1">
+                  {pages.map((p) => (
+                    <button key={p.url} type="button" onClick={() => insertLink(p.url)} className="text-left px-2 py-1 rounded-md hover:bg-[var(--zebra)] text-xs min-w-0" title={p.url}>
+                      {p.title && <span className="font-semibold">{p.title}</span>} <span className="text-[var(--mute)] text-2xs">{p.url.replace(/^https?:\/\//, "")}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {articles.length > 0 && (
               <div>
                 <div className="flex items-center gap-2 mb-1">

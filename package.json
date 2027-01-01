@@ -82,6 +82,8 @@
     "eval:caption-claims-db": "tsx scripts/caption-claims-db-eval.mts",
     "eval:idea-tries": "tsx scripts/idea-tries-eval.mts",
     "eval:idea-turns": "tsx scripts/idea-turns-eval.mts",
+    "eval:lead-to": "tsx scripts/lead-to-eval.mts",
+    "eval:lead-to-db": "tsx scripts/lead-to-db-eval.mts",
     "eval:idea-turns-db": "tsx scripts/idea-turns-db-eval.mts",
     "eval:idea-tries-db": "tsx scripts/idea-tries-db-eval.mts",
     "eval:script-claims": "tsx scripts/script-claims-eval.mts",

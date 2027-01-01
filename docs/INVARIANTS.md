@@ -7516,3 +7516,24 @@ Inbox, under Improve it and on `/q/<token>`. The pieces and the lines back are `
   heard no form and no link leads away (`hold`; the Inbox's J and K press links). ⚠ It is keyed by its article: one started here never answers the next.
 - ⚠ The Record button and the microphone's `Permissions-Policy` are one switch, `MIC_ON_PAGES` (`lib/mic.ts`), off until the owner says yes. A page
   reached without a reload keeps the first page's rule, so it is for every page or none.
+
+## The engine's posts lead somewhere (2027-01-01)
+
+A post the engine wrote from a Topic had no link, so somebody who liked it had nowhere to go. `lib/social/lead-to.ts` (pure)
+and `lead-to-data.ts`; the setting is `social:lead_to`, set on Settings → Automation, **Where posts lead**.
+
+- **Off until an admin turns it on.** It changes what goes out in public. Never give it a default page.
+- **The person names the pages.** "Suggest pages" matches words of a Topic's name with the site's own pages, fills only EMPTY
+  boxes and saves nothing. No AI, and no page is ever picked at the time of writing.
+- **The link is stored on the post's legs when the post is written**, never added at the send: the preview, Approvals, a client's
+  page, the brand check and evergreen all read the legs, so what a person approves is what goes out.
+- **Where**: the first comment on LinkedIn and Facebook (the page's own name and the address, no words of ours, as the company may
+  not write in English); the text on Threads, Bluesky, Telegram, Discord and WhatsApp; `options.pinterest.link`. Nothing on
+  Instagram, whose comments have no links to tap. **X only when its box is ticked**: X charges $0.20 for a post with a link and
+  $0.015 without (`X_POST_PRICE`; read 2027-01-01), and that is the workspace's money.
+- **A leg that would be too long goes without**, counted with the link tags on (`applyUtm`), since tags are added at the send.
+- **A post with a link of its own is left alone** (an article's share, a feed's item), and so are posts people write.
+- **A page is opened before each post.** Only 404 and 410 mean gone: the page for the rest stands in, `gone` is kept on the setting
+  for the card, and it clears itself when the page is back. No answer isn't held against a page, and none of it stops a post.
+- **`withinRules` takes `targets` as a function of the text**: a leg's own version holds the post's words, so after a rewrite the legs
+  are made again, and the stored `brandCheck` key fits the stored post. With fixed legs every such post was read a second time.

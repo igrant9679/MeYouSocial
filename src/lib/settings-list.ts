@@ -160,6 +160,7 @@ export const SETTINGS: readonly SettingDef[] = [
     effect: "The engine writes no more than this many posts of its own in a week. 0 means it writes none of its own.",
     form: { action: "socialWeekly", field: "perWeek" },
   },
+  { id: "leadTo", group: "runs", kind: "page", name: "Where posts lead", note: "The page of your website the engine's posts link to", href: "/setup/automation#posts-lead-to", who: "admin", words: "link website page topic first comment traffic visits url landing" },
   {
     // Roadmap step 3c (2026-12-18): each network's own AI label, where Zernio passes one (lib/social/platform-options.ts).
     id: "madeWithAi", group: "runs", kind: "choice", name: "Made with AI label", note: "Which posts carry the networks' AI label",

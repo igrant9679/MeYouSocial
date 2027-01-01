@@ -35,6 +35,8 @@ import { saveVideoBudgetAction } from "@/app/actions/ai-spend";
 import { renameWorkspaceAction } from "@/app/actions/admin";
 import { setStudioEnabledAction } from "@/app/actions/setup";
 import { PUBLISH_HOURS_KEY, hoursChoice } from "@/lib/publish-hours";
+import { leadLine } from "@/lib/social/lead-to";
+import { leadTo } from "@/lib/social/lead-to-data";
 import { MADE_WITH_AI_KEY, readMadeWithAi } from "@/lib/social/platform-options";
 import { BRAND_CHECK_KEY, brandCheckOn, rulesFrom } from "@/lib/social/brand-check";
 
@@ -81,7 +83,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
   const now = new Date(requestNow());
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
 
-  const [o, modes, pauseOn, studio, me, tokens, jobsGaveUp, budgetRaw, tokensUsed, video, prices, sender, weeklyRaw, publishDayRaw, autogenRaw, hoursRaw, madeWithAiRaw, brandCheckRaw, tone] = await Promise.all([
+  const [o, modes, pauseOn, studio, me, tokens, jobsGaveUp, budgetRaw, tokensUsed, video, prices, sender, weeklyRaw, publishDayRaw, autogenRaw, hoursRaw, madeWithAiRaw, brandCheckRaw, tone, lead, topicCount] = await Promise.all([
     setupOverview(ws),
     getModes(ws),
     isPauseSwitchOn(ws),
@@ -101,6 +103,8 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
     getSetting(MADE_WITH_AI_KEY, ws).catch(() => ""),
     getSetting(BRAND_CHECK_KEY, ws).catch(() => ""),
     houseRules(ws),
+    leadTo(ws),
+    db.topic.count({ where: { workspaceId: ws, status: "active" } }),
   ]);
   const [held, shares] = await Promise.all([groupsHeld(ws), settingsShares(ws)]);
   // Rows another workspace decides while it shares them with this one (lib/settings-shares.ts): no Change, and whose it is.
@@ -158,6 +162,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
     },
     roles: { label: `You are ${role === "ADMIN" ? "an admin" : role === "EDITOR" ? "an editor" : "a viewer"}`, detail: "Three roles: admin, editor and viewer" },
     tokens: { label: tokens.length ? `${[plural(tokens.filter((t) => t.clientId).length, "AI app"), plural(tokens.filter((t) => !t.clientId).length, "token")].filter((s) => !s.startsWith("0 ")).join(" and ")}, ${lastToken ? `last used ${formatShortDay(lastToken, tz)}` : "never used"}` : "Nothing connected" },
+    leadTo: { label: leadLine(lead, topicCount), detail: lead.on ? "On the posts the engine writes" : "A reader who likes a post has nowhere to go" },
     slots: { label: `${plural(o.schedule.slotsPerWeek, "slot")} a week`, detail: o.schedule.nextFree ? `Next free ${o.schedule.nextFree}` : "No free slot ahead" },
     connections: {
       label: `${requiredRows.filter((c) => c.state === "ok").length} of ${requiredRows.length} the daily work needs are working`,

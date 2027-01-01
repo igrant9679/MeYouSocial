@@ -196,7 +196,8 @@ export default async function EditSocialPostPage({ params, searchParams }: { par
           watermarkAvailable={watermarkAvailable}
           optimal={optimal.ok ? { label: optimal.label, why: optimal.why, at: toZonedInput(optimal.at, queue.timeZone) } : { reason: optimal.reason }}
           snippets={await db.socialSnippet.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" }, select: { id: true, name: true, body: true, category: true } })}
-          articles={extras.articles}
+          pages={extras.pages}
+        articles={extras.articles}
           unlinkedArticles={extras.unlinkedArticles}
           avatarUrl={extras.avatarUrl}
           brandName={extras.brandName}

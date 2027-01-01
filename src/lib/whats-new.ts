@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-posts-lead-to",
+    date: "2027-01-01",
+    title: "The engine's posts can lead to your website",
+    body: "Name a page of your website for each Topic, and the posts the engine writes carry it: in the first comment on LinkedIn and Facebook, in the text on Threads and Bluesky. Publisher reads your site and suggests a page for each. It's off until an admin turns it on.",
+    href: "/setup/automation#posts-lead-to",
+    cta: "Choose the pages",
+    admin: true,
+  },
+  {
     id: "2027-01-01-say-the-answers",
     date: "2027-01-01",
     title: "Say the answers to an article's questions",

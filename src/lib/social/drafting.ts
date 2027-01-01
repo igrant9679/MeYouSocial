@@ -9,6 +9,7 @@ import { writeAudit, isGloballyPaused } from "@/lib/governance";
 import { notify } from "@/lib/notify";
 import { llm, resolveUsableModel } from "@/lib/llm";
 import { motifPromptFor, brandContextBlock } from "@/lib/motifs";
+import { leadFor } from "@/lib/social/lead-to-data";
 import { engineTargets, pictureWillCome } from "@/lib/social/picture-networks";
 import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/social/slots";
 import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
@@ -291,11 +292,18 @@ async function writePostFromIdea(
     // An article's own title names the pin or the video (roadmap step 4); an idea's working title never does.
     options: titledOptions(a.platform, idea.sourceBlogPost?.title),
   }));
+  const campaignRaw = (await getSetting("social:autogen_campaign", workspaceId).catch(() => "")).trim();
+  const campaign = campaignRaw && !who.share
+    ? await db.campaign.findFirst({ where: { id: campaignRaw, workspaceId, status: "active" }, select: { id: true, utmCampaign: true } })
+    : null;
+  // A post with no link of its own carries the page of the website its Topic leads to (lib/social/lead-to.ts).
+  const lead = link ? null : await leadFor(workspaceId, idea.topicId, campaign?.utmCampaign);
+  const legs = (t: string) => (lead ? lead(t, targetRows) : targetRows);
   // Read against the company's own rules before it is stored: rewritten once if it breaks one, else held below.
   const branded = await withinRules({
     workspaceId,
     text: fitted.text,
-    targets: targetRows,
+    targets: legs,
     rewrite: async (post, request) => {
       const next = await again(post, request);
       const fit = next ? await fitPost({ raw: next, count: tagCount, house, limit, rewrite: async () => null }) : null;
@@ -305,11 +313,6 @@ async function writePostFromIdea(
   const text = branded.text;
   const stillWrong = wrong(text);
   if (stillWrong) return stillWrong;
-
-  const campaignRaw = (await getSetting("social:autogen_campaign", workspaceId).catch(() => "")).trim();
-  const campaign = campaignRaw && !who.share
-    ? await db.campaign.findFirst({ where: { id: campaignRaw, workspaceId, status: "active" }, select: { id: true } })
-    : null;
 
   const requireApproval = (await getSetting("social:require_approval", workspaceId).catch(() => "")) === "true";
   // An admin's own Draft now is their approval; anyone else's (and the
@@ -349,7 +352,7 @@ async function writePostFromIdea(
       approval,
       brandCheck: branded.check ? JSON.stringify(branded.check) : null,
       targets: {
-        create: targetRows,
+        create: legs(text),
       },
     },
   });

@@ -4,9 +4,11 @@ import { groupOfKey } from "@/lib/settings-groups";
 import { HeldNote } from "@/components/HeldNote";
 import { formatZonedMoment, zoneLabel } from "@/lib/zoned-dates";
 import { readHeartbeat, heartbeatNote, isSilent } from "@/lib/engine-heartbeat";
+import { LeadToForm } from "@/components/LeadToForm";
+import { LEAD_TO_KEY, X_POST_PRICE, leadLine, readLeadTo } from "@/lib/social/lead-to";
 import { requestNow } from "@/lib/request-time";
 import Link from "next/link";
-import { Bot, OctagonPause, Play, Search, Sparkles } from "lucide-react";
+import { Bot, Link2, OctagonPause, Play, Search, Sparkles } from "lucide-react";
 import { requireMembership, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { GOVERNED_FUNCTIONS, FUNCTION_LABELS, MODES, getModes, isPauseSwitchOn } from "@/lib/governance";
@@ -46,7 +48,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const { workspace, membership } = await requireMembership();
   const { ok, err, confirmUnschedule } = await searchParams;
   const admin = canAdmin(membership.role);
-  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi] = await Promise.all([
+  const [modes, paused, lastCycle, weeklyArticles, publishDay, autoSeoRaw, autonomy, queue, campaigns, autoQueue, evergreenFill, autoImage, autogenOn, autogenWeekly, autogenCampaign, socialGate, socialSource, articleShare, hoursRaw, madeWithAi, lead, topics, xAccounts] = await Promise.all([
     getModes(workspace.id),
     isPauseSwitchOn(workspace.id),
     db.auditLog.findFirst({ where: { workspaceId: workspace.id, action: { in: ["autopilot.cycle", "autopilot.manual_run"] } }, orderBy: { createdAt: "desc" } }),
@@ -68,6 +70,9 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     getSetting(ARTICLE_SHARE_KEY, workspace.id).catch(() => "").then(parseShareMode),
     getSetting(PUBLISH_HOURS_KEY, workspace.id).catch(() => ""),
     getSetting(MADE_WITH_AI_KEY, workspace.id).catch(() => "").then(readMadeWithAi),
+    getSetting(LEAD_TO_KEY, workspace.id).catch(() => "").then(readLeadTo),
+    db.topic.findMany({ where: { workspaceId: workspace.id, status: "active" }, orderBy: [{ priority: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
+    db.zernioAccount.count({ where: { workspaceId: workspace.id, status: "connected", platform: "twitter" } }),
   ]);
   // Roadmap step 3a: the publish day's hours, the unset default spelled out (08:00–17:00 with a day, any time without).
   const publishHoursChoice = hoursChoice(hoursRaw, /^[0-6]$/.test(publishDay));
@@ -89,7 +94,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     // E-ENG-04: the week's cycles, newest first.
     db.engineCycle.findMany({ where: { workspaceId: workspace.id, at: { gte: new Date(requestNow() - KEEP_DAYS * 86_400_000) } }, orderBy: { at: "desc" }, take: 3000, select: { at: true, skipped: true, budgetReached: true, activity: true, failed: true, report: true } }).catch(() => []),
     // E-SET-05: who last changed each dial here, and from what.
-    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY]).catch(() => new Map()),
+    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY, LEAD_TO_KEY]).catch(() => new Map()),
     lastModeChanges(workspace.id).catch(() => new Map()),
   ]);
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -98,6 +103,8 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const onOff = (v: string | null) => (v === "true" ? "on" : "off");
   const held = await groupsHeld(workspace.id);
   const note = (key: string, fmt?: (v: string | null) => string) => held.has(groupOfKey(key)!) ? null : <DialNote change={dialChanges.get(key)} timeZone={queue.timeZone} fmt={fmt} />;
+  // The history cuts a long value, and half a list of pages reads as none.
+  const leadWas = (v: string | null) => { if (v?.endsWith("…")) return "other pages"; const l = leadLine(readLeadTo(v), topics.length); return l.charAt(0).toLowerCase() + l.slice(1); };
   const nextSweepAt = heartbeat ? nextSweepFrom(new Date(heartbeat.at), intervalMin, requestNow()) : null;
   const nextFreeLabel = queue.free[0] ? formatInZone(queue.free[0].at, queue.timeZone) : null;
 
@@ -402,6 +409,23 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
             </fieldset>
             <div><SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton></div>
           </form>
+        </div>
+      )}
+
+      {/* Where posts lead (2027-01-01): the page of the website each Topic's posts carry. A form of its own, so Save here touches nothing above. */}
+      {admin && (
+        <div id="posts-lead-to" className="card mb-4 scroll-mt-28" data-lead-to={lead.on ? "on" : "off"}>
+          <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><Link2 className="w-4 h-4" style={{ color: "var(--blue-on)" }} /> Where posts lead</h2>
+          <p className="text-xs text-[var(--mute)] mb-3 max-w-prose">
+            {`A post the engine writes from a Topic has no link, so a reader who likes it has nowhere to go. Name a page of your website for each Topic, and the post carries it: in the first comment on LinkedIn and Facebook, at the end of the text on Threads and Bluesky, as the pin's link on Pinterest. Instagram has no links to tap, so nothing is added there. A post that shares an article or a feed item keeps its own link.`}
+          </p>
+          <LeadToForm
+            key={dialChanges.get(LEAD_TO_KEY)?.at?.toString() ?? "unset"}
+            on={lead.on} x={lead.x} page={lead.page?.url ?? ""} pageGone={Boolean(lead.page?.gone)}
+            topics={topics.map((t) => ({ id: t.id, name: t.name, url: lead.topics[t.id]?.url ?? "", gone: Boolean(lead.topics[t.id]?.gone) }))}
+            xAccount={xAccounts > 0} prices={X_POST_PRICE}
+          />
+          {note(LEAD_TO_KEY, leadWas)}
         </div>
       )}
 

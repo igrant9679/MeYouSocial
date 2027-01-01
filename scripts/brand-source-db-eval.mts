@@ -175,9 +175,9 @@ try {
 
   // ── The engine's writers ────────────────────────────────────────────────────
   const tg = [{ provider: "linkedin" }];
-  const w = await withinRules({ workspaceId: ws.id, text: "We leverage.", targets: tg, rewrite: async () => "We help." });
+  const w = await withinRules({ workspaceId: ws.id, text: "We leverage.", targets: () => tg, rewrite: async () => "We help." });
   check("a post that breaks a rule is rewritten once and kept when it passes", w.text === "We help." && w.rewritten && w.check?.breaks.length === 0, w);
-  const w2 = await withinRules({ workspaceId: ws.id, text: "We leverage.", targets: tg, rewrite: async () => "Still leverage." });
+  const w2 = await withinRules({ workspaceId: ws.id, text: "We leverage.", targets: () => tg, rewrite: async () => "Still leverage." });
   check("still breaking: the first text, with its reason", w2.text === "We leverage." && !w2.rewritten && w2.check?.breaks.length === 1, w2);
   const eng = await make(w2.text, { brandCheck: JSON.stringify(w2.check), approval: "approved" });
   check("…stored, it is held even where Draft now approved it unseen", (await holdNew(eng.id)) && (await get(eng.id)).approval === "pending");

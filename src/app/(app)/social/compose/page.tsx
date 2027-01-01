@@ -142,6 +142,7 @@ export default async function SocialComposePage({ searchParams }: { searchParams
         optimal={optimal.ok ? { label: optimal.label, why: optimal.why, at: toZonedInput(optimal.at, queue.timeZone) } : { reason: optimal.reason }}
         snippets={snippets}
         defaultAccountIds={defaultAccountIds}
+        pages={extras.pages}
         articles={extras.articles}
         unlinkedArticles={extras.unlinkedArticles}
         avatarUrl={extras.avatarUrl}

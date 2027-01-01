@@ -32,7 +32,7 @@ const ids = SETTINGS.map((s) => s.id);
 check("every row has its own id", new Set(ids).size === ids.length, ids);
 check("SETTING_IDS is the rows' ids", SETTING_IDS.size === ids.length && ids.every((i) => SETTING_IDS.has(i)));
 check("five groups, each with rows, and every row in one of them", SETTING_GROUPS.length === 5 && SETTING_GROUPS.every((g) => SETTINGS.some((s) => s.group === g.id)) && SETTINGS.every((s) => SETTING_GROUPS.some((g) => g.id === s.group)));
-check("about two dozen settings", SETTINGS.length >= 20 && SETTINGS.length <= 30, SETTINGS.length);
+check("a list still short enough to read", SETTINGS.length >= 20 && SETTINGS.length <= 34, SETTINGS.length);
 check("every row has a name, a note and a page that holds it", SETTINGS.every((s) => s.name && s.note && s.href.startsWith("/") && !s.href.startsWith("//")));
 check("names are not repeated", new Set(SETTINGS.map((s) => s.name)).size === SETTINGS.length);
 check("a page row posts nothing; every other row posts to an action, with a field", SETTINGS.every((s) => (s.kind === "page" ? !s.form : !!s.form && !!s.form.field)));

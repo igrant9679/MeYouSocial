@@ -90,6 +90,33 @@ export function pagesFor(questions: string[], rows: PageRow[], own: Set<string>,
   return [...first, ...posts.slice(0, max - first.length)].map((p) => p.r);
 }
 
+/** The site's own pages that say what the company does: no posts, no lists of them, no terms or sign-in pages. Each address once. */
+export function corePages(rows: PageRow[], own: Set<string>): PageRow[] {
+  const filed = new Set(rows.flatMap((r) => (r.kind === "post" ? normalizeUrl(r.url) ?? [] : [])));
+  const out = new Map<string, PageRow>();
+  for (const r of rows) {
+    const key = normalizeUrl(r.url);
+    if (!key || own.has(key) || filed.has(key)) continue;
+    let path = "";
+    try { path = decodeURIComponent(new URL(r.url).pathname); } catch { continue; }
+    if (path !== "/" && (POSTS.test(path) || ASIDE.test(path))) continue;
+    const had = out.get(key);
+    if (!had) out.set(key, r); else if (!had.title && r.title) out.set(key, { ...had, title: r.title });
+  }
+  return [...out.values()];
+}
+
+/** For each page: how many of these words its name and address have, and what share of their weight. A word on many of the pages weighs little, and one on none of them half of what it would. */
+export function weighWords(words: string, pages: PageRow[]): { hits: number; share: number }[] {
+  const has = pages.map((p) => { let path = ""; try { path = decodeURIComponent(new URL(p.url).pathname); } catch {} return wordSet(`${p.title ?? ""} ${path}`); });
+  const asked = wordsOf(words).map((w) => {
+    const on = has.filter((h) => h.has(w)).length;
+    return { w, weight: Math.max(0.1, Math.log((pages.length + 1) / (on + 0.5))) * (on ? 1 : 0.5) };
+  });
+  const all = asked.reduce((n, a) => n + a.weight, 0) || 1;
+  return has.map((h) => { const hit = asked.filter((a) => h.has(a.w)); return { hits: hit.length, share: hit.reduce((n, a) => n + a.weight, 0) / all }; });
+}
+
 /** How many of the questions' words a text uses: which documents to read first. */
 export function wordsShared(questions: string, text: string): number {
   const has = wordSet(text);
