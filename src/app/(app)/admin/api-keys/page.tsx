@@ -4,7 +4,7 @@ import { requireRole, isPlatformOperator as isOperator } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import {
-  saveApiKeyAction, saveSearchKeyAction, saveMediaSettingAction, saveStorageSettingAction,
+  checkKeyAction, saveApiKeyAction, saveSearchKeyAction, saveMediaSettingAction, saveStorageSettingAction,
   saveGdriveOauthClientAction, connectGdriveAction, disconnectGdriveAction, saveReachDialAction,
   savePlatformOpenRouterKeyAction, savePlatformDefaultModelAction,
 } from "@/app/actions/api-keys";
@@ -19,6 +19,9 @@ import { sharesGiven, sharesTaken, shareTargets, shareKeyLabel, type TakenShare,
 import { shareKeyAction, stopKeyShareAction } from "@/app/actions/key-shares";
 import { checkKeyFormat } from "@/lib/key-format";
 import { gdriveStatus, parseServiceAccount, getDriveAuthMode } from "@/lib/storage/gdrive";
+import { AddAiKey } from "@/components/AddAiKey";
+import { isTried } from "@/lib/add-key";
+import { describeRefusal, providerRefusals } from "@/lib/llm/provider-health";
 import { HelpTip } from "@/components/HelpTip";
 import { ADMIN_TIPS } from "@/lib/help-tips";
 import { gdriveOauthConnected, gdriveRedirectUri, getGdriveOauthClient, APP_FOLDER_NAME } from "@/lib/storage/gdrive-oauth";
@@ -102,8 +105,8 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
   ]);
   const byKey = new Map(wsRows.map((s) => [s.key, s.value] as const));
   // A paying member's workspace runs on its own keys (lib/own-key.ts), so the platform's are never shown as in use here.
-  const { needsOwnKey, ownKeyMissing } = await import("@/lib/own-key");
-  const [ownOnly, keyMissing] = await Promise.all([needsOwnKey(workspace.id), ownKeyMissing(workspace.id)]);
+  const { needsOwnKey, hasOwnKeyFor } = await import("@/lib/own-key");
+  const [ownOnly, ownWriter, refusals] = await Promise.all([needsOwnKey(workspace.id), hasOwnKeyFor(workspace.id), providerRefusals(workspace.id).catch(() => [])]);
   // Each key's last change and the rotation checklist (E-SEC-03).
   const history = await keyHistory(workspace.id);
   const rotationSince = byKey.get(ROTATION_SETTING) ? new Date(byKey.get(ROTATION_SETTING)!) : null;
@@ -163,7 +166,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3" data-page-head>
         <div className="flex-1 min-w-48 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
           <h1 className="font-mono text-xl font-bold leading-tight m-0 flex items-center gap-2">
-            LLM API keys <HelpTip text={ADMIN_TIPS.apiKeys} side="bottom" wide />
+            AI and service keys <HelpTip text={ADMIN_TIPS.apiKeys} side="bottom" wide />
           </h1>
           <p className="text-xs text-[var(--mute)] m-0">
             Keys for <b>{workspace.name}</b>{" "}— saved per workspace, never visible to other companies on this
@@ -182,6 +185,9 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           )}
         </div>
       </div>
+
+      {/* A membership runs on its own key from the first payment: one box that takes any of the three (lib/add-key.ts). */}
+      {!ownWriter && (ownOnly || workspace.signupSource === "website") && <AddAiKey paid={ownOnly} />}
 
       {/* After an incident: which keys have been replaced since (E-SEC-03). */}
       <section id="rotation" className="card mb-4 text-xs flex flex-col gap-2">
@@ -220,10 +226,10 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      {ownOnly && (
-        <div className="card mb-4 text-xs leading-relaxed" style={{ borderColor: keyMissing ? "var(--amber)" : undefined }} data-own-key-card>
+      {ownOnly && ownWriter && (
+        <div className="card mb-4 text-xs leading-relaxed" data-own-key-card>
           <p className="m-0">
-            <b>{keyMissing ? "Add an AI key to start writing again." : "This workspace runs on its own AI keys."}</b>{" "}
+            <b>This workspace runs on its own AI keys.</b>{" "}
             A paid membership uses your own keys, and the AI company bills you for what you use. One Anthropic, Google or OpenRouter
             key is enough for writing. Pictures need an OpenAI or Google key, and video needs a Google key.
           </p>
@@ -345,12 +351,15 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
                 <div className="text-2xs text-[var(--mute)] mt-0.5" data-key-use={row.provider}>Used for: {row.use}</div>
                 {dbVal && <div className="text-2xs font-mono text-[var(--mute)] mt-0.5 break-all">Current: {mask(dbVal)}</div>}
                 <StoredKeyWarning provider={row.provider} value={dbVal} />
+                {refusals.filter((r) => r.provider === row.provider && (dbVal || takenByKey.get(`api_key:${row.provider}`)?.state === "in_use")).map((r) => (
+                  <p key={r.kind} className="text-xs m-0 mt-1" style={{ color: "var(--rose-on)" }} data-key-refused={r.provider}>{describeRefusal(r)}</p>
+                ))}
                 <Link href={row.helpUrl} target="_blank" rel="noopener noreferrer" className="text-2xs inline-flex items-center gap-1 mt-1" style={{ color: "var(--accent-on)" }}>
                   Get a key from {row.helpText} <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>
             </div>
-            <KeyField id={row.provider} label={row.label} stored={Boolean(dbVal)} platformHas={platformHas} confirming={confirmRemove === row.provider} last={history.get(row.provider)} now={now} sharedWith={givenCount.get(`api_key:${row.provider}`) ?? 0} sharedFrom={takenByKey.get(`api_key:${row.provider}`)} />
+            <KeyField id={row.provider} tried={isTried(row.provider)} label={row.label} stored={Boolean(dbVal)} platformHas={platformHas} confirming={confirmRemove === row.provider} last={history.get(row.provider)} now={now} sharedWith={givenCount.get(`api_key:${row.provider}`) ?? 0} sharedFrom={takenByKey.get(`api_key:${row.provider}`)} />
           </form>
         );
       })}
@@ -1012,7 +1021,7 @@ function SourceChip({ own, shared, platformHas }: { own: boolean; shared?: Taken
   return null;
 }
 
-function KeyField({ id, label, stored, platformHas, confirming, last, now, sharedWith = 0, sharedFrom }: { id: string; label: string; stored: boolean; platformHas: boolean; confirming: boolean; last?: KeyChange; now: number; sharedWith?: number; sharedFrom?: TakenShare }) {
+function KeyField({ id, tried = false, label, stored, platformHas, confirming, last, now, sharedWith = 0, sharedFrom }: { id: string; /** The key can be tried: as it is saved, and again by Check it. */ tried?: boolean; label: string; stored: boolean; platformHas: boolean; confirming: boolean; last?: KeyChange; now: number; sharedWith?: number; sharedFrom?: TakenShare }) {
   // A share that would take over once this workspace's own key is gone.
   const fallbackShare = sharedFrom && (sharedFrom.state === "own_key" || sharedFrom.state === "in_use") ? sharedFrom.fromName : null;
   if (confirming && stored) {
@@ -1044,7 +1053,8 @@ function KeyField({ id, label, stored, platformHas, confirming, last, now, share
         className="flex-1 min-w-40 border border-[var(--line-2)] rounded-lg p-2 text-sm font-mono"
         autoComplete="off"
       />
-      <SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton>
+      <SubmitButton className="btn sm" pendingText={tried ? "Trying the key…" : "Saving…"}>Save</SubmitButton>
+      {tried && (stored || sharedFrom?.state === "in_use") && <SubmitButton className="btn sm" formAction={checkKeyAction} pendingText="…">Check it</SubmitButton>}
       {stored && <button name="intent" value="remove" className="btn sm" style={{ color: "var(--rose-on)" }}>Remove key</button>}
       </div>
       {/* Who saved it, when, how old, and its fingerprint — never the key (E-SEC-03). */}

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { KEY_PROVIDERS, isUsedKeyProvider, type KeyProvider } from "@/lib/llm/keys";
 import { llm } from "@/lib/llm";
 import { checkKeyFormat, keyFormatMessage } from "@/lib/key-format";
+import { OPENAI_CANT_WRITE, UNKNOWN_KEY, answerOf, checkSays, isTried, plainWhy, whoseKey, type KeyAnswer, type TriedId } from "@/lib/add-key";
 import { writeAudit } from "@/lib/governance";
 import { createHash } from "node:crypto";
 
@@ -264,7 +265,15 @@ export async function disconnectGdriveAction() {
 
 export async function saveApiKeyAction(formData: FormData) {
   const { workspace, user } = await requireRole("ADMIN");
-  const provider = String(formData.get("provider") ?? "") as KeyProvider;
+  let provider = String(formData.get("provider") ?? "") as KeyProvider;
+  // The one box (components/AddAiKey.tsx): whose key it is, is told by the key.
+  if (String(provider) === "auto") {
+    const pasted = String(formData.get("value") ?? "").trim();
+    const whose = whoseKey(pasted);
+    const no = !pasted ? "The key field was empty, so nothing was saved." : !whose ? UNKNOWN_KEY : whose === "openai" ? OPENAI_CANT_WRITE : "";
+    if (no || !whose) redirect(`/admin/api-keys?flashErr=${encodeURIComponent(no)}#key-auto`);
+    provider = whose;
+  }
   if (!KEY_PROVIDERS.includes(provider) && provider !== "youtube" && provider !== "elevenlabs" && provider !== "heygen") return;
   const value = String(formData.get("value") ?? "").trim();
   const removing = keyIntent(formData, provider, value) === "remove";
@@ -284,13 +293,16 @@ export async function saveApiKeyAction(formData: FormData) {
   }
   const stored = removing ? "" : value;
 
-  // OpenRouter (2026-11-27): the key is checked with OpenRouter before it is saved — a refused
-  // key is not saved, and anything else is saved with what the check said (credit left, or why
-  // it couldn't be checked).
-  const checked = provider === "openrouter" && !removing ? await openRouterKeyCheck(value, "key-openrouter") : "";
-
   const settingKey = SETTING_KEY[provider];
-  const { setWorkspaceSetting, setPlatformSetting, isPlatformManagedKey } = await import("@/lib/settings");
+  const { setWorkspaceSetting, setPlatformSetting, isPlatformManagedKey, getOwnSetting } = await import("@/lib/settings");
+
+  // The key is tried before it is saved (2027-01-01; until then only OpenRouter's was): one the company doesn't know is
+  // not saved, and anything else is, with what the test found. A saved key used to say "Saved" whatever it was worth.
+  const tried = isTried(provider) && !removing ? await tryKey(provider, value, workspace.id) : null;
+  if (isTried(provider) && tried?.answer === "rejected") {
+    const replaces = Boolean(await getOwnSetting(workspace.id, settingKey));
+    redirect(`/admin/api-keys?flashErr=${encodeURIComponent(checkSays(provider, "rejected", { saving: true, replaces }).text)}#key-${replaces ? provider : String(formData.get("provider"))}`);
+  }
 
   if (isPlatformManagedKey(settingKey)) {
     // Shared across every tenant, so only the operator may touch it. Workspace
@@ -311,10 +323,74 @@ export async function saveApiKeyAction(formData: FormData) {
   llm.invalidateKeyCache();
   await auditKey(workspace.id, user.id, provider, removing, stored, isPlatformManagedKey(settingKey));
   const ended = removing && !isPlatformManagedKey(settingKey) ? await endShares(workspace.id, settingKey, user.id) : 0;
+  // What was refused was refused to the key that is gone; kept, the Inbox would go on naming it.
+  await forgetRefusal(workspace.id, provider);
   revalidatePath("/admin/api-keys");
   if (removing) redirect(removedRedirect(provider, ended));
-  if (checked) redirect(`/admin/api-keys?ok=${provider}&flash=${encodeURIComponent(checked)}#key-${provider}`);
+  if (isTried(provider) && tried) await saidOfKey(workspace.id, provider, tried, true);
   redirect(`/admin/api-keys?ok=${provider}`);
+}
+
+/** Try the key this workspace uses for a company, its own or one shared with it, and say what came back. */
+export async function checkKeyAction(formData: FormData) {
+  const { workspace } = await requireRole("ADMIN");
+  const provider = String(formData.get("provider") ?? "");
+  if (!isTried(provider)) return;
+  const { getOwnApiKey } = await import("@/lib/llm/keys");
+  const key = await getOwnApiKey(provider, workspace.id);
+  if (!key) redirect(`/admin/api-keys?flashErr=${encodeURIComponent("There is no key here to check. Paste one and save it first.")}#key-${provider}`);
+  const tried = await tryKey(provider, key, workspace.id);
+  if (tried.answer === "works") await forgetRefusal(workspace.id, provider);
+  revalidatePath("/admin/api-keys");
+  await saidOfKey(workspace.id, provider, tried, false);
+}
+
+type Tried = { answer: KeyAnswer; why: string; model?: string };
+
+/** One tiny call on exactly this key: a word from a company that writes, OpenAI's list of models. */
+async function tryKey(provider: TriedId, key: string, workspaceId: string): Promise<Tried> {
+  if (provider === "openai") {
+    try {
+      const res = await fetch("https://api.openai.com/v1/models", { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+      if (res.ok) return { answer: "works", why: "" };
+      const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      const why = `${res.status} ${body?.error?.message ?? ""}`.replace(/sk-\S{8,}/g, "[key]").slice(0, 200);
+      return { answer: answerOf(why), why };
+    } catch {
+      return { answer: "silent", why: "" };
+    }
+  }
+  const { probeKey, trialModel } = await import("@/lib/llm");
+  const model = await trialModel(provider);
+  const r = await probeKey(model, key, workspaceId);
+  return r.ok ? { answer: "works", why: "", model } : { answer: answerOf(r.why), why: r.why, model };
+}
+
+async function forgetRefusal(workspaceId: string, provider: string): Promise<void> {
+  if (!isTried(provider) || provider === "openai") return;
+  const { clearProviderRefusal } = await import("@/lib/llm/provider-health");
+  await clearProviderRefusal(workspaceId, provider);
+}
+
+/** Note a refusal for the Inbox, and end the press with the sentence. */
+async function saidOfKey(workspaceId: string, provider: TriedId, t: Tried, saving: boolean): Promise<never> {
+  let writes: { label: string; here: boolean } | null = null;
+  if (t.answer === "works" && provider !== "openai") {
+    const [{ resolveUsableModel }, { getModel }] = await Promise.all([import("@/lib/llm"), import("@/lib/llm/models")]);
+    const m = getModel(await resolveUsableModel("", workspaceId));
+    if (m) writes = { label: m.label, here: m.provider === provider };
+  } else if (provider !== "openai" && t.answer !== "model") {
+    const { recordProviderRefusal } = await import("@/lib/llm/provider-health");
+    await recordProviderRefusal(workspaceId, provider, t.why);
+  }
+  let credit = "";
+  if (provider === "openrouter" && t.answer === "works") {
+    const { checkOpenRouterKey, describeKeyCheck } = await import("@/lib/llm/openrouter");
+    const { getOwnApiKey } = await import("@/lib/llm/keys");
+    credit = await getOwnApiKey("openrouter", workspaceId).then(checkOpenRouterKey).then((i) => ` ${describeKeyCheck(i)}`, () => "");
+  }
+  const s = checkSays(provider, t.answer, { saving, why: plainWhy(t.why), writes });
+  redirect(`/admin/api-keys?${s.ok ? "flash" : "flashErr"}=${encodeURIComponent(s.text + credit)}#key-${provider}`);
 }
 
 /**

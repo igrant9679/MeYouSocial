@@ -513,6 +513,18 @@ export async function probeSecondWriter(model: string, workspaceId: string): Pro
   if (!m) return { ok: false, why: "it isn't a model this app knows" };
   const key = await getOwnApiKey(m.provider as "anthropic" | "google" | "openrouter", workspaceId).catch(() => "");
   if (!key) return { ok: false, why: "there's no key of this workspace's own for it" };
+  return probeKey(model, key, workspaceId);
+}
+
+/** The model a new key is tried with: the company's quick one, which costs next to nothing. */
+export async function trialModel(provider: "anthropic" | "google" | "openrouter"): Promise<string> {
+  return provider === "anthropic" ? "claude-haiku" : provider === "google" ? "gemini-2.5-flash" : openrouterModelId(await defaultOpenRouterSlug());
+}
+
+/** One short real call to `model` on exactly this key, saved or not. `why` never holds the key. */
+export async function probeKey(model: string, key: string, workspaceId: string): Promise<{ ok: true } | { ok: false; why: string }> {
+  const m = getModel(model);
+  if (!m) return { ok: false, why: "it isn't a model this app knows" };
   const provider = m.provider === "anthropic" ? createAnthropicProvider(key) : m.provider === "google" ? createGoogleProvider(key) : createOpenRouterProvider(key);
   try {
     const out = await withTimeout(provider.complete({ model, messages: [{ role: "user", content: "Reply with the one word: ready" }], maxTokens: 16, timeoutMs: 30_000, workspaceId }), 30_000, m.provider);

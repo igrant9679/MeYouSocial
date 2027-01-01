@@ -24,6 +24,8 @@ export type FirstDayFacts = {
   website: boolean;
   /** An AI key of the workspace's own, or one shared with it. */
   ownKey: boolean;
+  /** That key is there and can't write: what its company said (lib/llm/provider-health.ts). */
+  keyTrouble?: string | null;
   /** Still on the membership's free trial, so the platform's AI is doing the writing. */
   onTrial: boolean;
 };
@@ -59,8 +61,9 @@ export function firstDaySteps(f: FirstDayFacts): FirstDayStep[] {
   // A membership's workspace runs on its own AI key from the first payment (lib/own-key.ts); a trial of Publisher's own never does.
   if (f.signupSource === "website") {
     steps.push({
-      id: "key", title: "Add your own AI key", done: f.ownKey, optional: false, href: "/admin/api-keys", cta: "Open Keys",
-      why: f.onTrial
+      id: "key", title: "Add your own AI key", done: f.ownKey && !f.keyTrouble, optional: false, href: "/admin/api-keys", cta: f.keyTrouble ? "Open Keys" : "Add a key",
+      why: f.keyTrouble ? `Your key is saved but can't write yet. ${f.keyTrouble}`
+        : f.onTrial
         ? "During the free trial Publisher writes on our AI. From your first payment it writes on your own key, so add one before then."
         : "Your membership is paid, so Publisher writes on your own key. Until you add one, nothing new is written.",
     });

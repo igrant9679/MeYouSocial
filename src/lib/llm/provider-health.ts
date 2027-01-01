@@ -116,13 +116,13 @@ export function refusedModelLabel(r: Pick<ProviderRefusal, "model">): string {
   return (r.model && getModel(r.model)?.label) || "a model this workspace uses";
 }
 
-/** "Google is refusing this workspace's AI calls — its prepaid credits are used up. Fix it at …" — one place for the wording. */
+/** "Google is refusing this workspace's AI calls — its account has no credit left. Fix it at …" — one place for the wording. */
 export function describeRefusal(r: Pick<ProviderRefusal, "provider" | "kind" | "model">): string {
   const name = PROVIDER_NAME[r.provider] ?? r.provider;
   if (r.kind === "model") {
     return `${name} no longer offers ${refusedModelLabel(r)} — every call to it gets a placeholder. Pick another model under Settings → Workspace, and on any channel, article or script set to it.`;
   }
-  const why = r.kind === "credits" ? "its prepaid credits are used up" : r.kind === "quota" ? "it's over its rate or quota limit" : "it rejected the key";
+  const why = r.kind === "credits" ? "its account has no credit left" : r.kind === "quota" ? "it's over its rate or quota limit" : "it rejected the key";
   const fix = r.kind === "key"
     ? "Check the key under Settings → Keys."
     : `Fix it at ${PROVIDER_CONSOLE[r.provider] ?? "the provider's console"}, or pick another provider's model under Settings → Workspace.`;

@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-key-tried",
+    date: "2027-01-01",
+    title: "Publisher tries your AI key when you save it",
+    body: "Save a Google, Anthropic, OpenRouter or OpenAI key and Publisher tells you whether it works, or that the account has no credit yet. A key the company doesn't know isn't saved. Press Check it beside a saved key to try it again. A new membership without a key gets step-by-step help at the top of the page.",
+    href: "/admin/api-keys",
+    cta: "Open Keys",
+    admin: true,
+  },
+  {
     id: "2027-01-01-take-out-all",
     date: "2027-01-01",
     title: "Finish an article when nobody has the answers",

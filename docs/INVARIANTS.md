@@ -7344,3 +7344,19 @@ Five finished articles carried 42 questions nobody could answer; each needed its
 - ⚠ A question with words waiting to be checked is never in the look (`unanswered`).
 - The change and the closing are one transaction over the text that was read (`change`, shared with the single press). What was found for the
   questions that stay is forgotten: it was read in another text.
+
+## ⚠ An AI key is tried as it is saved — 2027-01-01, the owner's "How could this be better for the people who use it? Choose the best improvement and make it"
+
+A paid membership writes nothing until its admin adds an AI key, and that step was eight fields, no guidance, and "Saved" whatever the key was
+worth. The usual trap is an Anthropic account without credit: the key is real and can't write (a Claude Pro plan doesn't pay for it).
+
+- `saveApiKeyAction` tries a Google, Anthropic or OpenRouter key with one word on the company's quick model (`trialModel`, `probeKey`, metered as
+  `model.check`), OpenAI's by reading its model list. The adapter is called directly: the router would answer a failure with the placeholder.
+- ⚠ **Only `rejected` is not saved**, and it takes a plain "I don't know this key" (`answerOf`: 401, "not valid"). A 403, no credit, a limit, a missing
+  model or silence is saved and said: refusing a good key is worse than keeping a bad one. A rejected key never replaces the one that is there.
+- A saved or removed key ends the refusal recorded for the one before (`forgetRefusal`), which nothing else would have cleared once no call was made on
+  it; what the test found is recorded anew, so the Inbox and the key's own row say it.
+- **Check it** (`checkKeyAction`) tries the key the workspace uses, its own or a shared one, never the platform's.
+- The box (`AddAiKey.tsx`) shows only to a workspace that needs a key of its own, or will, and has none that writes. `whoseKey` goes by how a key
+  starts; null is "can't tell", never "not a key", since Google's forms aren't fixed. No prices in the guides: they change.
+- The first-day step ticks for a key that can write: one without credit, or turned away, leaves it open with the reason (`keyTrouble`).

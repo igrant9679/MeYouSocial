@@ -358,7 +358,7 @@ export async function getHomeData(workspaceId: string): Promise<HomeData> {
         });
         continue;
       }
-      const why = r.kind === "credits" ? "its prepaid credits are used up" : r.kind === "quota" ? "it's over its rate or quota limit" : "it rejected the key";
+      const why = r.kind === "credits" ? "its account has no credit left" : r.kind === "quota" ? "it's over its rate or quota limit" : "it rejected the key";
       const name = NAME[r.provider] ?? r.provider;
       decisions.push({
         module: "Setup",

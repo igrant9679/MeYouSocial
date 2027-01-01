@@ -52,6 +52,9 @@ check("only the website is optional", firstDaySteps(fresh).filter((s) => s.optio
 check("on the trial: before the first payment", step(fresh, "key").why.includes("From your first payment"));
 check("once paid: nothing new is written without one", step({ ...fresh, onTrial: false }, "key").why.includes("nothing new is written"));
 
+check("⚠ a key that can't write doesn't tick the step, and says why", !step({ ...fresh, ownKey: true, keyTrouble: "No credit." }, "key").done && step({ ...fresh, ownKey: true, keyTrouble: "No credit." }, "key").why.includes("No credit."));
+check("a key that works ticks it", step({ ...fresh, ownKey: true, keyTrouble: null }, "key").done);
+
 // ── The Inbox's own conditions it speaks for are still named that ──
 {
   const { readFileSync } = await import("node:fs");
