@@ -7414,5 +7414,6 @@ A property can name the right website and still be one nothing is sent to: 1 vis
   `unknown`. A website may send to several tags; one of them being the property's is enough.
 - The home page is read through the site audit's vetted reader, once a day; Check now reads it at once.
 - **The right property is offered, never taken by itself**, and only from the workspace's own Google account (`ga4PropertyOf`).
+  "The account can't see it" is said only after every property was looked at (`offer: null`; absent = the look missed some).
   The press asks Google again, then pulls the history anew, so the old property's visits don't stay.
 - Under `QUIET_SESSIONS` visits in 28 days is never called fine. It isn't an Inbox item: a new website has few.

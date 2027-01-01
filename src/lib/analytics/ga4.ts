@@ -171,11 +171,13 @@ async function streamsOf(token: string, propertyId: string): Promise<Stream[]> {
 }
 
 /** At most this many properties are looked through for the one a website sends to. */
-const MAX_LOOKED = 60;
+const MAX_LOOKED = 200;
+const AT_ONCE = 10;
 
 /**
  * The property, among those this workspace's own account can see, that takes one of `tags`. Null when none does.
- * ⚠ Never for the shared credential: what that sees belongs to other companies. Throws when Google refuses the list.
+ * ⚠ Never for the shared credential: what that sees belongs to other companies. Throws when Google refuses the list, or when
+ * none was found but not every property could be looked at: "the account can't see it" may be said only after a whole look.
  */
 export async function ga4PropertyOf(workspaceId: string, tags: string[]): Promise<PropertyOffer | null> {
   const cfg = await getGa4Config(workspaceId);
@@ -193,15 +195,23 @@ export async function ga4PropertyOf(workspaceId: string, tags: string[]): Promis
     }
     pageToken = data.nextPageToken ?? "";
   } while (pageToken && seen.length < MAX_LOOKED);
-  for (const p of seen.slice(0, MAX_LOOKED)) {
-    const tag = (await streamsOf(token, p.id).catch(() => [])).find((s) => s.tag && tags.includes(s.tag))?.tag;
-    if (!tag) continue;
+  let missed = !!pageToken || seen.length > MAX_LOOKED;
+  for (let i = 0; i < Math.min(seen.length, MAX_LOOKED); i += AT_ONCE) {
+    const read = await Promise.all(seen.slice(i, Math.min(i + AT_ONCE, MAX_LOOKED)).map(async (p) => {
+      const streams = await streamsOf(token, p.id).catch(() => null);
+      if (!streams) missed = true;
+      return { p, tag: streams?.find((s) => s.tag && tags.includes(s.tag))?.tag };
+    }));
+    const hit = read.find((r) => r.tag);
+    if (!hit?.tag) continue;
+    const { p, tag } = hit;
     const sessions28 = await googleApi<{ rows?: Array<{ metricValues?: Array<{ value: string }> }> }>(
       `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(p.id)}:runReport`, token,
       { method: "POST", body: { dateRanges: [{ startDate: "28daysAgo", endDate: "yesterday" }], metrics: [{ name: "sessions" }], limit: 1 } },
     ).then((d) => Number(d.rows?.[0]?.metricValues?.[0]?.value ?? 0) || 0).catch(() => null);
     return { ...p, tag, sessions28 };
   }
+  if (missed) throw new Error("not every property could be looked at");
   return null;
 }
 

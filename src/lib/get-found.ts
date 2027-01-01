@@ -289,7 +289,8 @@ export type Ga4SiteCheck = {
   siteTags?: string[] | null;
   tagsAt?: string;
   tagsOf?: string;
-  /** The property the website does send to, when the connected account can see it; null = looked, not seen. */
+  /** The property the website does send to, when the connected account can see it; null = looked at all of them, not there;
+   * absent = the look wasn't complete, so nothing may be said about it. */
   offer?: PropertyOffer | null;
   propertyId?: string;
 };

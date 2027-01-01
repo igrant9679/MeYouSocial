@@ -4,13 +4,14 @@ process.env.AUTH_SECRET ||= "eval-only-secret";
 process.env.TOKEN_ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString("base64");
 
 const OLD = "G-AAAAAAAAA1", LIVE = "G-BBBBBBBBB2";
-let canSee = true, home = `<script>gtm('GTM-BAKERY1')</script>`, container = `"${LIVE}"`, siteReads = 0, lists = 0;
+let canSee = true, refuses = false, home = `<script>gtm('GTM-BAKERY1')</script>`, container = `"${LIVE}"`, siteReads = 0, lists = 0;
 const answer = (u: string): Response => {
   if (u === "https://bakery.example/") { siteReads++; return new Response(home, { headers: { "content-type": "text/html" } }); }
   if (u.startsWith("https://www.googletagmanager.com/")) return container ? new Response(u.includes("gtm.js") ? container : "", { headers: { "content-type": "application/javascript" } }) : new Response("no", { status: 500 });
   if (u.includes("oauth2.googleapis.com")) return Response.json({ access_token: "t", expires_in: 3600 });
   if (u.includes("/accountSummaries")) { lists++; return Response.json({ accountSummaries: [{ propertySummaries: [{ property: "properties/1000001", displayName: "Old site" }, { property: "properties/1000003", displayName: "An app" }, ...(canSee ? [{ property: "properties/1000002", displayName: "Bakery site" }] : [])] }] }); }
   const streams = /properties\/(\d+)\/dataStreams/.exec(u)?.[1];
+  if (streams === "1000003" && refuses) return new Response("busy", { status: 503 });
   if (streams) return Response.json({ dataStreams: streams === "1000003" ? [{ type: "ANDROID_APP_DATA_STREAM" }] : [{ type: "WEB_DATA_STREAM", displayName: "Web", webStreamData: { defaultUri: "https://www.bakery.example", measurementId: streams === "1000002" ? LIVE : OLD } }] });
   if (u.includes(":runReport")) return Response.json({ rows: [{ metricValues: [{ value: u.includes("1000002") ? "4210" : "1" }] }] });
   return new Response("not in this test", { status: 503 });
@@ -53,6 +54,11 @@ try {
 
   canSee = false;
   const none = await kept({ offer: undefined });
+  refuses = true;
+  const half = await kept({ offer: undefined });
+  check("⚠ a look that missed one never says the account can't see it", half?.offer === undefined && (await verdict()).kind === "other-tag", half?.offer);
+  refuses = false;
+  check("and the next sync looks again", (await refreshGa4SiteCheck(ws.id))?.offer === null);
   check("one the account can't see isn't offered", none?.offer === null && (await verdict()).kind === "other-tag", none?.offer);
 
   await setWorkspaceSetting(ws.id, "ga4:property_id", "1000002");

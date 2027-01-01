@@ -358,7 +358,7 @@ export default async function AnalyticsConnectionsPage({
             </form>
           ) : askViewer ? (
             <div className="flex flex-col gap-2 mb-2" data-ga4-ask>
-              <p className="text-sm m-0">{`The connected account can't see that property. Send this to whoever looks after the website's Analytics. Publisher sends nothing itself; once you are added, press Check now and it offers you the property.`}</p>
+              <p className="text-sm m-0">{`${ga4Check?.offer === null ? "The connected account can't see that property." : "Publisher couldn't look through every property the connected account can see, so press Check now again in a few minutes. If it still isn't offered, the account has no access to it."} Send this to whoever looks after the website's Analytics. Publisher sends nothing itself; once the address is added, ${ga4?.cred.kind === "platform_sa" ? "enter the property's ID above" : "press Check now and it offers you the property"}.`}</p>
               <AskMessage message={askViewer} url={ga4!.identity} what="email address" />
             </div>
           ) : null)}

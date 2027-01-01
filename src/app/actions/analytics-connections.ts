@@ -125,6 +125,8 @@ export async function saveGa4Action(formData: FormData) {
   const result = await ga4Verify(workspace.id);
   // E-MEA-11: the property's web streams against this workspace's website.
   const { ga4StreamWarning } = await import("@/lib/analytics/site-check");
+  // Read again at once, or the old property's verdict would stand here and in the Inbox until the next sync.
+  if (result.ok) await import("@/lib/analytics/ga4-site").then((m) => m.refreshGa4SiteCheck(workspace.id, true)).catch(() => null);
   const warn = result.ok ? await ga4StreamWarning(workspace.id).catch(() => null) : null;
   const history = result.ok ? await queueBackfillQuietly(workspace.id) : "";
   revalidatePath("/admin/analytics");
