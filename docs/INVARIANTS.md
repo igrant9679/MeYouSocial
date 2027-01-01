@@ -7449,4 +7449,5 @@ company's own. A person often has them in a call or a document. `lib/article-not
 - `cleanNotes` takes times, cue numbers and tags out of a transcript, and only out of a transcript: three timed lines or a cue.
   "10:30 start" in somebody's own notes is a fact. Kept notes read again stay the same.
 - A file is read into the box, where a person sees its words first; it is stored nowhere and no AI reads it. A scan is refused.
+- Under open questions a link leads to the box (`?notes=1#notes`, which opens it): what somebody adds there is read first by the look.
 - Too long is refused with its length, never cut silently; the words typed stay in the box (`data-keep`).

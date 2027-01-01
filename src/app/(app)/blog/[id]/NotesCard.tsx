@@ -8,11 +8,11 @@ import { countWords } from "@/lib/canvas/duration";
 import { db } from "@/lib/db";
 
 /** What the article is written from, for editors only: it may be a private conversation. */
-export async function NotesCard({ workspaceId, postId, body, canWrite }: { workspaceId: string; postId: string; body: string | null; /** The same rule as the Generate draft button's. */ canWrite: boolean }) {
+export async function NotesCard({ workspaceId, postId, body, status, asked, canWrite }: { workspaceId: string; postId: string; body: string | null; status: string; /** Opened from a link to it (`?notes=1`). */ asked: boolean; /** The same rule as the Generate draft button's. */ canWrite: boolean }) {
   const [notes, experts] = await Promise.all([notesOf(workspaceId, postId), db.smeProfile.findMany({ where: { workspaceId, kind: "expert" }, select: { name: true } })]);
   const names = notes && body ? namedLine(namedFrom(notes, body, experts.map((e) => e.name))) : null;
   return (
-    <details id="notes" className="card group/n scroll-mt-24 !py-2.5" open={!body || !!names} data-notes-card>
+    <details id="notes" className="card group/n scroll-mt-24 !py-2.5" open={!body || !!names || asked} data-notes-card>
       <summary className="cursor-pointer list-none flex items-center gap-2 text-sm">
         <span className="font-semibold">Your notes</span>
         <span className="text-2xs text-[var(--mute)] flex-1 min-w-0 truncate">{notes ? `${notesLine(countWords(notes))} to write this article from` : "a transcript, a document or a few lines to write this article from"}</span>
@@ -25,7 +25,7 @@ export async function NotesCard({ workspaceId, postId, body, canWrite }: { works
         <div className="flex flex-wrap items-center gap-2">
           {canWrite && <SubmitButton name="do" value="write" className="btn sm" pendingText="Working… a draft takes up to three minutes"><Sparkles className="w-3.5 h-3.5" aria-hidden /> {body ? "Save and write the draft again from them" : "Save and write the draft from them"}</SubmitButton>}
           <SubmitButton name="do" value="save" className="btn sm" pendingText="Saving…">Save the notes only</SubmitButton>
-          {body && canWrite && <span className="text-2xs text-[var(--mute)]">Writing again replaces the text. The text as it is stays under Versions.</span>}
+          {body && canWrite && <span className="text-2xs text-[var(--mute)]">Writing again replaces the text{status === "published" ? ", and it goes back through review; the live page stays as it is until then" : status === "final_approval" ? ", and it goes back through review" : ""}. The text as it is stays under Versions.</span>}
         </div>
       </form>
     </details>

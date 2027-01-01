@@ -199,7 +199,7 @@ export default async function BlogPostPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ open?: string; tab?: string; social_ok?: string; social_err?: string; pv?: string }>;
+  searchParams: Promise<{ open?: string; tab?: string; social_ok?: string; social_err?: string; pv?: string; notes?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -694,7 +694,7 @@ export default async function BlogPostPage({
             )}
           </div>
 
-          {editor && <NotesCard workspaceId={workspace.id} postId={post.id} body={post.body} canWrite={!(post.status === "published" && post.wpPostId == null) && !post.protectedFromRewrite} />}
+          {editor && <NotesCard workspaceId={workspace.id} postId={post.id} body={post.body} status={post.status} asked={sp.notes === "1"} canWrite={!(post.status === "published" && post.wpPostId == null) && !post.protectedFromRewrite} />}
 
           {/* What Improve made: the outline, title ideas, sources to link, notes for the publisher. */}
           {outline.length > 0 && (

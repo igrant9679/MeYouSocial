@@ -85,7 +85,8 @@ export async function articleNotesAction(formData: FormData) {
   if (formData.get("do") === "write") {
     return draftNow(workspace.id, user.id, id);
   }
-  pressSays(at, "ok", kept.notes ? "The notes are saved. The next draft is written from them." : "This article has no notes now.");
+  const asking = kept.notes ? await db.blogFinding.count({ where: { workspaceId: workspace.id, postId: id, kind: "knowledge", status: "open" } }) : 0;
+  pressSays(at, "ok", asking ? "The notes are saved. For the open questions, press Look in our pages and documents under Improve it: the notes are read first." : kept.notes ? "The notes are saved. The next draft is written from them." : "This article has no notes now.");
 }
 
 export async function updateBlogPostAction(formData: FormData) {
