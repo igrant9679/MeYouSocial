@@ -142,6 +142,7 @@ export async function PostList({
           <h1 className="font-mono text-xl font-bold leading-tight m-0">{LIST_HEAD[tab].title}</h1>
           <p className="text-xs text-[var(--mute)] m-0" data-list-sentence>{sentence}</p>
         </div>
+        {tab === "sent" && <Link href="/social/team" className="btn sm whitespace-nowrap" data-team-sharing>Share with your team</Link>}
         {editor && (
           <Link href="/social/compose" className="btn primary whitespace-nowrap" data-new-post>
             <Plus className="w-4 h-4" /> New post

@@ -149,6 +149,8 @@ export const STAGES: Record<(typeof STAGE_HREFS)[number], StageDef> = {
       // The posts set to recycle, with their controls (E-SOC-15).
       { href: "/social/evergreen", label: "Evergreen", more: true },
       { href: "/social/rss", label: "RSS", more: true },
+      // The newest live posts for the company's own people to pass on (2027-01-01).
+      { href: "/social/team", label: "Team sharing", more: true },
     ],
   },
   // VIDEO (2026-11-19, the owner's "Name by format"): the studio's pages were

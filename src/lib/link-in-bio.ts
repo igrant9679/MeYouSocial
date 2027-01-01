@@ -30,14 +30,14 @@ export function extractLinks(text: string): string[] {
   return out;
 }
 
-/** The link as the bio page sends it: any utm_* removed, then its own tags. */
-export function bioTag(url: string, campaign: string | null): string {
+/** The link as the bio page sends it (or the team's page, `as`): any utm_* removed, then its own tags. */
+export function bioTag(url: string, campaign: string | null, as = { source: "linkinbio", campaign: "link_in_bio" }): string {
   try {
     const u = new URL(url);
     for (const k of [...u.searchParams.keys()]) if (k.toLowerCase().startsWith("utm_")) u.searchParams.delete(k);
-    u.searchParams.set("utm_source", "linkinbio");
+    u.searchParams.set("utm_source", as.source);
     u.searchParams.set("utm_medium", "social");
-    u.searchParams.set("utm_campaign", campaign || "link_in_bio");
+    u.searchParams.set("utm_campaign", campaign || as.campaign);
     return u.toString();
   } catch {
     return url;

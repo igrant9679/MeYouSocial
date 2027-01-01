@@ -31,8 +31,8 @@ export const PREVIEW_CSP = "default-src 'none'; style-src * 'unsafe-inline'; img
 
 /** Path prefixes (no leading slash) whose routes send their own policy, so the general one must not replace it. */
 // `api/client-preview/` (roadmap step 2a): a client's article preview is the members' preview, sandboxed the same way.
-// `api/client-media/`: a post's files on a client's approval link, stored files like the first two.
-export const OWN_CSP_PATHS = ["uploads/", "api/files/", "api/blog-preview/", "api/client-preview/", "api/client-media/"];
+// `api/client-media/`: a post's files on a client's approval link, `api/team-media/` a post's picture on the team's page: stored files like the first two.
+export const OWN_CSP_PATHS = ["uploads/", "api/files/", "api/blog-preview/", "api/client-preview/", "api/client-media/", "api/team-media/"];
 
 /** The request header the proxy passes the page's nonce on (Next reads the nonce from the request's CSP itself). */
 export const NONCE_HEADER = "x-nonce";

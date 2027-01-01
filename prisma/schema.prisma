@@ -1045,7 +1045,7 @@ model ReportSchedule {
 model ShareLink {
   id           String    @id @default(cuid())
   workspaceId  String
-  kind         String    // report | post-approval | article-approval | article-questions | article-handoff
+  kind         String    // report | post-approval | article-approval | article-questions | article-handoff | team-page
   targetKey    String    // the report's key, or the post's or article's id
   label        String?   // who it's for, in the admin's words
   expiresAt    DateTime

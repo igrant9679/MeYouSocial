@@ -45,6 +45,14 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-team-sharing",
+    date: "2027-01-01",
+    title: "Let your team pass your posts on",
+    body: "Social posts has a new page under More, Team sharing. An admin makes one link for everybody you work with. It opens your newest live posts with a button to each one on its network, so people can like, comment or repost from their own accounts. They need no login, and you can copy a ready message about a single post too.",
+    href: "/social/team",
+    cta: "Open Team sharing",
+  },
+  {
     id: "2026-12-31-your-website",
     date: "2026-12-31",
     title: "Publisher can describe your company from its website",

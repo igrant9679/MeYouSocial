@@ -157,6 +157,8 @@
     "eval:followers": "tsx scripts/followers-eval.mts",
     "eval:followers-db": "tsx scripts/followers-db-eval.mts",
     "eval:next-door": "tsx scripts/next-door-eval.mts",
+    "eval:team-page": "tsx scripts/team-page-eval.mts",
+    "eval:team-page-db": "tsx scripts/team-page-db-eval.mts",
     "eval:account-shares-db": "tsx scripts/account-shares-db-eval.mts",
     "eval:settings-shares-db": "tsx scripts/settings-shares-db-eval.mts",
     "eval:client-pages-db": "tsx scripts/client-pages-db-eval.mts",

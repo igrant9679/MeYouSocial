@@ -7286,3 +7286,18 @@ idea's own page so was the page.
 
 - `refusedDraft` (`lib/ideas-review.ts`, `npm run eval:ideas-review`) goes back to the form's `back`, the board's view or the idea's page and nothing else, with `flashErr` (drawn by the layout).
 - Delete on a board card returns to the same view. `revalidatePath` gets the path without its query, or it matches nothing.
+
+## The company's own people can pass its posts on — 2027-01-01
+
+The owner's "What's the next enhancement? Choose it yourself and build it." Posts go out on four networks a few times a week and few people react; the people who work there
+had no easy way to find the live posts. The addresses were stored already, so this needs no AI and no new table.
+
+- **Social posts → More → Team sharing** (`/social/team`): the posts of the last 30 days that can be opened, a message per post to paste into the team's chat, and ONE link.
+- The link is a `ShareLink` of kind `team-page` (`/t/<token>`, no account, no search engines). An ADMIN makes, replaces and turns it off; it has no last day. Making a new one ends the old.
+- ⚠ Only what the networks already show: a part with status `posted` and an https address (`placesOf`). Never a story, a Trial reel (passing it on spoils the trial) or a TikTok that isn't
+  for everyone (`forEveryone`). A new format or privacy choice that isn't for everybody goes in there.
+- ⚠ A post left off takes its evergreen repeats with it, or the same words would come back a place lower.
+- ⚠ The page prints no storage key: a picture is `/api/team-media/<token>/<post>`, and only a post on the page opens.
+- A page a colleague shares carries `utm_source=team` (`teamTag`, over `bioTag`), so its visits stand apart from the networks' own on an article's Results.
+- ⚠ Publisher likes, comments, shares and sends nothing for anybody; the page asks people to say how they are connected to the company.
+- `npm run eval:team-page`; on a throwaway database `eval:team-page-db`.

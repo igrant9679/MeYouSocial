@@ -11,6 +11,7 @@ import { inboxReturn } from "@/lib/inbox-queue";
 import { leftOut, linkCovers, offSays, tickedMore } from "@/lib/link-group";
 import { othersToAsk, turnOff } from "@/lib/link-group-data";
 import { makeGroupLinks, verifyShareToken } from "@/lib/share-links";
+import { TEAM_KIND } from "@/lib/social/team-page";
 import { HANDOFF_KIND } from "@/lib/web-handoff";
 
 /**
@@ -59,7 +60,7 @@ export async function revokeAskLinkAction(formData: FormData) {
 export async function openedLinkAction(token: string): Promise<void> {
   const id = verifyShareToken(String(token).slice(0, 200));
   const share = id ? await db.shareLink.findFirst({ where: { id, workspace: { deletedAt: null } }, select: { id: true, kind: true, workspaceId: true, groupId: true } }) : null;
-  if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND) {
+  if (share?.kind === ASK_KIND || share?.kind === HANDOFF_KIND || share?.kind === TEAM_KIND) {
     await db.shareLink.updateMany({ where: { workspaceId: share.workspaceId, revokedAt: null, ...(share.groupId ? { groupId: share.groupId } : { id: share.id }) }, data: { views: { increment: 1 }, lastViewedAt: new Date() } });
   }
 }
