@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { geminiTokens } from "@/lib/usage-meter";
 import type { LLMProvider, LLMRequest, LLMResponse } from "./types";
 
 // Real Google Gemini provider. Activated when env.USE_MOCK_LLM=false and
@@ -68,8 +69,7 @@ export function createGoogleProvider(apiKey: string): LLMProvider {
       return {
         model: req.model,
         content: text,
-        inputTokens: res.usageMetadata?.promptTokenCount,
-        outputTokens: res.usageMetadata?.candidatesTokenCount,
+        ...geminiTokens(res.usageMetadata),
       };
     },
     async *stream(req: LLMRequest): AsyncIterable<string> {

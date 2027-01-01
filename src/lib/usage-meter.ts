@@ -1,6 +1,15 @@
 import { db } from "@/lib/db";
 
 /**
+ * What a Gemini reply cost in tokens. ⚠ Google reports the thinking beside the answer (`candidatesTokenCount` leaves it out) and bills both
+ * as output; every other provider's count has it in already. Left out until 2027-01-01, so Usage showed Gemini too cheap.
+ */
+export const geminiTokens = (u?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } | null) => ({
+  inputTokens: u?.promptTokenCount,
+  outputTokens: u?.candidatesTokenCount == null && u?.thoughtsTokenCount == null ? undefined : (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
+});
+
+/**
  * One UsageLog row per AI call (audit SET-02): what Settings → Usage reports
  * per provider and model. Written by the two routers (lib/llm, lib/images), so
  * no caller can forget it. The actor is unknown there — the per-person soft

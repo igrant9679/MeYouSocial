@@ -7,7 +7,7 @@ import { clearProviderRefusal, recordProviderRefusal, refusalKind } from "@/lib/
 import { parseFfmpegBanner } from "@/lib/media-probe";
 import { noAnswerSays } from "@/lib/press-says";
 import { gapsLine, heardLine, isSilent, lengthLine, liftBy, LISTEN_PROMPT, partsOfSound, RECORDING_MAX_MIN, silencesIn, tooLongLine, unclearIn, wordsHeard } from "@/lib/recording-text";
-import { meterAi } from "@/lib/usage-meter";
+import { geminiTokens, meterAi } from "@/lib/usage-meter";
 
 /**
  * Writes a recording down (2027-01-01, lib/recording-text.ts). Google listens: it is the one of our AI providers that takes sound the way
@@ -66,7 +66,7 @@ async function listen(ai: import("@google/genai").GoogleGenAI, workspaceId: stri
         // Ten minutes of fast talk is about 3,000 tokens; the rest is what the model spends thinking.
         config: { temperature: 0, maxOutputTokens: 24_000, httpOptions: { timeout: ANSWER_MS } },
       });
-      await meterAi({ workspaceId, action: "ai.text", provider: "google", model: MODEL, inputTokens: out.usageMetadata?.promptTokenCount, outputTokens: out.usageMetadata?.candidatesTokenCount, purpose: "article.recording" });
+      await meterAi({ workspaceId, action: "ai.text", provider: "google", model: MODEL, ...geminiTokens(out.usageMetadata), purpose: "article.recording" });
       await clearProviderRefusal(workspaceId, "google", MODEL).catch(() => {});
       const words = wordsHeard(out.text ?? "");
       // Cut off is not heard: half a piece would read as the whole of it.
