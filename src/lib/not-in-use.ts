@@ -36,6 +36,10 @@ export type InUseFacts = {
   /** Connected networks that take a longer text, by name; and whether anybody ever chose. */
   longNetworks: string[];
   longer: boolean;
+  /** Of the posts sent in the last 30 days, how many name the company or a product, the names that only look like its own, and whether a share was ever chosen. */
+  named: number;
+  looksOurs: string[];
+  shared: boolean;
   /** The team's link was made once. */
   teamLink: boolean;
   /** Ideas waiting for a yes or no, and whether they were ever sorted in one look. */
@@ -61,7 +65,7 @@ const AI = "Uses a little AI credit.";
 const FREE = "Costs nothing.";
 
 /** From this many on, a list is worth sorting in one go, and a team has something to pass on. */
-export const ENOUGH = { ideas: 8, sent: 3, best: 2 } as const;
+export const ENOUGH = { ideas: 8, sent: 3, best: 2, mix: 5 } as const;
 
 /** What isn't in use, the one worth most first: what the writing rests on, then what every post gains, then the rest. */
 export function unusedHere(f: InUseFacts): Unused[] {
@@ -81,6 +85,11 @@ export function unusedHere(f: InUseFacts): Unused[] {
     f.engineWrites && !f.leads && !!f.site && f.noLink > 0 && f.linkNetworks > 0 && {
       id: "leads", who: "ADMIN", title: "Lead readers to your website", href: "/setup/automation#posts-lead-to", cta: "Choose the pages", cost: "Costs nothing; X charges for links, so it is left out unless you tick it.",
       why: `${f.noLink === 1 ? "One of the engine's posts" : `${f.noLink} of the engine's posts`} in the last 30 days had no link at all. Name a page for each Topic and new posts lead there, except on Instagram, where links don't work.`,
+    },
+    // Two posts in three or more: less than that is a feed somebody already balances.
+    f.engineWrites && !f.shared && f.sent >= ENOUGH.mix && f.named * 3 >= f.sent * 2 && {
+      id: "about", who: "ADMIN", title: "Post for your readers too, not only about you", href: "/setup/automation#about-you", cta: "Set the share", cost: "Costs nothing extra, or now and then one more AI call.",
+      why: `${f.named === f.sent ? "All" : `${f.named} of the`} ${f.sent} posts of the last 30 days name ${f.looksOurs.length ? `your company or ${either(f.looksOurs)}` : "your company or a product"}. Choose how often the engine's posts are about you, and the ones between give readers something to use.`,
     },
     f.devices === 0 && {
       id: "alerts", who: "VIEWER", title: "Hear about it on your phone", href: "/notifications#alerts", cta: "Turn on alerts", cost: FREE,

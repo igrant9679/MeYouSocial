@@ -83,6 +83,8 @@
     "eval:caption-claims-db": "tsx scripts/caption-claims-db-eval.mts",
     "eval:idea-tries": "tsx scripts/idea-tries-eval.mts",
     "eval:idea-turns": "tsx scripts/idea-turns-eval.mts",
+    "eval:about-us": "tsx scripts/about-us-eval.mts",
+    "eval:about-us-db": "tsx scripts/about-us-db-eval.mts",
     "eval:fuller": "tsx scripts/fuller-eval.mts",
     "eval:fuller-db": "tsx scripts/fuller-db-eval.mts",
     "eval:customer-stories": "tsx scripts/customer-stories-eval.mts",

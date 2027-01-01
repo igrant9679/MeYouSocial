@@ -6,11 +6,14 @@ import { formatZonedMoment, zoneLabel } from "@/lib/zoned-dates";
 import { readHeartbeat, heartbeatNote, isSilent } from "@/lib/engine-heartbeat";
 import { LeadToForm } from "@/components/LeadToForm";
 import { saveFullerAction } from "@/app/actions/fuller";
+import { saveAboutUsAction } from "@/app/actions/about-us";
+import { ABOUT_CHOICES, ABOUT_KEY, aboutLine, readAbout } from "@/lib/social/about-us";
+import { aboutCard } from "@/lib/social/about-us-data";
 import { FULLER_KEY, FULLER_NETWORKS, fullerLine, readFuller } from "@/lib/social/fuller";
 import { LEAD_TO_KEY, X_POST_PRICE, leadLine, reachLine, readLeadTo } from "@/lib/social/lead-to";
 import { requestNow } from "@/lib/request-time";
 import Link from "next/link";
-import { AlignLeft, Bot, Link2, OctagonPause, Play, Search, Sparkles } from "lucide-react";
+import { AlignLeft, Bot, Link2, OctagonPause, Play, Search, Sparkles, Users } from "lucide-react";
 import { requireMembership, canAdmin } from "@/lib/acl";
 import { db } from "@/lib/db";
 import { GOVERNED_FUNCTIONS, FUNCTION_LABELS, MODES, getModes, isPauseSwitchOn } from "@/lib/governance";
@@ -88,6 +91,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
   const queuePause = await socialQueuePause(workspace.id);
   // What the autonomy switch will change, or put back (E-SET-06).
   const preview = await autonomyPreview(workspace.id);
+  const about = admin ? await aboutCard(workspace.id).catch(() => null) : null;
   const missedCount = queuePause ? (await missedWhilePaused(workspace.id)).length : 0;
   // E-ENG-03 / E-ENG-06: the last check-in, and today's allowance against its limit.
   const { generationsToday, DAILY_AI_BUDGET } = await import("@/lib/blog-autopilot");
@@ -99,7 +103,7 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
     // E-ENG-04: the week's cycles, newest first.
     db.engineCycle.findMany({ where: { workspaceId: workspace.id, at: { gte: new Date(requestNow() - KEEP_DAYS * 86_400_000) } }, orderBy: { at: "desc" }, take: 3000, select: { at: true, skipped: true, budgetReached: true, activity: true, failed: true, report: true } }).catch(() => []),
     // E-SET-05: who last changed each dial here, and from what.
-    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY, LEAD_TO_KEY, FULLER_KEY]).catch(() => new Map()),
+    lastSettingChanges(workspace.id, [AUTONOMY_KEY, "autopilot:weekly_articles", "autopilot:publish_day", "blog:auto_seo", "social:autoqueue", "social:evergreen_fill", "social:auto_image", "social:autogen", "social:autogen_weekly", "social:autogen_campaign", "ideas:social_gate", "social:source", ARTICLE_SHARE_KEY, PUBLISH_HOURS_KEY, MADE_WITH_AI_KEY, LEAD_TO_KEY, FULLER_KEY, ABOUT_KEY]).catch(() => new Map()),
     lastModeChanges(workspace.id).catch(() => new Map()),
   ]);
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -432,6 +436,41 @@ export default async function SetupAutomation({ searchParams }: { searchParams: 
             reach={{ plain: reachLine(engineAccounts, false), withX: reachLine(engineAccounts, true) }}
           />
           {note(LEAD_TO_KEY, leadWas)}
+        </div>
+      )}
+
+      {/* How often posts are about you (2027-01-01): a share of the feed for the reader, and which names count as the company's. */}
+      {admin && about && (
+        <div id="about-you" className="card mb-4 scroll-mt-28" data-about-us={about.about.every}>
+          <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><Users className="w-4 h-4" style={{ color: "var(--teal-on)" }} /> How often posts are about you</h2>
+          <p className="text-xs text-[var(--mute)] mb-3 max-w-prose">
+            {`Left to itself the engine writes about what you sell, and people stop reading a feed that only does that. Set a share, and the posts between are for the reader: something to use, without your company or a product in it. The engine counts every post that goes out, also the ones you write; yours are never changed or held back.`}
+          </p>
+          {about.share && <p className="text-sm mb-1" data-about-share>{about.share}</p>}
+          {about.compare && <p className="text-xs text-[var(--mute)] mb-1">{about.compare}</p>}
+          <form action={saveAboutUsAction} className="flex flex-col gap-3 mt-3" key={`about:${JSON.stringify(about.about)}`}>
+            <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
+              <legend className="sr-only">How often posts are about you</legend>
+              {ABOUT_CHOICES.map((c) => (
+                <label key={c.every} className="inline-flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="radio" name="every" value={c.every} defaultChecked={about.about.every === c.every} />
+                  <span>{c.label}</span>
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-xs mb-1"><b>Names that count as you.</b> {about.given.join(", ")} {about.given.length === 1 ? "does" : "do"} already; a product listed on <Link href="/brand#products" className="underline">Brand</Link> does too.</legend>
+              {(about.about.also.length > 0 || about.seen.length > 0) && (
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {about.about.also.map((n) => <label key={n} className="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" name="also" value={n} defaultChecked /> <span>{n}</span></label>)}
+                  {about.seen.map((s) => <label key={s.name} className="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" name="also" value={s.name} /> <span>{s.name} <span className="text-xs text-[var(--mute)]">in {s.posts} posts of the last 90 days: tick it if it&apos;s yours</span></span></label>)}
+                </div>
+              )}
+              <label className="text-xs flex flex-col gap-1 max-w-sm">Another product or name of yours <input name="also" maxLength={200} placeholder="Separate several with commas" /></label>
+            </fieldset>
+            <div><SubmitButton className="btn sm" pendingText="Saving…">Save</SubmitButton></div>
+          </form>
+          {note(ABOUT_KEY, (v) => aboutLine(readAbout(v)))}
         </div>
       )}
 

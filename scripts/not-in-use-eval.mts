@@ -21,30 +21,31 @@ function check(name: string, ok: boolean, detail?: unknown) {
 const none: Facts = {
   checked: true, ai: true, linkNetworks: 2,
   devices: 0, site: "acme.example", facts: 0, stories: false, rules: 0, engineWrites: true, sent: 9, noLink: 8, leads: false, longNetworks: ["LinkedIn", "Facebook"],
-  longer: false, teamLink: false, ideas: 33, sorted: false, assistants: ["Gemini", "Claude"], asked: false, best: 7, evergreen: false, mail: true, reports: 0,
+  longer: false, named: 8, looksOurs: [], shared: false, teamLink: false, ideas: 33, sorted: false, assistants: ["Gemini", "Claude"], asked: false, best: 7, evergreen: false, mail: true, reports: 0,
 };
 const ids = (f: Facts) => unusedHere(f).map((r) => r.id).join(" ");
 const row = (f: Facts, id: string) => unusedHere(f).find((r) => r.id === id);
-const ALL = "facts stories rules leads alerts sort answers team longer evergreen reports";
-check("everything unused: all eleven, what the writing rests on first", ids(none) === ALL, ids(none));
+const ALL = "facts stories rules leads about alerts sort answers team longer evergreen reports";
+check("everything unused: all twelve, what the writing rests on first", ids(none) === ALL, ids(none));
 
 // ── Each goes by its own fact, and only that one ──
 const ends: [string, Partial<Facts>][] = [
-  ["facts", { facts: 1 }], ["stories", { stories: true }], ["rules", { rules: 1 }], ["leads", { leads: true }], ["alerts", { devices: 1 }], ["sort", { sorted: true }], ["answers", { asked: true }],
+  ["facts", { facts: 1 }], ["stories", { stories: true }], ["rules", { rules: 1 }], ["leads", { leads: true }], ["about", { shared: true }], ["alerts", { devices: 1 }], ["sort", { sorted: true }], ["answers", { asked: true }],
   ["team", { teamLink: true }], ["longer", { longer: true }], ["evergreen", { evergreen: true }], ["reports", { reports: 1 }],
   // What it would work on isn't there: nothing to gain yet.
-  ["leads", { site: null }], ["leads", { noLink: 0 }], ["leads", { linkNetworks: 0 }], ["sort", { ideas: 7 }], ["answers", { assistants: [] }], ["longer", { longNetworks: [] }], ["evergreen", { best: 1 }], ["reports", { mail: false }],
-  ["team", { sent: 2 }],
+  ["about", { named: 5 }], ["leads", { site: null }], ["leads", { noLink: 0 }], ["leads", { linkNetworks: 0 }], ["sort", { ideas: 7 }], ["answers", { assistants: [] }], ["longer", { longNetworks: [] }], ["evergreen", { best: 1 }], ["reports", { mail: false }],
 ];
 for (const [id, change] of ends) check(`${id} goes with ${JSON.stringify(change)}, alone`, ids({ ...none, ...change }) === ALL.split(" ").filter((x) => x !== id).join(" "), ids({ ...none, ...change }));
+check("two posts in a month: nothing to pass on, and no feed to balance", ids({ ...none, sent: 2, named: 2 }) === ALL.replace("about ", "").replace("team ", ""));
 check("an engine that writes no posts needs no pages and no longer texts", ids({ ...none, engineWrites: false }) === "facts stories rules alerts sort answers team evergreen reports");
-check("⚠ a membership without a key of its own: nothing that asks an AI", ids({ ...none, ai: false, assistants: [] }) === "facts stories rules leads alerts team evergreen reports");
+check("⚠ a membership without a key of its own: nothing that asks an AI", ids({ ...none, ai: false, assistants: [] }) === "facts stories rules leads about alerts team evergreen reports");
 check("with the check switched off, rules aren't said to hold anything", !/waits for you/.test(row({ ...none, checked: false }, "rules")!.why) && /nothing/i.test(row({ ...none, checked: false }, "rules")!.cost) && /waits for you/.test(row(none, "rules")!.why));
-check("all in use: nothing", unusedHere(Object.assign({}, none, ...ends.slice(0, 11).map(([, c]) => c))).length === 0);
+check("all in use: nothing", unusedHere(Object.assign({}, none, ...ends.slice(0, 12).map(([, c]) => c))).length === 0);
 
 // ── It says what was counted ──
 check("the posts without a link are counted", row(none, "leads")!.why.startsWith("8 of the engine's posts in the last 30 days"));
 check("it doesn't promise a link where none can be", row(none, "leads")!.why.includes("except on Instagram") && /X charges/.test(row(none, "leads")!.cost));
+check("posts about the company are counted, with the names that look like its own", row(none, "about")!.why.startsWith("8 of the 9 posts of the last 30 days name your company or a product.") && row({ ...none, named: 9, looksOurs: ["Loafly"] }, "about")!.why.startsWith("All 9 posts of the last 30 days name your company or Loafly."));
 check("one of them reads as one", row({ ...none, noLink: 1 }, "leads")!.why.startsWith("One of the engine's posts"));
 check("the site is named where it is known", row(none, "facts")!.why.includes("acme.example") && !row({ ...none, site: null }, "facts")!.why.includes("null"));
 check("the ideas are counted", row(none, "sort")!.title === "Sort 33 waiting ideas in one look");
@@ -55,10 +56,10 @@ check("every row is short enough to read", unusedHere(none).every((r) => r.title
 
 // ── Who sees what ──
 const seen = (role: "ADMIN" | "EDITOR" | "VIEWER", away: string[] = []) => unusedFor(none, role, new Set(away.map(unusedKey)));
-check("an admin sees all", seen("ADMIN").rows.length === 11);
+check("an admin sees all", seen("ADMIN").rows.length === 12);
 check("an editor sees what an editor can do", seen("EDITOR").rows.map((r) => r.id).join(" ") === "alerts sort answers evergreen", seen("EDITOR").rows.map((r) => r.id));
 check("a viewer sees only their own alerts", seen("VIEWER").rows.map((r) => r.id).join(" ") === "alerts");
-check("put away is left out and counted", seen("ADMIN", ["leads", "sort"]).rows.length === 9 && seen("ADMIN", ["leads", "sort"]).hidden === 2);
+check("put away is left out and counted", seen("ADMIN", ["leads", "sort"]).rows.length === 10 && seen("ADMIN", ["leads", "sort"]).hidden === 2);
 check("one put away and in use since is no longer counted", unusedFor({ ...none, leads: true }, "ADMIN", new Set([unusedKey("leads")])).hidden === 0);
 check("an editor's count leaves out what isn't theirs", seen("EDITOR", ["leads"]).hidden === 0);
 

@@ -10,6 +10,8 @@ import { ideaDateRule } from "@/lib/prompt-date";
 import { inventedIn } from "@/lib/draft-claims";
 import { keptIdea } from "@/lib/idea-claims";
 import { feedMemory } from "@/lib/social/feed-memory-data";
+import { aboutUs, ideasRule, keepShare } from "@/lib/social/about-us";
+import { shareFor } from "@/lib/social/about-us-data";
 
 /**
  * Social ideation — the idea stage a social post never had.
@@ -38,7 +40,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
   const topic = await db.topic.findFirst({ where: { id: topicId, workspaceId, status: "active" } });
   if (!topic) return 0;
 
-  const [workspace, org, recentPosts, recentIdeas, motifs, guardrails, feed] = await Promise.all([
+  const [workspace, org, recentPosts, recentIdeas, motifs, guardrails, feed, share] = await Promise.all([
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     db.blogPost.findMany({ where: { workspaceId, status: "published" }, orderBy: { updatedAt: "desc" }, take: 5, select: { title: true } }),
@@ -46,6 +48,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
     motifPromptFor(workspaceId, {}, "short").catch(() => null),
     brandContextBlock(workspaceId).catch(() => null),
     feedMemory(workspaceId, topicId),
+    shareFor(workspaceId),
   ]);
   if (!workspace) return 0;
 
@@ -78,6 +81,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
       "angle = one sentence on why it would land with the audience. " +
       "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
       "Each idea must be a different angle on the topic, in the company's voice. " +
+      `${share ? ideasRule(want, share.every, share.own) : ""}` +
       `${ideaDateRule(new Date(), await getPostingTimeZone(workspaceId))} ` +
       (await sourcesRule(heard.signals.length > 0)),
     messages: [{
@@ -116,11 +120,13 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
     return cleaned || null;
   };
   const given = [await (await import("@/lib/unsourced")).companyFacts(workspaceId), topic.name, topic.description ?? "", guardrails ?? "", heardText ?? ""].join("\n");
-  const rows = raw
+  const kept = raw
     .map((r) => ({ hook: text(r.hook, MAX_HOOK), angle: text(r.angle, 300), sources: r.sources }))
     .filter((r): r is { hook: string; angle: string | null; sources: unknown } => Boolean(r.hook && r.hook.length > 8))
     // The prompt forbids an invented figure; until 31 December 2026 nothing checked.
-    .flatMap((r) => { const k = keptIdea({ title: r.hook, why: r.angle }, given); return k ? [{ ...r, hook: k.title, angle: k.why }] : []; })
+    .flatMap((r) => { const k = keptIdea({ title: r.hook, why: r.angle }, given); return k ? [{ ...r, hook: k.title, angle: k.why }] : []; });
+  // Told the share or not, count it: a list that is all about us would fill the line with them.
+  const rows = (share ? keepShare(kept, (r) => aboutUs(`${r.hook}\n${r.angle ?? ""}`, share.own), want, share.every) : kept)
     .slice(0, want)
     .map((r) => ({
       workspaceId,
@@ -138,7 +144,7 @@ export async function discoverSocialIdeasCore(workspaceId: string, topicId: stri
     actorId: actorId ?? null,
     action: "social.ideation",
     entityType: "social_idea",
-    meta: { topic: topic.name, topicId: topic.id, created: rows.length, provider: res.provider, by: actorId ? "person" : "sweep", listened: heard.signals.length, grounded: rows.filter((r) => r.evidence).length, ...(heard.notes.length ? { notReached: heard.notes.slice(0, 3) } : {}) },
+    meta: { topic: topic.name, topicId: topic.id, created: rows.length, provider: res.provider, by: actorId ? "person" : "sweep", listened: heard.signals.length, grounded: rows.filter((r) => r.evidence).length, ...(share && rows.length < Math.min(kept.length, want) ? { leftOutAboutUs: Math.min(kept.length, want) - rows.length } : {}), ...(heard.notes.length ? { notReached: heard.notes.slice(0, 3) } : {}) },
   });
   return rows.length;
 }

@@ -15,6 +15,8 @@ import { claimNextFreeSlot, getPostingTimeZone, likelySendTime } from "@/lib/soc
 import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { houseTags } from "@/lib/social/house-tags";
+import { aboutUs, readerRule, settleReader } from "@/lib/social/about-us";
+import { shareFor } from "@/lib/social/about-us-data";
 import { settleRepeats } from "@/lib/social/feed-memory";
 import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, settleInvented } from "@/lib/draft-claims";
@@ -71,7 +73,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
   if (topics.length === 0) return false; // topics are the grounding — nothing to say without them
   const topic = topics[thisWeek % topics.length]; // rotate through the week's quota
 
-  const [org, recentPosts, motifs, guardrails, workspace, house, feed] = await Promise.all([
+  const [org, recentPosts, motifs, guardrails, workspace, house, feed, share] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     db.blogPost.findMany({
       where: { workspaceId, status: "published" },
@@ -82,7 +84,10 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true, defaultModel: true } }),
     houseTags(workspaceId).catch(() => [] as string[]),
     feedMemory(workspaceId, topic.id),
+    shareFor(workspaceId),
   ]);
+  // A post for the reader between the ones about us (lib/social/about-us.ts). A Topic named after a product can't be one.
+  const reader = share?.readersTurn && !aboutUs(topic.name, share.own) ? share.own : null;
   if (!workspace) return false;
   // Hashtags the way the composer suggests them (2026-11-21): the brand's saved ones first, the Topic's next, as many
   // as the networks it goes to read well (the tightest wins), on one closing line.
@@ -109,7 +114,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
     `${postDateRule(dates)} ` +
     "Write something genuinely useful or thought-provoking about the topic, in the company's voice.";
-  const grounds = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? ""];
+  const grounds = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", reader ? readerRule(reader) : ""];
   const ask = [
     ...grounds,
     feed.block,
@@ -141,7 +146,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
     return r.provider === "mock" || !r.content?.trim() ? null : r.content;
   };
   // A post that says it is a day it isn't is rewritten once, else not stored (lib/prompt-date.ts).
-  const fresh = await settleRepeats(res.content, feed.recent, topic.name, again);
+  const fresh = await settleRepeats(reader ? await settleReader(res.content, reader, again) : res.content, feed.recent, topic.name, again);
   if (fresh === null) {
     console.warn(`[social-autogen] ${workspaceId}: the post for "${topic.name}" came back as nearly a recent post, twice — skipped`);
     return false;
@@ -182,6 +187,7 @@ export async function generateSocialPostForWorkspace(workspaceId: string): Promi
   const lead = await leadFor(workspaceId, topic.id, campaign?.utmCampaign);
   // A longer text for the networks an admin ticked (lib/social/fuller.ts).
   const fuller = await fullerFor({ workspaceId, model, context: grounds.filter(Boolean).join("\n\n"), short: fitted.text, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house } });
+  if (reader && !aboutUs(fitted.text, reader) && fuller.legs(fitted.text, targetRows).some((l) => "text" in l && typeof l.text === "string" && aboutUs(l.text, reader))) fuller.drop();
   const legs = (t: string) => lead(t, fuller.legs(t, targetRows));
   // Read against the company's own rules before it is stored: rewritten once if it breaks one, else held below.
   const branded = await withinRules({

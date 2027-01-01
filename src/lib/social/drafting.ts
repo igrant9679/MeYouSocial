@@ -17,6 +17,8 @@ import { howManyTags, tagInstruction } from "@/lib/social/hashtag-text";
 import { fitPost, shortenRequest } from "@/lib/social/fit-post";
 import { titledOptions } from "@/lib/social/platform-options";
 import { houseTags } from "@/lib/social/house-tags";
+import { aboutUs, inTurn, readerRule, settleReader } from "@/lib/social/about-us";
+import { shareFor } from "@/lib/social/about-us-data";
 import { settleRepeats } from "@/lib/social/feed-memory";
 import { feedMemory } from "@/lib/social/feed-memory-data";
 import { inventedIn, linesOf, settleInvented } from "@/lib/draft-claims";
@@ -68,7 +70,9 @@ export async function draftSocialIdeasForWorkspace(workspaceId: string): Promise
     take: 100,
   });
   // One whose post couldn't be used rests first (lib/idea-tries.ts), and the ideas behind it get their turn.
-  const ideas = (await notResting(workspaceId, waiting, tryOf)).slice(0, TRIES_PER_SWEEP);
+  // How often the feed is about the company itself (lib/social/about-us.ts): an idea for the reader may go ahead of one about us.
+  const [rested, share] = await Promise.all([notResting(workspaceId, waiting, tryOf), shareFor(workspaceId)]);
+  const ideas = (share ? inTurn(rested, (i) => aboutUs(`${i.hook}\n${i.angle ?? ""}`, share.own), share.recent, share.every) : rested).slice(0, TRIES_PER_SWEEP);
   for (const idea of ideas) {
     const r = await writePostFromIdea(workspaceId, idea, { actorId: null, role: null });
     if (r.ok) return true;
@@ -162,7 +166,7 @@ async function writePostFromIdea(
     return { ok: false, message: "No connected account can take this post: the others need a picture, and no picture will be made (auto-image is off or no image provider is set up). Connect another account, or set up images under Settings → Keys." };
   }
 
-  const [org, motifs, guardrails, workspace, house, timeZone, feed] = await Promise.all([
+  const [org, motifs, guardrails, workspace, house, timeZone, feed, share] = await Promise.all([
     db.orgProfile.findUnique({ where: { workspaceId }, select: { description: true, industry: true, audience: true } }),
     motifPromptFor(workspaceId, {}, "short").catch(() => null),
     brandContextBlock(workspaceId).catch(() => null),
@@ -170,7 +174,10 @@ async function writePostFromIdea(
     houseTags(workspaceId).catch(() => [] as string[]),
     getPostingTimeZone(workspaceId),
     feedMemory(workspaceId, idea.topicId),
+    who.share ? null : shareFor(workspaceId),
   ]);
+  // An idea that is about us stays about us: somebody approved it, or nothing else was waiting.
+  const reader = share?.readersTurn && !aboutUs(`${idea.hook}\n${idea.angle ?? ""}`, share.own) ? share.own : null;
   // Hashtags the way the composer suggests them (2026-11-21): the brand's saved ones first, the Topic's next, as many
   // as the networks it goes to read well (the tightest wins), on one closing line.
   const tagCount = howManyTags(targets.map((a) => a.platform)).count;
@@ -209,7 +216,7 @@ async function writePostFromIdea(
     "⚠ Never invent facts, numbers, statistics, customer names or claims — if a specific isn't in the context, don't use one. " +
     `${postDateRule(dates)} ` +
     "Say the idea well, in the company's voice.";
-  const grounds = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? ""];
+  const grounds = [`Context:\n${facts.join("\n")}`, motifs ? `Tone:\n${motifs}` : "", guardrails ?? "", reader ? readerRule(reader) : ""];
   const ask = [...grounds, feed.block, "Write the post."].filter(Boolean).join("\n\n");
   const res = await llm.complete({
     purpose: "social.draft",
@@ -263,7 +270,7 @@ async function writePostFromIdea(
   };
   // First what the latest posts already say (lib/social/feed-memory.ts), so the checks after it read the final words.
   const brief = [idea.hook, idea.angle, idea.topic?.name, idea.sourceBlogPost?.title].filter(Boolean).join("\n");
-  const fresh = await settleRepeats(res.content, feed.recent, brief, again);
+  const fresh = await settleRepeats(reader ? await settleReader(res.content, reader, again) : res.content, feed.recent, brief, again);
   if (fresh === null) {
     console.warn(`[social-drafting] ${workspaceId}: idea ${idea.id} came back as nearly a recent post, twice — skipped`);
     return unusable("The post came out nearly the same as one you have just sent or planned, twice.", "Try again, or change the idea.");
@@ -305,6 +312,8 @@ async function writePostFromIdea(
     workspaceId, model, language: idea.sourceBlogPost?.language, context: grounds.filter(Boolean).join("\n\n"), short: fitted.text,
     article: backed ? linesOf(backed).replace(/\n{2,}/g, "\n").trim() : null, link, providers: targets.map((a) => a.platform), dates, given, tags: { count: tagCount, house },
   });
+  // A longer text that is about us after all isn't used: the short one goes there.
+  if (reader && fuller && !aboutUs(fitted.text, reader) && fuller.legs(fitted.text, targetRows).some((l) => "text" in l && typeof l.text === "string" && aboutUs(l.text, reader))) fuller.drop();
   const legs = (t: string) => {
     const rows = fuller ? fuller.legs(t, targetRows) : targetRows;
     return lead ? lead(t, rows) : rows;

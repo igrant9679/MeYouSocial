@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-about-you",
+    date: "2027-01-01",
+    title: "Posts for your readers, not only about you",
+    body: "Publisher now counts how many of your posts name your company or a product. Choose about every other post, or about one in three, and the ones the engine writes in between give readers something to use, without your name in them. It's off until an admin chooses.",
+    href: "/setup/automation#about-you",
+    cta: "Set the share",
+    admin: true,
+  },
+  {
     id: "2027-01-01-story-picture",
     date: "2027-01-01",
     title: "A customer's words as a picture",

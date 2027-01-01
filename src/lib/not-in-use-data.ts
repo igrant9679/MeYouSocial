@@ -11,6 +11,8 @@ import { lastSettingChanges } from "@/lib/setting-history";
 import { getSetting } from "@/lib/settings";
 import { BRAND_CHECK_KEY, brandCheckOn, rulesFrom } from "@/lib/social/brand-check";
 import { PICKABLE } from "@/lib/social/account-shares";
+import { ABOUT_KEY } from "@/lib/social/about-us";
+import { namedLately } from "@/lib/social/about-us-data";
 import { FULLER_KEY, FULLER_NETWORKS } from "@/lib/social/fuller";
 import { LEAD_TO_KEY, leadPlace } from "@/lib/social/lead-to";
 import { networkFor } from "@/lib/social/networks";
@@ -28,7 +30,7 @@ const WINDOW_MS = 30 * 86_400_000;
 const LINK = /https?:\/\//i;
 
 export async function inUseFacts(workspaceId: string, userId: string, now = new Date()): Promise<InUseFacts> {
-  const [devices, site, facts, rules, autogen, sentRows, decided, changed, accounts, team, article, video, social, assistants, asked, top, evergreen, mail, reports, check, trial, keyless, ended, stories, storiesGone] = await Promise.all([
+  const [devices, site, facts, rules, autogen, sentRows, decided, changed, accounts, team, article, video, social, assistants, asked, top, evergreen, mail, reports, check, trial, keyless, ended, stories, storiesGone, lately] = await Promise.all([
     db.alertDevice.count({ where: { userId, stoppedAt: null } }),
     ownSite(workspaceId),
     db.brandFact.count({ where: { workspaceId, kind: "differentiator" } }),
@@ -38,7 +40,7 @@ export async function inUseFacts(workspaceId: string, userId: string, now = new 
       where: { workspaceId, status: { in: ["posted", "partial"] }, publishedAt: { gte: new Date(now.getTime() - WINDOW_MS) } },
       select: { source: true, text: true, targets: { select: { text: true, firstComment: true, options: true } } },
     }),
-    db.workspaceSetting.findMany({ where: { workspaceId, key: { in: [LEAD_TO_KEY, FULLER_KEY, SORT_KEY] } }, select: { key: true } }),
+    db.workspaceSetting.findMany({ where: { workspaceId, key: { in: [LEAD_TO_KEY, FULLER_KEY, SORT_KEY, ABOUT_KEY] } }, select: { key: true } }),
     lastSettingChanges(workspaceId, [LEAD_TO_KEY, FULLER_KEY]), // an emptied setting leaves no row
     db.zernioAccount.findMany({ where: { workspaceId, status: "connected", ...PICKABLE }, select: { platform: true } }),
     db.shareLink.count({ where: { workspaceId, kind: TEAM_KIND } }),
@@ -57,6 +59,7 @@ export async function inUseFacts(workspaceId: string, userId: string, now = new 
     db.auditLog.findMany({ where: { workspaceId, OR: [{ action: "entity.deleted", entityType: "reportSchedule" }, { action: "social.evergreen_off" }] }, distinct: ["action"], select: { action: true } }),
     db.customerStory.count({ where: { workspaceId } }),
     db.auditLog.count({ where: { workspaceId, action: "entity.deleted", entityType: "customerStory" } }),
+    namedLately(workspaceId, now),
   ]);
   const made = new Set([...decided.map((d) => d.key), ...changed.keys()]);
   const linked = (p: (typeof sentRows)[number]) => [p.text, ...p.targets.flatMap((t) => [t.text, t.firstComment, t.options])].some((t) => LINK.test(t ?? ""));
@@ -66,6 +69,7 @@ export async function inUseFacts(workspaceId: string, userId: string, now = new 
     site: site ? new URL(site).hostname.replace(/^www\./, "") : null,
     stories: stories + storiesGone > 0, rules: rulesFrom(rules).length, checked: brandCheckOn(check), ai: !keyless, linkNetworks: [...on].filter((p) => leadPlace(p, false)).length, engineWrites: autogen === "true", leads: made.has(LEAD_TO_KEY),
     longNetworks: FULLER_NETWORKS.filter((n) => on.has(n)).map((n) => networkFor(n)?.label ?? n), longer: made.has(FULLER_KEY),
+    named: lately.named, looksOurs: lately.names, shared: made.has(ABOUT_KEY),
     teamLink: team > 0, ideas: article + video + social, sorted: made.has(SORT_KEY),
     assistants: trial ? [] : assistants.map((a) => ASSISTANT_NAME[a]), asked: asked > 0,
     best: top.ids.size, evergreen: evergreen > 0 || ended.some((a) => a.action === "social.evergreen_off"), mail: Boolean(mail),

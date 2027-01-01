@@ -7548,6 +7548,22 @@ and `lead-to-data.ts`; the setting is `social:lead_to`, set on Settings → Auto
 DATABASE_URL nor opens `lib/db`, six at a time, under 20 seconds. A commit had gone live with its own new check failing, read past in a
 long output. A new pure check joins by itself. Never add a way around it; the `-db` ones still run by hand on a throwaway database.
 
+## Posts for the reader between the ones about us (2027-01-01)
+
+Given the company's own description as its facts, the writer ended nearly every post on the product: eight of ten in a month on a real
+workspace. `lib/social/about-us.ts` (pure), `about-us-data.ts`; the setting is `social:about_us` (`{every: 0|2|3, also: [names]}`), on
+Settings → Automation, **How often posts are about you**.
+
+- **Off until an admin chooses.** It changes what goes out in public. Saving "As it comes" is a decision too: the row stays.
+- **About us = named in the words** (`aboutUs`: `isNamed` over `bare`), never a model's opinion: the company, the products on Brand, the names of
+  AI answers, the ones added here, the website. Hashtags and links don't count.
+- ⚠ **A name that only looks like ours is offered, never counted as ours** (`namesSeen`); the Inbox's row names it ("your company or …"). Not in German.
+- ⚠ **One order for the line** (`inTurn`): the sweep and `ideaLines` both read it, or the board promises another idea than the engine takes.
+- **It never empties a week and never loses an idea**: only ideas about us waiting, and the first goes; a post that names us after one more try is kept.
+- **Every post in the feed counts, people's own too; only the engine's are written to the share.** Its unqueued drafts count (`engineDrafts`), or a
+  workspace without a free slot would get nothing but posts for the reader. An article's share is left alone.
+- **The longer text keeps to it too**: told in its context, and dropped when it names us under a short text that doesn't.
+
 ## A fuller text where there is room (2027-01-01)
 
 The engine's text has to fit X, so every network got 240 characters. `lib/social/fuller.ts` (pure) and `fuller-run.ts`; the setting is
