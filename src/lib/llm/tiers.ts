@@ -99,7 +99,7 @@ export const PURPOSE_TIER: Record<string, Tier> = {
 };
 
 /** Purposes that never pass through the text router's tiers: reading images, and the one test call a DeepSeek pick makes (lib/llm/probe.ts). */
-export const UNTIERED_PURPOSES: readonly string[] = ["vision", "model.check"];
+export const UNTIERED_PURPOSES: readonly string[] = ["vision", "article.recording", "model.check"];
 
 /** The tier a kind of job has in code — before a workspace's own setting for Elsie. */
 export function defaultTierOf(purpose: string | null | undefined): Tier {

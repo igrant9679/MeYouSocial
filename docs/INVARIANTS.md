@@ -7472,6 +7472,24 @@ company's own. A person often has them in a call or a document. `lib/article-not
 - People say figures in words: `spokenDigits` reads a source's "twelve percent" and "two and a half million dollars" as digits, so they back "12%".
 - `cleanNotes` takes times, cue numbers and tags out of a transcript, and only out of a transcript: three timed lines or a cue.
   "10:30 start" in somebody's own notes is a fact. Kept notes read again stay the same.
-- A file is read into the box, where a person sees its words first; it is stored nowhere and no AI reads it. A scan is refused.
+- A file is read into the box, where a person sees its words first; it is stored nowhere, and no AI reads a document. A scan is refused.
 - Under open questions a link leads to the box (`?notes=1#notes`, which opens it): what somebody adds there is read first by the look.
 - Too long is refused with its length, never cut silently; the words typed stay in the box (`data-keep`).
+
+## A recording becomes an article's notes (2027-01-01)
+
+What a company knows is mostly said, not written: open questions waited for weeks because nobody typed the answers. `lib/recording-text.ts`
+(pure, `npm run eval:recording`), `lib/recording.ts` (`npm run eval:recording-db`, throwaway DB only), `/api/blog/recording`, `NotesBox`.
+
+- ⚠ A person checks the words in the box before anything is saved, and is told to: saved notes count as the company's own word, and a
+  misheard figure would vouch for itself. The prompt never guesses a name or a figure ([unclear]) and names no speaker.
+- ⚠ The recording is private. Temporary folder, the sound to Google, the words back to the person; the folder goes whatever happens, no
+  word is logged, and an upload nobody finished goes after an hour.
+- It comes in pieces of 8 MB (Node takes one request for five minutes at most), kept in this process: a second replica would need more.
+  A piece that comes again after a lost answer is kept once.
+- A long one is cut in a pause about every ten minutes (`partsOfSound`), never in a word, and the pieces are asked three at a time.
+- ⚠ An answer that was cut off (`finishReason`) isn't an answer: asked once more, then its minutes are named in the line under the box.
+  Silence is never sent: a model asked about silence makes words up.
+- An editor only, on a press only, 20 an hour. `aiStop` and the key are asked before the first piece is kept. Google only, through
+  `getApiKey`; a refusal is recorded for the Inbox as any other, and the use is metered as `article.recording`.
+- While it is read, the form can't be sent and closing the page asks first; leaving the page stops what hasn't been asked yet.

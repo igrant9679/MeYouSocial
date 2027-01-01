@@ -17,14 +17,14 @@ export async function NotesCard({ workspaceId, postId, title, body, status, aske
     <details id="notes" className="card group/n scroll-mt-24 !py-2.5" open={!body || !!names || asked} data-notes-card>
       <summary className="cursor-pointer list-none flex items-center gap-2 text-sm">
         <span className="font-semibold">Your notes</span>
-        <span className="text-2xs text-[var(--mute)] flex-1 min-w-0 truncate">{notes ? `${notesLine(countWords(notes))} to write this article from` : "a transcript, a document or a few lines to write this article from"}</span>
+        <span className="text-2xs text-[var(--mute)] flex-1 min-w-0 truncate">{notes ? `${notesLine(countWords(notes))} to write this article from` : "a recording, a document or a few lines to write this article from"}</span>
         <ChevronRight className="w-4 h-4 text-[var(--mute)] transition-transform group-open/n:rotate-90" aria-hidden />
       </summary>
       {names && <p className="text-xs mt-2.5 mb-0" style={{ color: "var(--amber-on)" }} data-notes-named>{names}</p>}
       {also && <p className="text-xs text-[var(--mute)] mt-2.5 mb-0" data-notes-also>{also}</p>}
       <form key={notes.length} data-keep={`notes:${postId}`} action={articleNotesAction} className="flex flex-col gap-2.5 mt-2.5 text-xs">
         <input type="hidden" name="id" value={postId} />
-        <NotesBox value={notes} rows={notes ? 10 : 6} label="What you already have: a call's transcript, a document, or what you know about this" hint={NOTES_HINT} />
+        <NotesBox value={notes} rows={notes ? 10 : 6} label="What you already have: a recording or transcript of a call, a document, or what you know about this" hint={NOTES_HINT} />
         <div className="flex flex-wrap items-center gap-2">
           {canWrite && <SubmitButton name="do" value="write" className="btn sm" pendingText="Working… a draft takes up to three minutes"><Sparkles className="w-3.5 h-3.5" aria-hidden /> {body ? "Save and write the draft again from them" : "Save and write the draft from them"}</SubmitButton>}
           <SubmitButton name="do" value="save" className="btn sm" pendingText="Saving…">Save the notes only</SubmitButton>

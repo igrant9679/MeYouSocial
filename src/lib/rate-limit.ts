@@ -40,6 +40,8 @@ export const LIMITS = {
   // what protects a code or a token is its 256 bits, not the count.
   appSignInPerIp: { limit: 600, windowSec: 60 },
   appRegisterPerIp: { limit: 60, windowSec: 3600 },
+  // A recording written down into an article's notes (2027-01-01): up to two hours of AI listening each.
+  recordingsPerUser: { limit: 20, windowSec: 3600 },
   // Opening /connect makes this server read the app's own document: not endlessly, for one person.
   // Turning alerts on for a device and sending it a test (2026-12-30).
   alertsPerUser: { limit: 20, windowSec: 600 },

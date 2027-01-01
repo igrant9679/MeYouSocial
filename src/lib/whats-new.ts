@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-recording",
+    date: "2027-01-01",
+    title: "Publisher writes down a recording of a call",
+    body: "In an article's notes, Add a file now takes a recording: a voice memo from your phone, or the video Teams or Zoom saved. What is said stands in the box, word for word, for you to check. So a colleague can say the answers to an article's questions instead of typing them.",
+    href: "/publish?new=1",
+    cta: "Start an article",
+    on: ["/blog"],
+  },
+  {
     id: "2027-01-01-look-on-the-web",
     date: "2027-01-01",
     title: "Publisher finds the published answer to an article's question",

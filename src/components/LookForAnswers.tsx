@@ -24,7 +24,7 @@ export function LookForAnswers({ postId, looked, left, web, waiting, back, timeZ
           {!last && <span className="text-2xs text-[var(--mute)]">Takes a minute or two. What it finds waits in the boxes for you to check.</span>}
         </form>
       )}
-      {left > 0 && <p className="text-2xs text-[var(--mute)] m-0">Is the answer in a call or a document of yours? <Link href={`/blog/${postId}?notes=1#notes`} className="underline" data-answers-to-notes>Put it in the article&apos;s notes</Link>, then look: they are read first.</p>}
+      {left > 0 && <p className="text-2xs text-[var(--mute)] m-0">Is the answer in a recording, a call&apos;s transcript or a document of yours? <Link href={`/blog/${postId}?notes=1#notes`} className="underline" data-answers-to-notes>Put it in the article&apos;s notes</Link>, then look: they are read first.</p>}
       {last && <p className="text-xs m-0" role="status" data-looked>{formatDay(new Date(last.at), timeZone)}: {lookedLine(last, waiting.own)}</p>}
       {web > 0 && (
         <form action={lookOnWebAction} className="flex flex-wrap items-center gap-2 mt-1">

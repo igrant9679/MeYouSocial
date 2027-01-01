@@ -53,7 +53,7 @@ export function ArticlesHead({
             <input name="title" required maxLength={300} autoFocus className="border border-[var(--line-2)] rounded-lg px-2 py-1.5 text-sm font-normal w-full" />
           </label>
           <div className="basis-full">
-            <NotesBox rows={5} label="What you already have for it, if anything: a call's transcript, a document, or a few notes" hint={NOTES_HINT} />
+            <NotesBox rows={5} label="What you already have for it, if anything: a recording or transcript of a call, a document, or a few notes" hint={NOTES_HINT} />
           </div>
           <SubmitButton name="do" value="open" className="btn primary" pendingText="Working…">Create and open it</SubmitButton>
           <SubmitButton name="do" value="write" className="btn" pendingText="Working… a draft takes up to three minutes">Create it and write the draft</SubmitButton>
