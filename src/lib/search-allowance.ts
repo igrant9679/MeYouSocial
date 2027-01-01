@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { sharedMap } from "@/lib/shared-map";
 import { getOwnSetting, getSetting } from "@/lib/settings";
 import { monthOf } from "@/lib/what-to-write";
 
@@ -46,7 +47,7 @@ export const searchLimitLine = (cap: number): string =>
     : `This month's ${cap.toLocaleString("en-US")} searches on Publisher's own keys are used. They start again on the 1st; an admin can add a Tavily, Serper or Exa key under Settings → Keys to search without a limit.`;
 
 const TTL_MS = 60_000;
-const limited = new Map<string, { yes: boolean; expires: number }>();
+const limited = sharedMap<{ yes: boolean; expires: number }>("signed-up");
 export const forgetSearchAllowance = (): void => limited.clear();
 
 /** Did this workspace come through sign-up (a trial, a membership)? Unreadable = the last answer, else no. */

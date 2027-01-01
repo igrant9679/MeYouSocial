@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { sharedMap } from "@/lib/shared-map";
 import { GenerationPausedError } from "@/lib/governance";
 import { getOwnSetting } from "@/lib/settings";
 import { OWN_KEYS_FOR, OWN_KEY_SENTENCE, ownKeyDigest, payingMember, type OwnKeyKind } from "@/lib/own-key-words";
@@ -17,7 +18,7 @@ export { OWN_KEY_SENTENCE, type OwnKeyKind } from "@/lib/own-key-words";
 // cover a member by sharing a key with their workspace (lib/key-shares.ts): a share counts as their own.
 
 const TTL_MS = 30_000;
-const cache = new Map<string, { needs: boolean; expires: number }>();
+const cache = sharedMap<{ needs: boolean; expires: number }>("own-key");
 
 /** Drop the cached rule after a membership change (this replica; others catch up within 30 s). */
 export function forgetOwnKeyRule(workspaceId?: string): void {

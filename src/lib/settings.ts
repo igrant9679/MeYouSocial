@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { sharedMap } from "@/lib/shared-map";
 import { groupOfKey, heldSentence, settingsGroup, shareRowKey, type SettingsGroupId } from "@/lib/settings-groups";
 
 /**
@@ -147,7 +148,7 @@ export async function settingsFrom(workspaceId: string, group: SettingsGroupId):
 }
 
 const CACHE_TTL_MS = 30_000;
-const cache = new Map<string, { value: string; expires: number }>();
+const cache = sharedMap<{ value: string; expires: number }>("settings");
 
 function cacheKey(key: string, workspaceId?: string | null): string {
   return `${workspaceId ?? "__global__"}:${key}`;

@@ -10,6 +10,7 @@ import { LIGHT_ONLY_MODELS, MODELS, PICKABLE_MODELS, PLATFORM_DEFAULT_MODEL_KEY,
 import { TIER_SETTING_KEYS, isTier, tierModel, tierOf, type Tier, type TierSettings } from "./tiers";
 import { getApiKey, getOwnApiKey, invalidateKeyCache } from "./keys";
 import { getSetting } from "@/lib/settings";
+import { sharedMap } from "@/lib/shared-map";
 import { meterAi } from "@/lib/usage-meter";
 import { withLanguage, writesForReaders } from "@/lib/writing-language";
 import { clearProviderRefusal, recordProviderRefusal, refusalKind } from "./provider-health";
@@ -209,7 +210,7 @@ async function refuseIfPaused(req: LLMRequest): Promise<void> {
   await refuseWithoutOwnKey(req.workspaceId);
 }
 
-const languageCache = new Map<string, { code: string; expires: number }>();
+const languageCache = sharedMap<{ code: string; expires: number }>("language");
 
 /** Forget a workspace's language after its settings are saved (this replica; others catch up within 30 s). */
 export function forgetWritingLanguage(workspaceId: string): void {
@@ -341,7 +342,7 @@ export async function inheritedDefault(workspaceId?: string): Promise<string> {
 }
 
 const OWN_KEY_TTL_MS = 30_000;
-const ownKeyCache = new Map<string, { own: boolean; expires: number }>();
+const ownKeyCache = sharedMap<{ own: boolean; expires: number }>("has-key");
 const WRITER_KEYS = ["api_key:anthropic", "api_key:google", "api_key:openrouter"];
 
 /**

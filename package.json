@@ -52,6 +52,7 @@
     "eval:seen-live": "tsx scripts/seen-live-eval.mts",
     "eval:seen-live-db": "tsx scripts/seen-live-db-eval.mts",
     "eval:web-handoff-db": "tsx scripts/web-handoff-db-eval.mts",
+    "eval:shared-map": "tsx scripts/shared-map-eval.mts",
     "eval:find-answers": "tsx scripts/find-answers-eval.mts",
     "eval:find-answers-db": "tsx scripts/find-answers-db-eval.mts",
     "eval:take-out": "tsx scripts/take-out-eval.mts",

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { sharedMap } from "@/lib/shared-map";
 
 // A workspace on hold (2026-11-26): its free trial ended, its trial used up the AI allowance, or the
 // meyousocial.com membership behind it lapsed. Nothing is deleted. While held:
@@ -78,7 +79,7 @@ async function caps(): Promise<TrialCaps> {
 }
 
 const TTL_MS = 30_000;
-const cache = new Map<string, { hold: Hold | null; expires: number }>();
+const cache = sharedMap<{ hold: Hold | null; expires: number }>("holds");
 
 /** Drop cached holds after a change (this replica; others catch up within 30 s). */
 export function forgetHold(workspaceId?: string): void {
