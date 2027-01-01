@@ -11,8 +11,8 @@ import { CAME_BACK, oneEnding } from "@/lib/typed-keep";
  * (every press in the Inbox ends in a redirect, which does that): TypedKeeper puts the typed words back, over what only
  * waits here (`data-keep-offer`), and says so with CAME_BACK.
  */
-export function AnswerBox({ name, form, label, note, waiting }: {
-  name: string; form?: string; label: string; note?: React.ReactNode; waiting: { a: string; at: string } | null;
+export function AnswerBox({ name, at: place, form, label, note, waiting }: {
+  name: string; /** `<findingId>:<n>`, where answers said aloud are put (lib/said-answers.ts). */ at: string; form?: string; label: string; note?: React.ReactNode; waiting: { a: string; at: string } | null;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   /** Null while untouched. `box`: what was waiting when they began to type. `seen`: what of it they have had in the box. */
@@ -30,7 +30,7 @@ export function AnswerBox({ name, form, label, note, waiting }: {
     box.current.dispatchEvent(new Event("input", { bubbles: true }));
   };
   return (
-    <div className="text-xs flex flex-col gap-1" data-answer-box={name}>
+    <div className="text-xs flex flex-col gap-1" data-answer-box={name} data-answer-for={place}>
       <label className="flex flex-col gap-1">
         <span>{label}</span>
         <textarea key={typed?.box ?? at} data-keep-offer={waiting ? "" : undefined} ref={box} defaultValue={waiting?.a} name={name} form={form} maxLength={ANSWER_MAX} rows={waiting ? 5 : 2} className="w-full text-sm order-last"

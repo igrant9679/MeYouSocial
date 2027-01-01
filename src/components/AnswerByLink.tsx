@@ -2,14 +2,15 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { answerByLinkAction, openedLinkAction } from "@/app/actions/ask-expert";
+import { SayAnswers } from "@/components/SayAnswers";
 import { ANSWER_MAX } from "@/lib/ask-expert";
 
 /**
  * The boxes a colleague fills in (app/q/[token]). What they type is kept in their own browser until it is sent, so a
  * phone that drops the page, a Send that is refused, or a new link for the same questions, loses nothing.
  */
-export function AnswerByLink({ token, postId, questions, count = true }: {
-  token: string; postId: string; /** Opened from the link's own list: not another opening. */ count?: boolean; questions: { name: string; ask: string }[];
+export function AnswerByLink({ token, postId, questions, ears, count = true }: {
+  token: string; postId: string; /** Opened from the link's own list: not another opening. */ count?: boolean; questions: { name: string; at: string; ask: string }[]; /** Whether a recording can be listened to here. */ ears: boolean;
 }) {
   const [state, action, pending] = useActionState(answerByLinkAction, null);
   const form = useRef<HTMLFormElement>(null);
@@ -32,8 +33,9 @@ export function AnswerByLink({ token, postId, questions, count = true }: {
   return (
     <form ref={form} action={action} onChange={keep} className="flex flex-col gap-3" data-answer-form>
       <input type="hidden" name="token" value={token} />
+      {ears && <SayAnswers token={token} press="Send your answers" />}
       {questions.map((q, i) => (
-        <label key={q.name} className="card text-base flex flex-col gap-2 min-w-0">
+        <label key={q.name} data-answer-for={q.at} className="card text-base flex flex-col gap-2 min-w-0">
           <span>{questions.length > 1 && <b>{i + 1}. </b>}{q.ask}</span>
           <textarea name={q.name} rows={4} maxLength={ANSWER_MAX} className="w-full text-base" />
         </label>

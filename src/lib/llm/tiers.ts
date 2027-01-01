@@ -72,6 +72,7 @@ export const PURPOSE_TIER: Record<string, Tier> = {
   "article.video": "standard",
   "article.sources": "standard",
   "article.answers": "standard",
+  "article.said": "standard", // never Light: it reads what a person said, and DeepSeek is Light-only
   "article.take_out": "standard",
   "article.claims": "standard",
   "article.translate": "standard",

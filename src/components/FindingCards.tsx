@@ -13,6 +13,7 @@ import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
 import { TakeOutAll } from "@/components/TakeOutAll";
 import { LookForAnswers } from "@/components/LookForAnswers";
+import { SayAnswers } from "@/components/SayAnswers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { leftOutOf } from "@/lib/find-answers";
 import { foundWaiting, webAsks } from "@/lib/web-answers";
@@ -157,6 +158,7 @@ export function FindingCards({
               web={webAsks(waiting.map((f) => { const questions = parseQuestions(f.questions); return { questions, suggested: readSuggested(f.suggested, questions.length), looked: f.looked }; }))}
               left={waiting.reduce((n, f) => { const qs = parseQuestions(f.questions).length; return n + qs - readSuggested(f.suggested, qs).filter(Boolean).length; }, 0)} />
           )}
+          {waiting.length > 0 && <SayAnswers key={postId} postId={postId} press="Answer under each question" />}
           <TakeOutAll postId={postId} questions={waiting.map((f) => ({ id: f.id, title: f.title, takeOut: f.takeOut, waiting: readSuggested(f.suggested, parseQuestions(f.questions).length).some(Boolean) }))}
             askedName={ask.asked && waiting.some((f) => wasAsked(ask.asked!.since, f) && !answeredBy(readSuggested(f.suggested, parseQuestions(f.questions).length))) ? ask.asked.name : null} />
           <AskSomeone postId={postId} questions={waiting.map((f) => ({ createdAt: f.createdAt, n: parseQuestions(f.questions).length }))} {...ask} />
@@ -191,7 +193,7 @@ export function FindingCards({
                     <input type="hidden" name="id" value={f.id} />
                     <input type="hidden" name="seen" value={lastSent(sent)} />
                     {questions.map((q, i) => (
-                      <AnswerBox key={i} name={`a${i}`} label={q.q} waiting={sent[i]} note={sent[i] && <SentBy sent={sent[i]} timeZone={ask.timeZone} />} />
+                      <AnswerBox key={i} name={`a${i}`} at={`${f.id}:${i}`} label={q.q} waiting={sent[i]} note={sent[i] && <SentBy sent={sent[i]} timeZone={ask.timeZone} />} />
                     ))}
                     <div className="flex items-center gap-2 flex-wrap">
                       <SubmitButton className="btn primary sm" pendingText="Saving and writing…">Answer</SubmitButton>

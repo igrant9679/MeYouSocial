@@ -45,6 +45,15 @@ export const CARD_MAX = 5;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2027-01-01-say-the-answers",
+    date: "2027-01-01",
+    title: "Say the answers to an article's questions",
+    body: "Record yourself answering them, in one go and in any order, and press Add a recording above the questions. Each answer comes into its own box in your words, for you to check and save. A colleague can do the same on the page your link opens.",
+    href: "/inbox?only=questions",
+    cta: "Open the questions",
+    on: ["/blog"],
+  },
+  {
     id: "2027-01-01-recording",
     date: "2027-01-01",
     title: "Publisher writes down a recording of a call",

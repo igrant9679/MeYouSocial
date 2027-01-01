@@ -6,7 +6,7 @@ import { getApiKey } from "@/lib/llm/keys";
 import { clearProviderRefusal, recordProviderRefusal, refusalKind } from "@/lib/llm/provider-health";
 import { parseFfmpegBanner } from "@/lib/media-probe";
 import { noAnswerSays } from "@/lib/press-says";
-import { heardLine, isSilent, lengthLine, LISTEN_PROMPT, partsOfSound, RECORDING_MAX_MIN, silencesIn, tooLongLine, wordsHeard } from "@/lib/recording-text";
+import { gapsLine, heardLine, isSilent, lengthLine, LISTEN_PROMPT, partsOfSound, RECORDING_MAX_MIN, silencesIn, tooLongLine, unclearIn, wordsHeard } from "@/lib/recording-text";
 import { meterAi } from "@/lib/usage-meter";
 
 /**
@@ -87,16 +87,16 @@ const googleKey = (workspaceId: string) => getApiKey("google", workspaceId).catc
 export const noEars = async (workspaceId: string): Promise<string | null> =>
   (await googleKey(workspaceId)) ? null : "Listening to a recording needs a Google key for this workspace. An admin adds it under Settings → Keys. Or paste the transcript.";
 
-export type Heard = { text: string; note: string } | { problem: string };
+export type Heard = { text: string; note: string; unclear: number; gaps: string } | { problem: string; /** The reason is the workspace's (its key, its provider), not the recording's. */ ours?: true };
 
 /** `said` tells how far it is; `gone` says whether the person has left. */
-export async function writeDown(workspaceId: string, sound: Sound, name: string, said: (line: string) => void, gone: () => boolean): Promise<Heard> {
+export async function writeDown(workspaceId: string, sound: Sound, name: string, said: (line: string) => void, gone: () => boolean, maxMin = RECORDING_MAX_MIN): Promise<Heard> {
   const key = await googleKey(workspaceId);
-  if (!key) return { problem: (await noEars(workspaceId)) ?? "" };
+  if (!key) return { problem: (await noEars(workspaceId)) ?? "", ours: true };
   const small = path.join(sound.dir, "small.mp3");
-  const { ok, log } = await ffmpeg(["-i", sound.file, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-af", "silencedetect=noise=-38dB:d=0.35", "-b:a", "32k", "-t", String(RECORDING_MAX_MIN * 60 + 60), "-y", small], 5 * 60_000);
+  const { ok, log } = await ffmpeg(["-i", sound.file, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-af", "silencedetect=noise=-38dB:d=0.35", "-b:a", "32k", "-t", String(maxMin * 60 + 60), "-y", small], 5 * 60_000);
   const seconds = parseFfmpegBanner(log)?.durationSec ?? 0;
-  if (seconds > RECORDING_MAX_MIN * 60 + 30) return { problem: tooLongLine(name, seconds) };
+  if (seconds > maxMin * 60 + 30) return { problem: tooLongLine(name, seconds, maxMin) };
   if (!ok) return { problem: /matches no streams|does not contain any stream/i.test(log) && /Stream #/.test(log) ? `${name} has no sound in it.` : `${name} couldn't be read as a recording. Save it as MP3, M4A or MP4 and add it again.` };
   // A browser's own recording names no length in its head: what was written does.
   const long = seconds || (await fs.stat(small)).size / 4000;
@@ -121,8 +121,9 @@ export async function writeDown(workspaceId: string, sound: Sound, name: string,
       tell();
     }
   }));
-  if (heard.every((h) => h === null)) return { problem: await noAnswerSays(workspaceId, `${name} couldn't be listened to.`) };
+  if (heard.every((h) => h === null)) return { problem: await noAnswerSays(workspaceId, `${name} couldn't be listened to.`), ours: true };
   const text = heard.filter(Boolean).join("\n");
   if (!text) return { problem: `Nobody can be heard speaking in ${name}.` };
-  return { text, note: heardLine(name, long, parts.filter((_, i) => heard[i] === null), (text.match(/\[unclear\]/gi) ?? []).length) };
+  const missed = parts.filter((_, i) => heard[i] === null), unclear = unclearIn(text);
+  return { text, note: heardLine(name, long, missed, unclear), unclear, gaps: gapsLine(missed) };
 }

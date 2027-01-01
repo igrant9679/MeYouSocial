@@ -6,6 +6,7 @@ import { AnswerBox } from "@/components/AnswerBox";
 import { TakeOut } from "@/components/TakeOut";
 import { TakeOutAll } from "@/components/TakeOutAll";
 import { LookForAnswers } from "@/components/LookForAnswers";
+import { SayAnswers } from "@/components/SayAnswers";
 import { foundWaiting, webAsks } from "@/lib/web-answers";
 import { AskSomeone, SentBy } from "@/components/AskSomeone";
 import { UnsourcedNote } from "@/components/Unsourced";
@@ -534,6 +535,7 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
         <TakeOutAll postId={findings[0].postId} questions={findings.map((f) => ({ id: f.findingId, title: f.title, takeOut: f.takeOut, waiting: f.suggested.some(Boolean) }))}
           askedName={asked && findings.some((f) => wasAsked(asked.since, f) && !answeredBy(f.suggested)) ? asked.name : null} stayBack={stayBack} doneBack={back} />
       )}
+      {editor && <SayAnswers key={findings[0].postId} postId={findings[0].postId} press={asks(findings) > 1 ? "Save the answers and write" : "Save the answer and write"} />}
       {findings.map((f) => (
         <div key={f.findingId} className="rounded-lg border border-[var(--line)] p-3 flex flex-col gap-2 min-w-0">
           <div>
@@ -541,7 +543,7 @@ function Questions({ findings, editor, admin, back, stayBack, asked, origin, tim
             {f.detail && <p className="text-xs text-[var(--mute)] mt-0.5 mb-0">{f.detail}</p>}
           </div>
           {editor && f.questions.map((qq, i) => (
-            <AnswerBox key={i} name={`a_${f.findingId}_${i}`} form={MAIN} label={qq.q} waiting={f.suggested[i]}
+            <AnswerBox key={i} name={`a_${f.findingId}_${i}`} at={`${f.findingId}:${i}`} form={MAIN} label={qq.q} waiting={f.suggested[i]}
               note={f.suggested[i] && <SentBy sent={f.suggested[i]} timeZone={timeZone} />} />
           ))}
           {editor && <TakeOut kind="finding" id={f.findingId} takeOut={f.takeOut} stayBack={stayBack} doneBack={back} />}

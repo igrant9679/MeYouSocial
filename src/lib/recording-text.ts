@@ -82,13 +82,19 @@ export function wordsHeard(raw: string): string | null {
 
 const mins = (s: number) => Math.round(s / 60);
 export const lengthLine = (seconds: number): string => seconds < 90 ? `${Math.max(1, Math.round(seconds))} seconds` : `${mins(seconds)} minutes`;
-export const tooLongLine = (name: string, seconds: number): string =>
-  `${name} is ${lengthLine(seconds)} long, and up to ${RECORDING_MAX_MIN} minutes can be listened to. Cut out the part this article needs.`;
+export const tooLongLine = (name: string, seconds: number, max = RECORDING_MAX_MIN): string =>
+  `${name} is ${lengthLine(seconds)} long, and up to ${max} minutes can be listened to. ${max < RECORDING_MAX_MIN ? "Send it in parts." : "Cut out the part this article needs."}`;
+
+export const unclearIn = (text: string): number => (text.match(/\[unclear\]/gi) ?? []).length;
+/** What the AI gave no answer for, or nothing. */
+export function gapsLine(missed: { start: number; end: number }[]): string {
+  const gaps = missed.map((m) => `from minute ${mins(m.start)} to ${Math.max(mins(m.end), mins(m.start) + 1)}`);
+  return gaps.length ? ` Missing, because the AI gave no answer: ${gaps.join(", and ")}.` : "";
+}
 
 /** Under the box once it is done: what was heard, what wasn't, and that a person checks it. */
 export function heardLine(name: string, seconds: number, missed: { start: number; end: number }[], unclear: number): string {
-  const gaps = missed.map((m) => `from minute ${mins(m.start)} to ${Math.max(mins(m.end), mins(m.start) + 1)}`);
   return `The words of ${name} (${lengthLine(seconds)}) are in the box, written down by AI. Check names and figures before you save: they count as your own words.` +
     (unclear ? ` ${unclear === 1 ? "One place is" : `${unclear} places are`} marked [unclear].` : "") +
-    (gaps.length ? ` Missing, because the AI gave no answer: ${gaps.join(", and ")}.` : "");
+    gapsLine(missed);
 }

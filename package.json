@@ -97,6 +97,8 @@
     "eval:article-notes": "tsx scripts/article-notes-eval.mts",
     "eval:recording": "tsx scripts/recording-eval.mts",
     "eval:recording-db": "tsx scripts/recording-db-eval.mts",
+    "eval:said-answers": "tsx scripts/said-answers-eval.mts",
+    "eval:said-answers-db": "tsx scripts/said-answers-db-eval.mts",
     "eval:article-notes-db": "tsx scripts/article-notes-db-eval.mts",
     "eval:article-script": "tsx scripts/article-script-eval.mts",
     "eval:article-script-db": "tsx scripts/article-script-db-eval.mts",

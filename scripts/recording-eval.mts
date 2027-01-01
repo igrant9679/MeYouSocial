@@ -37,7 +37,7 @@ check("nothing missed: nothing said about it", !/Missing|unclear/.test(heardLine
 
 const run = src("src/lib/recording.ts"), route = src("src/app/api/blog/recording/route.ts"), box = src("src/components/NotesBox.tsx");
 check("⚠ an editor only, and never for a paused workspace or one without its own key", /requireRole\("EDITOR"\)/.test(route) && /aiStop\(workspace\.id\)/.test(route));
-check("⚠ the folder goes whatever happens, and no word is logged or stored", /finally \{[\s\S]*dropSound\(sound\)/.test(route) && !/storage|db\./.test(run) && !/console\.\w+\([^)]*(?:words|text|out\.)/.test(run));
+check("⚠ the folder goes whatever happens, and no word is logged or stored", /finally \{[\s\S]*dropSound\(sound\)/.test(src("src/lib/recording-in.ts")) && !/storage|db\./.test(run) && !/console\.\w+\([^)]*(?:words|text|out\.)/.test(run));
 check("a piece fits under what the server takes", PIECE_BYTES <= 10 * 1024 * 1024);
 check("the page waits for it: no form goes out over what is still coming", /setCustomValidity\(reading \?/.test(box) && /beforeunload/.test(box));
 check("⚠ only a person's press reaches it: no tool of Elsie's or an AI app's", !["src/lib/mcp/offer.ts", "src/lib/assistant/tools.ts"].some((f) => { try { return /lib\/recording|blog\/recording/.test(src(f)); } catch { return false; } }));

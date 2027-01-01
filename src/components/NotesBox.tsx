@@ -4,42 +4,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Paperclip } from "lucide-react";
 import { countWords } from "@/lib/canvas/duration";
 import { NOTES_ACCEPT, NOTES_MAX, notesLine } from "@/lib/article-notes-text";
-import { isRecording, PIECE_BYTES, RECORDING_ACCEPT, RECORDING_MAX, tooBigLine } from "@/lib/recording-text";
+import { isRecording, RECORDING_ACCEPT, RECORDING_MAX, tooBigLine } from "@/lib/recording-text";
+import { sendRecording } from "@/lib/send-recording";
 
 type Read = { text?: string; note?: string; problem?: string };
-
-/** Sends a recording in pieces, then reads how far the listening is, a line at a time. */
-async function hear(f: File, tell: (line: string) => void, left: AbortSignal): Promise<Read> {
-  const id = crypto.randomUUID(), broke = { problem: `${f.name}: the connection broke off before it was written down. Try again.` };
-  const address = (at: number) => `/api/blog/recording?${new URLSearchParams({ id, name: f.name, type: f.type, size: String(f.size), at: String(at) })}`;
-  for (let at = 0; at < f.size; at += PIECE_BYTES) {
-    tell(f.size > PIECE_BYTES ? `Sending ${f.name}: ${Math.floor((100 * at) / f.size)}%` : `Sending ${f.name}…`);
-    let r: Response | null = null;
-    // A phone loses its line for a moment: the same piece again, which the server keeps once.
-    for (let go = 0; !r && go < 3 && !left.aborted; go++) {
-      r = await fetch(address(at), { method: "POST", body: f.slice(at, at + PIECE_BYTES), headers: { "content-type": "application/octet-stream" }, signal: left }).catch(() => null);
-      if (!r) await new Promise((x) => setTimeout(x, 1500 * (go + 1)));
-    }
-    if (!r?.ok || !r.body) return broke;
-    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
-    let rest = "";
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        rest += value ?? "";
-        const lines = rest.split("\n");
-        rest = done ? "" : lines.pop() ?? "";
-        for (const l of lines.filter(Boolean)) {
-          const o = JSON.parse(l) as Read & { type: string; line?: string };
-          if (o.type === "step" && o.line) tell(o.line);
-          if (o.type === "done") return o;
-        }
-        if (done) break;
-      }
-    } catch { return broke; }
-  }
-  return broke;
-}
 
 /** What an article is written from: a box to paste into, and a file read into it, so a person sees the words before anything is kept (lib/article-notes-text.ts). Sits in a form with `data-keep`. */
 export function NotesBox({ value = "", rows = 6, label, hint }: { value?: string; rows?: number; label: string; hint: string }) {
@@ -68,7 +36,7 @@ export function NotesBox({ value = "", rows = 6, label, hint }: { value?: string
       const body = new FormData();
       body.set("file", f);
       const r: Read = sound && f.size > RECORDING_MAX ? { problem: tooBigLine(f.name) }
-        : sound ? await hear(f, setReading, left.current.signal)
+        : sound ? await sendRecording<Read>("/api/blog/recording", f, setReading, left.current.signal)
         : await fetch("/api/blog/notes-file", { method: "POST", body }).then((x) => x.json() as Promise<Read>).catch(() => ({ problem: `${f.name} couldn't be read just now. Try again, or paste the text.` }));
       const el = box.current;
       if (!el || !r.text) { bad.push(r.problem ?? `${f.name} couldn't be read.`); continue; }

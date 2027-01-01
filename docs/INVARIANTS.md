@@ -7493,3 +7493,21 @@ What a company knows is mostly said, not written: open questions waited for week
 - An editor only, on a press only, 20 an hour. `aiStop` and the key are asked before the first piece is kept. Google only, through
   `getApiKey`; a refusal is recorded for the Inbox as any other, and the use is metered as `article.recording`.
 - While it is read, the form can't be sent and closing the page asks first; leaving the page stops what hasn't been asked yet.
+
+## Questions are answered aloud (2027-01-01)
+
+Nine questions on a phone are nine boxes to type in; said aloud they take three minutes. `lib/said-answers.ts` (pure, `npm run eval:said-answers`),
+`lib/said-answers-run.ts`, `/api/blog/answers-said` (`npm run eval:said-answers-db`, throwaway DB only), `SayAnswers` over the questions in the
+Inbox, under Improve it and on `/q/<token>`. The pieces and the lines back are `lib/recording-in.ts` and `lib/send-recording.ts`, shared with the notes.
+
+- ⚠ The AI sorts by NUMBER: it names which sentences answer which question and never writes one, so a box holds only what was said.
+- ⚠ What it puts nowhere is shown ("Also said, but in no box"), and so is everything when no AI sorted it. Only a question read aloud or a few
+  words may be set aside unseen (`isAside`): an answer the AI took for small talk must not vanish.
+- Nothing is stored: the boxes are filled on the page (`data-answer-for`), a person reads them and presses the button they always pressed. Words
+  that stood in a box stay above; what doesn't fit whole isn't cut, it is shown.
+- ⚠ Without an account the signed link is the permission, for its own questions while it is open; the token goes in a header, never an address.
+  Each listening costs the workspace, so a link has 12 a day (`recordingsPerLink`), 30 minutes each, and why no AI answers isn't told outside.
+- A recording that couldn't be sent stays on the page (Try again, Save the recording), and while one is made or
+  heard no form and no link leads away (`hold`; the Inbox's J and K press links). ⚠ It is keyed by its article: one started here never answers the next.
+- ⚠ The Record button and the microphone's `Permissions-Policy` are one switch, `MIC_ON_PAGES` (`lib/mic.ts`), off until the owner says yes. A page
+  reached without a reload keeps the first page's rule, so it is for every page or none.

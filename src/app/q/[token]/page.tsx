@@ -6,6 +6,8 @@ import { NextPart, PartsList } from "@/components/MoreArticles";
 import { ASK_KIND } from "@/lib/ask-expert";
 import { askedPage, sentPage } from "@/lib/ask-expert-data";
 import { nextPart } from "@/lib/link-group";
+import { aiStop } from "@/lib/press-says";
+import { noEars } from "@/lib/recording";
 import { partsOf } from "@/lib/link-group-data";
 import { brandingFor } from "@/lib/share-links";
 import { getPostingTimeZone } from "@/lib/social/slots";
@@ -39,7 +41,7 @@ export default async function QuestionsPage({ params, searchParams }: { params: 
   if (!page) return <ClientNote title="This link doesn't open" text="It may have expired, or been turned off. Ask whoever sent it for a new one." marker="closed" />;
   const { share, post, findings } = page;
   if (!findings.length) return <ClientNote title="Nothing left to answer" text="The team has already answered these questions. Thank you for looking." marker="decided">{rest}</ClientNote>;
-  const [brand, tz] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId)]);
+  const [brand, tz, noAi, deaf] = await Promise.all([brandingFor(share.workspaceId, share.workspaceName), getPostingTimeZone(share.workspaceId), aiStop(share.workspaceId), noEars(share.workspaceId)]);
   const logo = brand.logo ? `data:image/png;base64,${brand.logo.toString("base64")}` : null;
 
   return (
@@ -61,7 +63,7 @@ export default async function QuestionsPage({ params, searchParams }: { params: 
         <p className="text-sm text-[var(--mute)] mt-0 mb-4">
           Write only what you are happy to see published. The team reads your answers first, then may use them in this article and later ones. Your name is kept with them.
         </p>
-        <AnswerByLink key={token} token={token} postId={post.id} count={from !== "list"} questions={findings.flatMap((f) => f.asks.map((q, n) => ({ name: `a_${f.id}_${n}`, ask: q.q })))} />
+        <AnswerByLink key={token} ears={!noAi && !deaf} token={token} postId={post.id} count={from !== "list"} questions={findings.flatMap((f) => f.asks.map((q, n) => ({ name: `a_${f.id}_${n}`, at: `${f.id}:${n}`, ask: q.q })))} />
         <p className="text-2xs text-[var(--mute)] mt-3 mb-0">You can send your answers once{parts.length ? " for each article" : ""}. This page is open until {formatDay(share.expiresAt, tz)}.</p>
       </div>
     </main>
