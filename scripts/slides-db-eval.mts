@@ -58,7 +58,7 @@ try {
   const ed = { id: user.id, role: "EDITOR" };
 
   const none = await writeSlides(ws.id, post.id, null);
-  check("no key: said, and no placeholder is kept", !none.ok && /didn't answer/.test(none.message) && (await row()).slides === null, none);
+  check("no key: said, and no placeholder is kept", !none.ok && /has no AI key/.test(none.message) && (await row()).slides === null, none);
   await setWorkspaceSetting(ws.id, "api_key:anthropic", `sk-ant-${"x".repeat(40)}`);
   invalidateSettingsCache(); llm.invalidateKeyCache();
   replies = ["sorry", answer("First cover")];
