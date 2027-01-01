@@ -6,7 +6,7 @@
  * and 3306b23 on 2026-11-23, pushed 34 s after a0bebb3 by another session. Two Claude sessions often share
  * this repo, so waiting for the other deploy has to be a command, not a habit.
  *
- *   npm run push                    wait for a running deploy, push origin then deploy, watch the new deploy
+ *   npm run push                    run the checks (scripts/evals.mts), wait for a running deploy, push origin then deploy, watch the new deploy
  *   npm run push -- --dry-run       say what it would do; push nothing
  *   npm run push -- --no-watch      return as soon as both pushes are done
  *   npm run push -- --max-wait=30   minutes to wait for a running deploy (default 20)
@@ -138,6 +138,14 @@ async function main() {
     const where = branch ? `On branch ${branch}` : "HEAD is detached (a rebase or checkout in progress?)";
     console.error(`${where}. This pushes main only; finish that and switch to main first.`);
     process.exit(1);
+  }
+  // No check may be failing in what goes live. Uncommitted work is checked along with it: finish that first.
+  if (!dryRun) {
+    say("Running every check that needs no database.");
+    if (spawnSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/evals.mts"], { stdio: "inherit" }).status !== 0) {
+      console.error("Not pushed: a check is failing. Fix it, then rerun this.");
+      process.exit(1);
+    }
   }
   const slug = deploySlug();
   const started = Date.now();

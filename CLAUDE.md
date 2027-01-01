@@ -33,7 +33,7 @@ tokens) — read its Progress section, not the file. Go deeper only when the tas
 npm run push        # from Bash with a long timeout, or in the background: a watched push takes ~4 min
 ```
 
-`npm run push` (`scripts/push.mts`, 2026-11-23) waits while Railway is still deploying the last push,
+`npm run push` (`scripts/push.mts`, 2026-11-23) first runs every check that needs no database (`npm run evals`, ~20 s) and stops at a failure, then waits while Railway is still deploying the last push,
 then runs `git push origin main; git push deploy main:main`, then watches the new deploy until Railway
 posts its status. ⚠ Don't push by hand within a few minutes of another push: a push that lands while
 the previous deploy builds gets one of the two marked "Deployment failed" (cea7f51 on 11-01, 3306b23 on

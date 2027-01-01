@@ -7540,3 +7540,9 @@ and `lead-to-data.ts`; the setting is `social:lead_to`, set on Settings → Auto
 - ⚠ **Turning it off always works.** A page already saved in its box is kept, marked gone, and never refuses the save; only a NEW address must open.
 - **A paused Topic keeps its page** and isn't counted (`leadLine` takes the ids of the active ones); a deleted or merged one's goes at the next save.
 - **The card says which of the workspace's own accounts carry the link** (`reachLine`), amber when none do.
+
+## Nothing goes live with a failing check (2027-01-01)
+
+`npm run push` runs `npm run evals` (`scripts/evals.mts`) first and pushes nothing when one fails: every `eval:*` script that neither names
+DATABASE_URL nor opens `lib/db`, six at a time, under 20 seconds. A commit had gone live with its own new check failing, read past in a
+long output. A new pure check joins by itself. Never add a way around it; the `-db` ones still run by hand on a throwaway database.
