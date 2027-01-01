@@ -4,7 +4,7 @@ process.env.AUTH_SECRET ||= "eval-only-secret";
 globalThis.fetch = (async () => new Response("not in this test", { status: 503 })) as typeof fetch;
 const { db } = await import("../src/lib/db");
 const { notify, unreadCount } = await import("../src/lib/notify");
-const { settleAllNotices, settleNotices } = await import("../src/lib/notice-settle-run");
+const { IMPORT_BATCH, importBatchId, settleAllNotices, settleNotices } = await import("../src/lib/notice-settle-run");
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -63,14 +63,31 @@ try {
   check("nothing left to do, nothing done", (await settleNotices(ws.id)) === 0);
   // One lost connection is one notice, whatever order the legs come back in, and names the networks as people do.
   const { alertSendFailure } = await import("../src/lib/social/send-alerts");
-  const lost = "HTTP 404: One or more accounts do not belong to this user. Reconnect the account.";
+  const lost = "Creating the post failed (HTTP 404): One or more accounts do not belong to this user";
   for (const order of [["twitter", "facebook"], ["facebook", "twitter"]]) {
     const p = await db.socialPost.create({ data: { workspaceId: ws.id, text: "Plan early.", status: "failed", targets: { create: order.map((provider, i) => ({ provider, accountId: `x${i}`, status: "failed", error: lost })) } } });
     await alertSendFailure(p.id);
   }
   const broke = (await rows(bob.id)).filter((r) => r.entityType === "social_account");
-  check("one lost connection, one notice, in the networks' own names", broke.length === 1 && broke[0].title === "Facebook and X (Twitter) need reconnecting", broke.map((r) => [r.title, r.entityId]));
+  check("one lost connection, one notice, in the networks' own names", broke.length === 1 && broke[0].title === "Facebook and X (Twitter) need reconnecting" && broke[0].body!.includes("this user. Reconnect the accounts"), broke.map((r) => [r.title, r.entityId]));
   check("…and the posts' own notices name them too", (await rows(bob.id)).filter((r) => r.kind === "publish_failed").every((r) => r.title === "A social post didn't go out on Facebook and X (Twitter)"), (await rows(bob.id)).filter((r) => r.kind === "publish_failed").map((r) => r.title));
+  await db.notification.deleteMany({ where: { workspaceId: ws.id, userId: bob.id, kind: { not: "comment" } } });
+  // Posts held in one go: each notice follows its own posts, whatever else waits.
+  const held = (text: string, source: string) => db.socialPost.create({ data: { workspaceId: ws.id, text, status: "draft", approval: "pending", source, createdById: ann.id } });
+  const other1 = await held("An old one nobody decided", "manual"), sheet = [await held("Row 1", "import"), await held("Row 2", "import")], cap = await held("A caption", "captions"), fed = await held("From a feed", "rss");
+  const cb = await db.captionBatch.create({ data: { workspaceId: ws.id, scenario: "campaign", title: "B", input: "{}", items: JSON.stringify([{ postId: null }, { postId: cap.id }]) } });
+  const feed = await db.rssFeed.create({ data: { workspaceId: ws.id, url: `https://example.com/${tag}`, items: { create: { guid: "g", title: "T", postId: fed.id } } } });
+  const said3 = (entityType: string, entityId: string) => notify({ workspaceId: ws.id, kind: "approval_needed", title: `${entityType} waiting`, path: "/social/approvals", entityType, entityId, userIds: [bob.id] });
+  await said3(IMPORT_BATCH, importBatchId(ann.id, sheet[0].createdAt, sheet[1].createdAt)); await said3("caption_batch", cb.id); await said3("rss_feed", feed.id);
+  const waiting = async () => { await settleNotices(ws.id); return (await rows(bob.id)).filter((r) => !r.readAt && r.kind === "approval_needed").map((r) => r.entityType).sort().join(); };
+  const yes = (id: string) => db.socialPost.update({ where: { id }, data: { approval: "approved" } });
+  const all = await waiting();
+  await yes(sheet[0].id);
+  const half = await waiting();
+  await yes(sheet[1].id);
+  const noSheet = await waiting();
+  await yes(cap.id); await db.socialPost.delete({ where: { id: fed.id } });
+  check("⚠ a spreadsheet, captions and a feed each close with their own posts, whatever older one still waits", all === "caption_batch,rss_feed,social_import" && half === all && noSheet === "caption_batch,rss_feed" && (await waiting()) === "" && (await db.socialPost.count({ where: { id: other1.id, approval: "pending" } })) === 1, [all, half, noSheet]);
   await db.notification.deleteMany({ where: { workspaceId: ws.id, userId: bob.id, kind: { not: "comment" } } });
   await db.workspace.update({ where: { id: ws.id }, data: { deletedAt: new Date() } });
   await db.blogPost.delete({ where: { id: article.id } });

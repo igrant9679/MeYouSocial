@@ -6750,6 +6750,7 @@ sentence. Every 3 minutes for everybody (`instrumentation.ts`, paused or not) an
 - An article published BEFORE the notice settles nothing: answers and pictures come in for live articles too. An account is back only when it was read
   since; one that a SEND proved lost, only when a post went out there since AND no account on that network reads as broken (another account may have sent).
 - A task's notice names the task by id (`entityId`): a renamed task is still open. Notices from before 31 December 2026 are matched by title.
+- ⚠ A notice about several posts (a spreadsheet, captions, a feed) follows its own posts (`batchWaits`). Looking at the oldest waiting post of the workspace, one old post kept every spreadsheet's notice open. An import names its posts by who and when (`importBatchId`).
 - One lost connection is one notice: `send-alerts.ts` sorts the networks, since the legs come back in any order and the id is what `notify` compares.
 - ⚠ An approval notice links `approvalsHref(post.id)`, never `/social`: it opens the post it is about.
 - Text a form carries back to be compared with what is stored goes through `sameWords` (`lib/sentences.ts`): a browser turns "\n" into "\r\n".

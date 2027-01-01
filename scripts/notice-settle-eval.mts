@@ -9,7 +9,7 @@ let seq = 0;
 const note = (o: Partial<Notice>): Notice => ({ id: `n${++seq}`, userId: "u1", kind: "approval_needed", title: "T", url: null, entityType: null, entityId: null, createdAt: day(10), ...o });
 const facts = (o: Partial<Facts> = {}): Facts => ({
   now: day(20), posts: new Map(), articles: new Map(), ideas: new Map(), citations: new Map(), images: new Map(), accounts: [], lastSent: new Map(),
-  wordpress: new Map(), jobs: new Map(), openTasks: new Set(), replyDrafts: new Set(), threadOwner: new Map(), setAside: new Set(), unseen: new Set(), oldestPending: null, ...o,
+  wordpress: new Map(), jobs: new Map(), openTasks: new Set(), replyDrafts: new Set(), threadOwner: new Map(), setAside: new Set(), unseen: new Set(), batchWaits: new Set(), ...o,
 });
 const post = (status: string, approval: string | null = null) => facts({ posts: new Map([[P, { status, approval }]]) });
 const art = (o: object = {}, more: Partial<Facts> = {}) => facts({ articles: new Map([[A, { status: "draft_review", publishedAt: null, retiredAt: null, reviewerId: "u1", ...o }]]), ...more });
@@ -81,8 +81,9 @@ check("a thread: yours stays; given on or set aside closes", settledBy(thread, f
 const reply = note({ entityType: "zernio_post", entityId: "z1", url: "/social/engage?post=z1" });
 check("a comment reply", settledBy(reply, facts({ replyDrafts: new Set(["z1"]) })) === null && !!settledBy(reply, facts()));
 const batch = note({ entityType: "caption_batch", entityId: "b1", url: "/social/approvals" });
-check("⚠ a batch stays while a post that old still waits", settledBy(batch, facts({ oldestPending: day(9) })) === null && !!settledBy(batch, facts({ oldestPending: day(11) })) && !!settledBy(batch, facts()));
-check("an imported spreadsheet's notice is a batch, also where it pointed at /social", settledBy(note({ url: "/social" }), facts({ oldestPending: day(9) })) === null && !!settledBy(note({ url: "/social" }), facts()) && settledBy(note({ url: "/elsewhere" }), facts()) === null);
+check("⚠ a batch stays while one of its own posts waits, whatever else does", settledBy(batch, facts({ batchWaits: new Set([batch.id]) })) === null && !!settledBy(batch, facts({ batchWaits: new Set(["another"]) })) && !!settledBy(batch, facts()));
+const sheet = note({ url: "/social" });
+check("an imported spreadsheet's notice is a batch, also where it pointed at /social", settledBy(sheet, facts({ batchWaits: new Set([sheet.id]) })) === null && !!settledBy(sheet, facts()) && settledBy(note({ url: "/elsewhere" }), facts()) === null);
 check("a month's budget closes with the month", settledBy(note({ kind: "ai_budget" }), facts()) === null && settledBy(note({ kind: "ai_budget", createdAt: new Date("2026-11-28T00:00:00Z") }), facts()) === "That month is over.");
 check("⚠ what nobody can tell stays", ["security", "submission", "comment", "job_failed", "account_broken", "assigned", "generation_failed", "something_new"].every((kind) => settledBy(note({ kind, entityType: "client", entityId: "c1" }), facts()) === null));
 

@@ -8,6 +8,7 @@ import { PICKABLE } from "@/lib/social/account-shares";
 import { setWorkspaceSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/governance";
 import { notify } from "@/lib/notify";
+import { IMPORT_BATCH, importBatchId } from "@/lib/notice-settle-run";
 import { CSV_MAX_BYTES, parseCsv, planImport } from "@/lib/social/csv-import";
 import { approvePost, requestChanges } from "@/lib/social/review";
 import { inboxReturn } from "@/lib/inbox-queue";
@@ -393,6 +394,7 @@ export async function importSocialCsvAction(_prev: CsvImportResult | null, formD
   const approval = requireApproval ? (held ? "pending" : "approved") : null;
   const { jobs } = await import("@/lib/jobs");
   let scheduled = 0;
+  const made: Date[] = [];
   for (const p of good) {
     const post = p.post!;
     const row = await db.socialPost.create({
@@ -415,6 +417,7 @@ export async function importSocialCsvAction(_prev: CsvImportResult | null, formD
         targets: { create: post.targets },
       },
     });
+    made.push(row.createdAt);
     // A row with no media gets the default-to-image treatment, worker-paced.
     if (!post.mediaKeys.length) await jobs.enqueue("social.autoimage", { postId: row.id }, { refId: row.id, workspaceId: workspace.id });
     if (post.scheduledAt && !held) scheduled++;
@@ -425,6 +428,8 @@ export async function importSocialCsvAction(_prev: CsvImportResult | null, formD
       kind: "approval_needed",
       title: `${good.length} imported post${good.length === 1 ? " is" : "s are"} waiting for approval`,
       path: approvalsHref(null),
+      entityType: IMPORT_BATCH,
+      entityId: importBatchId(user.id, made[0], made.at(-1)!),
       excludeUserId: user.id,
     });
   }

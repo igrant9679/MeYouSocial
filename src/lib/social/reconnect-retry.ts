@@ -28,8 +28,9 @@ import { troubleWith } from "@/lib/social/overview";
 export const RETRY_WINDOW_HOURS = 24;
 
 // Facebook calls nearly every error an OAuthException; only code 190 is a
-// dead token, so it's that code, not the word, that counts.
-const LOST = /reconnect|re-?auth|token|expired|revoked|invalid_grant|unauthori[sz]ed|permission|not authorized|access denied|\b40[13]\b|oauth\w*\W{1,4}#?190\b/i;
+// dead token, so it's that code, not the word, that counts. "Accounts do not
+// belong to this user" is Zernio's word for an account this key no longer has.
+const LOST = /reconnect|re-?auth|token|expired|revoked|invalid_grant|unauthori[sz]ed|permission|do(?:es)? not belong|not authorized|access denied|\b40[13]\b|oauth\w*\W{1,4}#?190\b/i;
 // X answers a repeated text with a 403; that is not lost access, and a
 // reconnect would not make it go.
 const NOT_LOST = /duplicate/i;

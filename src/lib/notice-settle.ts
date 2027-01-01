@@ -43,8 +43,8 @@ export type Facts = {
   setAside: Set<string>;
   /** What arrived in Engage that nobody has answered or marked, as "<message | comment | review>:<thread>". */
   unseen: Set<string>;
-  /** The oldest social post still waiting for approval, or null when none is. */
-  oldestPending: Date | null;
+  /** Notices about several posts (`isBatch`), by their own id, of which at least one post still waits for a yes. */
+  batchWaits: Set<string>;
 };
 
 const DAY = 86_400_000;
@@ -142,10 +142,8 @@ function aboutTheRest(n: Notice, f: Facts): string | null {
   switch (n.kind) {
     case "approval_needed":
       if (n.entityType === "zernio_post" && id) return f.replyDrafts.has(id) ? null : "The reply has been decided.";
-      // A batch: captions, a feed, a spreadsheet. The posts themselves aren't named, so it closes when none that old waits.
-      if (isBatch(n)) {
-        return f.oldestPending && !after(f.oldestPending, n) ? null : "The posts have been decided.";
-      }
+      // ⚠ Its own posts decide, never another one that waits: one old post kept every spreadsheet's notice open.
+      if (isBatch(n)) return f.batchWaits.has(n.id) ? null : "The posts have been decided.";
       return null;
     case "generation_failed": {
       if (id?.startsWith("rollup:")) return f.now.getTime() - n.createdAt.getTime() > 7 * DAY ? "That was over a week ago; each one was tried again by itself." : null;

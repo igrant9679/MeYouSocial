@@ -63,10 +63,10 @@ async function readJsonOrThrow(res: Response, what: string): Promise<unknown> {
   let body: unknown = null;
   try { body = text ? JSON.parse(text) : null; } catch { /* keep raw text below */ }
   if (!res.ok) {
-    const detail =
-      (body && typeof body === "object" && "message" in body && typeof (body as { message: unknown }).message === "string"
-        ? (body as { message: string }).message
-        : text.slice(0, 300)) || res.statusText;
+    // The sentence, where it gives one: this is shown to people, and `{"error":"…"}` was shown to them whole.
+    const o = (body && typeof body === "object" ? body : {}) as { message?: unknown; error?: unknown; param?: unknown };
+    const said = typeof o.message === "string" ? o.message : typeof o.error === "string" ? `${o.error}${typeof o.param === "string" ? ` (${o.param})` : ""}` : "";
+    const detail = said || text.slice(0, 300) || res.statusText;
     throw new ZernioError(`${what} failed (HTTP ${res.status}): ${detail}`, res.status, body);
   }
   return body;
