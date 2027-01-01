@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { ASSISTANTS, NAMES_SYSTEM, QUESTIONS_KEY, QUESTIONS_SYSTEM, ROUNDS_KEPT, WEEKLY_KEY, answered, namesAsk, namesRead, namesUs, ownOf, questionsFrom, readAsked, readNames, readSources, sourcesFrom, type Asked, type Assistant, type Own, type Row, type Source } from "@/lib/ai-answers";
+import { ANSWER_KEPT, ASSISTANTS, NAMES_SYSTEM, QUESTIONS_KEY, QUESTIONS_SYSTEM, ROUNDS_KEPT, SILENT, WEEKLY_KEY, answered, namesAsk, namesRead, namesUs, ownOf, questionsFrom, readAsked, readNames, readSources, sourcesFrom, type Asked, type Assistant, type Own, type Row, type Source } from "@/lib/ai-answers";
 import { jsonList } from "@/lib/find-answers";
 import { ownSites } from "@/lib/find-answers-run";
 import { jobs } from "@/lib/jobs";
@@ -10,7 +10,7 @@ import { refusalKind } from "@/lib/llm/provider-health";
 import { aiStop } from "@/lib/press-says";
 import { getSetting } from "@/lib/settings";
 import { companyFacts } from "@/lib/unsourced";
-import { meterAi } from "@/lib/usage-meter";
+import { geminiTokens, meterAi } from "@/lib/usage-meter";
 import { onFreeTrial } from "@/lib/video";
 
 /** Asks the assistants (lib/ai-answers.ts). Each call costs the key's owner an answer and its web searches, so nothing asks by itself unless an admin ticked "every week". */
@@ -37,7 +37,8 @@ const askLive: Ask = async (assistant, key, question, workspaceId) => {
     const res = await new GoogleGenAI({ apiKey: key }).models.generateContent({
       model, contents: question, config: { tools: [{ googleSearch: {} }], maxOutputTokens: 8192, httpOptions: { timeout: ANSWER_MS } },
     });
-    await meter(res.usageMetadata?.promptTokenCount, res.usageMetadata?.candidatesTokenCount);
+    const used = geminiTokens(res.usageMetadata);
+    await meter(used.inputTokens, used.outputTokens);
     return { text: res.text ?? "", sources: sourcesFrom((res.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []).map((c) => ({ url: c.web?.uri, title: c.web?.title }))) };
   }
   if (assistant === "anthropic") {
@@ -93,10 +94,26 @@ export async function liveRound(workspaceId: string): Promise<{ round: string } 
   return job && { round: String((JSON.parse(job.payload) as { round?: string }).round ?? "") };
 }
 
-export async function roundsOf(workspaceId: string, take = 2): Promise<{ at: Date; rows: Row[] }[]> {
-  const times = await db.aiAnswer.findMany({ where: { workspaceId }, distinct: ["round"], orderBy: { round: "desc" }, take, select: { round: true } });
+export type Round = { at: Date; rows: Row[] };
+/** ⚠ With `got`, only rounds in which somebody answered: one that every assistant refused says nothing about the company. */
+export async function roundsOf(workspaceId: string, take = 2, opts: { got?: boolean; not?: string } = {}): Promise<Round[]> {
+  const times = await db.aiAnswer.findMany({
+    where: { workspaceId, ...(opts.got ? { problem: null } : {}), ...(opts.not ? { round: { not: new Date(opts.not) } } : {}) },
+    distinct: ["round"], orderBy: { round: "desc" }, take, select: { round: true },
+  });
   const rows = await db.aiAnswer.findMany({ where: { workspaceId, round: { in: times.map((t) => t.round) } }, orderBy: { createdAt: "asc" } });
   return times.map(({ round }) => ({ at: round, rows: rows.filter((r) => +r.round === +round).map((r) => ({ ...r, names: readNames(r.names), sources: readSources(r.sources) })) }));
+}
+
+/**
+ * What the page shows: the last round with answers in it, the one before that, and the round since in which nobody gave one. The
+ * round being asked now is none of them: its answers come in one by one.
+ */
+export async function shownRounds(workspaceId: string, live: { round: string } | null): Promise<{ shown: Round | null; prior: Round | null; failed: Round | null }> {
+  const not = live?.round;
+  const [[last], [shown, prior = null]] = await Promise.all([roundsOf(workspaceId, 1, { not }), roundsOf(workspaceId, 2, { got: true, not })]);
+  if (!shown) return { shown: last ?? null, prior: null, failed: null };
+  return { shown, prior, failed: +last.at > +shown.at ? last : null };
 }
 
 /** Why nothing can be asked now, in a sentence; null when it can. */
@@ -129,7 +146,7 @@ export async function startRound(workspaceId: string): Promise<string | null> {
 
 export async function askRound(workspaceId: string, round: Date, opts: { ask?: Ask; onProgress?: (f: number) => Promise<unknown> | void } = {}): Promise<number> {
   const ask = opts.ask ?? askLive;
-  const [{ asked, own }, assistants, had] = await Promise.all([askedFor(workspaceId), assistantsFor(workspaceId), db.aiAnswer.findMany({ where: { workspaceId, round }, select: { question: true, assistant: true } })]);
+  const [{ asked }, assistants, had] = await Promise.all([askedFor(workspaceId), assistantsFor(workspaceId), db.aiAnswer.findMany({ where: { workspaceId, round }, select: { question: true, assistant: true } })]);
   const total = asked.questions.length * assistants.length;
   let done = had.length;
   await Promise.all(assistants.map(async (assistant) => {
@@ -141,36 +158,43 @@ export async function askRound(workspaceId: string, round: Date, opts: { ask?: A
       if (!problem) {
         try {
           reply = await ask(assistant, key, question, workspaceId);
-          if (!reply.text.trim()) problem = "it gave no answer";
+          if (!reply.text.trim()) problem = SILENT;
         } catch (e) {
           const said = e instanceof Error ? e.message : String(e), kind = refusalKind(said);
           console.warn(`[ai-answers] ${workspaceId} ${assistant}: ${said.slice(0, 200)}`);
-          problem = kind ? WHY[kind] : "it gave no answer";
+          problem = kind ? WHY[kind] : SILENT;
           // A refusal is the same for the next question; so, by then, is silence.
           if (kind || ++silent >= 2) over = problem;
         }
       }
-      await db.aiAnswer.create({ data: { workspaceId, round, question, assistant, answer: reply.text.slice(0, 12_000), sources: JSON.stringify(reply.sources), problem: problem || null } });
+      await db.aiAnswer.create({ data: { workspaceId, round, question, assistant, answer: reply.text.slice(0, ANSWER_KEPT), sources: JSON.stringify(reply.sources), problem: problem || null } });
       await opts.onProgress?.(Math.min(0.95, ++done / Math.max(1, total)));
     }
   }));
-  await readWho(workspaceId, round, own);
+  await readWho(workspaceId, round);
+  // Rounds nobody answered don't count among the twelve: weeks without credit would push out everything there is to compare with.
+  const answeredIn = (await db.aiAnswer.findMany({ where: { workspaceId, problem: null }, distinct: ["round"], select: { round: true } })).map((r) => r.round);
+  await db.aiAnswer.deleteMany({ where: { workspaceId, round: { notIn: [...answeredIn, round] } } });
   const old = await db.aiAnswer.findMany({ where: { workspaceId }, distinct: ["round"], orderBy: { round: "desc" }, skip: ROUNDS_KEPT, select: { round: true } });
   if (old.length) await db.aiAnswer.deleteMany({ where: { workspaceId, round: { in: old.map((o) => o.round) } } });
   return done;
 }
 
-/** Who the answers name, in one reading, and only names that stand in them. No AI answer = not read, and the page says so. */
-async function readWho(workspaceId: string, round: Date, own: Own): Promise<void> {
+/** Answers read at once: each may be long, and a reply that lists the names of thirty is cut off. */
+const NAMES_AT_ONCE = 8;
+/** Who the answers name, a few answers at a time, and only names that stand in them. No AI answer = not read, and the page says so. */
+async function readWho(workspaceId: string, round: Date): Promise<void> {
   const rows = (await db.aiAnswer.findMany({ where: { workspaceId, round, problem: null, names: null }, orderBy: { createdAt: "asc" } })).filter((r) => r.answer.trim());
-  if (!rows.length) return;
-  try {
-    const res = await llm.complete({ purpose: "answers.names", model: "", workspaceId, system: NAMES_SYSTEM, temperature: 0, maxTokens: 4000, messages: [{ role: "user", content: namesAsk(rows.map((r) => r.answer)) }] });
-    const names = res.provider === "mock" ? null : namesRead(res.content, rows.map((r) => r.answer));
-    if (!names) return console.warn(`[ai-answers] ${workspaceId}: who is named couldn't be read (${own.names[0] ?? ""})`);
-    for (const [i, r] of rows.entries()) await db.aiAnswer.update({ where: { id: r.id }, data: { names: JSON.stringify(names[i]) } });
-  } catch (e) {
-    console.warn(`[ai-answers] ${workspaceId}:`, e instanceof Error ? e.message : e);
+  for (let at = 0; at < rows.length; at += NAMES_AT_ONCE) {
+    const some = rows.slice(at, at + NAMES_AT_ONCE), texts = some.map((r) => r.answer);
+    try {
+      const res = await llm.complete({ purpose: "answers.names", model: "", workspaceId, system: NAMES_SYSTEM, temperature: 0, maxTokens: 3000, messages: [{ role: "user", content: namesAsk(texts) }] });
+      const names = res.provider === "mock" ? null : namesRead(res.content, texts);
+      if (!names) { console.warn(`[ai-answers] ${workspaceId}: who is named couldn't be read`); continue; }
+      for (const [i, r] of some.entries()) await db.aiAnswer.update({ where: { id: r.id }, data: { names: JSON.stringify(names[i]) } });
+    } catch (e) {
+      console.warn(`[ai-answers] ${workspaceId}:`, e instanceof Error ? e.message : e);
+    }
   }
 }
 

@@ -8,7 +8,7 @@ import { ResearchResultLink, ShowSelected } from "@/components/ResearchResultLin
 import { SubmitButton } from "@/components/SubmitButton";
 import { canEdit, requireMembership } from "@/lib/acl";
 import { AI_ANSWERS_PAGE, ASSISTANT_NAME, MAX_QUESTIONS, answered, byQuestion, isAssistant, isNamed, missingLines, namedLine, openAt, resultOf, sinceBefore, type Tally } from "@/lib/ai-answers";
-import { askedFor, assistantsFor, liveRound, roundsOf } from "@/lib/ai-answers-run";
+import { askedFor, assistantsFor, liveRound, shownRounds } from "@/lib/ai-answers-run";
 import { db } from "@/lib/db";
 import { getPostingTimeZone } from "@/lib/social/slots";
 import { formatZonedMoment } from "@/lib/zoned-dates";
@@ -49,10 +49,10 @@ export default async function AiAnswersPage({ searchParams }: { searchParams: Pr
   const { workspace, membership } = await requireMembership();
   const sp = await searchParams;
   const editor = canEdit(membership.role);
-  const [{ asked, own, weekly }, assistants, live, rounds, tz] = await Promise.all([
-    askedFor(workspace.id), assistantsFor(workspace.id), liveRound(workspace.id), roundsOf(workspace.id, 3), getPostingTimeZone(workspace.id).catch(() => "UTC"),
+  const [{ asked, own, weekly }, assistants, live, tz] = await Promise.all([
+    askedFor(workspace.id), assistantsFor(workspace.id), liveRound(workspace.id), getPostingTimeZone(workspace.id).catch(() => "UTC"),
   ]);
-  const [shown = null, prior = null] = rounds.filter((r) => r.at.toISOString() !== live?.round);
+  const { shown, prior, failed } = await shownRounds(workspace.id, live);
   const told = shown ? byQuestion(shown.rows, own) : [], result = shown ? resultOf(shown.rows, own) : null;
   const change = shown && prior ? sinceBefore(shown.rows, prior.rows, own) : null;
   const at = openAt(sp.open, told), open = told[at] ?? null;
@@ -81,6 +81,13 @@ export default async function AiAnswersPage({ searchParams }: { searchParams: Pr
         <div className="card mb-3 text-sm" role="status" data-asking>
           <AutoRefresh seconds={8} />
           {`Asking ${list(assistants.map(nameOf))} your ${asked.questions.length} question${asked.questions.length === 1 ? "" : "s"}. It takes a few minutes, and this page updates by itself.${shown ? " Below is what they said last time." : ""}`}
+        </div>
+      )}
+
+      {failed && (
+        <div className="card mb-3 text-sm" style={{ background: "var(--amber-soft)", color: "var(--amber-on)" }} data-round-failed>
+          <p className="m-0 font-semibold">{`Nobody answered when they were asked again on ${formatZonedMoment(failed.at, tz)}. What stands below is from the time before.`}</p>
+          {missingLines(failed.rows).map((l) => <p key={l} className="m-0 mt-1">{l}</p>)}
         </div>
       )}
 

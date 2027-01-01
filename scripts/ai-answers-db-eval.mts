@@ -5,7 +5,7 @@ for (const k of ["ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY", "OPENA
 
 type Sent = { who: string; body: Record<string, unknown> };
 const sent: Sent[] = [];
-let googleSays: "ok" | "over" | "silent" = "ok", namesSay: "ok" | "mute" = "ok";
+let googleSays: "ok" | "over" | "silent" = "ok", namesSay: "ok" | "mute" | "once" = "ok";
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = String(input instanceof Request ? input.url : input);
   const body = JSON.parse((input instanceof Request ? await input.clone().text().catch(() => "") : String(init?.body ?? "")) || "{}") as Record<string, unknown>;
@@ -22,7 +22,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     }
     sent.push({ who: text.includes("buyer would type") ? "suggest" : "names", body });
     if (text.includes("buyer would type")) return reply([{ type: "text", text: JSON.stringify({ questions: ["Which oven suits a small bakery?", "Is Bread Works any good?", "Who services bakery ovens?"] }) }]);
-    if (namesSay === "mute") return Response.json({ type: "error", error: { type: "overloaded_error", message: "busy" } }, { status: 529 });
+    if (namesSay === "mute" || namesSay === "once" && sent.filter((s) => s.who === "names").length > 1) return Response.json({ type: "error", error: { type: "overloaded_error", message: "busy" } }, { status: 529 });
     const count = (text.match(/<source label/g) ?? []).length;
     return reply([{ type: "text", text: JSON.stringify({ answers: Array.from({ length: count }, (_, i) => ({ n: i + 1, names: ["OvenCo", "Bakr", "Nowhere Inc", "BreadWorks"] })) }) }]);
   }
@@ -30,7 +30,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     sent.push({ who: "google", body });
     if (googleSays === "over") return Response.json({ error: { code: 429, message: "You exceeded your current quota", status: "RESOURCE_EXHAUSTED" } }, { status: 429 });
     if (googleSays === "silent") return Response.json({ candidates: [{ content: { parts: [] } }] });
-    return Response.json({ usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 9 }, candidates: [{ content: { role: "model", parts: [{ text: "BreadWorks and OvenCo are both good." }] }, groundingMetadata: { groundingChunks: [{ web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/a", title: "breadworks.example" } }] } }] });
+    return Response.json({ usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 9, thoughtsTokenCount: 100 }, candidates: [{ content: { role: "model", parts: [{ text: "BreadWorks and OvenCo are both good." }] }, groundingMetadata: { groundingChunks: [{ web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/a", title: "breadworks.example" } }] } }] });
   }
   if (u === "https://api.openai.com/v1/responses") {
     sent.push({ who: "openai", body });
@@ -42,7 +42,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const { db } = await import("../src/lib/db");
 const { setWorkspaceSetting, invalidateSettingsCache } = await import("../src/lib/settings");
 const { QUESTIONS_KEY, WEEKLY_KEY, isNamed, resultOf } = await import("../src/lib/ai-answers");
-const { askRound, askStop, askWhenDue, askedFor, liveRound, roundsOf, startRound, suggestQuestions } = await import("../src/lib/ai-answers-run");
+const { askRound, askStop, askWhenDue, askedFor, liveRound, roundsOf, shownRounds, startRound, suggestQuestions } = await import("../src/lib/ai-answers-run");
 
 let bad = 0, n = 0;
 const check = (what: string, ok: boolean, saw?: unknown) => { n++; if (!ok) { bad++; console.error(`✗ ${what}`, saw ?? ""); } };
@@ -74,6 +74,8 @@ try {
   const r = resultOf(round.rows, own);
   check("named twice of six, its site read twice", r.answers === 6 && r.named === 2 && r.readUs === 2 && r.rivals[0].name === "OvenCo" && r.rivals[0].n === 6, r);
   check("the tokens are in the usage log", (await db.usageLog.count({ where: { workspaceId: ws.id, purpose: "answers.ask" } })) === 6);
+  const google = await db.usageLog.findFirst({ where: { workspaceId: ws.id, purpose: "answers.ask", provider: "google" } });
+  check("⚠ Gemini's thinking is billed as output, and counted", google?.inputTokens === 7 && google.outputTokens === 109, google);
   check("the same questions within hours: said, not asked again", /ask again tomorrow/.test((await (async () => { await db.aiAnswer.updateMany({ where: { workspaceId: ws.id }, data: { round: new Date(Date.now() - 3600_000) } }); return startRound(ws.id); })()) ?? ""));
   // One of them failed, and a question is new: the same round goes on with those two alone
   const near = (await rows())[0].round, one = (await rows()).find((x) => x.assistant === "google" && x.question === "Which oven is best?")!;
@@ -108,7 +110,15 @@ try {
   const at4 = new Date("2027-01-04T10:00:00Z");
   await askRound(ws.id, at4);
   check("an empty answer is no answer", (await rows()).filter((x) => +x.round === +at4 && x.assistant === "google").every((x) => x.problem === "it gave no answer"));
-  googleSays = "ok"; namesSay = "ok";
+  // Ten questions to three assistants: read a few at a time, and one reading that fails loses only its own
+  namesSay = "once"; googleSays = "ok"; sent.length = 0;
+  await ask(Array.from({ length: 4 }, (_, i) => `Which oven is best for bakery ${i}?`));
+  const at45 = new Date("2027-01-04T12:00:00Z");
+  await askRound(ws.id, at45);
+  const many = (await rows()).filter((x) => +x.round === +at45);
+  check("⚠ a reading of names that fails loses only its own answers", many.length === 12 && many.filter((x) => x.names).length === 8, many.map((x) => x.names));
+  await ask(["Which oven is best?", "Who sells ovens to schools?"]);
+  namesSay = "ok";
 
   // Paused
   const pause = (globalPause: boolean) => db.automationState.upsert({ where: { workspaceId: ws.id }, create: { workspaceId: ws.id, globalPause }, update: { globalPause } });
@@ -119,12 +129,17 @@ try {
   check("⚠ paused while it waits: nobody is asked", sent.length === 0, sent.length);
   check("paused: said", !!paused, paused);
   await pause(false);
+  const nobody = await shownRounds(ws.id, null);
+  check("⚠ a round nobody answered doesn't take the last answers away", +nobody.shown!.at === +at45 && +nobody.prior!.at === +at4 && nobody.failed?.at.toISOString() === "2027-01-05T10:00:00.000Z", [nobody.shown?.at, nobody.prior?.at, nobody.failed?.at]);
+  const during = await shownRounds(ws.id, { round: at45.toISOString() });
+  check("the one being asked isn't shown yet", +during.shown!.at === +at4, during.shown?.at);
 
   // Kept
   for (let d = 6; d < 20; d++) await db.aiAnswer.create({ data: { workspaceId: ws.id, round: new Date(Date.UTC(2027, 0, d)), question: "Q", assistant: "google", answer: "x" } });
   await db.aiAnswer.create({ data: { workspaceId: other.id, round: at, question: "Q", assistant: "google", answer: "x" } });
   await askRound(ws.id, new Date("2027-01-20T10:00:00Z"));
   const kept = new Set((await rows()).map((x) => +x.round));
+  check("a round nobody answered doesn't stay once there is a newer one", !kept.has(Date.UTC(2027, 0, 5, 10)));
   check("the last twelve rounds stay, and another workspace's are its own", kept.size === 12 && !kept.has(+at) && (await db.aiAnswer.count({ where: { workspaceId: other.id } })) === 1, kept.size);
 
   // Every week, where ticked

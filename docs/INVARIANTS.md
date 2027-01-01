@@ -2794,7 +2794,8 @@ still answered; `claude-sonnet-5-5` with a temperature → 400 "`temperature` is
 - The streamed script (`api/scripts/[id]/generate`) passes `timeoutMs: 120_000`: the router's limit runs to the first
   WORD, and the thinking comes before it.
 - Tokens: Anthropic says the newer tokenizer counts the same text as about 30% more (its figure, not measured here), so
-  the monthly token budget warns sooner; `outputTokens` includes the thinking, which is what is billed. The operator's
+  the monthly token budget warns sooner; `outputTokens` includes the thinking, which is what is billed (Gemini reports it beside the answer: always through
+  `geminiTokens`, `lib/usage-meter.ts`, since 2027-01-01; until then Gemini's was left out). The operator's
   Claude prices on Usage are keyed by the app's ids and were entered for the old models — the operator's to re-enter.
 - Not exercised: a real refusal and a real empty `max_tokens` reply (both faked); the engine's own cycle on the new
   models. Tiers and DeepSeek were not part of this — they are the next section (built the same day).
@@ -7576,9 +7577,12 @@ own AI figures, and nothing said whether the company is named at all. `lib/ai-an
   `answers.ask` is untiered. `GOOGLE_ANSWER_MODEL` / `OPENAI_ANSWER_MODEL` override the ids. OpenAI goes through `/v1/responses`.
 - **Named is read when shown, never stored** (`isNamed`), so a product added later counts in old rounds too. A capital letter is needed where the
   name has one: "a community bakery" isn't Community Bakery. The website's address counts. A question with the name in it is refused.
-- **Who else is named** is one short AI call over all answers; only names that stand in the answer count (`namesRead`). No AI answer = "couldn't be
+- **Who else is named** is a short AI call per eight answers, each read whole (`ANSWER_KEPT`), and one that fails loses only its own; only names that stand in the answer count (`namesRead`). No AI answer = "couldn't be
   read", never "names nobody".
 - **"In N of M answers", over the answers that came.** Never a score, a rank or a percentage. The change compares the same question at the same assistant.
+- ⚠ **A round nobody answered takes nothing away** (`shownRounds`): the last answers stay on the page with the refusal said above them, the change is
+  measured between rounds with answers, and only those count among the twelve kept. While a round is asked, an idea is made from the one shown.
+- **A question is kept as typed or refused** (`unfitQuestion`), never cut: half a question gets another answer.
 - **A refusal is asked once and named**; the other assistants go on. A restart asks only what has no row yet.
 - ⚠ **Claude's words before its last search are left out**: "let me look up X" names whoever was searched for.
 - **Google gives its own redirect address** for a page and the site's name as its title, so a Google source is the site (`sourcesFrom`).
@@ -7591,10 +7595,11 @@ Helper after helper was built to be off until somebody switches it on, and nothi
 How things are (`#not-in-use`).
 
 - **Only what would do something here**: a row needs its ground (posts without a link, eight waiting ideas, a key, a connected network), says what was counted,
-  and says what it costs. It is not a list of features.
+  and says what it costs. It is not a list of features. ⚠ The page it opens must be able to do it: no AI answers on a free trial, no AI helper while a
+  membership has no key, no page to lead to when no network here can show a link.
 - ⚠ **It only points.** No row switches anything on, asks an AI or sends; the page it opens does, with its own checks and its own yes.
 - **A row goes by what the workspace has**, never by a press. ⚠ Something switched off again was decided: a saved row, an emptied setting's history
-  (`lastSettingChanges`) or a revoked team link counts as used.
+  (`lastSettingChanges`), a revoked team link, a deleted report schedule or a post that stopped recycling counts as used.
 - **Nobody sees what their role can't switch on** (`who`), and an editor's count leaves it out too. Alerts are the person's own, so a viewer sees them.
 - **Not for us** is an `ElsieDismissal` under `start:unused-<id>`, for that person in that workspace; `start:` keeps it out of Elsie's "Show them again".
 - Not while a new workspace still has its first-day list, and a read that fails shows nothing: it is a hint, never the page.

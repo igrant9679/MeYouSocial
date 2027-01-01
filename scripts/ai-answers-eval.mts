@@ -1,7 +1,7 @@
 // AI answers (2027-01-01, lib/ai-answers.ts): who is named, by what, and against what. No database, no network.
 //   npx tsx scripts/ai-answers-eval.mts   (npm run eval:ai-answers)
 import { readFileSync } from "node:fs";
-import { byQuestion, ideaAngle, isNamed, missingLines, namedLine, namesFrom, namesRead, namesUs, openAt, ownOf, questionsFrom, readAsked, resultOf, sinceBefore, sourcesFrom, type Row } from "../src/lib/ai-answers";
+import { byQuestion, ideaAngle, isNamed, missingLines, namedLine, namesFrom, namesRead, namesUs, openAt, ownOf, questionsFrom, unfitQuestion, namesAsk, readAsked, resultOf, SILENT, sinceBefore, sourcesFrom, type Row } from "../src/lib/ai-answers";
 
 let n = 0, bad = 0;
 const check = (what: string, ok: boolean, got?: unknown) => { n++; if (!ok) { bad++; console.error("FAIL", what, got ?? ""); } };
@@ -29,6 +29,11 @@ check("a product counts", isNamed("Dough Desk leads the list", own));
 check("names in other letters", isNamed("Ein Beispiel ist Bäckerei Süß.", ownOf("Bäckerei Süß GmbH", [])));
 check("odd characters in a name don't break the search", isNamed("We like C++ (Pro) here", ownOf("C++ (Pro)", [])) !== undefined);
 check("⚠ a question with the company in it is found, in small letters too", same(namesUs(["is bread works any good?", "Which oven is best?"], bw), ["is bread works any good?"]));
+
+// What is typed
+check("⚠ a question that is too long is refused, never cut", /201 characters long/.test(unfitQuestion(`1. ${"x".repeat(201)}`) ?? "") && unfitQuestion(`1. ${"x".repeat(200)}`) === null);
+check("one that is too short is said, an empty line isn't", /“Ovens\?” is too short/.test(unfitQuestion("Which oven is best?\n- Ovens?") ?? "") && unfitQuestion("\n  \nWhich oven is best?\n") === null);
+check("a name at the end of a long answer is read", namesAsk([`${"word ".repeat(2000)}OvenCo.`]).includes("OvenCo."));
 
 // Sources
 const src = sourcesFrom([
@@ -64,6 +69,7 @@ const told = byQuestion(rows, bw);
 check("by question, assistants in one order", same(told.map((t) => [t.question, t.got, t.named, t.rows.map((x) => x.assistant)]), [["Q1", 2, 1, ["google", "anthropic"]], ["Q2", 1, 0, ["google", "anthropic"]]]), told);
 check("the one pressed, else the first that left us out", openAt("0", told) === 0 && openAt(undefined, told) === 1 && openAt("7", told) === 1 && openAt("x", []) === 0);
 check("what is missing is said, per assistant", same(missingLines(rows), ["Claude gave no answer to 1 of 2 questions: its account has no credit left."]), missingLines(rows));
+check("silence isn't its own reason", missingLines([row("Q1", "google", "", null, [], SILENT)])[0] === "Gemini gave no answer.");
 check("all of them missing", missingLines([rows[3]])[0] === "Claude gave no answer: its account has no credit left.");
 const angle = ideaAngle("Q1", rows, bw);
 check("an idea says who didn't name us, who was named and what was read, without a figure", /Gemini didn't name us/.test(angle) && !/Claude/.test(angle) && /Named instead: OvenCo\./.test(angle) && /review\.example/.test(angle) && !/breadworks/i.test(angle) && !/\d/.test(angle), angle);

@@ -24,9 +24,20 @@ export type Asked = { questions: string[]; /** Products and older names that cou
 const tidy = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 const unique = (list: string[]) => list.filter((s, i) => s && list.findIndex((x) => x.toLowerCase() === s.toLowerCase()) === i);
 
+const QUESTION_MAX = 200;
+const MARK = /^\s*(?:[-*•]|\d{1,2}[.)])\s+/;
 /** One question a line, as typed or pasted: a number or a bullet in front is taken off. */
 export const questionsFrom = (text: string): string[] =>
-  unique(text.split(/\r?\n/).map((l) => tidy(l.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+/, ""), 200))).filter((q) => q.length >= 8);
+  unique(text.split(/\r?\n/).map((l) => tidy(l.replace(MARK, ""), QUESTION_MAX))).filter((q) => q.length >= 8);
+/** Why a question can't be kept as it stands, or null. ⚠ Said, never cut: half a question gets another answer. */
+export function unfitQuestion(text: string): string | null {
+  for (const l of text.split(/\r?\n/)) {
+    const q = tidy(l.replace(MARK, ""), 9999);
+    if (q.length > QUESTION_MAX) return `“${q.slice(0, 60).trim()}…” is ${q.length} characters long, and ${QUESTION_MAX} is the most. Shorten it to what a buyer would type.`;
+    if (q && q.length < 8) return `“${q}” is too short to be a question. Write it out, one question a line.`;
+  }
+  return null;
+}
 export const namesFrom = (text: string): string[] => unique(text.split(/[,\n]/).map((s) => tidy(s, 60))).filter((s) => s.length >= 2).slice(0, 10);
 
 export function readAsked(raw: string | null | undefined): Asked {
@@ -89,12 +100,14 @@ export function readNames(raw: string | null): string[] | null {
   try { const l = JSON.parse(raw); return Array.isArray(l) ? l.filter((s): s is string => typeof s === "string") : null; } catch { return null; }
 }
 
+/** How much of an answer is kept, and read for names: what a long one names at its end counts as well. */
+export const ANSWER_KEPT = 12_000;
 export const NAMES_SYSTEM =
   "You list which companies and products an answer names as something the reader could buy, use or hire. " +
   'Reply ONLY with JSON: {"answers":[{"n":1,"names":["Name as it is written"]}]}, one entry per answer, in the order they are named. ' +
   "Copy each name exactly as the answer writes it. Leave out websites it only quotes as a source, features, standards, laws, public bodies and general tools such as spreadsheets. An answer that names none gets an empty list. " +
   QUOTED_MATERIAL_RULE;
-export const namesAsk = (answers: string[]): string => answers.map((a, i) => quoteForPrompt(`answer ${i + 1}`, a, 4000)).join("\n\n");
+export const namesAsk = (answers: string[]): string => answers.map((a, i) => quoteForPrompt(`answer ${i + 1}`, a, ANSWER_KEPT)).join("\n\n");
 /** By answer, in its order; only names that stand in that answer. Null when the reply can't be read. */
 export function namesRead(raw: string, answers: string[]): string[][] | null {
   const list = jsonList(raw, "answers") as { n?: unknown; names?: unknown }[] | null;
@@ -180,11 +193,13 @@ export function openAt(raw: string | undefined, told: Told[]): number {
   const out = told.findIndex((t) => t.got && !t.named);
   return out >= 0 ? out : 0;
 }
+/** What is stored when an assistant was asked and said nothing. */
+export const SILENT = "it gave no answer";
 /** "Gemini and Claude gave no answer: its account has no credit left." One line an assistant, when some of its answers are missing. */
 export function missingLines(rows: Row[]): string[] {
   return ASSISTANTS.flatMap((a) => {
     const mine = rows.filter((r) => r.assistant === a), none = mine.filter((r) => !answered(r));
     if (!none.length) return [];
-    return [`${ASSISTANT_NAME[a]} gave ${none.length === mine.length ? "no answer" : `no answer to ${none.length} of ${mine.length} questions`}: ${none[0].problem ?? "it gave no answer"}.`];
+    return [`${ASSISTANT_NAME[a]} gave ${none.length === mine.length ? "no answer" : `no answer to ${none.length} of ${mine.length} questions`}${none[0].problem && none[0].problem !== SILENT ? `: ${none[0].problem}` : ""}.`];
   });
 }

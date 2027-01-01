@@ -39,7 +39,7 @@ export function BuyerQuestions({ questions, also, weekly, admin, company, max, f
     <form data-keep="ai-answers:questions" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => save(fd)); }} className="flex flex-col gap-3" data-buyer-questions>
       <div className="flex flex-col gap-1">
         <label htmlFor="buyer-questions" className="text-sm font-semibold">Questions your buyers would ask, one a line</label>
-        <textarea ref={box} id="buyer-questions" name="questions" rows={Math.max(6, questions.length + 1)} defaultValue={questions.join("\n")} maxLength={2400} className="w-full text-sm"
+        <textarea ref={box} id="buyer-questions" name="questions" rows={Math.max(6, questions.length + 1)} defaultValue={questions.join("\n")} maxLength={10_000} className="w-full text-sm"
           placeholder={"Which caterers do office lunches for fifty people?\nWhat's the best bookkeeping service for a small restaurant?"} />
         <p className="text-xs text-[var(--mute)] m-0">{`Ask them the way somebody would who has never heard of you, so leave your own name out. Up to ${max}.`}</p>
       </div>
