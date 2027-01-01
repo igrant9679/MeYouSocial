@@ -7568,8 +7568,8 @@ The engine's text has to fit X, so every network got 240 characters. `lib/social
 Buyers ask an assistant before they search, and it names three or four. Publisher read the *visits* assistants send (`AiVisit`) and Google's
 own AI figures, and nothing said whether the company is named at all. `lib/ai-answers.ts` (pure), `ai-answers-run.ts`, **Measure → AI answers**.
 
-- ⚠ **It costs, so it waits for a person.** Each answer runs web searches on the key's account. Ask now is an editor's press and the same
-  questions aren't asked twice within six hours; **Ask them again every week** is an admin's tick, off. A trial, a pause, a hold or a missing key
+- ⚠ **It costs, so it waits for a person.** Each answer runs web searches on the key's account. Ask now is an editor's press and within
+  six hours it goes on with the last round and asks only what has no answer there (a failed assistant, a new question or key); **Ask them again every week** is an admin's tick, off. A trial, a pause, a hold or a missing key
   ends in a sentence (`askStop`), and the job `ai.answers` waits for a member's own key.
 - ⚠ **Nothing of ours goes with the question**: no system prompt, no company, no language rule. It would change who is named.
 - **The models are asked directly** (`askLive`), not through the router, whose calls have no search and whose fallback is the mock. Purpose

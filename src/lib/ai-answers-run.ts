@@ -110,15 +110,20 @@ export async function askStop(workspaceId: string): Promise<string | null> {
 }
 
 const SOON_MS = 6 * 60 * 60_000;
-/** Starts a round in the background, or says why not. */
+/** Starts a round in the background, or says why not. Within a few hours it goes on with the last one, and asks only what has no answer there. */
 export async function startRound(workspaceId: string): Promise<string | null> {
   const stop = await askStop(workspaceId);
   if (stop) return stop;
   if (await liveRound(workspaceId)) return "They are being asked already. This page updates by itself.";
-  const [last] = await roundsOf(workspaceId, 1), { asked } = await askedFor(workspaceId);
-  if (last && Date.now() - +last.at < SOON_MS && last.rows.some(answered) && asked.questions.every((q) => last.rows.some((r) => r.question === q))) return "These questions were asked within the last few hours. The answers change little in a day, and each one costs a search: ask again tomorrow.";
-  const round = new Date();
-  await jobs.enqueue(JOB, { workspaceId, round: round.toISOString() }, { refId: refId(workspaceId), workspaceId, maxAttempts: 2 });
+  const [[last], { asked }, assistants] = await Promise.all([roundsOf(workspaceId, 1), askedFor(workspaceId), assistantsFor(workspaceId)]);
+  const soon = !!last && Date.now() - +last.at < SOON_MS;
+  if (soon) {
+    const there = (a: string, q: string) => last.rows.some((r) => r.assistant === a && r.question === q && answered(r));
+    const unread = last.rows.some((r) => answered(r) && !r.names);
+    if (!unread && assistants.every((a) => asked.questions.every((q) => there(a, q)))) return "These questions were asked within the last few hours. The answers change little in a day, and each one costs a search: ask again tomorrow.";
+    await db.aiAnswer.deleteMany({ where: { workspaceId, round: last.at, problem: { not: null } } });
+  }
+  await jobs.enqueue(JOB, { workspaceId, round: (soon ? last.at : new Date()).toISOString() }, { refId: refId(workspaceId), workspaceId, maxAttempts: 2 });
   return null;
 }
 

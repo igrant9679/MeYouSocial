@@ -75,6 +75,19 @@ try {
   check("named twice of six, its site read twice", r.answers === 6 && r.named === 2 && r.readUs === 2 && r.rivals[0].name === "OvenCo" && r.rivals[0].n === 6, r);
   check("the tokens are in the usage log", (await db.usageLog.count({ where: { workspaceId: ws.id, purpose: "answers.ask" } })) === 6);
   check("the same questions within hours: said, not asked again", /ask again tomorrow/.test((await (async () => { await db.aiAnswer.updateMany({ where: { workspaceId: ws.id }, data: { round: new Date(Date.now() - 3600_000) } }); return startRound(ws.id); })()) ?? ""));
+  // One of them failed, and a question is new: the same round goes on with those two alone
+  const near = (await rows())[0].round, one = (await rows()).find((x) => x.assistant === "google" && x.question === "Which oven is best?")!;
+  await db.aiAnswer.update({ where: { id: one.id }, data: { answer: "", names: null, problem: "its account has no credit left" } });
+  await ask(["Which oven is best?", "Who sells ovens to schools?", "Who repairs ovens?"]);
+  sent.length = 0;
+  const goesOn = await startRound(ws.id);
+  const queued = await liveRound(ws.id);
+  await askRound(ws.id, new Date(queued!.round));
+  await db.job.deleteMany({ where: { workspaceId: ws.id } });
+  const now = await rows();
+  check("⚠ pressed again after a failure: only what is missing is asked, in the same round", goesOn === null && sent.filter((s) => s.who === "google").length === 2 && sent.filter((s) => s.who === "anthropic").length === 1 && now.length === 9 && now.every((x) => !x.problem && +x.round === +near), [goesOn, sent.map((s) => s.who), now.length]);
+  await db.aiAnswer.deleteMany({ where: { workspaceId: ws.id, question: "Who repairs ovens?" } });
+  await ask(["Which oven is best?", "Who sells ovens to schools?"]);
   await db.aiAnswer.updateMany({ where: { workspaceId: ws.id }, data: { round: at } });
 
   // A restart goes on where it stopped
